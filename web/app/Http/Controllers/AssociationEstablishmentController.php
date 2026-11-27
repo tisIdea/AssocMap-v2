@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Association;
+use App\Models\Barangay;
+use App\Models\FieldAssignment;
+use App\Models\Membership;
+use App\Models\User;
+use App\Services\AssociationPresidentService;
+use App\Services\AssociationRegistrationService;
+use App\Services\AssociationRosterService;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class AssociationEstablishmentController extends Controller
+{
+    public function create(): Response
+    {
+        $today = now('Asia/Manila')->toDateString();
+        $fullOfficers = FieldAssignment::query()->select('field_officer_id')
+            ->where(function ($query) use ($today) {
+                $query->whereNull('ends_on')->orWhere('ends_on', '>', $today);
+            })->groupBy('field_officer_id')->havingRaw('COUNT(DISTINCT capacity_slot) >= ?', [4]);
+
+        $officers = User::query()->select('id', 'first_name', 'last_name')
+            ->where('is_active', true)->where('staff_role', 'field_officer')
+            ->whereNotIn('id', $fullOfficers)->orderBy('last_name')->orderBy('id')->get();
+        $barangays = Barangay::query()->with('municipality')->orderBy('name')->orderBy('id')->get();
+
+        return response()->view('admin.associations.create', compact('today', 'officers', 'barangays'))
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function template(): StreamedResponse
+    {
+        return response()->streamDownload(function () {
+            $stream = fopen('php://output', 'w');
+            fputcsv($stream, array_keys(AssociationRosterService::COLUMNS), ',', '"', '');
+            fclose($stream);
+        }, 'assocmap-members-template.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    public function preview(Request $request, AssociationRosterService $roster, AssociationRegistrationService $registration): Response
+    {
+        $request->validate([
+            'members_csv' => ['required', 'file', 'extensions:csv', 'max:2048'],
+        ]);
+        $details = $registration->validateDetails($request->all());
+        $rows = $roster->parse($request->file('members_csv')->getRealPath());
+        $draftId = (string) Str::uuid();
+        $request->session()->put('association_establishment_draft', $draftId);
+
+        $payload = [
+            'draft_id' => $draftId,
+            'actor_id' => (string) $request->user('web')->getKey(),
+            'expires_at' => now()->addMinutes(30)->getTimestamp(),
+            'details' => $details,
+            'rows' => $rows,
+        ];
+
+        return $this->renderPreview($payload);
+    }
+
+    public function store(Request $request, AssociationRegistrationService $registration, AssociationRosterService $roster): Response|RedirectResponse
+    {
+        try {
+            $payload = $this->readDraft($request);
+        } catch (ValidationException $exception) {
+            return redirect()->route('admin.associations.create')->withErrors($exception->errors());
+        }
+
+        try {
+            $selection = $this->validateRosterSelection($request);
+
+            $registration->register(
+                $request->user('web'),
+                $payload['details'],
+                $payload['rows'],
+                $selection,
+            );
+        } catch (ValidationException $exception) {
+            $payload['rows'] = $roster->refreshReview($payload['rows']);
+
+            return $this->renderPreview($payload, $request, $exception->errors(), 422);
+        }
+
+        $request->session()->forget('association_establishment_draft');
+
+        return redirect()->route('admin')->with('status', 'Association established with its Field Officer and approved roster.');
+    }
+
+    public function editPresident(Association $association): Response
+    {
+        $today = now('Asia/Manila')->toDateString();
+        abort_if($association->archived_at !== null, 404);
+        $memberships = $association->memberships()->where('joined_on', '<=', $today)
+            ->where(function ($query) use ($today) {
+                $query->whereNull('ended_on')->orWhere('ended_on', '>', $today);
+            })->orderBy('last_name')->orderBy('id')->get();
+
+        return response()->view('admin.associations.president', compact('association', 'memberships'))
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function updatePresident(Request $request, Association $association, AssociationPresidentService $presidents): RedirectResponse
+    {
+        $data = $request->validate(['membership_id' => ['required', 'integer', 'min:1']]);
+        $membership = Membership::query()->where('association_id', $association->id)->findOrFail($data['membership_id']);
+        $presidents->appoint($request->user('web'), $association, $membership);
+
+        return redirect()->route('admin')->with('status', 'President appointed. The previous term remains in the history.');
+    }
+
+    private function validateRosterSelection(Request $request): array
+    {
+        return $request->validate([
+            'approved_rows' => ['required', 'array', 'min:15', 'max:1000'],
+            'approved_rows.*' => ['required', 'integer', 'min:2', 'distinct'],
+            'reviewed_rows' => ['sometimes', 'array', 'max:1000'],
+            'reviewed_rows.*' => ['required', 'integer', 'min:2', 'distinct'],
+            'president_row' => ['nullable', 'integer', 'min:2'],
+        ]);
+    }
+
+    private function readDraft(Request $request): array
+    {
+        $payload = $this->decryptDraft($request->input('draft'));
+        if (! $this->hasDraftStructure($payload)) {
+            throw ValidationException::withMessages(['draft' => 'The roster preview is invalid. Upload the CSV again.']);
+        }
+
+        if (! $this->isCurrentDraft($payload, $request)) {
+            throw ValidationException::withMessages(['draft' => 'The roster preview expired or was already used. Upload the CSV again.']);
+        }
+
+        return $payload;
+    }
+
+    private function decryptDraft(mixed $token): mixed
+    {
+        try {
+            if (! is_string($token)) {
+                throw new DecryptException;
+            }
+
+            return json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        } catch (DecryptException|\JsonException $exception) {
+            throw ValidationException::withMessages(['draft' => 'The roster preview is invalid. Upload the CSV again.']);
+        }
+    }
+
+    private function hasDraftStructure(mixed $payload): bool
+    {
+        if (! is_array($payload)) {
+            return false;
+        }
+
+        if (! isset($payload['actor_id'], $payload['expires_at'], $payload['draft_id'], $payload['details'], $payload['rows'])) {
+            return false;
+        }
+
+        if (! is_array($payload['details'])) {
+            return false;
+        }
+
+        return is_array($payload['rows']);
+    }
+
+    private function isCurrentDraft(array $payload, Request $request): bool
+    {
+        if ($payload['actor_id'] !== (string) $request->user('web')->getKey()) {
+            return false;
+        }
+
+        if ($payload['expires_at'] < now()->getTimestamp()) {
+            return false;
+        }
+
+        return $payload['draft_id'] === $request->session()->get('association_establishment_draft');
+    }
+
+    private function renderPreview(array $payload, ?Request $request = null, array $validationErrors = [], int $status = 200): Response
+    {
+        $data = $this->rosterPreviewData($payload['rows'], $request);
+        $data['draftToken'] = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR));
+        $data += $this->registrationPreviewData($payload['details']);
+        $data['errors'] = (new ViewErrorBag)->put('default', new MessageBag($validationErrors));
+
+        return response()->view('admin.associations.preview', $data, $status)
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    private function rosterPreviewData(array $rows, ?Request $request): array
+    {
+        $validRows = array_filter($rows, fn (array $row) => $row['valid']);
+        $validCount = count($validRows);
+        $reviewCount = count(array_filter($validRows, fn (array $row) => $row['requires_review']));
+        $readyCount = $validCount - $reviewCount;
+        $approvedInput = $request?->input('approved_rows', []) ?? array_column($validRows, 'row');
+        $reviewedInput = $request?->input('reviewed_rows', []) ?? [];
+        $approvedRows = $this->selectedRowNumbers($approvedInput);
+        $reviewedRows = $this->selectedRowNumbers($reviewedInput);
+        $presidentRow = $request?->input('president_row');
+        if (! is_scalar($presidentRow)) {
+            $presidentRow = null;
+        }
+
+        return compact('rows', 'validCount', 'readyCount', 'reviewCount', 'approvedRows', 'reviewedRows', 'presidentRow');
+    }
+
+    private function selectedRowNumbers(mixed $input): array
+    {
+        if (! is_array($input)) {
+            return [];
+        }
+
+        return array_map('strval', array_filter($input, 'is_scalar'));
+    }
+
+    private function registrationPreviewData(array $details): array
+    {
+        $columns = AssociationRosterService::COLUMNS;
+        $barangay = Barangay::query()->with('municipality')->find($details['barangay_id']);
+        $officer = User::query()->select('id', 'first_name', 'last_name')->find($details['field_officer_id']);
+
+        return compact('columns', 'details', 'barangay', 'officer');
+    }
+}

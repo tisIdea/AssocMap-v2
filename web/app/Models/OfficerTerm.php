@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class OfficerTerm extends Model
+{
+    public $timestamps = false;
+
+    protected $dateFormat = 'Y-m-d';
+
+    protected function casts(): array
+    {
+        return [
+            'starts_on' => 'date',
+            'ends_on' => 'date',
+        ];
+    }
+
+    public function membership(): BelongsTo
+    {
+        return $this->belongsTo(Membership::class);
+    }
+
+    public function scopeCurrentOn(Builder $query, string $date): void
+    {
+        $query->where('officer_terms.starts_on', '<=', $date)
+            ->where(function (Builder $query) use ($date) {
+                $query->whereNull('officer_terms.ends_on')->orWhere('officer_terms.ends_on', '>', $date);
+            });
+    }
+}

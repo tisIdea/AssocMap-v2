@@ -1,0 +1,75 @@
+.admin-dashboard {
+    width: min(100% - 2rem, 76rem);
+}
+
+.association-table-wrapper {
+    margin: 2rem 0;
+    overflow-x: auto;
+}
+
+.association-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.association-table caption {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: left;
+}
+
+.association-table th,
+.association-table td {
+    padding: .875rem;
+    border-bottom: 1px solid #d7e2dd;
+    vertical-align: top;
+}
+
+.association-table th {
+    background: #F2F7FA;
+    color: #145A7D;
+}
+
+.association-pagination {
+    margin-bottom: 1.5rem;
+}
+
+.association-pagination a {
+    color: #145A7D;
+}
+
+.association-form select {
+    width: 100%;
+    min-height: 3rem;
+    padding: .75rem;
+    border: 1px solid #697d75;
+    border-radius: .25rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.association-form > input,
+.association-form > select {
+    max-width: 38rem;
+}
+
+.association-table input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.association-checkbox {
+    font-weight: 400;
+}
+
+.association-form button:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+@media (max-width: 36rem) {
+    .association-table { min-width: 44rem; }
+}
