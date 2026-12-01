@@ -1,0 +1,96 @@
+.admin-record-panel { padding: clamp(1rem, 2.5vw, 1.75rem); border-top: 3px solid #8fa783; }
+.admin-record-panel-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+    padding-bottom: .85rem;
+    border-bottom: 1px solid #dce6ed;
+    margin-bottom: 1rem;
+}
+.admin-record-panel-heading p, .admin-record-note, .admin-record-empty { color: #536879; margin: 0; }
+.admin-record-panel-heading p, .admin-record-note { font-size: .85rem; }
+.admin-record-empty { padding: .75rem 0; }
+.admin-record-back { margin: 0 0 1rem; }
+.admin-record-back a, .admin-record-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.admin-record-sections { display: grid; gap: 1rem; }
+
+.admin-record-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .85rem;
+    margin-bottom: 1.5rem;
+}
+.admin-record-filters:has(select) { grid-template-columns: minmax(0, 1fr) minmax(9rem, .4fr) auto; }
+.admin-record-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .85rem; }
+.admin-record-actions button { margin: 0; }
+.admin-record-panel-actions { margin-top: 1.25rem; }
+.admin-record-pagination { margin-top: 1rem; }
+
+.admin-record-list { list-style: none; padding: 0; margin: -.5rem 0 0; }
+.admin-record-row {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+    align-items: start;
+    gap: .5rem 1.5rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid #e4ecf1;
+    overflow-wrap: anywhere;
+}
+.admin-record-row:last-child { border-bottom: 0; }
+.admin-record-name { display: inline-block; padding: .2rem 0; font-weight: 700; }
+.admin-record-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: .6rem 1rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.admin-record-facts dt { font-size: .75rem; font-weight: 650; color: #536879; }
+.admin-record-facts dd { margin: .15rem 0 0; color: #243849; }
+.admin-record-badge {
+    display: inline-block;
+    border-radius: 1rem;
+    padding: .12rem .65rem;
+    background: #edf3f8;
+    color: #304b61;
+    font-size: .8rem;
+    font-weight: 650;
+}
+.admin-record-badge-active { background: #ebf3e6; color: #3c5433; }
+.admin-project-description { white-space: pre-wrap; overflow-wrap: anywhere; margin: 1rem 0 0; }
+.dashboard-heading h1 { overflow-wrap: anywhere; }
+
+.admin-form-section { min-width: 0; border: 0; margin: 0 0 1.5rem; padding: 0; }
+.admin-form-section legend { width: 100%; padding: 0 0 .7rem; margin-bottom: .9rem; border-bottom: 1px solid #dce6ed; color: #172e41; font-size: 1.1rem; font-weight: 700; }
+.admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.admin-form-grid + .admin-field { margin-top: 1rem; }
+.admin-field { min-width: 0; }
+.admin-field label { margin: 0 0 .3rem; color: #263e50; font-size: .9rem; }
+.admin-field label small { color: #536879; font-weight: 400; margin-left: .2rem; }
+.admin-field :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.9rem;
+    border: 1px solid #7b8e9b;
+    border-radius: .45rem;
+    padding: .55rem .7rem;
+    background: #fff;
+    color: #172e41;
+    font: inherit;
+}
+.admin-field textarea { display: block; resize: vertical; }
+.admin-field [aria-invalid="true"] { border-color: #a21b27; }
+.admin-field .error { margin: .25rem 0 0; font-size: .85rem; overflow-wrap: anywhere; }
+.admin-form-alert { margin: 0 0 1rem; padding: .75rem 1rem; border-left: 3px solid #a21b27; border-radius: .35rem; background: #fff1f2; color: #821924; }
+
+@media (max-width: 44rem) {
+    .admin-record-filters, .admin-record-filters:has(select), .admin-record-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 36rem) {
+    .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+    .admin-record-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

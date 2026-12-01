@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Project;
+use App\Models\User;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+
+class ProjectSites
+{
+    public function __construct(private AssociationWorkflowAccess $access) {}
+
+    public function index(User $actor, Project $project): array
+    {
+        return $this->forStaff($actor, $project, fn (Project $project) => $this->sites($project)
+            ->select('id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at')
+            ->orderBy('id')->paginate(25)->toArray());
+    }
+
+    public function create(User $actor, Project $project, array $data): int
+    {
+        return $this->forStaff($actor, $project, fn (Project $project) => DB::table('project_sites')
+            ->insertGetId($data + ['project_id' => $project->id]));
+    }
+
+    public function update(User $actor, Project $project, string $siteId, array $data): void
+    {
+        $this->forStaff($actor, $project, function (Project $project) use ($siteId, $data): void {
+            $site = $this->lockSite($project, $siteId);
+            // Coordinate or label changes require a fresh publication decision.
+            $this->sites($project)->where('id', $site->id)->update($data + $this->unpublishedFields());
+        });
+    }
+
+    public function setPublication(User $actor, Project $project, string $siteId, bool $publish): void
+    {
+        $this->forStaff($actor, $project, function (Project $project, User $staff) use ($siteId, $publish): void {
+            $site = $this->lockSite($project, $siteId);
+            if ($publish && ! $this->eligibleProjects()->where('projects.id', $project->id)->exists()) {
+                throw ValidationException::withMessages(['published' => 'Publish only sites on approved, eligible projects.']);
+            }
+
+            if ($publish === ($site->published_at !== null)) {
+                return;
+            }
+
+            $this->sites($project)->where('id', $site->id)->update($publish
+                ? ['published_at' => now(), 'published_by' => $staff->id, 'updated_at' => now()]
+                : $this->unpublishedFields());
+        });
+    }
+
+    public function archive(User $actor, Project $project, string $siteId): void
+    {
+        $this->forStaff($actor, $project, function (Project $project) use ($siteId): void {
+            $site = $this->lockSite($project, $siteId);
+            $this->sites($project)->where('id', $site->id)->update($this->unpublishedFields() + ['archived_at' => now()]);
+        });
+    }
+
+    public function publicGeoJson(): array
+    {
+        abort_unless(DB::getDriverName() === 'pgsql', 503);
+        $features = $this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
+            ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
+            ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
+            ->whereNotNull('project_sites.published_at')->whereNull('project_sites.archived_at')
+            ->orderBy('project_sites.id')
+            ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
+                'projects.project_name', 'barangays.name as barangay', 'municipalities.name as municipality'])
+            ->map(fn ($site) => [
+                'type' => 'Feature', 'id' => $site->id,
+                'geometry' => ['type' => 'Point', 'coordinates' => [(float) $site->longitude, (float) $site->latitude]],
+                'properties' => [
+                    'name' => $site->name, 'project_name' => $site->project_name,
+                    'barangay' => $site->barangay, 'municipality' => $site->municipality,
+                ],
+            ])->all();
+
+        return ['type' => 'FeatureCollection', 'features' => $features];
+    }
+
+    private function forStaff(User $actor, Project $project, Closure $operation): mixed
+    {
+        abort_unless(DB::getDriverName() === 'pgsql', 503);
+
+        return DB::transaction(function () use ($actor, $project, $operation): mixed {
+            $staff = $this->access->lockActor($actor, 'system_admin', 'field_officer');
+            $project = $this->access->lockProject($project);
+            $this->access->requireStaffScope($staff, $project->association_id);
+
+            return $operation($project, $staff);
+        }, 3);
+    }
+
+    private function eligibleProjects(): Builder
+    {
+        return DB::table('projects')->join('associations', 'associations.id', '=', 'projects.association_id')
+            ->whereNull('projects.archived_at')->whereNull('associations.archived_at')
+            ->whereNotNull('projects.approval_document_id')->where('projects.implementation_status', '<>', 'Cancelled');
+    }
+
+    private function sites(Project $project): Builder
+    {
+        return DB::table('project_sites')->where('project_id', $project->id)->whereNull('archived_at');
+    }
+
+    private function lockSite(Project $project, string $siteId): stdClass
+    {
+        return $this->sites($project)->where('id', $siteId)->lockForUpdate()->firstOrFail();
+    }
+
+    private function unpublishedFields(): array
+    {
+        return ['published_at' => null, 'published_by' => null, 'updated_at' => now()];
+    }
+}

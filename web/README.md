@@ -7,6 +7,31 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Project approval PDFs
+
+The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=12M` or higher to allow the file and the rest of the form. If your web server also limits request bodies, allow at least 12 MB there.
+
+For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
+
+## Core backend smoke tests
+
+From `C:\AssocMap v2\web`, run this in PowerShell:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
+```
+
+Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql`, Composer dependencies installed with `composer install`, and a free loopback port 55433. The runner starts a fresh PostGIS container and stops it on exit. Expect six smoke tests to pass with zero skips. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration.
+
+### Backend workflows
+
+- A current President opens their association to applications. Guests submit a new membership application. The assigned Field Officer confirms they've reviewed the application and records any available FishR or RSBSA number. Only that association’s current President decides. Approval makes one roster entry, and the existing roster claim is the account-linking path.
+- Assigned Field Officers record project deliveries, trainings, attendance, visits, harvests and sales. The existing admin harvest and sales routes are available. The staff monitoring summary compares delivery and harvest quantities with like-unit targets and gross sales with expected income.
+- A verified member reports issues on their own project. The assigned Field Officer resolves them. An admin closes the project after a final visit and resolution of outstanding issues. Sale income is an indicator in the summary.
+- Admins and assigned Field Officers manage sites. Editing a site unpublishes it until it is reviewed again. `GET /map/project-sites.geojson` exposes published pins on approved, unarchived, non-cancelled projects of unarchived associations. Municipality comes from each site’s barangay.
+
+PostgreSQL deployments require `btree_gist` and PostGIS. Use a development migration role authorized to install the extensions or enable them first in the intended development database. If PostGIS is absent, the site migration installs it in the `extensions` schema. Review grants and use the existing Laravel database connection for public map delivery.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

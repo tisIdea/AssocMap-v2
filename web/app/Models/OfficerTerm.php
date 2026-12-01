@@ -5,7 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $starts_on
+ * @property Carbon|null $ends_on
+ */
 class OfficerTerm extends Model
 {
     public $timestamps = false;

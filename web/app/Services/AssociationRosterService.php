@@ -10,13 +10,15 @@ use Illuminate\Validation\ValidationException;
 
 class AssociationRosterService
 {
-    public const COLUMNS = [
+    private const IDENTITY_COLUMNS = [
         'first_name' => 'First name',
         'middle_name' => 'Middle name',
         'last_name' => 'Last name',
         'rsbsa_number' => 'RSBSA number',
         'fishr_number' => 'FishR number',
     ];
+
+    public const COLUMNS = [...self::IDENTITY_COLUMNS, ...MembershipContactService::COLUMNS, ...MembershipDemographics::COLUMNS];
 
     public function parse(string $path): array
     {
@@ -26,15 +28,15 @@ class AssociationRosterService
         }
 
         try {
-            $this->validateHeader($stream);
+            $header = $this->validateHeader($stream);
 
-            return $this->analyze($this->readRows($stream));
+            return $this->refreshReview($this->readRows($stream, $header));
         } finally {
             fclose($stream);
         }
     }
 
-    public function approvedMembers(array $rows, array $approvedRows, array $reviewedRows): array
+    public function approvedMembers(array $rows, array $approvedRows, array $reviewedRows, string $approvalDate): array
     {
         $approved = array_map('strval', $approvedRows);
         $reviewed = array_map('strval', $reviewedRows);
@@ -43,9 +45,10 @@ class AssociationRosterService
         }
 
         $selected = $this->selectValidPreviewRows($rows, $approved);
+        $this->requireReviewablePreviewRows($rows, $reviewed);
 
         // Repeat checks against current records inside the registration transaction.
-        $selected = $this->analyze($selected);
+        $selected = $this->analyze($selected, $approvalDate);
         foreach ($selected as $row) {
             if (! $row['valid']) {
                 throw ValidationException::withMessages(['approved_rows' => 'Resolve invalid or duplicate rows before saving.']);
@@ -59,22 +62,53 @@ class AssociationRosterService
 
     public function refreshReview(array $rows): array
     {
-        return $this->analyze($rows);
+        return $this->analyze($rows, now('Asia/Manila')->toDateString());
+    }
+
+    public function correctDemographics(array $rows, int $rowNumber, array $correction): array
+    {
+        $index = array_search($rowNumber, array_column($rows, 'row'), true);
+        if ($index === false) {
+            throw ValidationException::withMessages(['correction_row' => 'Select a CSV row from the current preview.']);
+        }
+
+        $rows[$index]['data']['birth_date'] = $correction['birth_date'] ?? null;
+        $rows[$index]['data']['sex'] = $correction['sex'] ?? null;
+
+        return $this->refreshReview($rows);
     }
 
     /**
      * @param  resource  $stream
      */
-    private function validateHeader($stream): void
+    private function validateHeader($stream): array
     {
         $header = fgetcsv($stream, 0, ',', '"', '');
         $header = $this->removeHeaderBom($header);
 
-        if ($header !== array_keys(self::COLUMNS)) {
+        if (! $this->matchesRosterTemplate($header)) {
             throw ValidationException::withMessages([
-                'members_csv' => 'Use the UTF-8 CSV template with its original five column headings and order.',
+                'members_csv' => 'Keep the original five CSV headings. Any additional columns must follow the template order.',
             ]);
         }
+
+        return $header;
+    }
+
+    private function matchesRosterTemplate(array|false $header): bool
+    {
+        if ($header === false) {
+            return false;
+        }
+
+        $identityColumns = array_keys(self::IDENTITY_COLUMNS);
+        if (array_slice($header, 0, count($identityColumns)) !== $identityColumns) {
+            return false;
+        }
+
+        $columnsInTemplateOrder = array_values(array_intersect(array_keys(self::COLUMNS), $header));
+
+        return $header === $columnsInTemplateOrder;
     }
 
     private function removeHeaderBom(array|false $header): array|false
@@ -97,7 +131,7 @@ class AssociationRosterService
     /**
      * @param  resource  $stream
      */
-    private function readRows($stream): array
+    private function readRows($stream, array $header): array
     {
         $rows = [];
         $rowNumber = 1;
@@ -110,7 +144,7 @@ class AssociationRosterService
                 continue;
             }
 
-            $rows[] = $this->parseRow($values, $rowNumber);
+            $rows[] = $this->parseRow($values, $header, $rowNumber);
         }
 
         return $rows;
@@ -121,15 +155,15 @@ class AssociationRosterService
         return count(array_filter($values, fn ($value) => trim((string) $value) !== '')) === 0;
     }
 
-    private function parseRow(array $values, int $rowNumber): array
+    private function parseRow(array $values, array $header, int $rowNumber): array
     {
         $errors = [];
-        if (count($values) !== count(self::COLUMNS)) {
-            $errors[] = 'Expected exactly five columns.';
+        if (count($values) !== count($header)) {
+            $errors[] = 'The row must have the same number of columns as the header.';
         }
 
         $data = [];
-        foreach (array_keys(self::COLUMNS) as $index => $key) {
+        foreach ($header as $index => $key) {
             $value = (string) ($values[$index] ?? '');
             if (! mb_check_encoding($value, 'UTF-8')) {
                 $errors[] = 'Use UTF-8 text.';
@@ -169,6 +203,14 @@ class AssociationRosterService
         }
     }
 
+    private function requireReviewablePreviewRows(array $rows, array $reviewed): void
+    {
+        $reviewable = array_filter($rows, fn (array $row) => $row['valid'] && $row['requires_review']);
+        if (array_diff($reviewed, array_column($reviewable, 'row')) !== []) {
+            throw ValidationException::withMessages(['reviewed_rows' => 'Confirm only valid rows flagged for review in the current preview.']);
+        }
+    }
+
     private function requireMinimumRoster(array $members): void
     {
         if (count($members) < 15) {
@@ -176,10 +218,11 @@ class AssociationRosterService
         }
     }
 
-    private function analyze(array $rows): array
+    private function analyze(array $rows, string $approvalDate): array
     {
         $rules = $this->validationRules();
-        $rows = array_map(fn (array $row) => $this->normalizeRow($row, $rules), $rows);
+        $demographicRules = MembershipDemographics::approvalRules($approvalDate);
+        $rows = array_map(fn (array $row) => $this->normalizeRow($row, $rules, $demographicRules), $rows);
         $identifierCounts = [
             'rsbsa_number' => $this->identifierCounts($rows, 'rsbsa_number'),
             'fishr_number' => $this->identifierCounts($rows, 'fishr_number'),
@@ -201,21 +244,29 @@ class AssociationRosterService
             'last_name' => ['required', 'string', 'max:255', 'not_regex:/[\x00-\x1F\x7F]/u'],
             'rsbsa_number' => ['nullable', 'string', 'max:100', 'not_regex:/[\x00-\x1F\x7F]/u'],
             'fishr_number' => ['nullable', 'string', 'max:100', 'not_regex:/[\x00-\x1F\x7F]/u'],
-        ];
+        ] + MembershipContactService::rules();
     }
 
-    private function normalizeRow(array $row, array $rules): array
+    private function normalizeRow(array $row, array $rules, array $demographicRules): array
     {
         foreach (['first_name', 'middle_name', 'last_name'] as $key) {
             $row['data'][$key] = preg_replace('/\s+/u', ' ', trim((string) ($row['data'][$key] ?? '')));
         }
-        foreach (['middle_name', 'rsbsa_number', 'fishr_number'] as $key) {
+        $nullableColumns = [
+            'middle_name', 'rsbsa_number', 'fishr_number',
+            ...array_keys(MembershipContactService::COLUMNS),
+            ...array_keys(MembershipDemographics::COLUMNS),
+        ];
+        foreach ($nullableColumns as $key) {
             $value = trim((string) ($row['data'][$key] ?? ''));
             $row['data'][$key] = $value === '' ? null : $value;
         }
 
-        $validator = Validator::make($row['data'], $rules);
+        $validator = Validator::make($row['data'], $rules, MembershipContactService::MESSAGES);
         $row['errors'] = array_values(array_unique(array_merge($row['errors'] ?? [], $validator->errors()->all())));
+        // Recheck demographic errors so a corrected birth date or sex can clear them.
+        $row['demographic_errors'] = Validator::make($row['data'], $demographicRules, MembershipDemographics::APPROVAL_MESSAGES)
+            ->errors()->all();
         $row['data'] = $this->boundPreviewValues($row['data']);
         $row['review_reasons'] = [];
 
@@ -230,7 +281,10 @@ class AssociationRosterService
                 continue;
             }
 
-            $limit = in_array($key, ['rsbsa_number', 'fishr_number'], true) ? 100 : 255;
+            $limit = MembershipContactService::LIMITS[$key] ?? match ($key) {
+                'rsbsa_number', 'fishr_number' => 100,
+                default => 255,
+            };
             $data[$key] = mb_substr($value, 0, $limit);
         }
 
@@ -257,7 +311,7 @@ class AssociationRosterService
         }
 
         $row['requires_review'] = $row['review_reasons'] !== [];
-        $row['valid'] = $row['errors'] === [];
+        $row['valid'] = $row['errors'] === [] && $row['demographic_errors'] === [];
 
         return $row;
     }

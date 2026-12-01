@@ -25,6 +25,11 @@ class Association extends Model
         return $this->belongsTo(Barangay::class);
     }
 
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
     public function fieldAssignments(): HasMany
     {
         return $this->hasMany(FieldAssignment::class);
@@ -39,6 +44,12 @@ class Association extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class);
+    }
+
+    public function scopeWithRegisterDetails(Builder $query, string $date): void
+    {
+        $query->with(['barangay.municipality', 'currentFieldAssignment.officer', 'currentPresidentTerm.membership'])
+            ->withCount(['memberships as member_count' => fn (Builder $memberships) => $memberships->currentOn($date)]);
     }
 
     public function currentPresidentTerm(): HasOneThrough

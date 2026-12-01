@@ -6,7 +6,7 @@
 @section('main-class', 'login-shell')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/auth/login.css') }}">
+    @vite('resources/css/auth/login.css')
 @endpush
 
 @section('content')
@@ -30,13 +30,17 @@
             @if (session('status'))
                 <p class="status" role="status">{{ session('status') }}</p>
             @endif
+            @error('login')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
 
-            <form method="POST" action="{{ route('login.store') }}">
+            <form method="POST" action="{{ route($accountPortal ? 'account.login.store' : 'login.store') }}">
                 @csrf
+                @php($email = old('email'))
 
                 <div class="login-field">
                     <label for="email">Email</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}"
+                    <input id="email" name="email" type="email" value="{{ is_string($email) ? $email : '' }}"
                            autocomplete="username" maxlength="255" required autofocus
                            @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                     @error('email')
@@ -55,6 +59,9 @@
 
                 <button type="submit">Sign in</button>
             </form>
+            <p><a href="{{ route('account.password.forgot') }}">Forgot your password?</a></p>
+            <p><a href="{{ route($accountPortal ? 'login' : 'account.login') }}">{{ $accountPortal ? 'Administrator sign-in' : 'Field Officer and member sign-in' }}</a></p>
+            <p><a href="{{ route('account.signup') }}">Claim an association membership</a></p>
         </section>
         <p class="login-footer">AssocMap &middot; Community livelihood monitoring</p>
     </div>

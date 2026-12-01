@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -74,15 +75,14 @@ class AssociationPresidentService
 
     private function isCurrentMembership(Membership $membership, string $today): bool
     {
-        if ($membership->joined_on->toDateString() > $today) {
+        $joinedOn = $membership->joined_on;
+        if ($joinedOn === null || $joinedOn->toDateString() > $today) {
             return false;
         }
 
-        if ($membership->ended_on === null) {
-            return true;
-        }
+        $endedOn = $membership->ended_on;
 
-        return $membership->ended_on->toDateString() > $today;
+        return $endedOn === null || $endedOn->toDateString() > $today;
     }
 
     private function closePreviousTerms(Association $association, Membership $membership, string $today): void
@@ -95,14 +95,15 @@ class AssociationPresidentService
 
         foreach ($terms as $term) {
             $this->requireReplaceableTerm($term, $membership, $today);
-            $term->ends_on = $today;
+            $term->ends_on = Date::parse($today, 'Asia/Manila');
             $term->save();
         }
     }
 
     private function requireReplaceableTerm(OfficerTerm $term, Membership $membership, string $today): void
     {
-        if ($term->starts_on->toDateString() >= $today) {
+        $startsOn = $term->starts_on;
+        if ($startsOn === null || $startsOn->toDateString() >= $today) {
             throw ValidationException::withMessages([
                 'president' => 'A term starting today or later requires a separate dated correction or scheduled handover.',
             ]);
@@ -119,7 +120,7 @@ class AssociationPresidentService
         $term->association_id = $association->id;
         $term->membership_id = $membership->id;
         $term->position = 'president';
-        $term->starts_on = $today;
+        $term->starts_on = Date::parse($today, 'Asia/Manila');
         $term->appointed_by = $actor->id;
         $term->save();
 

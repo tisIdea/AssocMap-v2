@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Support;
+
+use App\Models\Association;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+abstract class AssociationTestCase extends TestCase
+{
+    use RefreshAssocMapDatabase;
+
+    protected User $admin;
+
+    protected User $officer;
+
+    protected int $barangayId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->travelTo(Carbon::parse('2026-11-28 00:30:00', 'Asia/Manila'));
+        $this->admin = User::factory()->create(['staff_role' => 'system_admin']);
+        $this->officer = User::factory()->create([
+            'staff_role' => 'field_officer', 'first_name' => 'Assigned', 'last_name' => 'Officer',
+        ]);
+        $region = DB::table('regions')->insertGetId(['name' => 'Test Region', 'psgc_code' => '0700000000']);
+        $province = DB::table('provinces')->insertGetId([
+            'region_id' => $region, 'name' => 'Test Province', 'psgc_code' => '0702200000',
+        ]);
+        $municipality = DB::table('municipalities')->insertGetId([
+            'province_id' => $province, 'name' => 'Test Municipality', 'psgc_code' => '0702201000',
+        ]);
+        $this->barangayId = DB::table('barangays')->insertGetId([
+            'municipality_id' => $municipality, 'name' => 'Test Barangay', 'psgc_code' => '0702201001',
+        ]);
+    }
+
+    protected function existingAssociation(int $slot): Association
+    {
+        return DB::transaction(function () use ($slot) {
+            $id = DB::table('associations')->insertGetId([
+                'name' => 'Existing Association '.$slot, 'barangay_id' => $this->barangayId,
+                'coverage_from' => '2026-11-27', 'created_by' => $this->admin->id,
+            ]);
+            DB::table('field_assignments')->insert([
+                'association_id' => $id, 'field_officer_id' => $this->officer->id,
+                'capacity_slot' => $slot, 'starts_on' => '2026-11-27',
+            ]);
+
+            return Association::query()->findOrFail($id);
+        });
+    }
+
+    protected function assertPrivateFailure(TestResponse $response, string $route): void
+    {
+        $id = $response->headers->get('X-Request-Id');
+        $this->assertNotEmpty($id);
+        $response->assertSee($id)->assertHeader('Cache-Control', 'no-store, private');
+        Log::shouldHaveReceived('error')->once();
+        Log::shouldHaveReceived('error')->once()->with('Association database request failed.', [
+            'request_id' => $id, 'route' => $route, 'sqlstate' => '23514',
+        ]);
+    }
+}

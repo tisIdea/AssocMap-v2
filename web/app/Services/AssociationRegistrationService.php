@@ -39,15 +39,16 @@ class AssociationRegistrationService
         $data = $this->validateDetails($attributes);
 
         return DB::transaction(function () use ($actor, $data, $previewRows, $selection) {
-            $today = now('Asia/Manila')->toDateString();
             [$currentActor, $officer] = $this->lockRegistrationUsers($actor, $data['field_officer_id']);
             $this->requireExistingBarangay($data['barangay_id']);
             $this->serializeRosterImports();
 
+            $today = now('Asia/Manila')->toDateString();
             $members = $this->roster->approvedMembers(
                 $previewRows,
                 $selection['approved_rows'],
                 $selection['reviewed_rows'] ?? [],
+                $today,
             );
             $presidentRow = $selection['president_row'] ?? null;
             $this->requireApprovedPresident($members, $presidentRow);

@@ -1,0 +1,42 @@
+@extends('layouts.admin')
+
+@section('title', 'Projects')
+
+@section('content')
+    <header class="dashboard-heading">
+        <div>
+            <h1>Projects</h1>
+            <p>Review collective aquaculture projects and their recorded implementation status.</p>
+        </div>
+        <a class="workspace-button" href="{{ route('admin.projects.create') }}"><x-workspace-icon name="plus" /> New Project</a>
+    </header>
+
+    <section class="workspace-card admin-record-panel" aria-labelledby="projects-heading">
+        <x-admin.record-filters :action="route('admin.projects.index')" :search="$search" label="Search by project code or name" />
+
+        <div class="admin-record-panel-heading">
+            <h2 id="projects-heading">Project register</h2>
+            <p>{{ $projects->total() }} {{ Str::plural('project', $projects->total()) }}</p>
+        </div>
+        @if ($projects->isEmpty())
+            <p class="admin-record-empty">{{ $search !== '' ? 'No projects match your search.' : 'No projects have been recorded yet.' }}</p>
+        @else
+            <ul class="admin-record-list" role="list">
+                @foreach ($projects as $project)
+                    <li class="admin-record-row">
+                        <div>
+                            <a class="admin-record-name" href="{{ route('admin.projects.show', $project) }}">{{ $project->project_name }}</a>
+                            <p class="admin-record-note">{{ $project->project_code }}</p>
+                        </div>
+                        <dl class="admin-record-facts">
+                            <div><dt>Association</dt><dd>{{ $project->association->name }}</dd></div>
+                            <div><dt>Association location</dt><dd>{{ $project->association->barangay->name }}, {{ $project->association->barangay->municipality->name }}</dd></div>
+                            <div><dt>Status</dt><dd><span class="admin-record-badge">{{ $project->implementation_status }}</span> @if ($project->archived_at) <span class="admin-record-badge">Archived</span> @endif</dd></div>
+                        </dl>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        <x-admin.record-pagination :records="$projects" label="Project register pages" />
+    </section>
+@endsection

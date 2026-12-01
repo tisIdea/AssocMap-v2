@@ -12,37 +12,11 @@ class AdminAuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function beforeRefreshingDatabase(): void
+    protected function setUp(): void
     {
-        if (! $this->usesIsolatedInMemoryDatabase() || ! $this->usesInMemorySessionAndCache()) {
-            throw new \RuntimeException('Admin authentication tests require SQLite :memory: and array sessions/cache.');
-        }
-    }
+        parent::setUp();
 
-    private function usesIsolatedInMemoryDatabase(): bool
-    {
-        if (config('database.default') !== 'sqlite') {
-            return false;
-        }
-
-        if (config('database.connections.sqlite.driver') !== 'sqlite') {
-            return false;
-        }
-
-        if (config('database.connections.sqlite.database') !== ':memory:') {
-            return false;
-        }
-
-        return empty(config('database.connections.sqlite.url'));
-    }
-
-    private function usesInMemorySessionAndCache(): bool
-    {
-        if (config('session.driver') !== 'array') {
-            return false;
-        }
-
-        return config('cache.default') === 'array';
+        $this->withoutVite();
     }
 
     public function test_guests_can_view_login_but_cannot_enter_admin(): void
@@ -77,6 +51,31 @@ class AdminAuthenticationTest extends TestCase
         $this->get('/login')->assertRedirect('/admin');
     }
 
+    #[DataProvider('invalidIntendedDestinations')]
+    public function test_successful_login_uses_the_dashboard_when_the_session_has_an_invalid_destination(string $destination): void
+    {
+        $admin = User::factory()->create(['staff_role' => 'system_admin']);
+
+        $response = $this->withSession(['url.intended' => url($destination)])->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertStatus(302)->assertHeader('Location', route('admin'))
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertAuthenticatedAs($admin, 'web');
+        $this->get($response->headers->get('Location'))->assertOk()->assertSee('Admin overview')
+            ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public static function invalidIntendedDestinations(): array
+    {
+        return [
+            'service worker script' => ['/sw.js'],
+            'unknown admin page' => ['/admin/missing'],
+            'external page' => ['https://example.test/admin'],
+        ];
+    }
+
     #[DataProvider('rejectedLogins')]
     public function test_rejected_logins_use_the_same_generic_message(
         ?string $role,
@@ -90,7 +89,7 @@ class AdminAuthenticationTest extends TestCase
             'is_active' => $active,
         ]);
 
-        $this->from('/login')->post('/login', [
+        $this->from('/sw.js')->post('/login', [
             'email' => $email,
             'password' => $password,
         ])->assertRedirect('/login')->assertSessionHasErrors([
@@ -98,6 +97,8 @@ class AdminAuthenticationTest extends TestCase
         ])->assertSessionMissing('_old_input.password');
 
         $this->assertGuest('web');
+        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.')
+            ->assertHeader('Cache-Control', 'no-store, private');
         $this->get('/admin')->assertRedirect('/login');
     }
 
@@ -114,11 +115,26 @@ class AdminAuthenticationTest extends TestCase
 
     public function test_login_validates_required_inputs(): void
     {
-        $this->from('/login')->post('/login', [
+        $this->from('/sw.js')->post('/login', [
             'email' => 'invalid-email',
             'password' => '',
-        ])->assertRedirect('/login')->assertSessionHasErrors(['email', 'password']);
+        ])->assertRedirect('/login')->assertSessionHasErrors([
+            'email', 'password', 'login' => 'Unable to sign in with those credentials.',
+        ])->assertSessionMissing('_old_input.password');
 
+        $this->assertGuest('web');
+        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.')
+            ->assertSee('The email field must be a valid email address.');
+    }
+
+    public function test_invalid_email_type_can_return_to_the_login_form(): void
+    {
+        $this->from('/sw.js')->post('/login', [
+            'email' => ['unexpected'],
+            'password' => 'password',
+        ])->assertRedirect('/login')->assertSessionHasErrors('email');
+
+        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.');
         $this->assertGuest('web');
     }
 

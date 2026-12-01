@@ -1,0 +1,172 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const publicPath = path.resolve(__dirname, '../../public');
+const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
+const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
+const appUrl = 'https://assocmap.test/subapp/';
+const cacheName = 'assocmap-public-v3';
+
+const requestUrl = (request) => typeof request === 'string' ? request : request.url;
+
+function cacheStorage(stores) {
+    return {
+        async keys() { return [...stores.keys()]; },
+        async delete(name) { return stores.delete(name); },
+        async open(name) {
+            if (!stores.has(name)) stores.set(name, new Map());
+            const store = stores.get(name);
+            return {
+                async put(request, response) { store.set(requestUrl(request), response.clone()); },
+                async match(request) { return store.get(requestUrl(request))?.clone(); },
+            };
+        },
+    };
+}
+
+function mockNetwork(requests) {
+    let online = true;
+    async function fetch(request, options) {
+        requests.push({ url: requestUrl(request), options });
+        if (!online) throw new TypeError('Network unavailable');
+        const relative = decodeURIComponent(requestUrl(request).slice(appUrl.length));
+        const file = path.join(publicPath, relative);
+        if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+            return new Response(fs.readFileSync(file));
+        }
+        if (options.credentials === 'omit') return new Response(null, { status: 404 });
+        return new Response('PRIVATE MEMBER DATA');
+    }
+    return { fetch, goOffline() { online = false; } };
+}
+
+function workerHarness() {
+    const listeners = new Map();
+    const stores = new Map();
+    const requests = [];
+    const caches = cacheStorage(stores);
+    const network = mockNetwork(requests);
+    const self = {
+        location: { href: appUrl + 'sw.js' },
+        addEventListener(name, callback) { listeners.set(name, callback); },
+        async skipWaiting() {},
+        clients: { async claim() {} },
+    };
+    vm.runInNewContext(workerSource, { self, caches, fetch: network.fetch, URL, Response });
+    async function lifecycle(name) {
+        let completion;
+        listeners.get(name)({ waitUntil(promise) { completion = promise; } });
+        await completion;
+    }
+    function request(route, method = 'GET', mode = 'navigate') {
+        let response;
+        listeners.get('fetch')({
+            request: { url: new URL(route, appUrl).href, method, mode },
+            respondWith(promise) { response = promise; },
+        });
+        return response;
+    }
+    return { stores, requests, caches, lifecycle, request, goOffline: network.goOffline };
+}
+
+test('the page registers the worker and opens the offline page under the Laravel app URL', () => {
+    const workerUrl = appUrl + 'sw.js';
+    const listeners = new Map();
+    const registrations = [];
+    const redirects = [];
+    const document = { body: { dataset: { serviceWorkerUrl: workerUrl }, classList: { contains: () => false } } };
+    const window = {
+        isSecureContext: true,
+        location: { protocol: 'https:', replace: (url) => redirects.push(url.href) },
+        addEventListener: (event, callback) => listeners.set(event, callback),
+    };
+    const navigator = {
+        serviceWorker: {
+            controller: {},
+            async register(url, options) { registrations.push([url.href, options.scope, options.updateViaCache]); },
+        },
+    };
+
+    vm.runInNewContext(registrationSource, { document, window, navigator, URL });
+    assert.deepEqual(registrations, [[workerUrl, '/subapp/', 'none']]);
+    listeners.get('offline')();
+    assert.deepEqual(redirects, [appUrl + 'offline.html']);
+});
+
+test('installation caches only listed public assets and uses anonymous fetches', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    const stored = [...worker.stores.get(cacheName).keys()];
+    assert.equal(stored.length, 6);
+    assert.ok(stored.includes(appUrl + 'offline.html'));
+    assert.ok(stored.includes(appUrl + 'css/offline.css'));
+    assert.ok(stored.every((url) => !url.startsWith(appUrl + 'admin')));
+    assert.ok(worker.requests.every(({ options }) => options.credentials === 'omit' && options.redirect === 'error'));
+});
+
+test('login, admin records and APIs always use the network without caching', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    const before = worker.stores.get(cacheName).size;
+    for (const route of [
+        'login', 'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
+        'admin/associations/7', 'admin/associations/7/president', 'admin/projects', 'admin/projects/create',
+        'admin/projects/4', 'api/members?association=7',
+    ]) {
+        const response = await worker.request(route);
+        assert.equal(await response.text(), 'PRIVATE MEMBER DATA');
+        assert.equal(worker.requests.at(-1).options.cache, 'no-store');
+        assert.equal(worker.stores.get(cacheName).size, before);
+    }
+});
+
+test('offline navigation shows only the generic page with paths anchored to the app scope', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    await worker.request('admin');
+    worker.goOffline();
+    const response = await worker.request('admin/associations/7/president');
+    const html = await response.text();
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.ok(html.includes('You’re offline. Reconnect to continue.'));
+    assert.ok(html.includes('<base href="' + appUrl + '">'));
+    assert.ok(!html.includes('PRIVATE MEMBER DATA'));
+    const api = await worker.request('api/members', 'GET', 'cors');
+    assert.equal(api.type, 'error');
+});
+
+test('write requests use the network once and are never cached or queued', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    const before = worker.stores.get(cacheName).size;
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+        const requestCount = worker.requests.length;
+        await worker.request('admin/associations', method);
+        assert.equal(worker.requests.length, requestCount + 1);
+        assert.equal(worker.requests.at(-1).options.cache, 'no-store');
+    }
+    worker.goOffline();
+    const response = await worker.request('admin/projects', 'POST');
+    assert.equal(response.status, 503);
+    assert.ok((await response.text()).includes('You’re offline. Reconnect to continue.'));
+    assert.equal(worker.stores.get(cacheName).size, before);
+});
+
+test('cross-origin requests are not intercepted', () => {
+    const worker = workerHarness();
+    assert.equal(worker.request('https://another.test/api'), undefined);
+    assert.equal(worker.requests.length, 0);
+});
+
+test('activation removes obsolete AssocMap caches and preserves unrelated caches', async () => {
+    const worker = workerHarness();
+    for (const name of ['assocmap-public-v2', 'AssocMap_old', 'another-app', cacheName]) {
+        await worker.caches.open(name);
+    }
+    await worker.lifecycle('activate');
+    assert.deepEqual([...worker.stores.keys()], ['another-app', cacheName]);
+});
