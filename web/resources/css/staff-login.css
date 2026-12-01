@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+@import './shared/brand.css';
+@import './auth/staff-login.css';
+
+@source '../views/auth/login.blade.php';
+@source '../views/components/*.blade.php';
+
+@theme {
+    --font-sans: 'Segoe UI', Arial, sans-serif;
+}

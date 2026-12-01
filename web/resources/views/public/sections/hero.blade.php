@@ -19,7 +19,7 @@
             <h1 id="public-hero-title" class="public-hero-enter">Mapping communities.<br>Monitoring <em>progress.</em></h1>
             <p class="public-hero-description public-hero-enter">Connecting livelihood associations, projects, and geographic information for a clearer view of program progress.</p>
             <div class="public-actions public-hero-enter">
-                <a href="{{ route('home') }}#public-gis" class="public-button public-button-light">GIS mapping overview <x-icon name="arrow" /></a>
+                <a href="{{ route('home') }}#public-gis" class="public-button public-button-light">Map preview <x-icon name="arrow" /></a>
                 <a href="#about" class="public-button public-button-ghost">Discover AssocMap <x-icon name="chevron-down" /></a>
             </div>
         </div>
@@ -48,4 +48,3 @@
         </p>
     </div>
 </section>
-

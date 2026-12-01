@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@import './shared/brand.css';
+@import './public/landing.css';
+
+@source '../views/public/**/*.blade.php';
+@source '../views/layouts/public.blade.php';
+@source '../views/partials/public-*.blade.php';
+@source '../views/components/*.blade.php';
+
+@theme {
+    --font-sans: 'Segoe UI', Arial, sans-serif;
+}

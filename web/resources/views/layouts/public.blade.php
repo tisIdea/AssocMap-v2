@@ -7,7 +7,7 @@
     <meta name="color-scheme" content="light">
     <meta name="description" content="AssocMap supports community livelihood association management, project monitoring, and GIS mapping.">
     <title>@yield('title', 'AssocMap · Community Livelihood Monitoring')</title>
-    <link rel="stylesheet" href="{{ asset('css/public-landing.css') }}">
+    @vite('resources/css/public.css')
     <script src="{{ asset('js/public-navigation.js') }}" defer></script>
 </head>
 <body class="public-page" id="top">

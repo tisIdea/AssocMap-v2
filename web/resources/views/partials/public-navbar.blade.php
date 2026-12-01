@@ -19,7 +19,7 @@
             <a href="{{ route('home') }}#home">Home</a>
             <a href="{{ route('home') }}#about">About</a>
             <a href="{{ route('home') }}#features">Features</a>
-            <a href="{{ route('home') }}#public-gis">GIS Map</a>
+            <a href="{{ route('home') }}#public-gis">Map preview</a>
             <a href="{{ route('home') }}#contact">Contact</a>
             <a href="{{ route('login') }}" class="public-nav-access">Login <x-icon name="arrow" /></a>
         </nav>

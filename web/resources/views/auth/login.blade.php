@@ -9,7 +9,7 @@
 
     <title>Welcome back · AssocMap</title>
 
-    <link rel="stylesheet" href="{{ asset('css/auth/login.css') }}">
+    @vite('resources/css/staff-login.css')
     <script src="{{ asset('js/staff-login.js') }}" defer></script>
 </head>
 

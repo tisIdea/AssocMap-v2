@@ -28,7 +28,7 @@
                 System features
             </a>
             <a href="{{ route('home') }}#public-gis">
-                GIS overview
+                Map preview
             </a>
             <a href="{{ route('login') }}">
                 Account login
