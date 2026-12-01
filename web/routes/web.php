@@ -5,9 +5,7 @@ use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::view('/', 'public.landing')->name('home');
 
 Route::middleware('guest:web')->group(function () {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');

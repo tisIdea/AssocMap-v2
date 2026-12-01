@@ -47,8 +47,9 @@ class AdminAuthenticationTest extends TestCase
 
     public function test_guests_can_view_login_but_cannot_enter_admin(): void
     {
-        $this->get('/login')->assertOk()->assertSee('<h1 id="login-heading">Sign in</h1>', false)
-            ->assertSee('name="_token"', false);
+        $this->get('/login')->assertOk()->assertSee('<h1 id="staff-login-title">Welcome back</h1>', false)
+            ->assertSee('name="_token"', false)
+            ->assertCookie('assocmap_v2_session');
 
         $this->get('/admin')->assertRedirect('/login');
     }
