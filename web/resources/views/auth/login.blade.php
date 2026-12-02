@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.pwa-head')
     <meta name="color-scheme" content="light">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
 

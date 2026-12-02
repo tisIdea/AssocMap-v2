@@ -4,6 +4,7 @@
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.pwa-head')
     <meta name="color-scheme" content="light">
     <meta name="description" content="AssocMap supports community livelihood association management, project monitoring, and GIS mapping.">
     <title>@yield('title', 'AssocMap · Community Livelihood Monitoring')</title>

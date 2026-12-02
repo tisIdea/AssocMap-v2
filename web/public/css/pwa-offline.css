@@ -1,0 +1,62 @@
+/* This fallback must work without Laravel's versioned Vite assets, so its small
+   standalone stylesheet is cached beside the offline page. */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 24px;
+    background: #f2f7fa;
+    color: #102f50;
+    font: 16px/1.6 'Segoe UI', Arial, sans-serif;
+}
+
+.offline-card {
+    width: min(100%, 440px);
+    padding: 36px 28px;
+    border: 1px solid #d7e0e7;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgb(16 47 80 / 8%);
+    text-align: center;
+}
+
+.offline-logo {
+    display: block;
+    margin: 0 auto 16px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.2;
+}
+
+p {
+    margin: 16px 0 26px;
+    color: #526679;
+}
+
+.offline-retry {
+    display: inline-block;
+    padding: 12px 20px;
+    border-radius: 8px;
+    background: #0b427b;
+    color: #fff;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.offline-retry:hover {
+    background: #08345f;
+}
+
+.offline-retry:focus-visible {
+    outline: 3px solid #35679d;
+    outline-offset: 4px;
+}

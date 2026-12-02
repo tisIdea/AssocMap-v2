@@ -1,0 +1,49 @@
+/* The update prompt is shared by the public, sign-in, and staff layouts. */
+.pwa-update-notice {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: min(420px, calc(100vw - 32px));
+    padding: 14px 16px;
+    border: 1px solid #d7e0e7;
+    border-radius: 12px;
+    background: #0b427b;
+    color: #fff;
+    box-shadow: 0 14px 32px rgb(16 47 80 / 22%);
+    font: 14px/1.5 'Segoe UI', Arial, sans-serif;
+}
+
+.pwa-update-notice p {
+    flex: 1;
+    margin: 0;
+    color: #fff;
+}
+
+.pwa-update-notice button {
+    flex: none;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #fff;
+    border-radius: 7px;
+    background: #fff;
+    color: #0b427b;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pwa-update-notice button:focus-visible {
+    outline: 3px solid #ddefe7;
+    outline-offset: 3px;
+}
+
+@media (max-width: 420px) {
+    .pwa-update-notice {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

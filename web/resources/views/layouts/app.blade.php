@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.pwa-head')
     <title>@yield('title') — AssocMap</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     @stack('styles')
