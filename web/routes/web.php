@@ -7,12 +7,15 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\AssociationEstablishmentController;
+use App\Http\Controllers\AssociationMeetingController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerInvitationController;
 use App\Http\Controllers\FieldOfficerWorkspaceController;
+use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\MemberWorkspaceController;
+use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
@@ -22,6 +25,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
 Route::post('/associations/{association}/membership-applications', [MembershipApplicationController::class, 'store'])
     ->whereNumber('association')->middleware('throttle:5,1,membership-application')->name('membership-applications.store');
@@ -41,9 +45,9 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'show'])
-    ->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1')->name('account.invitation.show');
+    ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:15,1'])->name('account.invitation.show');
 Route::post('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'accept'])
-    ->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,invitation-accept')->name('account.invitation.accept');
+    ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:5,1,invitation-accept'])->name('account.invitation.accept');
 Route::get('/account/signup', [MembershipClaimController::class, 'create'])->middleware('throttle:30,1')->name('account.signup');
 Route::post('/account/signup', [MembershipClaimController::class, 'store'])->middleware('throttle:5,1,membership-apply')->name('account.signup.store');
 Route::get('/account/claims/{token}', [MembershipClaimController::class, 'confirm'])
@@ -98,18 +102,27 @@ Route::middleware(['auth:web', 'system-admin'])->group(function () {
     Route::get('/admin/projects/create', [AdminProjectController::class, 'create'])->name('admin.projects.create');
     Route::post('/admin/projects', [AdminProjectController::class, 'store'])->name('admin.projects.store');
     Route::get('/admin/projects/{project}', [AdminProjectController::class, 'show'])->whereNumber('project')->name('admin.projects.show');
+    Route::get('/admin/projects/{project}/sites', [ProjectSiteController::class, 'manage'])
+        ->whereNumber('project')->name('admin.projects.sites');
     Route::get('/admin/projects/{project}/approval-document', [AdminProjectController::class, 'downloadApproval'])
         ->whereNumber('project')->name('admin.projects.approval.download');
     Route::post('/admin/projects/{project}/harvests', [ProjectMonitoringController::class, 'storeHarvest'])
         ->whereNumber('project')->name('admin.projects.harvests.store');
     Route::post('/admin/projects/{project}/harvests/{harvest}/sales', [ProjectMonitoringController::class, 'storeSale'])
         ->whereNumber(['project', 'harvest'])->name('admin.projects.harvests.sales.store');
+    Route::get('/admin/commodities/harvest-windows', [ProductionCycleController::class, 'windows'])->name('admin.commodities.harvest-windows');
+    Route::put('/admin/commodities/{commodity}/harvest-window', [ProductionCycleController::class, 'configure'])
+        ->whereNumber('commodity')->name('admin.commodities.harvest-window');
     Route::post('/admin/projects/{project}/close', [ProjectActivityController::class, 'close'])
         ->whereNumber('project')->name('admin.projects.close');
 });
 
 Route::middleware('auth:web')->prefix('/field-officer/projects/{project}')->name('field-officer.projects.')
-    ->where(['project' => '[0-9]+', 'training' => '[0-9]+', 'harvest' => '[0-9]+', 'issue' => '[0-9]+'])->group(function () {
+    ->where(['project' => '[0-9]+', 'delivery' => '[0-9]+', 'training' => '[0-9]+', 'harvest' => '[0-9]+', 'issue' => '[0-9]+'])->group(function () {
+        Route::get('/schedule', [FieldOfficerWorkspaceController::class, 'schedule'])->name('schedule');
+        Route::put('/deliveries/{delivery}', [ProjectActivityController::class, 'updateDelivery'])->name('deliveries.update');
+        Route::put('/trainings/{training}', [ProjectActivityController::class, 'updateTraining'])->name('trainings.update');
+        Route::post('/issues/{issue}/investigate', [ProjectActivityController::class, 'investigateIssue'])->name('issues.investigate');
         Route::post('/visits', [ProjectMonitoringController::class, 'storeVisit'])->name('visits.store');
         Route::post('/deliveries', [ProjectActivityController::class, 'storeDelivery'])->name('deliveries.store');
         Route::post('/trainings', [ProjectActivityController::class, 'storeTraining'])->name('trainings.store');
@@ -121,6 +134,19 @@ Route::middleware('auth:web')->prefix('/field-officer/projects/{project}')->name
 
 Route::middleware('auth:web')->prefix('/projects/{project}')
     ->where(['project' => '[0-9]+', 'site' => '[0-9]+'])->group(function () {
+        Route::get('/production', [ProductionCycleController::class, 'index'])->name('projects.production');
+        Route::put('/production/{cycle}/target', [ProductionCycleController::class, 'target'])->whereNumber('cycle')->name('projects.production.target');
+        Route::post('/production/harvests', [ProjectMonitoringController::class, 'storeHarvest'])->name('projects.production.harvests');
+        Route::put('/production/harvests/{harvest}', [ProjectMonitoringController::class, 'storeHarvest'])
+            ->whereNumber('harvest')->name('projects.production.harvests.update');
+        Route::post('/production/harvests/{harvest}/sales', [ProjectMonitoringController::class, 'storeSale'])
+            ->whereNumber('harvest')->name('projects.production.sales');
+        Route::put('/production/harvests/{harvest}/sales/{sale}', [ProjectMonitoringController::class, 'storeSale'])
+            ->whereNumber(['harvest', 'sale'])->name('projects.production.sales.update');
+        Route::post('/production/harvests/{harvest}/uses', [ProjectMonitoringController::class, 'storeUse'])
+            ->whereNumber('harvest')->name('projects.production.uses');
+        Route::put('/production/harvests/{harvest}/uses/{use}', [ProjectMonitoringController::class, 'storeUse'])
+            ->whereNumber(['harvest', 'use'])->name('projects.production.uses.update');
         Route::get('/monitoring-summary', [ProjectActivityController::class, 'summary'])->name('projects.monitoring-summary');
         Route::get('/issues', [ProjectActivityController::class, 'issues'])->name('projects.issues.index');
         Route::get('/sites', [ProjectSiteController::class, 'index'])->name('projects.sites.index');
@@ -131,12 +157,31 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
     });
 
 Route::middleware('auth:web')->group(function () {
+    Route::get('/gis', [GisWorkspaceController::class, 'show'])->name('gis.index');
+    Route::get('/gis/locations/{site}', [GisWorkspaceController::class, 'show'])->whereNumber('site')->name('gis.locations.show');
     Route::get('/account/security', [AccountSecurityController::class, 'edit'])->name('account.security');
     Route::post('/account/security/password', [AccountSecurityController::class, 'changePassword'])
         ->middleware('throttle:5,1,account-password-change')->name('account.password.change');
     Route::post('/account/security/email', [AccountSecurityController::class, 'requestEmailChange'])
         ->middleware('throttle:5,1,account-email-change')->name('account.email.request');
     Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.index');
+    Route::prefix('/member/associations/{association}')->whereNumber('association')->group(function () {
+        Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
+        Route::get('/meetings', [AssociationMeetingController::class, 'index'])->name('member.meetings');
+        Route::post('/meetings', [AssociationMeetingController::class, 'schedule'])->name('member.meetings.schedule');
+        Route::put('/meetings/{meeting}/attendance', [AssociationMeetingController::class, 'attendance'])
+            ->whereNumber('meeting')->name('member.meetings.attendance');
+        Route::patch('/meetings/{meeting}', [AssociationMeetingController::class, 'decide'])
+            ->whereNumber('meeting')->name('member.meetings.decide');
+    });
+    Route::get('/member/projects/{project}/training-attendance', [ProjectActivityController::class, 'trainingAttendance'])
+        ->whereNumber('project')->name('member.training-attendance');
+    Route::put('/member/projects/{project}/trainings/{training}/attendance', [ProjectActivityController::class, 'storeAttendance'])
+        ->whereNumber(['project', 'training'])->name('member.training-attendance.store');
+    Route::post('/member/projects/{project}/official-issues', [ProjectActivityController::class, 'logIssue'])
+        ->whereNumber('project')->name('member.projects.issues.log');
+    Route::patch('/member/projects/{project}/issue-reports/{report}', [ProjectActivityController::class, 'reviewIssue'])
+        ->whereNumber(['project', 'report'])->name('member.projects.issues.review');
     Route::get('/member/associations/{association}', [MemberWorkspaceController::class, 'show'])->whereNumber('association')->name('member.associations.show');
     Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.index');
     Route::get('/field-officer/projects/{project}', [FieldOfficerWorkspaceController::class, 'show'])

@@ -1,3 +1,5 @@
+@reference "../app.css";
+
 .admin-record-panel { padding: clamp(1rem, 2.5vw, 1.75rem); border-top: 3px solid #8fa783; }
 .admin-record-panel-heading {
     display: flex;
@@ -85,12 +87,53 @@
 .admin-field [aria-invalid="true"] { border-color: #a21b27; }
 .admin-field .error { margin: .25rem 0 0; font-size: .85rem; overflow-wrap: anywhere; }
 .admin-form-alert { margin: 0 0 1rem; padding: .75rem 1rem; border-left: 3px solid #a21b27; border-radius: .35rem; background: #fff1f2; color: #821924; }
+.admin-form-alert ul { margin-block: .35rem 0; padding-inline-start: 1.25rem; }
+.admin-field > p { margin-top: .25rem; }
+.admin-stacked-form { @apply grid gap-4; margin-top: 1rem; }
+.admin-stacked-form > .workspace-button { justify-self: start; }
+.admin-inline-form { @apply flex flex-wrap items-end gap-3; }
+.admin-inline-form .admin-field { flex: 1 1 16rem; max-width: 28rem; }
+.admin-overview-grid { @apply grid gap-4 lg:grid-cols-2; }
+.admin-dashboard-links { margin: -.4rem 0 0; padding: 0; list-style: none; }
+.admin-dashboard-links li + li { border-top: 1px solid var(--workspace-line); }
+.admin-dashboard-links a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem; padding: .5rem .125rem; text-decoration: none; }
+.admin-dashboard-links a:hover { text-decoration: underline; }
+.admin-dashboard-links strong { color: var(--workspace-moss); font-variant-numeric: tabular-nums; }
+.admin-record-tabs { @apply flex flex-wrap gap-2; margin: 0 0 1rem; }
+.admin-record-tabs a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .4rem .7rem; border: 1px solid var(--workspace-line); border-radius: .45rem; text-decoration: none; }
+.admin-record-tabs a[aria-current="page"] { border-color: var(--workspace-primary); background: #eaf3f7; font-weight: 700; }
+.admin-monitoring-list { margin-top: 1rem; }
+.admin-monitoring-facts { grid-template-columns: minmax(0, 1fr); }
+.admin-monitoring-facts dd, .admin-prewrap { white-space: pre-wrap; }
+.admin-prewrap { margin: 0 0 .5rem; }
+.admin-confirmation { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--workspace-line); border-radius: .5rem; }
+.admin-confirmation summary { cursor: pointer; padding: .4rem 0; color: var(--workspace-primary); font-weight: 650; }
+.admin-confirmation h3 { margin: 0; }
+.admin-compact-table .association-table { table-layout: fixed; }
+.admin-compact-table a { display: inline-block; min-height: 1.5rem; overflow-wrap: anywhere; }
+.admin-review-table .association-table { min-width: 56rem; }
+.admin-review-table :is(th, td) { min-width: 5rem; padding: .7rem .6rem; }
+.admin-review-table th:nth-child(3) { min-width: 9rem; }
+.admin-review-table th:last-child { min-width: 14rem; }
+.admin-review-table :is(thead th:first-child, tbody th:first-child) { position: sticky; left: 0; min-width: 4rem; width: 4rem; }
+.admin-review-table :is(thead th:nth-child(2), tbody td:nth-child(2)) { position: sticky; left: 4rem; min-width: 4.75rem; width: 4.75rem; white-space: nowrap; }
+.admin-review-table :is(tbody th:first-child, tbody td:nth-child(2)) { background: white; }
+.workspace-form-card :is(input, select, textarea, fieldset) { min-width: 0; max-width: 100%; }
+.workspace-form-card :is(select, textarea) { width: 100%; min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid #7b8e9b; border-radius: .45rem; background: #fff; color: inherit; font: inherit; }
 
 @media (max-width: 44rem) {
     .admin-record-filters, .admin-record-filters:has(select), .admin-record-row { grid-template-columns: minmax(0, 1fr); }
+    .admin-compact-table :is(table, tbody, tr) { display: block; min-width: 0; }
+    .admin-compact-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .admin-compact-table tr { padding: .5rem .75rem; border-bottom: 1px solid var(--workspace-line); }
+    .admin-compact-table tr:last-child { border-bottom: 0; }
+    .admin-compact-table :is(th, td) { display: block; padding: .3rem 0; border: 0; }
+    .admin-compact-table td[data-label] { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr); gap: .5rem; }
+    .admin-compact-table td[data-label]::before { content: attr(data-label); color: var(--workspace-muted); font-weight: 600; }
 }
 
 @media (max-width: 36rem) {
     .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
     .admin-record-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-monitoring-facts { grid-template-columns: minmax(0, 1fr); }
 }

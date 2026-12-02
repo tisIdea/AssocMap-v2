@@ -3,9 +3,13 @@
 namespace App\Services;
 
 use App\Jobs\SendAccountMail;
+use App\Mail\AccountMessage;
 use App\Models\User;
+use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -44,24 +48,29 @@ class FieldOfficerInvitations
 
     public function pending(): Builder
     {
-        return DB::table('field_officer_invitations')->whereNull('accepted_at')->whereNull('revoked_at');
+        return $this->records()->whereNull('accepted_at')->whereNull('revoked_at');
     }
 
-    public function valid(string $token): Builder
+    public function records(): Builder
     {
-        return $this->pending()->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now());
+        return DB::table('field_officer_invitations');
     }
 
-    /** @param array{token: string, account: array{first_name: string, last_name: string, password: string}} $acceptance */
-    public function accept(array $acceptance): void
+    public function valid(FieldOfficerInvitationToken $token): Builder
+    {
+        return $this->pending()->where('token_hash', $token->hash())->where('expires_at', '>', now());
+    }
+
+    /** @param array{first_name: string, last_name: string, password: string} $account */
+    public function accept(FieldOfficerInvitationToken $token, array $account): void
     {
         try {
-            DB::transaction(function () use ($acceptance): void {
-                $invitation = $this->valid($acceptance['token'])->lockForUpdate()->firstOrFail();
+            DB::transaction(function () use ($token, $account): void {
+                $invitation = $this->valid($token)->lockForUpdate()->firstOrFail();
                 $this->rejectExistingAccount($invitation->email);
 
                 $user = new User;
-                $user->fill(['email' => $invitation->email] + $acceptance['account']);
+                $user->fill(['email' => $invitation->email] + $account);
                 $user->forceFill(['staff_role' => 'field_officer', 'is_active' => true, 'email_verified_at' => now()])->save();
                 DB::table('field_officer_invitations')->where('id', $invitation->id)->update([
                     'accepted_at' => now(), 'token_hash' => null, 'updated_at' => now(),
@@ -75,14 +84,48 @@ class FieldOfficerInvitations
     /** @param array{email: string, invited_by: int} $invitation */
     private function issue(array $invitation): void
     {
-        $token = bin2hex(random_bytes(32));
+        $token = FieldOfficerInvitationToken::issue();
+        $expiresAt = now()->addHours(48);
+        $link = $this->acceptanceLink($token, $expiresAt);
+
         DB::table('field_officer_invitations')->upsert([$invitation + [
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => now()->addHours(48), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
+            'token_hash' => $token->hash(),
+            'expires_at' => $expiresAt, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]], ['email'], ['token_hash', 'invited_by', 'expires_at', 'revoked_at', 'updated_at']);
 
-        SendAccountMail::deliver($invitation['email'], 'AssocMap Field Officer invitation', 'Accept your invitation and set a password using this link within 48 hours.',
-            SendAccountMail::linkTo('account.invitation.show', ['token' => $token]));
+        SendAccountMail::deliverMessage($invitation['email'], new AccountMessage(
+            'AssocMap Field Officer invitation',
+            'Accept your invitation and set a password within 48 hours.',
+            $link,
+            buttonLabel: 'Accept invitation',
+        ));
+    }
+
+    private function acceptanceLink(FieldOfficerInvitationToken $token, DateTimeInterface $expiresAt): string
+    {
+        $origin = (string) config('app.url');
+        if (! $this->acceptsOrigin($origin)) {
+            throw ValidationException::withMessages(['email' => 'Invitation links are unavailable. Ask the deployment administrator to check the application URL.']);
+        }
+
+        $urls = new UrlGenerator(app('router')->getRoutes(), Request::create($origin));
+        $urls->useOrigin($origin);
+        $urls->setKeyResolver(fn () => config('app.key'));
+
+        return $urls->temporarySignedRoute('account.invitation.show', $expiresAt, $token->routeParameters());
+    }
+
+    private function acceptsOrigin(string $origin): bool
+    {
+        if (! filter_var($origin, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        $parts = parse_url($origin) ?: [];
+        $schemes = app()->isProduction() ? ['https'] : ['http', 'https'];
+        $forbidden = array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts));
+
+        return in_array($parts['scheme'] ?? null, $schemes, true) && $forbidden === [];
     }
 
     private function lockAdministrator(User $actor): void

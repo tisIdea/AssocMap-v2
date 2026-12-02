@@ -6,6 +6,7 @@ use App\Models\Association;
 use App\Models\FieldAssignment;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class AssociationWorkflowAccess
@@ -41,15 +42,26 @@ class AssociationWorkflowAccess
             return;
         }
 
-        $today = now('Asia/Manila')->toDateString();
-        $assignment = FieldAssignment::query()->where('association_id', $associationId)
-            ->where('field_officer_id', $actor->id)->currentOn($today)->currentOn($eventDate ?? $today);
+        $assignment = $this->currentAssignments($actor)->where('association_id', $associationId)
+            ->when($eventDate !== null, fn (Builder $query) => $query->currentOn($eventDate));
         abort_unless($assignment->exists(), 404);
+    }
+
+    public function currentAssignments(User $actor): Builder
+    {
+        return FieldAssignment::query()->where('field_officer_id', $actor->id)
+            ->currentOn(now('Asia/Manila')->toDateString());
     }
 
     public function requirePresident(User $actor, int $associationId): void
     {
-        abort_unless($this->accounts->canActAs($actor, $associationId, 'president'), 403);
+        $this->requireOfficer($actor, $associationId, 'president');
+    }
+
+    public function requireOfficer(User $actor, int $associationId, string ...$positions): void
+    {
+        $this->requireMember($actor, $associationId);
+        abort_unless(array_any($positions, fn ($position) => $this->accounts->canActAs($actor, $associationId, $position)), 403);
     }
 
     public function requireMember(User $actor, int $associationId): void
@@ -60,7 +72,7 @@ class AssociationWorkflowAccess
 
     public function requireOpenProject(Project $project): void
     {
-        if (in_array($project->implementation_status, ['Completed', 'Cancelled'], true)) {
+        if (! $project->acceptsMonitoring()) {
             throw ValidationException::withMessages(['project' => 'This project no longer accepts new activity.']);
         }
     }

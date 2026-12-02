@@ -1,0 +1,16 @@
+.gis-leaflet { position: relative; isolation: isolate; min-width: 0; height: clamp(18rem, 45vh, 34rem); margin-top: .75rem; border: 1px solid #b5c5cc; border-radius: .5rem; background: #e2edf0; }
+.gis-leaflet .leaflet-control-zoom a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: #174561; }
+.gis-leaflet .leaflet-control-attribution { color: #253d48; background: rgb(255 255 255 / 94%); font-size: .75rem; }
+.gis-leaflet :focus-visible { outline: 3px solid #a66a00; outline-offset: 2px; }
+.gis-map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1rem; margin-top: .25rem; }
+.gis-toggle { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; margin: 0; font-weight: 600; }
+.gis-toggle input { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; }
+.gis-map-toolbar p { margin: 0; overflow-wrap: anywhere; }
+.gis-pin { display: grid !important; place-items: center; }
+.gis-pin::before { content: ''; width: 1.45rem; height: 1.45rem; border: 2px solid white; border-radius: 50% 50% 50% 0; background: #145a7d; box-shadow: 0 1px 4px #314a55; transform: rotate(-45deg); }
+.gis-pin-unpublished::before { background: #fff; border-color: #4b6150; }
+.gis-pin-preview::before, .gis-pin-selected::before { background: #805600; }
+.gis-pin-preview { cursor: grab; }
+@media (max-width: 40rem) {
+    .gis-leaflet { height: clamp(16rem, 43svh, 24rem); }
+}

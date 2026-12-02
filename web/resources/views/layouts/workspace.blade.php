@@ -13,26 +13,6 @@
 @section('workspace')
     <a class="workspace-skip-link" href="#workspace-content">Skip to content</a>
     <div class="workspace-shell">
-        <aside class="workspace-sidebar" id="workspace-navigation" aria-label="Workspace navigation">
-            <a class="workspace-brand" href="@yield('workspace-home', url('/'))">
-                <img src="{{ asset('images/branding/AssocMap%20Logo.png') }}" alt="" width="48" height="48">
-                <span><strong>AssocMap</strong><small>@yield('workspace-label', 'Workspace')</small></span>
-            </a>
-
-            <nav aria-label="Main navigation">
-                <p class="workspace-nav-label">Workspace</p>
-                @yield('workspace-navigation')
-                <a class="workspace-nav-link" href="{{ route('account.security') }}" @if (request()->routeIs('account.security')) aria-current="page" @endif><x-workspace-icon name="officer" /> Account security</a>
-            </nav>
-
-            <div class="workspace-sidebar-footer">
-                <span class="workspace-accent" aria-hidden="true"></span>
-                <strong>Connected communities.<br>Shared progress.</strong>
-                <p>Community livelihood monitoring</p>
-                <p class="workspace-install-hint">Where supported, install AssocMap from your browser menu for a dedicated app window.</p>
-            </div>
-        </aside>
-
         <header class="workspace-topbar">
             <div class="workspace-topbar-title">
                 <button class="workspace-menu-button" type="button" aria-controls="workspace-navigation" aria-expanded="false" hidden>
@@ -49,6 +29,23 @@
                 </form>
             </div>
         </header>
+
+        <div class="workspace-scrim" hidden aria-hidden="true"></div>
+        <aside class="workspace-sidebar" id="workspace-navigation" aria-label="Workspace navigation">
+            <div class="workspace-sidebar-heading">
+                <a class="workspace-brand" href="@yield('workspace-home', url('/'))">
+                    <img src="{{ asset('images/branding/AssocMap%20Logo.png') }}" alt="" width="48" height="48">
+                    <span><strong>AssocMap</strong><small>@yield('workspace-label', 'Workspace')</small></span>
+                </a>
+                <button class="workspace-drawer-close" type="button" hidden>Close menu</button>
+            </div>
+
+            <nav aria-label="Main navigation">
+                @yield('workspace-navigation')
+                <p class="workspace-nav-label">Account</p>
+                <a class="workspace-nav-link" href="{{ route('account.security') }}" @if (request()->routeIs('account.security')) aria-current="page" @endif><x-workspace-icon name="officer" /> Account security</a>
+            </nav>
+        </aside>
 
         <main class="workspace-main @yield('main-class')" id="workspace-content" tabindex="-1">
             @yield('content')

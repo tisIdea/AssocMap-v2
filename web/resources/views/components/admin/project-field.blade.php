@@ -1,17 +1,19 @@
-@props(['name', 'label', 'type' => 'text'])
+@props(['name', 'label', 'type' => 'text', 'value' => null, 'help' => null])
 
 @php
+    $id = $attributes->get('id', $name);
     $invalid = $errors->has($name);
-    $value = old($name);
+    $value = old($name, $value);
+    $descriptions = array_filter([$help ? $id.'-help' : null, $invalid ? $id.'-error' : null]);
     $control = $attributes->merge([
-        'id' => $name, 'name' => $name,
+        'id' => $id, 'name' => $name,
         'aria-invalid' => $invalid ? 'true' : null,
-        'aria-describedby' => $invalid ? $name.'-error' : null,
+        'aria-describedby' => $descriptions ? implode(' ', $descriptions) : null,
     ]);
 @endphp
 
 <div class="admin-field">
-    <label for="{{ $name }}">{{ $label }} @if ($attributes->has('required')) <small>Required</small> @endif</label>
+    <label for="{{ $id }}">{{ $label }} @if ($attributes->has('required')) <small>Required</small> @endif</label>
     @if ($type === 'select')
         <select {{ $control }}>{{ $slot }}</select>
     @elseif ($type === 'textarea')
@@ -21,7 +23,8 @@
     @else
         <input type="{{ $type }}" value="{{ is_scalar($value) ? $value : '' }}" {{ $control }}>
     @endif
+    @if ($help)<p class="admin-record-note" id="{{ $id }}-help">{{ $help }}</p>@endif
     @error($name)
-        <p class="error" id="{{ $name }}-error">{{ $message }}</p>
+        <p class="error" id="{{ $id }}-error">{{ $message }}</p>
     @enderror
 </div>

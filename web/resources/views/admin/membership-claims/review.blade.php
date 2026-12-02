@@ -14,7 +14,13 @@
             <select name="membership_id" id="membership_id" required>
                 <option value="">Select the confirmed roster entry</option>
                 @foreach ($candidates as $member)
-                    <option value="{{ $member->id }}">{{ $member->first_name }} {{ $member->middle_name }} {{ $member->last_name }} (#{{ $member->id }}) &middot; {{ $member->contact_email ?? 'No roster email' }}</option>
+                    <option value="{{ $member->id }}">
+                        {{ $member->first_name }} 
+                        {{ $member->middle_name }} 
+                        {{ $member->last_name }} 
+                        (#{{ $member->id }}) &middot; 
+                        {{ $member->contact_email ?? 'No roster email' }}
+                    </option>
                 @endforeach
             </select>
             <label for="email">Confirmed email</label><input id="email" name="email" type="email" required maxlength="255">

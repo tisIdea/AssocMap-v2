@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class FieldOfficerWorkspaceController extends Controller
@@ -29,6 +30,21 @@ class FieldOfficerWorkspaceController extends Controller
             ->orderByDesc('visit_date')->orderByDesc('id')->paginate(15);
 
         return view('field-officer.project', compact('project', 'visits'));
+    }
+
+    public function schedule(Request $request, string $project): View
+    {
+        $project = Project::query()->whereNull('archived_at')
+            ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
+        $type = $request->query('type') === 'trainings' ? 'trainings' : 'deliveries';
+        $table = $type === 'trainings' ? 'project_trainings' : 'project_deliveries';
+        $activities = DB::table($table)->where('project_id', $project->id);
+        $selected = $request->filled('activity')
+            ? (clone $activities)->where('id', $request->validate(['activity' => ['integer', 'min:1']])['activity'])->firstOrFail()
+            : null;
+        $records = $activities->orderByDesc('id')->paginate(20)->withQueryString();
+
+        return view('field-officer.schedule', compact('project', 'type', 'selected', 'records'));
     }
 
     private function assignedAssociations(User $user): Builder

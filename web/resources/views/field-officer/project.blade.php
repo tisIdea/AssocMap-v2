@@ -4,6 +4,14 @@
     <p><a href="{{ route('field-officer.index') }}">Back to assigned associations</a></p>
     <h1>{{ $project->project_name }}</h1>
     <p>{{ $project->association->name }} &middot; {{ $project->implementation_status }}</p>
+    <nav class="flex flex-wrap gap-4" aria-label="Project workspace">
+        <a href="{{ route('field-officer.projects.schedule', $project) }}">Deliveries and trainings</a>
+        <a href="{{ route('projects.production', $project) }}">Production monitoring</a>
+        <a href="{{ route('projects.issues.index', $project) }}">Official issues</a>
+    </nav>
+    @if ($project->canMapSites())
+        <p><a class="workspace-button" href="{{ route('gis.index', ['project' => $project->id]) }}">Map project sites</a></p>
+    @endif
     @if (session('status')) <p class="workspace-notice" role="status">{{ session('status') }}</p> @endif
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
     <form class="workspace-card workspace-form-card admin-project-form" method="POST" action="{{ route('field-officer.projects.visits.store', $project) }}">

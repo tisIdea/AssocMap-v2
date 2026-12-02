@@ -3,19 +3,13 @@
 @section('title', 'Association roster')
 
 @section('content')
-    <header class="dashboard-heading">
-        <div>
-            <h1>Association roster</h1>
-            <p>{{ $association->name }}</p>
-        </div>
-        <a href="{{ route('admin.associations.show', $association) }}">Back to association</a>
-    </header>
+    <x-admin.page-header title="Association roster" :description="$association->name"
+        :back="route('admin.associations.show', $association)" back-label="Back to association" />
 
     @if ($memberships->isEmpty())
         <p>No members on this page.</p>
     @else
-        <div class="association-table-wrapper" role="region" aria-label="Association roster" tabindex="0">
-            <table class="association-table">
+        <x-admin.record-table label="Association roster" class="admin-compact-table">
                 <thead>
                     <tr>
                         <th scope="col">Member</th>
@@ -30,13 +24,12 @@
                                 <a href="{{ route('admin.associations.members.edit', [$association, $membership]) }}">{{ implode(' ', array_filter([$membership->first_name, $membership->middle_name, $membership->last_name])) }}</a>
                                 <small>Member #{{ $membership->id }}</small>
                             </th>
-                            <td>{{ $membership->joined_on->toDateString() }}</td>
-                            <td>{{ $membership->ended_on?->toDateString() ?? '—' }}</td>
+                            <td data-label="Joined">{{ $membership->joined_on->toDateString() }}</td>
+                            <td data-label="Ended">{{ $membership->ended_on?->toDateString() ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
-            </table>
-        </div>
+        </x-admin.record-table>
     @endif
 
     @if ($memberships->previousPageUrl() || $memberships->nextPageUrl())

@@ -6,7 +6,6 @@ use App\Models\Association;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use App\Models\User;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -37,12 +36,6 @@ class ProjectRegistrationService
                 $this->discardUpload($storageKey);
             }
 
-            // The unique index also catches duplicate codes submitted concurrently.
-            if ($exception instanceof UniqueConstraintViolationException
-                && Project::query()->useWritePdo()->where('project_code', $data['project_code'])->exists()) {
-                throw ValidationException::withMessages(['project_code' => 'The project code has already been taken.']);
-            }
-
             throw $exception;
         }
     }
@@ -69,10 +62,10 @@ class ProjectRegistrationService
             : $this->saveApprovalDocument($admin, $data, $storageKey);
 
         $project = new Project;
-        $project->forceFill(Arr::except($data, [
-            'barangay_id', 'target_beneficiaries', 'approved_on', 'approved_by', 'approval_document_id',
-            'approval_pdf', 'approval_reference_number', 'approval_issue_date',
+        $project->forceFill(Arr::only($data, [
+            'commodity_id', 'project_name', 'project_description', 'production_system', 'start_date',
         ]));
+        $project->project_code = 'AQ-'.Str::ulid();
         $project->association()->associate($association);
         $project->approvalDocument()->associate($document);
         $project->project_type = 'Aquaculture';

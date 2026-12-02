@@ -4,18 +4,22 @@
 
 @section('content')
     <p class="admin-record-back"><a href="{{ route('admin.projects.index') }}">Back to Projects</a></p>
-    @if (session('status'))
-        <p class="workspace-notice" role="status">{{ session('status') }}</p>
-    @endif
+    <x-admin.feedback heading="The change could not be saved." />
     <header class="dashboard-heading">
         <div>
             <h1>{{ $project->project_name }}</h1>
             <p>{{ $project->project_code }}</p>
         </div>
         <div class="admin-record-actions">
-            <span class="admin-record-badge">{{ $project->implementation_status }}</span>
+            <x-admin.status>{{ $project->implementation_status }}</x-admin.status>
             @if ($project->archived_at)
-                <span class="admin-record-badge">Archived</span>
+                <x-admin.status>Archived</x-admin.status>
+            @endif
+            @if ($sitesAvailable)
+                @if ($project->canMapSites())
+                    <a class="workspace-button" href="{{ route('gis.index', ['project' => $project->id]) }}">Map project sites</a>
+                @endif
+                <a href="{{ route('admin.projects.sites', $project) }}">Site register</a>
             @endif
         </div>
     </header>
@@ -70,24 +74,13 @@
             </dl>
         </section>
 
-        <section class="workspace-card admin-record-panel" aria-labelledby="project-targets-heading">
-            <div class="admin-record-panel-heading"><h2 id="project-targets-heading">Targets and recorded results</h2></div>
-            <dl class="admin-record-facts">
-                <div><dt>Target quantity</dt><dd>{{ $project->target_units ?? '—' }} @if ($project->target_units !== null) {{ $project->unit_label }} @endif</dd></div>
-                <div><dt>Expected production</dt><dd>{{ $project->expected_production === null ? '—' : trim($project->expected_production.' '.$project->production_unit) }}</dd></div>
-                <div><dt>Expected income (PHP)</dt><dd>{{ $project->expected_income ?? '—' }}</dd></div>
-                <div>
-                    <dt>Harvested by unit</dt>
-                    <dd>
-                        @forelse ($harvestTotals as $total)
-                            <div>{{ $total->quantity }} {{ $total->unit }}</div>
-                        @empty
-                            No harvests recorded
-                        @endforelse
-                    </dd>
-                </div>
-                <div><dt>Gross sales recorded (PHP)</dt><dd>{{ $grossRevenue }}</dd></div>
-            </dl>
-        </section>
+        @if ($project->archived_at === null)
+            <nav class="flex flex-wrap gap-4" aria-label="Project monitoring">
+                <a href="{{ route('projects.production', $project) }}">Production cycles</a>
+                <a href="{{ route('projects.issues.index', $project) }}">Issues and member reports</a>
+            </nav>
+        @endif
+        @include('admin.projects.monitoring-summary')
+        @include('admin.projects.monitoring-records')
     </div>
 @endsection

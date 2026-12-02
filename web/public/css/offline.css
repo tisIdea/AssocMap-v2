@@ -7,3 +7,6 @@ h1 { margin: 1rem 0; color: #145A7D; font-size: clamp(1.6rem, 5vw, 2rem); line-h
 p { margin: 0 0 1.5rem; color: #536879; }
 a { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .75rem 1rem; border-radius: .5rem; background: #145A7D; color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 :focus-visible { outline: 3px solid #a66a00; outline-offset: 4px; }
+@media (display-mode: standalone) {
+    body { padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+}

@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Models\Association;
 use App\Models\Commodity;
-use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,12 +12,11 @@ class StoreProjectRequest extends FormRequest
 {
     public function rules(): array
     {
-        $optionalDate = ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'];
+        $optionalDate = ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
 
         return [
             'association_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists(Association::class, 'id')->whereNull('archived_at')],
             'commodity_id' => ['bail', 'nullable', 'integer', 'min:1', Rule::exists(Commodity::class, 'id')],
-            'project_code' => ['bail', 'required', 'string', 'max:50', 'regex:/\S/u', Rule::unique(Project::class, 'project_code')],
             'project_name' => ['required', 'string', 'max:255'],
             'project_description' => ['nullable', 'string', 'max:4000'],
             'approval_pdf' => [
@@ -30,12 +28,6 @@ class StoreProjectRequest extends FormRequest
             'approval_issue_date' => ['exclude_without:approval_pdf', ...$optionalDate],
             'production_system' => ['nullable', 'string', 'max:100'],
             'start_date' => $optionalDate,
-            'expected_end_date' => [...$optionalDate, Rule::when($this->filled('start_date'), 'after_or_equal:start_date')],
-            'target_units' => ['bail', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
-            'unit_label' => ['nullable', 'string', 'max:50'],
-            'expected_production' => ['bail', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
-            'production_unit' => ['nullable', 'string', 'max:50'],
-            'expected_income' => ['bail', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
         ];
     }
 

@@ -62,6 +62,7 @@
             <p><a href="{{ route('account.password.forgot') }}">Forgot your password?</a></p>
             <p><a href="{{ route($accountPortal ? 'login' : 'account.login') }}">{{ $accountPortal ? 'Administrator sign-in' : 'Field Officer and member sign-in' }}</a></p>
             <p><a href="{{ route('account.signup') }}">Claim an association membership</a></p>
+            <p><a href="{{ route('public.map') }}">View public project map</a></p>
         </section>
         <p class="login-footer">AssocMap &middot; Community livelihood monitoring</p>
     </div>

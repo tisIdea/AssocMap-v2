@@ -3,6 +3,27 @@
 @section('content')
     <p><a href="{{ route('member.index') }}">Back to my memberships</a></p>
     <h1>{{ $membership->association->name }}</h1>
+    <x-admin.feedback />
+    <nav aria-label="Association workspace" class="flex flex-wrap gap-4">
+        <a href="{{ route('member.activities', $membership->association_id) }}">Association Activities</a>
+        @if (in_array('secretary', $positions, true))
+            <a href="{{ route('member.meetings', $membership->association_id) }}">Manage meetings</a>
+        @endif
+        @if (array_intersect(['president', 'vice_president'], $positions))
+            <a href="{{ route('membership-applications.index', $membership->association_id) }}">Membership applications</a>
+        @endif
+    </nav>
+    @if (in_array('president', $positions, true))
+        <form method="POST" action="{{ route('membership-applications.open', $membership->association_id) }}" class="workspace-card admin-record-panel">
+            @csrf
+            @method('PATCH')
+            <h2>New membership applications</h2>
+            <p>Applications are {{ $membership->association->membership_applications_open ? 'open' : 'closed' }}.</p>
+            <button class="workspace-button" name="open" value="{{ $membership->association->membership_applications_open ? '0' : '1' }}">
+                {{ $membership->association->membership_applications_open ? 'Close applications' : 'Open applications' }}
+            </button>
+        </form>
+    @endif
     <section class="workspace-card admin-record-panel">
         <h2>Current positions</h2>
         @forelse ($positions as $position)
@@ -10,5 +31,25 @@
         @empty
             <p>Member</p>
         @endforelse
+    </section>
+    <section class="workspace-card admin-record-panel">
+        <h2>Association projects</h2>
+        @forelse ($projects as $project)
+            <article class="my-4">
+                <h3>{{ $project->project_name }}</h3>
+                <ul>
+                    <li><a href="{{ route('projects.issues.index', $project) }}">Project issues and reports</a></li>
+                    @if (in_array('treasurer', $positions, true))
+                        <li><a href="{{ route('projects.production', $project) }}">Production monitoring</a></li>
+                    @endif
+                    @if (in_array('secretary', $positions, true))
+                        <li><a href="{{ route('member.training-attendance', $project) }}">Training attendance</a></li>
+                    @endif
+                </ul>
+            </article>
+        @empty
+            <p>No association projects recorded.</p>
+        @endforelse
+        <x-admin.record-pagination :records="$projects" label="Association project pages" />
     </section>
 @endsection

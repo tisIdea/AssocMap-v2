@@ -7,5 +7,8 @@
     @vite('resources/css/admin/records.css')
 @endpush
 @section('workspace-navigation')
-    <a class="workspace-nav-link" href="{{ route('field-officer.index') }}" aria-current="page">Assigned associations</a>
+    <a class="workspace-nav-link" href="{{ route('field-officer.index') }}" @if (request()->routeIs('field-officer.*')) aria-current="page" @endif>Assigned associations</a>
+    <a class="workspace-nav-link" href="{{ route('gis.index') }}" @if (request()->routeIs('gis.*')) aria-current="page" @endif>
+        <x-workspace-icon name="area" /> GIS Mapping
+    </a>
 @endsection

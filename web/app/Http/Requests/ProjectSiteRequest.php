@@ -2,14 +2,22 @@
 
 namespace App\Http\Requests;
 
+use App\Services\ProjectSites;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ProjectSiteRequest extends FormRequest
 {
+    public function authorize(ProjectSites $sites): bool
+    {
+        $sites->authorizeForm($this->user('web'), $this->route('project'), $this->route('site'), ! $this->isPublication());
+
+        return true;
+    }
+
     public function rules(): array
     {
-        if ($this->route()->getActionMethod() === 'setPublication') {
+        if ($this->isPublication()) {
             return ['published' => ['required', 'boolean']];
         }
 
@@ -19,5 +27,10 @@ class ProjectSiteRequest extends FormRequest
             'longitude' => ['bail', 'required', 'numeric', 'between:-180,180'],
             'latitude' => ['bail', 'required', 'numeric', 'between:-90,90'],
         ];
+    }
+
+    private function isPublication(): bool
+    {
+        return $this->route()->getActionMethod() === 'setPublication';
     }
 }

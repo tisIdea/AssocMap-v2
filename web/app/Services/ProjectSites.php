@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\User;
 use Closure;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,20 +17,35 @@ class ProjectSites
 
     public function index(User $actor, Project $project): array
     {
+        return $this->page($actor, $project)->toArray();
+    }
+
+    public function page(User $actor, Project $project): LengthAwarePaginator
+    {
         return $this->forStaff($actor, $project, fn (Project $project) => $this->sites($project)
             ->select('id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at')
-            ->orderBy('id')->paginate(25)->toArray());
+            ->orderBy('id')->paginate(25));
+    }
+
+    public function get(User $actor, Project $project, string $siteId): stdClass
+    {
+        return $this->forStaff($actor, $project, fn (Project $project) => $this->sites($project)->where('id', $siteId)
+            ->firstOrFail(['id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at']));
     }
 
     public function create(User $actor, Project $project, array $data): int
     {
-        return $this->forStaff($actor, $project, fn (Project $project) => DB::table('project_sites')
-            ->insertGetId($data + ['project_id' => $project->id]));
+        return $this->forStaff($actor, $project, function (Project $project) use ($data): int {
+            $this->requireMappingEligibility($project);
+
+            return DB::table('project_sites')->insertGetId($data + ['project_id' => $project->id]);
+        });
     }
 
     public function update(User $actor, Project $project, string $siteId, array $data): void
     {
         $this->forStaff($actor, $project, function (Project $project) use ($siteId, $data): void {
+            $this->requireMappingEligibility($project);
             $site = $this->lockSite($project, $siteId);
             // Coordinate or label changes require a fresh publication decision.
             $this->sites($project)->where('id', $site->id)->update($data + $this->unpublishedFields());
@@ -59,6 +75,18 @@ class ProjectSites
         $this->forStaff($actor, $project, function (Project $project) use ($siteId): void {
             $site = $this->lockSite($project, $siteId);
             $this->sites($project)->where('id', $site->id)->update($this->unpublishedFields() + ['archived_at' => now()]);
+        });
+    }
+
+    public function authorizeForm(User $actor, Project $project, ?string $siteId, bool $changesLocation): void
+    {
+        $this->forStaff($actor, $project, function (Project $project) use ($siteId, $changesLocation): void {
+            if ($changesLocation) {
+                $this->requireMappingEligibility($project);
+            }
+            if ($siteId !== null) {
+                abort_unless($this->sites($project)->where('id', (int) $siteId)->exists(), 404);
+            }
         });
     }
 
@@ -97,11 +125,16 @@ class ProjectSites
         }, 3);
     }
 
-    private function eligibleProjects(): Builder
+    public function eligibleProjects(): Builder
     {
         return DB::table('projects')->join('associations', 'associations.id', '=', 'projects.association_id')
             ->whereNull('projects.archived_at')->whereNull('associations.archived_at')
             ->whereNotNull('projects.approval_document_id')->where('projects.implementation_status', '<>', 'Cancelled');
+    }
+
+    private function requireMappingEligibility(Project $project): void
+    {
+        abort_unless($project->canMapSites(), 404);
     }
 
     private function sites(Project $project): Builder

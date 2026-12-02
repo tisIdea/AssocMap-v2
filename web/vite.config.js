@@ -11,6 +11,8 @@ export default defineConfig({
                 'resources/js/pwa.js',
                 'resources/js/workspace.js',
                 'resources/js/roster-selection.js',
+                'resources/js/project-map.js',
+                'resources/js/gis-workspace.js',
                 'resources/css/layout.css',
                 'resources/css/auth/login.css',
                 'resources/css/admin/dashboard.css',

@@ -1,5 +1,5 @@
 // Bump this version whenever a precached asset changes.
-const CACHE_NAME = 'assocmap-public-v3';
+const CACHE_NAME = 'assocmap-public-v4';
 const APP_URL = new URL('./', self.location.href);
 const OFFLINE_URL = new URL('offline.html', APP_URL).href;
 const PUBLIC_ASSETS = [
@@ -51,7 +51,11 @@ async function offlineResponse() {
 
 async function networkOnly(request) {
     try {
-        return await fetch(request, { cache: 'no-store' });
+        return await fetch(request, {
+            cache: 'no-store',
+            referrer: request.referrer,
+            referrerPolicy: request.referrerPolicy,
+        });
     } catch {
         if (request.mode === 'navigate') return offlineResponse();
         return Response.error();

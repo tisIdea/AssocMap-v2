@@ -5,63 +5,125 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\ProjectHarvest;
 use App\Models\ProjectHarvestSale;
+use App\Models\ProjectHarvestUse;
 use App\Models\ProjectMonitoringVisit;
 use App\Models\User;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ProjectMonitoringService
 {
-    public function __construct(private AssociationWorkflowAccess $access) {}
+    public function __construct(private AssociationWorkflowAccess $access, private ProductionCycles $cycles) {}
 
-    public function recordHarvest(User $actor, string $projectId, array $data): ProjectHarvest
+    public function recordHarvest(User $actor, string $projectId, array $data, ?string $harvestId = null): ProjectHarvest
     {
-        return DB::transaction(function () use ($actor, $projectId, $data): ProjectHarvest {
-            $recorder = $this->access->lockActor($actor, 'system_admin', 'field_officer');
+        return DB::transaction(function () use ($actor, $projectId, $data, $harvestId): ProjectHarvest {
+            $recorder = $this->access->lockActor($actor, 'system_admin', 'field_officer', null);
             $project = $this->lockOpenProject($recorder, $projectId, $data['harvest_date']);
+            $harvest = $harvestId === null ? new ProjectHarvest : $project->harvests()->findOrFail($harvestId);
+            $cycleId = $this->validateHarvestCycle($project, $recorder, $harvest, $data);
+            if ($harvest->exists) {
+                $this->requireCompatibleDistribution($harvest, $data);
+            }
 
-            $harvest = new ProjectHarvest;
-            $harvest->harvest_date = $data['harvest_date'];
-            $harvest->quantity = $data['quantity'];
-            $harvest->unit = $data['unit'];
-            $harvest->remarks = $data['remarks'] ?? null;
-            $harvest->recorded_by = $recorder->id;
+            $harvest->forceFill([
+                'cycle_id' => $cycleId, 'harvest_date' => $data['harvest_date'], 'quantity' => $data['quantity'],
+                'unit' => $data['unit'], 'remarks' => $data['remarks'] ?? null,
+                'recorded_by' => $harvest->recorded_by ?? $recorder->id,
+            ]);
             $project->harvests()->save($harvest);
 
             return $harvest;
         }, 3);
     }
 
-    public function recordSale(User $actor, string $projectId, string $harvestId, array $data): ProjectHarvestSale
+    private function requireCompatibleDistribution(ProjectHarvest $harvest, array $data): void
     {
-        return DB::transaction(function () use ($actor, $projectId, $harvestId, $data): ProjectHarvestSale {
-            $recorder = $this->access->lockActor($actor, 'system_admin', 'field_officer');
-            $project = $this->lockOpenProject($recorder, $projectId, $data['sale_date']);
-            // Serialize sales for this harvest before reading its recorded quantities.
-            $harvest = $project->harvests()->lockForUpdate()->findOrFail($harvestId);
+        $used = $this->distributed($harvest);
+        $dateChangedPastDistribution = $harvest->sales()->where('sale_date', '<', $data['harvest_date'])->exists()
+            || $harvest->uses()->where('used_on', '<', $data['harvest_date'])->exists();
+        $unitCompatible = ! $used->isPositive() || $harvest->unit === $data['unit'];
+        $stockCompatible = $unitCompatible && ! $used->isGreaterThan($data['quantity']);
+        if (! $stockCompatible || $dateChangedPastDistribution) {
+            throw ValidationException::withMessages(['quantity' => 'Keep the harvest date, unit and quantity compatible with the recorded sales and uses.']);
+        }
+    }
 
-            if ($data['sale_date'] < $harvest->harvest_date->toDateString()) {
-                throw ValidationException::withMessages(['sale_date' => 'The sale date must be on or after the harvest date.']);
+    private function validateHarvestCycle(Project $project, User $actor, ProjectHarvest $harvest, array $data): int|string|null
+    {
+        $cycleId = $data['cycle_id'] ?? $harvest->cycle_id;
+        if ($cycleId === null) {
+            $this->requireLegacyHarvestEdit($actor, $harvest);
+
+            return null;
+        }
+
+        $cycle = $this->cycles->find($project, $cycleId);
+        $this->requireOriginalCycle($harvest, $cycleId);
+        if ($data['unit'] !== 'kg' || $data['harvest_date'] < $cycle->started_on) {
+            throw ValidationException::withMessages(['harvest_date' => 'Record the harvest in kilograms on or after the cycle start.']);
+        }
+
+        return $cycleId;
+    }
+
+    private function requireLegacyHarvestEdit(User $actor, ProjectHarvest $harvest): void
+    {
+        if ($actor->staff_role === null || ! $harvest->exists) {
+            throw ValidationException::withMessages(['cycle_id' => 'Select the production cycle for this harvest.']);
+        }
+    }
+
+    private function requireOriginalCycle(ProjectHarvest $harvest, int|string $cycleId): void
+    {
+        if ($harvest->exists && (string) $cycleId !== (string) $harvest->cycle_id) {
+            throw ValidationException::withMessages(['cycle_id' => 'The harvest stays with its recorded cycle.']);
+        }
+    }
+
+    public function recordDistribution(User $actor, string $projectId, HarvestDistribution $distribution): ProjectHarvestSale|ProjectHarvestUse
+    {
+        return DB::transaction(function () use ($actor, $projectId, $distribution): ProjectHarvestSale|ProjectHarvestUse {
+            $date = $distribution->type->dateColumn();
+            $quantity = $distribution->type->quantityColumn();
+            $data = $distribution->data;
+            $recorder = $this->access->lockActor($actor, 'system_admin', 'field_officer', null);
+            $project = $this->lockOpenProject($recorder, $projectId, $data[$date]);
+            $harvest = $project->harvests()->findOrFail($distribution->harvestId);
+            $sale = $distribution->type === HarvestDistributionType::Sale;
+            if (! $sale || $recorder->staff_role === null) {
+                abort_unless($harvest->cycle_id !== null && $harvest->unit === 'kg', 404);
             }
 
-            $available = BigDecimal::of($harvest->quantity)->minus($harvest->sales()->sum('quantity_sold'));
-            if ($available->isLessThan($data['quantity_sold'])) {
-                throw ValidationException::withMessages(['quantity_sold' => 'The sale exceeds the quantity remaining from this harvest.']);
+            if ($data[$date] < $harvest->harvest_date->toDateString()) {
+                throw ValidationException::withMessages([$date => 'The date must be on or after the harvest date.']);
             }
 
-            $sale = new ProjectHarvestSale;
-            $sale->sale_date = $data['sale_date'];
-            $sale->quantity_sold = $data['quantity_sold'];
-            $sale->unit_price = $data['unit_price'];
-            $sale->recorded_by = $recorder->id;
-            $harvest->sales()->save($sale);
+            $records = $sale ? $harvest->sales() : $harvest->uses();
+            $record = $distribution->recordId === null ? $records->make() : $records->findOrFail($distribution->recordId);
+            $alreadyRecorded = $this->distributed($harvest)->minus($record->{$quantity} ?? '0');
+            if ($alreadyRecorded->plus($data[$quantity])->isGreaterThan($harvest->quantity)) {
+                throw ValidationException::withMessages([$quantity => 'The quantity exceeds the stock remaining from this harvest.']);
+            }
 
-            // Advance the locked row version so a concurrent snapshot cannot reuse an old sales total.
-            ProjectHarvest::query()->whereKey($harvest->getKey())->update(['updated_at' => now()]);
+            $record->forceFill($data + ['recorded_by' => $record->recorded_by ?? $recorder->id]);
+            $records->save($record);
 
-            return $sale->refresh();
+            // Advance the locked row version as well as persisting the child record.
+            Project::query()->whereKey($project->id)->update(['updated_at' => now()]);
+
+            return $record->refresh();
         }, 3);
+    }
+
+    private function distributed(ProjectHarvest $harvest): BigDecimal
+    {
+        $sold = BigDecimal::of($harvest->sales()->sum('quantity_sold'))->toScale(2, RoundingMode::HalfUp);
+        $used = BigDecimal::of($harvest->uses()->sum('quantity_used'))->toScale(2, RoundingMode::HalfUp);
+
+        return $sold->plus($used);
     }
 
     public function recordVisit(User $actor, string $projectId, array $data): ProjectMonitoringVisit
@@ -85,8 +147,8 @@ class ProjectMonitoringService
 
     private function lockOpenProject(User $actor, string $projectId, string $eventDate): Project
     {
-        $project = $this->access->lockProject($projectId);
-        $this->access->requireStaffScope($actor, $project->association_id, $eventDate);
+        $project = $this->access->lockProject($projectId, exclusive: true);
+        $this->cycles->requireRecorder($actor, $project, $eventDate);
         $this->access->requireOpenProject($project);
 
         return $project;

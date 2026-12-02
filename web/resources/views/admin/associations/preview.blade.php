@@ -10,12 +10,12 @@
     <div class="workspace-card workspace-form-card">
         <h1>Review association roster</h1>
         <p><strong>{{ $details['name'] }}</strong></p>
-        <dl>
-            <dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd>
-            <dt>Home barangay</dt><dd>{{ $barangay?->name ?? 'Unavailable' }} — {{ $barangay?->municipality?->name ?? 'Unavailable' }}</dd>
-            <dt>First Field Officer</dt><dd>{{ $officer ? trim($officer->first_name.' '.$officer->last_name) : 'Unavailable' }}</dd>
+        <dl class="admin-record-facts">
+            <div><dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd></div>
+            <div><dt>Home barangay</dt><dd>{{ $barangay?->name ?? 'Unavailable' }} — {{ $barangay?->municipality?->name ?? 'Unavailable' }}</dd></div>
+            <div><dt>First Field Officer</dt><dd>{{ $officer ? trim($officer->first_name.' '.$officer->last_name) : 'Unavailable' }}</dd></div>
         </dl>
-        <p>{{ $readyCount }} rows are ready for approval; {{ $reviewCount }} additional rows require review.</p>
+        <p><strong>{{ $readyCount }} ready for approval</strong> · {{ $reviewCount }} require review</p>
         <p>Approve at least 15 distinct members. Flagged rows count only after review is confirmed. Invalid or duplicate rows cannot be saved.</p>
 
         @if ($errors->any())
@@ -34,14 +34,15 @@
             <input type="hidden" name="draft" value="{{ $draftToken }}">
             <input type="hidden" name="selection" value="">
 
-            <div class="association-table-wrapper" role="region" aria-label="Imported roster review" tabindex="0">
-                <table class="association-table">
-                    <caption>Imported roster</caption>
+            <p class="admin-record-note" id="roster-review-help">On a small screen, scroll within the table to review every column.</p>
+            <x-admin.record-table label="Imported roster review" help="roster-review-help" class="admin-review-table">
+                    @php($detailColumns = Arr::except($columns, ['first_name', 'middle_name', 'last_name']))
                     <thead>
                         <tr>
                             <th scope="col">CSV row</th>
                             <th scope="col">Approve</th>
-                            @foreach ($columns as $label)
+                            <th scope="col">Member name</th>
+                            @foreach ($detailColumns as $label)
                                 <th scope="col">{{ $label }}</th>
                             @endforeach
                             <th scope="col">Validation and review</th>
@@ -60,7 +61,8 @@
                                         Invalid
                                     @endif
                                 </td>
-                                @foreach ($columns as $key => $label)
+                                <td>{{ implode(' ', array_filter([$row['data']['first_name'] ?? null, $row['data']['middle_name'] ?? null, $row['data']['last_name'] ?? null])) }}</td>
+                                @foreach ($detailColumns as $key => $label)
                                     <td>{{ $row['data'][$key] ?? '' }}</td>
                                 @endforeach
                                 <td>
@@ -85,8 +87,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
-            </div>
+            </x-admin.record-table>
 
             <fieldset>
                 <legend>Correct a CSV row before approval</legend>

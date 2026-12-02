@@ -8,7 +8,7 @@ const publicPath = path.resolve(__dirname, '../../public');
 const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
 const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
 const appUrl = 'https://assocmap.test/subapp/';
-const cacheName = 'assocmap-public-v3';
+const cacheName = 'assocmap-public-v4';
 
 const requestUrl = (request) => typeof request === 'string' ? request : request.url;
 
@@ -61,10 +61,10 @@ function workerHarness() {
         listeners.get(name)({ waitUntil(promise) { completion = promise; } });
         await completion;
     }
-    function request(route, method = 'GET', mode = 'navigate') {
+    function request(route, method = 'GET', mode = 'navigate', referrer = appUrl) {
         let response;
         listeners.get('fetch')({
-            request: { url: new URL(route, appUrl).href, method, mode },
+            request: { url: new URL(route, appUrl).href, method, mode, referrer, referrerPolicy: 'strict-origin-when-cross-origin' },
             respondWith(promise) { response = promise; },
         });
         return response;
@@ -88,12 +88,21 @@ test('the page registers the worker and opens the offline page under the Laravel
             controller: {},
             async register(url, options) { registrations.push([url.href, options.scope, options.updateViaCache]); },
         },
+        onLine: true,
     };
 
     vm.runInNewContext(registrationSource, { document, window, navigator, URL });
     assert.deepEqual(registrations, [[workerUrl, '/subapp/', 'none']]);
     listeners.get('offline')();
     assert.deepEqual(redirects, [appUrl + 'offline.html']);
+    navigator.onLine = false;
+    const calls = [];
+    listeners.get('submit')({
+        preventDefault: () => calls.push('preventDefault'),
+        stopImmediatePropagation: () => calls.push('stopImmediatePropagation'),
+    });
+    assert.deepEqual(calls, ['preventDefault', 'stopImmediatePropagation']);
+    assert.equal(redirects.at(-1), appUrl + 'offline.html');
 });
 
 test('installation caches only listed public assets and uses anonymous fetches', async () => {
@@ -114,7 +123,11 @@ test('login, admin records and APIs always use the network without caching', asy
     for (const route of [
         'login', 'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
         'admin/associations/7', 'admin/associations/7/president', 'admin/projects', 'admin/projects/create',
-        'admin/projects/4', 'api/members?association=7',
+        'admin/projects/4', 'admin/projects/4/approval-document', 'admin/projects/4/sites',
+        'gis', 'gis?view=list&q=cage&publication=unpublished', 'gis/locations/4?mode=edit',
+        'projects/4/sites', 'projects/4/monitoring-summary', 'api/members?association=7',
+        'projects/4/production', 'projects/4/issues', 'member/associations/7/activities',
+        'member/associations/7/meetings', 'associations/7/membership-applications',
     ]) {
         const response = await worker.request(route);
         assert.equal(await response.text(), 'PRIVATE MEMBER DATA');
@@ -145,9 +158,12 @@ test('write requests use the network once and are never cached or queued', async
     const before = worker.stores.get(cacheName).size;
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
         const requestCount = worker.requests.length;
-        await worker.request('admin/associations', method);
+        const formUrl = appUrl + 'admin/associations/create';
+        await worker.request('admin/associations', method, 'navigate', formUrl);
         assert.equal(worker.requests.length, requestCount + 1);
         assert.equal(worker.requests.at(-1).options.cache, 'no-store');
+        assert.equal(worker.requests.at(-1).options.referrer, formUrl);
+        assert.equal(worker.requests.at(-1).options.referrerPolicy, 'strict-origin-when-cross-origin');
     }
     worker.goOffline();
     const response = await worker.request('admin/projects', 'POST');
@@ -164,7 +180,7 @@ test('cross-origin requests are not intercepted', () => {
 
 test('activation removes obsolete AssocMap caches and preserves unrelated caches', async () => {
     const worker = workerHarness();
-    for (const name of ['assocmap-public-v2', 'AssocMap_old', 'another-app', cacheName]) {
+    for (const name of ['assocmap-public-v3', 'AssocMap_old', 'another-app', cacheName]) {
         await worker.caches.open(name);
     }
     await worker.lifecycle('activate');

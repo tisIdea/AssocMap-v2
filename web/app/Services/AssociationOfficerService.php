@@ -11,19 +11,23 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class AssociationPresidentService
+class AssociationOfficerService
 {
-    public function appoint(User $actor, Association $association, Membership $membership): OfficerTerm
+    public const POSITIONS = ['president', 'vice_president', 'secretary', 'treasurer'];
+
+    public function appoint(User $actor, Association $association, Membership $membership, string $position = 'president'): OfficerTerm
     {
-        return DB::transaction(function () use ($actor, $association, $membership) {
+        abort_unless(in_array($position, self::POSITIONS, true), 422);
+
+        return DB::transaction(function () use ($actor, $association, $membership, $position) {
             $today = now('Asia/Manila')->toDateString();
             $currentActor = $this->lockAdministrator($actor);
             $currentAssociation = $this->lockAssociation($association);
             $currentMembership = $this->lockCurrentMembership($currentAssociation, $membership, $today);
 
-            $this->closePreviousTerms($currentAssociation, $currentMembership, $today);
+            $this->closePreviousTerms($currentAssociation, $currentMembership, $today, $position);
 
-            return $this->createPresidentTerm($currentAssociation, $currentMembership, $currentActor, $today);
+            return $this->createTerm($currentMembership, $currentActor, $today, $position);
         }, 3);
     }
 
@@ -85,10 +89,10 @@ class AssociationPresidentService
         return $endedOn === null || $endedOn->toDateString() > $today;
     }
 
-    private function closePreviousTerms(Association $association, Membership $membership, string $today): void
+    private function closePreviousTerms(Association $association, Membership $membership, string $today, string $position): void
     {
         $terms = OfficerTerm::query()->where('association_id', $association->id)
-            ->where('position', 'president')
+            ->where('position', $position)
             ->where(function ($query) use ($today) {
                 $query->whereNull('ends_on')->orWhere('ends_on', '>', $today);
             })->lockForUpdate()->get();
@@ -105,21 +109,21 @@ class AssociationPresidentService
         $startsOn = $term->starts_on;
         if ($startsOn === null || $startsOn->toDateString() >= $today) {
             throw ValidationException::withMessages([
-                'president' => 'A term starting today or later requires a separate dated correction or scheduled handover.',
+                $term->position => 'A term starting today or later requires a separate dated correction or scheduled handover.',
             ]);
         }
 
         if ($term->membership_id === $membership->id) {
-            throw ValidationException::withMessages(['president' => 'This member is already the current President.']);
+            throw ValidationException::withMessages([$term->position => 'This member already holds the selected position.']);
         }
     }
 
-    private function createPresidentTerm(Association $association, Membership $membership, User $actor, string $today): OfficerTerm
+    private function createTerm(Membership $membership, User $actor, string $today, string $position): OfficerTerm
     {
         $term = new OfficerTerm;
-        $term->association_id = $association->id;
+        $term->association_id = $membership->association_id;
         $term->membership_id = $membership->id;
-        $term->position = 'president';
+        $term->position = $position;
         $term->starts_on = Date::parse($today, 'Asia/Manila');
         $term->appointed_by = $actor->id;
         $term->save();

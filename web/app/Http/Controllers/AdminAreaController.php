@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Municipality;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminAreaController extends Controller
@@ -17,7 +16,7 @@ class AdminAreaController extends Controller
         $coverage = $request->query('coverage');
         $coverage = in_array($coverage, ['active', 'inactive'], true) ? $coverage : '';
 
-        $municipalities = $this->cebuMunicipalities()
+        $municipalities = Municipality::query()->inCebu()
             ->withCount('barangays')
             ->when($coverage !== '', fn (Builder $query) => $query->where('is_active', $coverage === 'active'))
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -34,15 +33,9 @@ class AdminAreaController extends Controller
 
     public function show(string $municipality): View
     {
-        $municipality = $this->cebuMunicipalities()->findOrFail($municipality);
+        $municipality = Municipality::query()->inCebu()->findOrFail($municipality);
         $barangays = $municipality->barangays()->orderBy('name')->orderBy('id')->paginate(25);
 
         return view('admin.areas.show', compact('municipality', 'barangays'));
-    }
-
-    private function cebuMunicipalities(): Builder
-    {
-        return Municipality::query()->whereIn('province_id', DB::table('provinces')
-            ->select('id')->where('psgc_code', '0702200000'));
     }
 }

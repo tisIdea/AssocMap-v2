@@ -70,7 +70,8 @@ class MembershipAccountTest extends TestCase
         $gate = Gate::forUser($owner);
         $this->assertTrue($gate->allows('act-as-association-officer', [$first, 'president']));
         $this->assertFalse($gate->allows('act-as-association-officer', [$second, 'president']));
-        $this->assertFalse($gate->allows('act-as-association-officer', [$first, 'vice_president']));
+        $this->assertTrue($gate->allows('act-as-association-officer', [$first, 'vice_president']));
+        $this->assertFalse($gate->allows('act-as-association-officer', [$second, 'vice_president']));
         $this->get(route('member.associations.show', $first))->assertSee('Vice President');
     }
 

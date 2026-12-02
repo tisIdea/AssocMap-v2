@@ -7,6 +7,7 @@ use App\Models\ProjectApprovalDocument;
 use App\Models\User;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -134,17 +135,19 @@ class AdminRecordsTest extends TestCase
         $this->assertMatchesRegularExpression('/\Aproject-approvals\/[a-f0-9-]{36}\.pdf\z/', $document->storage_key);
         Storage::disk('local')->assertExists($document->storage_key);
         $this->get('/storage/'.$document->storage_key)->assertForbidden();
-        $this->assertSame('12.50', $project->target_units);
-        $this->assertSame('10000.05', $project->expected_income);
-        $this->assertSame('25.50', $project->expected_production);
+        $this->assertNull($project->target_units);
+        $this->assertNull($project->expected_income);
+        $this->assertNull($project->expected_production);
+        $this->assertNull($project->expected_end_date);
+        $this->assertSame('2026-12-01', $project->start_date->toDateString());
         $this->assertNull($project->production_system);
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Not Started')->assertSee('Association location')
             ->assertSee('Alcantara')->assertSee('Milkfish')->assertSee('AQ-2026-001')
             ->assertSee(route('admin.projects.approval.download', $project))->assertDontSee($document->storage_key);
-        $this->get('/admin/projects?q=aq-001')->assertOk()->assertSee('Cage culture')->assertSee('Association location')->assertSee('Not Started');
+        $this->get('/admin/projects?q='.$project->project_code)->assertOk()->assertSee('Cage culture')->assertSee('Association location')->assertSee('Not Started');
     }
 
-    public function test_project_creation_validates_association_foreign_keys_dates_targets_and_duplicate_codes(): void
+    public function test_project_creation_validates_foreign_keys_and_generates_unique_immutable_codes(): void
     {
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
         $barangay = $this->barangayIn('Badian');
@@ -152,20 +155,27 @@ class AdminRecordsTest extends TestCase
         $association = $this->createAssociation('Coastal Growers', $barangay);
         $this->actingAs($this->admin, 'web')->get('/admin/projects/create')->assertOk()->assertDontSee('Archived Growers');
         $this->from('/admin/projects/create')->post('/admin/projects', $this->projectFields($archived) + [
-            'commodity_id' => 999999, 'start_date' => '2026-12-03', 'expected_end_date' => '2026-12-02',
+            'commodity_id' => 999999, 'start_date' => '2026-14-03', 'expected_end_date' => '2026-12-02',
             'target_units' => '1.555', 'expected_production' => '-1',
             'expected_income' => '1000000000000.00',
         ])->assertRedirect('/admin/projects/create')->assertSessionHasErrors([
-            'association_id', 'commodity_id', 'expected_end_date', 'target_units', 'expected_production', 'expected_income',
+            'association_id', 'commodity_id', 'start_date',
         ]);
         $this->assertDatabaseCount('projects', 0);
-        $this->get('/admin/projects/create')->assertOk()->assertSee('The project was not saved.')->assertSee('id="expected_end_date-error"', false);
+        $this->get('/admin/projects/create')->assertOk()->assertSee('The project was not saved.')->assertSee('id="start_date-error"', false)
+            ->assertDontSee('name="project_code"', false)->assertDontSee('name="expected_end_date"', false)
+            ->assertDontSee('name="target_units"', false);
 
         $fields = $this->projectFields($association) + ['expected_end_date' => '2026-12-31', 'approval_pdf' => $this->approvalPdf()];
         $this->post('/admin/projects', $fields)->assertSessionHasNoErrors()->assertRedirect();
-        $this->assertNull(Project::query()->sole()->commodity_id);
-        $this->from('/admin/projects/create')->post('/admin/projects', $fields)->assertSessionHasErrors('project_code');
-        $this->assertDatabaseCount('projects', 1);
+        $project = Project::query()->sole();
+        $this->assertNull($project->commodity_id);
+        $this->assertNotSame($fields['project_code'], $project->project_code);
+        $this->post('/admin/projects', $fields)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('projects', 2);
+        $this->assertCount(2, Project::query()->distinct()->pluck('project_code'));
+        $this->expectException(QueryException::class);
+        Project::query()->whereKey($project->id)->update(['project_code' => 'CHANGED']);
     }
 
     public function test_project_approval_rejects_missing_oversized_spoofed_and_conflicting_uploads(): void
@@ -215,7 +225,7 @@ class AdminRecordsTest extends TestCase
         $this->post('/admin/projects', array_replace($fields, ['association_id' => $otherAssociation, 'project_code' => 'AQ-002']) + [
             'approval_document_id' => $document->id, 'approval_reference_number' => 'Leave existing metadata alone',
         ])->assertSessionHasNoErrors();
-        $other = Project::query()->where('project_code', 'AQ-002')->sole();
+        $other = Project::query()->where('association_id', $otherAssociation)->sole();
         $this->assertSame($document->id, $other->approval_document_id);
         $this->assertNull($document->fresh()->reference_number);
         $this->assertDatabaseCount('project_approval_documents', 1);
@@ -257,16 +267,16 @@ class AdminRecordsTest extends TestCase
         $this->actingAs($this->admin, 'web')->post('/admin/projects', $fields + ['approval_pdf' => $this->approvalPdf()])
             ->assertSessionHasNoErrors();
         $document = ProjectApprovalDocument::query()->sole();
-        $fields['project_code'] = 'AQ-FAIL';
+        $fields['project_name'] = 'Simulated failure';
 
         Project::creating(function (Project $project): void {
-            if ($project->project_code === 'AQ-FAIL') {
-                throw ValidationException::withMessages(['project_code' => 'Simulated project save failure.']);
+            if ($project->project_name === 'Simulated failure') {
+                throw ValidationException::withMessages(['project_name' => 'Simulated project save failure.']);
             }
         });
 
-        $this->post('/admin/projects', $fields + ['approval_pdf' => $this->approvalPdf()])->assertSessionHasErrors('project_code');
-        $this->post('/admin/projects', $fields + ['approval_document_id' => $document->id])->assertSessionHasErrors('project_code');
+        $this->post('/admin/projects', $fields + ['approval_pdf' => $this->approvalPdf()])->assertSessionHasErrors('project_name');
+        $this->post('/admin/projects', $fields + ['approval_document_id' => $document->id])->assertSessionHasErrors('project_name');
         $this->assertDatabaseCount('projects', 1);
         $this->assertDatabaseCount('project_approval_documents', 1);
         $this->assertSame([$document->storage_key], Storage::disk('local')->allFiles());

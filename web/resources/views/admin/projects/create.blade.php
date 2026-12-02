@@ -27,12 +27,11 @@
             <fieldset class="admin-form-section">
                 <legend>Project information</legend>
                 <div class="admin-form-grid">
-                    <x-admin.project-field name="project_code" label="Project code" maxlength="50" required />
                     <x-admin.project-field name="project_name" label="Project name" maxlength="255" required />
                     <x-admin.project-field name="association_id" label="Association" type="select" required>
                         <option value="">Select an association</option>
                         @foreach ($associations as $association)
-                            <option value="{{ $association->id }}" @selected(old('association_id') == $association->id)>
+                            <option value="{{ $association->id }}" @selected(old('association_id', is_scalar($selectedAssociation) ? $selectedAssociation : null) == $association->id)>
                                 {{ $association->name }} ({{ $association->barangay->municipality->name }})
                             </option>
                         @endforeach
@@ -52,18 +51,6 @@
                 <legend>Planned schedule</legend>
                 <div class="admin-form-grid">
                     <x-admin.project-field name="start_date" label="Start date" type="date" min="0001-01-01" max="9999-12-31" />
-                    <x-admin.project-field name="expected_end_date" label="Expected end date" type="date" min="0001-01-01" max="9999-12-31" />
-                </div>
-            </fieldset>
-
-            <fieldset class="admin-form-section">
-                <legend>Targets</legend>
-                <div class="admin-form-grid">
-                    <x-admin.project-field name="expected_income" label="Expected income (PHP)" type="number" min="0" max="999999999999.99" step="0.01" />
-                    <x-admin.project-field name="target_units" label="Target quantity" type="number" min="0" max="9999999999.99" step="0.01" />
-                    <x-admin.project-field name="unit_label" label="Target quantity unit" maxlength="50" />
-                    <x-admin.project-field name="expected_production" label="Expected production" type="number" min="0" max="999999999999.99" step="0.01" />
-                    <x-admin.project-field name="production_unit" label="Production unit" maxlength="50" />
                 </div>
             </fieldset>
 

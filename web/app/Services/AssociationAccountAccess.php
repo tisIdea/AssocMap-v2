@@ -25,7 +25,7 @@ class AssociationAccountAccess
     public function canActAs(User $user, int $associationId, string $position): bool
     {
         $hasActiveVerifiedAccount = $user->is_active && $user->email_verified_at;
-        $isOfficerPosition = in_array($position, ['president', 'secretary', 'treasurer'], true);
+        $isOfficerPosition = in_array($position, AssociationOfficerService::POSITIONS, true);
         if (! $hasActiveVerifiedAccount || ! $isOfficerPosition) {
             return false;
         }

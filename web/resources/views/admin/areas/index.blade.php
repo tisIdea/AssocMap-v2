@@ -3,12 +3,7 @@
 @section('title', 'Areas')
 
 @section('content')
-    <header class="dashboard-heading">
-        <div>
-            <h1>Areas</h1>
-            <p>Browse Cebu municipalities, their stored coverage status, and available barangay records.</p>
-        </div>
-    </header>
+    <x-admin.page-header title="Areas" description="Browse Cebu municipalities, coverage, and barangays." />
 
     <section class="workspace-card admin-record-panel" aria-labelledby="municipalities-heading">
         <x-admin.record-filters :action="route('admin.areas.index')" :search="$search"
@@ -35,7 +30,7 @@
                     <li class="admin-record-row">
                         <a class="admin-record-name" href="{{ route('admin.areas.show', $municipality) }}">{{ $municipality->name }}</a>
                         <dl class="admin-record-facts">
-                            <div><dt>Coverage</dt><dd><span @class(['admin-record-badge', 'admin-record-badge-active' => $municipality->is_active])>{{ $municipality->is_active ? 'Active' : 'Inactive' }}</span></dd></div>
+                            <div><dt>Coverage</dt><dd><x-admin.status :active="$municipality->is_active">{{ $municipality->is_active ? 'Active' : 'Inactive' }}</x-admin.status></dd></div>
                             <div><dt>Barangays</dt><dd>{{ number_format($municipality->barangays_count) }}</dd></div>
                         </dl>
                     </li>

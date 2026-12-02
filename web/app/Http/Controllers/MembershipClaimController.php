@@ -34,14 +34,17 @@ class MembershipClaimController extends Controller
         return redirect()->route('account.signup')->with('status', 'If your details match an eligible roster entry, an administrator will review the request before a verification link is sent.');
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $state = $request->query('state');
         $claims = DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
             ->whereNull('completed_at')->whereNull('associations.archived_at')
+            ->when($state === 'needs-review', fn ($claims) => $claims->whereNull('approved_by'))
+            ->when($state === 'awaiting-confirmation', fn ($claims) => $claims->whereNotNull('approved_by'))
             ->select('membership_claims.id', 'full_name', 'email', 'review_reason', 'approved_by', 'associations.name as association_name')
-            ->orderByDesc('membership_claims.id')->paginate(25);
+            ->orderByDesc('membership_claims.id')->paginate(25)->withQueryString();
 
-        return view('admin.membership-claims.index', compact('claims'));
+        return view('admin.membership-claims.index', compact('claims', 'state'));
     }
 
     public function review(string $claim, MembershipClaims $claims): View

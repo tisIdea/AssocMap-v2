@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AccountPasswords;
 use App\Services\FieldOfficerInvitations;
+use App\Services\FieldOfficerInvitationToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -12,10 +13,19 @@ use Illuminate\View\View;
 
 class FieldOfficerInvitationController extends Controller
 {
-    public function index(FieldOfficerInvitations $invitations): View
+    public function index(Request $request, FieldOfficerInvitations $invitations): View
     {
-        return view('admin.field-officer-invitations', ['invitations' => $invitations->pending()
-            ->select('id', 'email', 'expires_at')->orderByDesc('id')->paginate(25)]);
+        $state = $request->query('state');
+        $records = match ($state) {
+            'pending' => $invitations->pending()->where('expires_at', '>', now()),
+            'expired' => $invitations->pending()->where('expires_at', '<=', now()),
+            'accepted' => $invitations->records()->whereNotNull('accepted_at'),
+            'revoked' => $invitations->records()->whereNotNull('revoked_at'),
+            default => $invitations->records(),
+        };
+
+        return view('admin.field-officer-invitations', ['state' => $state, 'invitations' => $records
+            ->select('id', 'email', 'expires_at', 'accepted_at', 'revoked_at')->orderByDesc('id')->paginate(25)->withQueryString()]);
     }
 
     public function store(Request $request, FieldOfficerInvitations $invitations): RedirectResponse
@@ -40,11 +50,12 @@ class FieldOfficerInvitationController extends Controller
         return redirect()->route('admin.invitations.index')->with('status', 'Invitation revoked.');
     }
 
-    public function show(string $token, FieldOfficerInvitations $invitations): Response
+    public function show(Request $request, string $token, FieldOfficerInvitations $invitations): Response
     {
-        $email = $invitations->valid($token)->firstOrFail()->email;
+        $email = $invitations->valid(new FieldOfficerInvitationToken($token))->firstOrFail()->email;
 
-        return response()->view('auth.accept-invitation', compact('token', 'email'))->header('Referrer-Policy', 'no-referrer');
+        return response()->view('auth.accept-invitation', ['email' => $email, 'acceptanceUrl' => $request->fullUrl()])
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
     public function accept(Request $request, string $token, FieldOfficerInvitations $invitations): RedirectResponse
@@ -54,7 +65,7 @@ class FieldOfficerInvitationController extends Controller
             'last_name' => ['required', 'string', 'max:255'],
             'password' => AccountPasswords::rules(),
         ]);
-        $invitations->accept(['token' => $token, 'account' => $data]);
+        $invitations->accept(new FieldOfficerInvitationToken($token), $data);
 
         return redirect()->route('account.login')->with('status', 'Invitation accepted. You can now sign in.');
     }

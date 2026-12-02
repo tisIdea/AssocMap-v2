@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Association;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminAssociationController extends Controller
@@ -31,8 +32,12 @@ class AdminAssociationController extends Controller
     public function show(string $association): View
     {
         $association = $this->register()->findOrFail($association);
+        $assignments = $association->fieldAssignments()->with('officer:id,first_name,last_name')
+            ->orderByDesc('starts_on')->orderByDesc('id')->paginate(10)->withQueryString();
+        $applications = DB::table('membership_applications')->where('association_id', $association->id)
+            ->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
 
-        return view('admin.associations.show', compact('association'));
+        return view('admin.associations.show', compact('association', 'assignments', 'applications'));
     }
 
     private function register(): Builder

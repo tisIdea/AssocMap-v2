@@ -1,17 +1,34 @@
 @extends('layouts.admin')
 @section('title', 'Membership claims')
 @section('content')
-    <h1>Membership claims</h1>
-    @if (session('status')) <p class="workspace-notice" role="status">{{ session('status') }}</p> @endif
+    <x-admin.page-header title="Membership claims" description="Review account claims for people already on an association roster." />
+    <x-admin.feedback />
     <div class="workspace-card admin-record-panel">
-        @forelse ($claims as $claim)
-            <div class="admin-record-row">
-                <a href="{{ route('admin.claims.review', $claim->id) }}">{{ $claim->full_name }}</a>
-                <div>{{ $claim->association_name }} &middot; {{ $claim->review_reason }} @if ($claim->approved_by) &middot; Awaiting mailbox confirmation @endif</div>
+        <form class="admin-inline-form" method="GET" action="{{ route('admin.claims.index') }}">
+            <div class="admin-field">
+                <label for="state">Claim state</label>
+                <select name="state" id="state">
+                    <option value="">All open claims</option>
+                    <option value="needs-review" @selected($state === 'needs-review')>Awaiting review</option>
+                    <option value="awaiting-confirmation" @selected($state === 'awaiting-confirmation')>Awaiting mailbox confirmation</option>
+                </select>
             </div>
-        @empty
-            <p>No membership claims awaiting review or verification.</p>
-        @endforelse
+            <button class="workspace-button" type="submit">Apply filter</button>
+        </form>
+        <ul class="admin-record-list admin-monitoring-list" role="list">
+            @forelse ($claims as $claim)
+                <li class="admin-record-row">
+                    <div><a class="admin-record-name" href="{{ route('admin.claims.review', $claim->id) }}">{{ $claim->full_name }}</a>
+                        <p class="admin-record-note">{{ $claim->association_name }}</p></div>
+                    <div>
+                        <x-admin.status :active="$claim->approved_by !== null">{{ $claim->approved_by ? 'Awaiting mailbox confirmation' : 'Awaiting review' }}</x-admin.status>
+                        <p class="admin-record-note">{{ $claim->review_reason }}</p>
+                    </div>
+                </li>
+            @empty
+                <li class="admin-record-empty">No membership claims match this state.</li>
+            @endforelse
+        </ul>
         <x-admin.record-pagination :records="$claims" label="Membership claim pages" />
     </div>
 @endsection

@@ -3,63 +3,33 @@
 @section('title', 'Member details')
 
 @section('content')
-    <header class="dashboard-heading">
-        <div>
-            <h1>Member details</h1>
-            <p>{{ implode(' ', array_filter([$membership->first_name, $membership->middle_name, $membership->last_name])) }}
-                &middot; Member #{{ $membership->id }} &middot; {{ $association->name }}</p>
-        </div>
-        <a href="{{ route('admin.associations.members.index', $association) }}">Back to roster</a>
-    </header>
+    <x-admin.page-header title="Member details"
+        :description="implode(' ', array_filter([$membership->first_name, $membership->middle_name, $membership->last_name])).' · Member #'.$membership->id.' · '.$association->name"
+        :back="route('admin.associations.members.index', $association)" back-label="Back to roster" />
+    <x-admin.feedback :validation="false" />
 
-    @if (session('status'))
-        <p class="workspace-notice" role="status">{{ session('status') }}</p>
-    @endif
-
-    @php
-        $number = old('contact_number', $membership->contact_number);
-        $email = old('contact_email', $membership->contact_email);
-        $address = old('residential_address', $membership->residential_address);
-        $birthDate = old('birth_date', $membership->birth_date?->toDateString());
-        $sex = old('sex', $membership->sex);
-    @endphp
-
-    <form class="association-form workspace-card workspace-form-card" method="POST" action="{{ route('admin.associations.members.update', [$association, $membership]) }}">
+    <form class="workspace-card admin-record-panel" method="POST" action="{{ route('admin.associations.members.update', [$association, $membership]) }}">
         @csrf
         @method('PATCH')
-
-        <label for="birth_date">Birth Date</label>
-        <input id="birth_date" name="birth_date" type="date" value="{{ is_string($birthDate) ? $birthDate : '' }}">
-        @error('birth_date') <p class="error" role="alert">{{ $message }}</p> @enderror
-
-        <label for="sex">Sex (optional)</label>
-        <select id="sex" name="sex">
-            <option value="">Not recorded</option>
-            @foreach ($sexOptions as $value => $label)
-                <option value="{{ $value }}" @selected($sex === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-        @error('sex') <p class="error" role="alert">{{ $message }}</p> @enderror
-
-        <label for="contact_number">Contact number</label>
-        <input id="contact_number" name="contact_number" type="tel" maxlength="{{ $limits['contact_number'] }}"
-            aria-describedby="contact-number-help"
-            value="{{ is_string($number) ? $number : '' }}">
-        <small id="contact-number-help">Use 0 or +63, with the area code for a landline.</small>
-        @error('contact_number') <p class="error" role="alert">{{ $message }}</p> @enderror
-
-        <label for="contact_email">Contact email</label>
-        <input id="contact_email" name="contact_email" type="email" maxlength="{{ $limits['contact_email'] }}"
-            aria-describedby="contact-email-help"
-            value="{{ is_string($email) ? $email : '' }}">
-        <small id="contact-email-help">Used for roster contact only.</small>
-        @error('contact_email') <p class="error" role="alert">{{ $message }}</p> @enderror
-
-        <label for="residential_address">Residential address</label>
-        <textarea id="residential_address" name="residential_address" rows="3"
-            maxlength="{{ $limits['residential_address'] }}">{{ is_string($address) ? $address : '' }}</textarea>
-        @error('residential_address') <p class="error" role="alert">{{ $message }}</p> @enderror
-
-        <div><button class="workspace-button" type="submit">Save member details</button></div>
+        <fieldset class="admin-form-section">
+            <legend>Member profile</legend>
+            <div class="admin-form-grid">
+                <x-admin.project-field name="birth_date" label="Birth Date" type="date" :value="$membership->birth_date?->toDateString()" />
+                <x-admin.project-field name="sex" label="Sex (optional)" type="select">
+                    <option value="">Not recorded</option>
+                    @foreach ($sexOptions as $value => $label)
+                        <option value="{{ $value }}" @selected(old('sex', $membership->sex) === $value)>{{ $label }}</option>
+                    @endforeach
+                </x-admin.project-field>
+                <x-admin.project-field name="contact_number" label="Contact number" type="tel"
+                    :value="$membership->contact_number" :maxlength="$limits['contact_number']"
+                    help="Use 0 or +63, with the area code for a landline." />
+                <x-admin.project-field name="contact_email" label="Contact email" type="email"
+                    :value="$membership->contact_email" :maxlength="$limits['contact_email']" help="Used for roster contact only." />
+            </div>
+            <x-admin.project-field name="residential_address" label="Residential address" type="textarea" rows="3"
+                :value="$membership->residential_address" :maxlength="$limits['residential_address']" />
+        </fieldset>
+        <button class="workspace-button" type="submit">Save member details</button>
     </form>
 @endsection

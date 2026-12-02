@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,7 @@ class Project extends Model
             'requires_fishr' => 'boolean',
             'requires_rsbsa' => 'boolean',
             'archived_at' => 'datetime',
+            'closed_at' => 'datetime',
         ];
     }
 
@@ -53,5 +55,29 @@ class Project extends Model
     public function monitoringVisits(): HasMany
     {
         return $this->hasMany(ProjectMonitoringVisit::class);
+    }
+
+    public function closingAdministrator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    public function acceptsMonitoring(): bool
+    {
+        return ! in_array($this->implementation_status, ['Completed', 'Cancelled'], true);
+    }
+
+    public function canMapSites(): bool
+    {
+        return $this->archived_at === null && $this->approval_document_id !== null
+            && $this->implementation_status !== 'Cancelled';
+    }
+
+    public function scopeWithOpenIssues(Builder $query): void
+    {
+        $query->whereNull('projects.archived_at')
+            ->whereHas('association', fn (Builder $association) => $association->whereNull('archived_at'))
+            ->whereExists(fn ($issues) => $issues->from('project_issues')
+                ->whereColumn('project_id', 'projects.id')->whereNull('resolved_at'));
     }
 }

@@ -7,7 +7,7 @@ use App\Models\Barangay;
 use App\Models\FieldAssignment;
 use App\Models\Membership;
 use App\Models\User;
-use App\Services\AssociationPresidentService;
+use App\Services\AssociationOfficerService;
 use App\Services\AssociationRegistrationService;
 use App\Services\AssociationRosterService;
 use App\Services\MembershipDemographics;
@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -137,13 +138,19 @@ class AssociationEstablishmentController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function updatePresident(Request $request, Association $association, AssociationPresidentService $presidents): RedirectResponse
+    public function updatePresident(Request $request, Association $association, AssociationOfficerService $officers): RedirectResponse
     {
-        $data = $request->validate(['membership_id' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate([
+            'membership_id' => ['required', 'integer', 'min:1'],
+            'position' => ['sometimes', 'required', Rule::in(AssociationOfficerService::POSITIONS)],
+        ]);
         $membership = Membership::query()->where('association_id', $association->id)->findOrFail($data['membership_id']);
-        $presidents->appoint($request->user('web'), $association, $membership);
+        $position = $data['position'] ?? 'president';
+        $officers->appoint($request->user('web'), $association, $membership, $position);
 
-        return redirect()->route('admin')->with('status', 'President appointed. The previous term remains in the history.');
+        $label = str($position)->replace('_', ' ')->title();
+
+        return redirect()->route('admin')->with('status', $label.' appointed. Previous terms remain in the history.');
     }
 
     private function readDraft(Request $request): array

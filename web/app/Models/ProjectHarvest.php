@@ -18,6 +18,11 @@ class ProjectHarvest extends Model
         return $this->belongsTo(Project::class);
     }
 
+    public function uses(): HasMany
+    {
+        return $this->hasMany(ProjectHarvestUse::class, 'harvest_id');
+    }
+
     public function sales(): HasMany
     {
         return $this->hasMany(ProjectHarvestSale::class, 'harvest_id');

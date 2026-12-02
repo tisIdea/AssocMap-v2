@@ -19,6 +19,8 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
 
     public int $tries = 3;
 
+    public ?string $buttonLabel = null;
+
     public function __construct(
         public string $recipient,
         public string $heading,
@@ -28,9 +30,17 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
 
     public static function deliver(string $recipient, string $heading, string $text, ?string $link = null): void
     {
-        $dispatch = static function () use ($recipient, $heading, $text, $link): void {
+        self::deliverMessage($recipient, new AccountMessage($heading, $text, $link));
+    }
+
+    public static function deliverMessage(string $recipient, AccountMessage $message): void
+    {
+        $job = new self($recipient, $message->heading, $message->messageText, $message->link);
+        $job->buttonLabel = $message->buttonLabel;
+
+        $dispatch = static function () use ($job): void {
             try {
-                Bus::dispatch(new self($recipient, $heading, $text, $link));
+                Bus::dispatch($job);
             } catch (Throwable) {
                 rescue(fn () => Log::warning('Account mail could not be queued or delivered.'), report: false);
             }
@@ -55,7 +65,7 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
             if ($this->link && in_array(config("mail.mailers.{$mailer}.transport"), ['log', 'failover', 'roundrobin'], true)) {
                 throw new RuntimeException('Use a direct mail transport for account links.');
             }
-            Mail::to($this->recipient)->send(new AccountMessage($this->heading, $this->messageText, $this->link));
+            Mail::to($this->recipient)->send(new AccountMessage($this->heading, $this->messageText, $this->link, $this->buttonLabel));
         } catch (Throwable) {
             throw new RuntimeException('Account mail transport failed.');
         }

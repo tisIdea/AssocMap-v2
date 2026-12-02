@@ -26,6 +26,8 @@ class ProjectMonitoringTest extends TestCase
 
     private int $assignmentId;
 
+    private int $cycleId;
+
     private string $today;
 
     private string $yesterday;
@@ -49,6 +51,13 @@ class ProjectMonitoringTest extends TestCase
             'association_id' => $this->associationId, 'project_code' => 'AQ-001', 'project_name' => 'Cage culture',
             'commodity_id' => $commodity, 'expected_production' => '15.00', 'production_unit' => 'kg',
             'expected_income' => '20.00', 'created_by' => $this->admin->id,
+        ]);
+        $delivery = DB::table('project_deliveries')->insertGetId([
+            'project_id' => $this->projectId, 'recorded_by' => $this->officer->id, 'delivered_on' => $this->yesterday,
+            'item' => 'Fingerlings', 'stock_type' => 'fingerlings', 'quantity' => '100', 'unit' => 'pieces',
+        ]);
+        $this->cycleId = DB::table('project_production_cycles')->insertGetId([
+            'project_id' => $this->projectId, 'delivery_id' => $delivery, 'started_on' => $this->yesterday,
         ]);
     }
 
@@ -167,7 +176,7 @@ class ProjectMonitoringTest extends TestCase
     private function recordHarvest(): int
     {
         return $this->postJson(route('admin.projects.harvests.store', $this->projectId), [
-            'harvest_date' => $this->today, 'quantity' => '10.00', 'unit' => 'kg', 'recorded_by' => $this->officer->id,
+            'cycle_id' => $this->cycleId, 'harvest_date' => $this->today, 'quantity' => '10.00', 'unit' => 'kg', 'recorded_by' => $this->officer->id,
         ])->assertCreated()->assertJsonPath('recorded_by', $this->admin->id)->json('id');
     }
 

@@ -3,23 +3,28 @@
 @section('title', 'Projects')
 
 @section('content')
-    <header class="dashboard-heading">
-        <div>
-            <h1>Projects</h1>
-            <p>Review collective aquaculture projects and their recorded implementation status.</p>
-        </div>
-        <a class="workspace-button" href="{{ route('admin.projects.create') }}"><x-workspace-icon name="plus" /> New Project</a>
-    </header>
+    <x-admin.page-header title="Projects and monitoring" description="Review approved projects, monitoring records, and closure decisions.">
+        <a href="{{ route('admin.commodities.harvest-windows') }}">Commodity harvest windows</a>
+        <a class="workspace-button" href="{{ route('admin.projects.create') }}"><x-workspace-icon name="plus" /> Register project</a>
+    </x-admin.page-header>
 
     <section class="workspace-card admin-record-panel" aria-labelledby="projects-heading">
-        <x-admin.record-filters :action="route('admin.projects.index')" :search="$search" label="Search by project code or name" />
+        <x-admin.record-filters :action="route('admin.projects.index')" :search="$search" :filtered="$openIssues" label="Search by project code or name">
+            <div class="admin-field">
+                <label for="attention">Show projects</label>
+                <select id="attention" name="attention">
+                    <option value="">All projects</option>
+                    <option value="open-issues" @selected($openIssues)>With open issues</option>
+                </select>
+            </div>
+        </x-admin.record-filters>
 
         <div class="admin-record-panel-heading">
             <h2 id="projects-heading">Project register</h2>
             <p>{{ $projects->total() }} {{ Str::plural('project', $projects->total()) }}</p>
         </div>
         @if ($projects->isEmpty())
-            <p class="admin-record-empty">{{ $search !== '' ? 'No projects match your search.' : 'No projects have been recorded yet.' }}</p>
+            <p class="admin-record-empty">{{ $search !== '' || $openIssues ? 'No projects match these filters.' : 'No projects have been recorded yet.' }}</p>
         @else
             <ul class="admin-record-list" role="list">
                 @foreach ($projects as $project)
