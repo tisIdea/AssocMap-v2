@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 @import './shared/brand.css';
 @import './public/landing.css';
+@import './public/scrollbar.css';
+@import './public/scroll-navigation.css';
+@import './public/privacy-notice.css';
+@import './public/policy-alignment.css';
 
 @source '../views/public/**/*.blade.php';
 @source '../views/layouts/public.blade.php';

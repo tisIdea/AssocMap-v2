@@ -84,12 +84,16 @@ hr { border: 0; border-top: 1px solid var(--border-color); margin: 22px 0; }
 .public-page .public-brand small { display: block; margin-top: 4px; font-size: 10px; color: var(--public-muted); letter-spacing: 1.1px; }
 .public-page .public-navigation { @apply flex items-center gap-7; }
 .public-page .public-navigation a { position: relative; min-height: 44px; display: inline-flex; align-items: center; color: #40566b; font-size: 14px; font-weight: 600; transition: color 180ms; }
-.public-page .public-navigation a:not(.public-nav-access)::after { position: absolute; bottom: 4px; left: 0; width: 100%; height: 2px; background: var(--public-primary); content: ''; transform: scaleX(0); transform-origin: left; transition: transform 200ms; }
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)::after { position: absolute; bottom: 4px; left: 0; width: 100%; height: 2px; background-color: #0b4c8c; content: ""; display: block; transform: scaleX(0); transform-origin: left; transition: transform 200ms ease; }
 .public-page .public-navigation a:hover, .public-page .public-navigation a[aria-current] { color: var(--public-primary); }
-.public-page .public-navigation a:hover::after, .public-page .public-navigation a[aria-current]::after { transform: scaleX(1); }
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply):hover::after, .public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply):focus-visible::after, .public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)[aria-current]::after { transform: scaleX(1); }
 .public-page .public-navigation .public-nav-access { gap: 20px; padding: 9px 19px; border: 1px solid #b5c8d9; border-radius: 4px; color: var(--public-primary); }
 .public-page .public-nav-access .icon { width: 16px; height: 16px; }
 .public-page .public-nav-access:hover { background: #edf4fa; }
+.public-page .public-navigation .public-nav-apply { justify-content: center; padding: 10px 18px; border-radius: 6px; background: #0b4c8c; color: #fff; font-weight: 700; white-space: nowrap; }
+.public-page .public-navigation .public-nav-apply:hover, .public-page .public-navigation .public-nav-apply[aria-current] { background: #083a6b; color: #fff; }
+.public-page .public-navigation .public-nav-apply:focus-visible { outline: 3px solid #0b4c8c; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { .public-page .public-navigation .public-nav-apply { transition: background-color 200ms ease, color 200ms ease; } }
 .public-page .public-menu-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--public-border); border-radius: 4px; background: #fff; color: var(--public-primary); font-size: 14px; }
 .public-page .public-hero { position: relative; isolation: isolate; overflow: hidden; background: #183752; color: #fff; }
 .public-page .public-hero-photo, .public-page .public-hero-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
@@ -382,7 +386,8 @@ hr { border: 0; border-top: 1px solid var(--border-color); margin: 22px 0; }
     .public-page .public-brand-mark { width: 38px; height: 38px; }
     .public-page .public-navigation { width: 100%; align-items: stretch; flex-direction: column; gap: 0; border-top: 1px solid var(--public-border); margin-top: 15px; padding-top: 10px; }
     .public-page .public-navigation a { min-height: 47px; padding: 9px 12px; font-size: 14px; }
-    .public-page .public-navigation a:not(.public-nav-access)::after { width: 24px; bottom: 5px; left: 12px; }
+    .public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)::after { width: 24px; bottom: 5px; left: 12px; }
+    .public-page .public-navigation .public-nav-apply { margin-top: 8px; }
     .public-page .public-navigation .public-nav-access { justify-content: space-between; margin-top: 8px; }
     .public-page .public-section { padding-block: 65px; }
     .public-page .public-section-label { margin-bottom: 36px; font-size: 10px; }

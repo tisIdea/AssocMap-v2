@@ -1,0 +1,35 @@
+.public-page .application-notice-content p { text-align: justify; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .public-page .public-policy-page > div > a,
+    .public-page .public-policy-page > div > header {
+        animation: policy-page-enter 420ms ease-out both;
+    }
+
+    .public-page .public-policy-page article {
+        animation: policy-page-enter 500ms ease-out both;
+    }
+
+    .public-page .public-policy-page [data-policy-content]:not([hidden]) {
+        animation: policy-content-enter 220ms ease-out;
+    }
+
+    .public-page .public-policy-page [data-policy-language] {
+        transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+    }
+
+    .public-page .public-policy-page [data-policy-language]:hover {
+        background-color: #eaf2fc;
+        border-color: #125db2;
+    }
+}
+
+@keyframes policy-page-enter {
+    from { opacity: .85; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes policy-content-enter {
+    from { opacity: .85; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}

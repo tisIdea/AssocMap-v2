@@ -6,6 +6,9 @@ use App\Http\Controllers\AssociationEstablishmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'public.landing')->name('home');
+Route::view('/application', 'public.application')->name('public.application');
+Route::view('/privacy-notice', 'public.policy', ['policy' => 'privacy'])->name('public.privacy');
+Route::view('/terms-of-use', 'public.policy', ['policy' => 'terms'])->name('public.terms');
 
 Route::middleware('guest:web')->group(function () {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
