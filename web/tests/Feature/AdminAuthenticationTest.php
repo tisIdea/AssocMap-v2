@@ -19,10 +19,24 @@ class AdminAuthenticationTest extends TestCase
         $this->withoutVite();
     }
 
+    public function test_account_portal_keeps_its_sign_in_action_and_recovery_links(): void
+    {
+        $this->get('/account/sign-in')->assertOk()
+            ->assertSee('action="'.route('account.login.store').'"', false)
+            ->assertSee(route('account.password.forgot'))
+            ->assertSee(route('account.signup'))
+            ->assertSee('Field Officers and association members');
+
+        $this->get('/login')->assertOk()
+            ->assertSee('action="'.route('login.store').'"', false)
+            ->assertSee(route('account.login'));
+    }
+
     public function test_guests_can_view_login_but_cannot_enter_admin(): void
     {
-        $this->get('/login')->assertOk()->assertSee('<h1 id="login-heading">Sign in</h1>', false)
-            ->assertSee('name="_token"', false);
+        $this->get('/login')->assertOk()->assertSee('<h1 id="staff-login-title">Welcome back</h1>', false)
+            ->assertSee('name="_token"', false)
+            ->assertCookie('assocmap_v2_session');
 
         $this->get('/admin')->assertRedirect('/login');
     }

@@ -1,14 +1,12 @@
 // Bump this version whenever a precached asset changes.
-const CACHE_NAME = 'assocmap-public-v4';
+const CACHE_NAME = 'assocmap-public-v5';
 const APP_URL = new URL('./', self.location.href);
 const OFFLINE_URL = new URL('offline.html', APP_URL).href;
 const PUBLIC_ASSETS = [
     'offline.html',
-    'css/offline.css',
+    'css/pwa-offline.css',
     'manifest.webmanifest',
-    'images/branding/AssocMap%20Logo.png',
-    'images/branding/icon-192.png',
-    'images/branding/icon-512.png',
+    'icons/icon-192.png',
 ].map((path) => new URL(path, APP_URL).href);
 
 async function cachePublicAsset(cache, url) {
@@ -21,7 +19,6 @@ self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
         await Promise.all(PUBLIC_ASSETS.map((url) => cachePublicAsset(cache, url)));
-        await self.skipWaiting();
     })());
 });
 
@@ -32,6 +29,10 @@ self.addEventListener('activate', (event) => {
         await Promise.all(obsolete.map((name) => caches.delete(name)));
         await self.clients.claim();
     })());
+});
+
+self.addEventListener('message', (event) => {
+    if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
 
 async function offlineResponse() {

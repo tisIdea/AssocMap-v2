@@ -40,13 +40,45 @@
         if (privateWorkspace && event.persisted) window.location.reload();
     });
 
+    function watchForUpdate(registration) {
+        function offerReload(worker) {
+            if (!navigator.serviceWorker.controller || document.querySelector('.pwa-update-notice')) return;
+
+            const notice = document.createElement('aside');
+            notice.className = 'pwa-update-notice';
+            notice.setAttribute('role', 'status');
+
+            const message = document.createElement('p');
+            message.textContent = 'A new AssocMap version is ready. Save your work before reloading.';
+
+            const reload = document.createElement('button');
+            reload.type = 'button';
+            reload.textContent = 'Reload now';
+            reload.addEventListener('click', () => {
+                navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+                worker.postMessage({ type: 'SKIP_WAITING' });
+            }, { once: true });
+
+            notice.append(message, reload);
+            document.body.append(notice);
+        }
+
+        if (registration.waiting) offerReload(registration.waiting);
+        registration.addEventListener('updatefound', () => {
+            const worker = registration.installing;
+            worker?.addEventListener('statechange', () => {
+                if (worker.state === 'installed') offerReload(worker);
+            });
+        });
+    }
+
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
     if (!['http:', 'https:'].includes(window.location.protocol)) return;
 
     navigator.serviceWorker.register(workerUrl, {
         scope: new URL('./', workerUrl).pathname,
         updateViaCache: 'none',
-    }).catch((error) => {
+    }).then(watchForUpdate).catch((error) => {
         console.warn('AssocMap offline support could not be registered.', error);
     });
 })();

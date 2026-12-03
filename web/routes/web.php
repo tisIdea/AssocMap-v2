@@ -21,9 +21,7 @@ use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::view('/', 'public.landing')->name('home');
 
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');

@@ -3,9 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#145A7D">
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/branding/icon-192.png') }}">
+    @include('partials.pwa-head')
     <title>@yield('title') — AssocMap</title>
     @vite('resources/css/layout.css')
     @stack('styles')

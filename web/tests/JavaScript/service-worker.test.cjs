@@ -8,7 +8,7 @@ const publicPath = path.resolve(__dirname, '../../public');
 const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
 const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
 const appUrl = 'https://assocmap.test/subapp/';
-const cacheName = 'assocmap-public-v4';
+const cacheName = 'assocmap-public-v5';
 
 const requestUrl = (request) => typeof request === 'string' ? request : request.url;
 
@@ -52,7 +52,7 @@ function workerHarness() {
     const self = {
         location: { href: appUrl + 'sw.js' },
         addEventListener(name, callback) { listeners.set(name, callback); },
-        async skipWaiting() {},
+        async skipWaiting() { requests.push({ skipWaiting: true }); },
         clients: { async claim() {} },
     };
     vm.runInNewContext(workerSource, { self, caches, fetch: network.fetch, URL, Response });
@@ -69,7 +69,14 @@ function workerHarness() {
         });
         return response;
     }
-    return { stores, requests, caches, lifecycle, request, goOffline: network.goOffline };
+    return {
+        stores, requests, caches, lifecycle, request, goOffline: network.goOffline,
+        sendMessage(data) {
+            let completion;
+            listeners.get('message')({ data, waitUntil(promise) { completion = promise; } });
+            return completion;
+        },
+    };
 }
 
 test('the page registers the worker and opens the offline page under the Laravel app URL', () => {
@@ -86,7 +93,10 @@ test('the page registers the worker and opens the offline page under the Laravel
     const navigator = {
         serviceWorker: {
             controller: {},
-            async register(url, options) { registrations.push([url.href, options.scope, options.updateViaCache]); },
+            async register(url, options) {
+                registrations.push([url.href, options.scope, options.updateViaCache]);
+                return { addEventListener() {} };
+            },
         },
         onLine: true,
     };
@@ -109,9 +119,9 @@ test('installation caches only listed public assets and uses anonymous fetches',
     const worker = workerHarness();
     await worker.lifecycle('install');
     const stored = [...worker.stores.get(cacheName).keys()];
-    assert.equal(stored.length, 6);
-    assert.ok(stored.includes(appUrl + 'offline.html'));
-    assert.ok(stored.includes(appUrl + 'css/offline.css'));
+    assert.deepEqual(stored.sort(), [
+        'css/pwa-offline.css', 'icons/icon-192.png', 'manifest.webmanifest', 'offline.html',
+    ].map((asset) => appUrl + asset));
     assert.ok(stored.every((url) => !url.startsWith(appUrl + 'admin')));
     assert.ok(worker.requests.every(({ options }) => options.credentials === 'omit' && options.redirect === 'error'));
 });
@@ -185,4 +195,12 @@ test('activation removes obsolete AssocMap caches and preserves unrelated caches
     }
     await worker.lifecycle('activate');
     assert.deepEqual([...worker.stores.keys()], ['another-app', cacheName]);
+});
+
+test('the worker waits for explicit activation before taking over', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    assert.equal(worker.requests.some((call) => call.skipWaiting), false);
+    await worker.sendMessage({ type: 'SKIP_WAITING' });
+    assert.equal(worker.requests.some((call) => call.skipWaiting), true);
 });

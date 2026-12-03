@@ -1,20 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#145A7D">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b427b">
     <meta name="robots" content="noindex">
-    <title>You’re offline — AssocMap</title>
-    <link rel="stylesheet" href="css/offline.css">
+    <title>You're offline · AssocMap</title>
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="stylesheet" href="css/pwa-offline.css">
 </head>
 <body>
-    <main>
-        <img src="images/branding/icon-192.png" width="80" height="80" alt="AssocMap">
-        <span class="offline-accent" aria-hidden="true"></span>
+    <main class="offline-card">
+        <img class="offline-logo" src="icons/icon-192.png" alt="AssocMap" width="80" height="80">
         <h1>You’re offline. Reconnect to continue.</h1>
-        <p>AssocMap needs an internet connection to load your workspace and save changes. No edits are queued while you’re offline.</p>
-        <a href="login">Retry connection</a>
+        <p>Reconnect to use AssocMap. Applications, document uploads, and workspace records need an internet connection.</p>
+        <a class="offline-retry" href="./">Retry connection</a>
     </main>
 </body>
 </html>
