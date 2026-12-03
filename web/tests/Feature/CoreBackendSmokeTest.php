@@ -41,7 +41,10 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->assertSame('Aquaculture', $project->project_type);
         $this->assertSame('Collective', $project->implementation_type);
         $this->assertNotNull($project->approval_document_id);
-        Storage::disk('local')->assertExists($project->approvalDocument->storage_key);
+        $this->assertTrue(
+            Storage::disk('local')->exists($project->approvalDocument->storage_key),
+            'Expected the approval PDF on the local disk.',
+        );
         $download = '/admin/projects/'.$project->id.'/approval-document';
         $this->get($download)->assertDownload('approval.pdf')->assertHeader('Cache-Control', 'no-store, private');
         if (DB::getDriverName() === 'pgsql') {

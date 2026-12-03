@@ -157,7 +157,7 @@ class AccountSecurityTest extends TestCase
     public function test_laravel_builds_the_resend_transport_without_sending_a_message(): void
     {
         config(['services.resend.key' => 're_synthetic_test_key']);
-        $transport = (new MailManager($this->app))->mailer('resend')->getSymfonyTransport();
+        $transport = (new MailManager($this->app))->driver('resend')->getSymfonyTransport();
         $this->assertInstanceOf(ResendTransport::class, $transport);
         Mail::assertNothingSent();
     }
