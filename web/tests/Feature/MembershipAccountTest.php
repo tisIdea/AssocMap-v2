@@ -37,6 +37,7 @@ class MembershipAccountTest extends TestCase
     {
         [$first, $firstMember] = $this->roster('First association', 1, 'jane@example.test');
         [$second, $secondMember] = $this->roster('Second association', 2, null);
+        $this->get(route('account.login'))->assertOk()->assertSee(route('account.signup'));
         $this->get(route('account.signup'))->assertOk();
         $this->submit($first);
         Mail::assertNothingSent();

@@ -9,8 +9,9 @@
            @if ($tab === 'completed') aria-current="page" class="font-bold" @endif>Completed</a>
     </nav>
 
+    @if ($activities->isNotEmpty())
     <ul class="grid list-none gap-3 p-0">
-        @forelse ($activities as $activity)
+        @foreach ($activities as $activity)
             <li class="workspace-card admin-record-panel min-w-0 break-words">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0 wrap-anywhere">
@@ -21,10 +22,9 @@
                     <x-admin.status :active="$activity->status_label === 'Completed'">{{ $activity->status_label }}</x-admin.status>
                 </div>
             </li>
-        @empty
-            <li>{{ $tab === 'completed' ? 'No completed or cancelled activities yet.' : 'No scheduled activities or activities awaiting completion.' }}</li>
-        @endforelse
+        @endforeach
     </ul>
+    @endif
     @if ($activities->hasPages())
         <nav aria-label="Activity pages" class="flex flex-wrap gap-4">
             @if ($activities->previousPageUrl())<a href="{{ $activities->previousPageUrl() }}">Previous activities</a>@endif

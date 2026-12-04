@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\TestCase;
 
@@ -56,9 +58,38 @@ class AccountSecurityTest extends TestCase
         Mail::assertSentCount(1);
     }
 
-    public function test_password_change_requires_the_current_password_and_sends_a_notice(): void
+    public static function workspaceRoles(): array
     {
-        $user = User::factory()->create(['staff_role' => 'system_admin']);
+        return [
+            'administrator' => ['system_admin', 'admin', 'login.store'],
+            'field officer' => ['field_officer', 'field-officer.index', 'account.login.store'],
+            'member' => [null, 'member.index', 'account.login.store'],
+        ];
+    }
+
+    #[DataProvider('workspaceRoles')]
+    public function test_dashboard_and_profile_load_without_a_notifications_table(?string $role, string $workspace, string $login): void
+    {
+        $this->assertFalse(Schema::hasTable('notifications'));
+        $user = User::factory()->create([
+            'staff_role' => $role, 'first_name' => 'Rosa', 'middle_name' => 'Reyes', 'last_name' => 'Santos',
+        ]);
+        $this->post(route($login), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route($workspace));
+        $this->get(route($workspace))->assertOk()->assertSee('aria-label="My Profile"', false)
+            ->assertSee('<span class="workspace-notification-bell" aria-hidden="true">', false)
+            ->assertSee('data-icon="bell"', false)->assertDontSee(route('account.signup'))
+            ->assertDontSee('/account/notifications')->assertDontSee('workspace-unread-count');
+        $this->get(route('account.security'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('My Profile')->assertSee('Rosa Reyes Santos')->assertSee('Sign-in email')->assertSee($user->email)
+            ->assertSee('href="#change-email"', false)->assertSee('href="#change-password"', false)
+            ->assertSee(route('account.email.request'))->assertSee(route('account.password.change'));
+        $this->get('/account/notifications')->assertNotFound();
+    }
+
+    #[DataProvider('workspaceRoles')]
+    public function test_password_change_requires_the_current_password_and_sends_a_notice(?string $role, string $workspace, string $login): void
+    {
+        $user = User::factory()->create(['staff_role' => $role]);
         $this->actingAs($user)->get(route('account.security'))->assertOk();
         $url = route('account.password.change');
         $this->post($url, $this->passwordFields() + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
@@ -66,11 +97,15 @@ class AccountSecurityTest extends TestCase
         $this->post($url, $this->passwordFields() + ['current_password' => 'password'])->assertRedirect(route('account.security'));
         $this->assertTrue(Hash::check('a-new-password-123', $user->fresh()->password));
         Mail::assertSent(AccountMessage::class, fn (AccountMessage $mail) => $mail->heading === 'Your AssocMap password changed' && $mail->hasTo($user->email));
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post(route($login), ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->post(route($login), ['email' => $user->email, 'password' => 'a-new-password-123'])->assertRedirect(route($workspace));
     }
 
-    public function test_email_change_requires_the_current_password_and_both_mailboxes(): void
+    #[DataProvider('workspaceRoles')]
+    public function test_email_change_requires_the_current_password_and_both_mailboxes(?string $role, string $workspace, string $login): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['staff_role' => $role, 'email' => 'current@example.test']);
         $data = ['email' => 'NEW@example.test'];
         $url = route('account.email.request');
         $this->actingAs($user)->post($url, $data + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
@@ -90,6 +125,8 @@ class AccountSecurityTest extends TestCase
         $this->post($old)->assertRedirect();
         $this->assertSame('new@example.test', $user->fresh()->email);
         $this->post($old)->assertNotFound();
+        $this->post(route($login), ['email' => 'new@example.test', 'password' => 'password'])->assertRedirect(route($workspace));
+        $this->get(route('account.security'))->assertOk()->assertSee('new@example.test')->assertDontSee($user->email);
     }
 
     public function test_email_change_links_expire_and_uniqueness_is_rechecked(): void

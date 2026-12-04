@@ -1,0 +1,56 @@
+<?php
+
+use App\Http\Controllers\AccountSecurityController;
+use App\Http\Controllers\AdminSessionController;
+use App\Http\Controllers\FieldOfficerInvitationController;
+use App\Http\Controllers\MembershipClaimController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest:web')->group(function () {
+    Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AdminSessionController::class, 'store'])
+        ->middleware('throttle:5,1')->name('login.store');
+});
+
+Route::post('/logout', [AdminSessionController::class, 'destroy'])
+    ->middleware('auth:web')->name('logout');
+
+Route::middleware('guest:web')->group(function () {
+    Route::get('/account/sign-in', [AdminSessionController::class, 'create'])->name('account.login');
+    Route::post('/account/sign-in', [AdminSessionController::class, 'store'])->middleware('throttle:5,1,account-sign-in')->name('account.login.store');
+});
+
+Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:15,1'])->name('account.invitation.show');
+Route::post('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'accept'])
+    ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:5,1,invitation-accept'])->name('account.invitation.accept');
+
+Route::get('/account/signup', [MembershipClaimController::class, 'create'])->middleware('throttle:30,1')->name('account.signup');
+Route::post('/account/signup', [MembershipClaimController::class, 'store'])->middleware('throttle:5,1,membership-apply')->name('account.signup.store');
+Route::get('/account/claims/{token}', [MembershipClaimController::class, 'confirm'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1')->name('account.claim.confirm');
+Route::post('/account/claims/{token}', [MembershipClaimController::class, 'complete'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,membership-confirm')->name('account.claim.complete');
+
+Route::middleware('guest:web')->group(function () {
+    Route::get('/account/forgot-password', [AccountSecurityController::class, 'forgot'])->middleware('throttle:30,1')->name('account.password.forgot');
+    Route::post('/account/forgot-password', [AccountSecurityController::class, 'requestReset'])
+        ->middleware('throttle:5,1,password-reset-request')->name('account.password.request');
+    Route::get('/account/reset-password/{token}', [AccountSecurityController::class, 'resetForm'])
+        ->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1,password-reset-view')->name('account.password.reset');
+    Route::post('/account/reset-password/{token}', [AccountSecurityController::class, 'reset'])
+        ->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,password-reset-submit')->name('account.password.apply');
+});
+
+Route::get('/account/email-change/{side}/{token}', [AccountSecurityController::class, 'showEmailConfirmation'])
+    ->whereIn('side', ['old', 'new'])->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1,email-change-view')->name('account.email.confirm');
+Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::class, 'confirmEmail'])
+    ->whereIn('side', ['old', 'new'])->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,email-change-confirm')->name('account.email.apply');
+
+Route::middleware('auth:web')->group(function () {
+    Route::get('/account/security', [AccountSecurityController::class, 'edit'])->name('account.security');
+    Route::post('/account/security/password', [AccountSecurityController::class, 'changePassword'])
+        ->middleware('throttle:5,1,account-password-change')->name('account.password.change');
+    Route::post('/account/security/email', [AccountSecurityController::class, 'requestEmailChange'])
+        ->middleware('throttle:5,1,account-email-change')->name('account.email.request');
+});

@@ -10,57 +10,64 @@ use App\Models\OfficerTerm;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class AssociationRegistrationService
 {
-    public function __construct(private AssociationRosterService $roster) {}
-
-    public function validateDetails(array $attributes): array
-    {
-        return Validator::make($attributes, [
-            'name' => ['required', 'string', 'max:255'],
-            'barangay_id' => ['required', 'integer', 'min:1'],
-            'field_officer_id' => ['required', 'integer', 'min:1'],
-            'established_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-        ])->validate();
-    }
+    public function __construct(
+        private AssociationRosterService $roster,
+        private AssociationRegistrationReferences $references,
+    ) {}
 
     /**
      * @param  array{approved_rows: array, reviewed_rows?: array, president_row?: int|string|null}  $selection
      */
     public function register(
         User $actor,
-        array $attributes,
+        array $data,
         array $previewRows,
         array $selection,
     ): Association {
-        $data = $this->validateDetails($attributes);
+        $approval = new AssociationRosterApproval(
+            $previewRows,
+            $selection['approved_rows'],
+            $selection['reviewed_rows'] ?? [],
+            $selection['president_row'] ?? null,
+        );
 
-        return DB::transaction(function () use ($actor, $data, $previewRows, $selection) {
-            [$currentActor, $officer] = $this->lockRegistrationUsers($actor, $data['field_officer_id']);
-            $this->requireExistingBarangay($data['barangay_id']);
-            $this->serializeRosterImports();
+        return $this->references->withAttachment(
+            $data['registration_attachment'] ?? null,
+            fn (?string $path) => DB::transaction(
+                fn () => $this->saveRegistration($actor, $data, $approval, $path),
+                3,
+            ),
+        );
+    }
 
-            $today = now('Asia/Manila')->toDateString();
-            $members = $this->roster->approvedMembers(
-                $previewRows,
-                $selection['approved_rows'],
-                $selection['reviewed_rows'] ?? [],
-                $today,
-            );
-            $presidentRow = $selection['president_row'] ?? null;
-            $this->requireApprovedPresident($members, $presidentRow);
-            $slot = $this->availableOfficerSlot($officer, $today);
+    private function saveRegistration(User $actor, array $data, AssociationRosterApproval $approval, ?string $attachmentPath): Association
+    {
+        [$currentActor, $officer] = $this->lockRegistrationUsers($actor, $data['field_officer_id']);
+        $this->requireMatchingBarangay($data);
+        $this->serializeRosterImports();
 
-            $association = $this->createAssociation($data, $currentActor, $today);
-            $this->createFirstAssignment($association, $officer, $slot, $today);
-            $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
-            $this->appointInitialPresident($association, $president, $currentActor, $today);
+        $today = now('Asia/Manila')->toDateString();
+        $members = $this->roster->approvedMembers(
+            $approval->previewRows,
+            $approval->approvedRows,
+            $approval->reviewedRows,
+            $today,
+        );
+        $presidentRow = $approval->presidentRow;
+        $this->requireApprovedPresident($members, $presidentRow);
+        $slot = $this->availableOfficerSlot($officer, $today);
 
-            return $association;
-        }, 3);
+        $association = $this->createAssociation($data, $currentActor, $today);
+        $this->references->save($association, $data, $attachmentPath);
+        $this->createFirstAssignment($association, $officer, $slot, $today);
+        $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
+        $this->appointInitialPresident($association, $president, $currentActor, $today);
+
+        return $association;
     }
 
     private function lockRegistrationUsers(User $actor, int|string $officerId): array
@@ -95,10 +102,11 @@ class AssociationRegistrationService
         return $user->staff_role === $role;
     }
 
-    private function requireExistingBarangay(int|string $barangayId): void
+    private function requireMatchingBarangay(array $data): void
     {
-        if (! Barangay::query()->whereKey($barangayId)->exists()) {
-            throw ValidationException::withMessages(['barangay_id' => 'Select an existing barangay.']);
+        $barangay = Barangay::query()->inCebuMunicipality($data['municipality_id'])->sharedLock()->find($data['barangay_id']);
+        if ($barangay === null) {
+            throw ValidationException::withMessages(['barangay_id' => 'Select a barangay in the selected Cebu municipality.']);
         }
     }
 
@@ -146,6 +154,7 @@ class AssociationRegistrationService
     {
         $association = new Association;
         $association->name = trim($data['name']);
+        $association->acronym = $data['acronym'] ?? null;
         $association->barangay_id = $data['barangay_id'];
         $association->established_on = $data['established_on'] ?? null;
         $association->setAttribute('coverage_from', $today);

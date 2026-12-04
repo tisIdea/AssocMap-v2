@@ -16,6 +16,7 @@ final class AssociationQueryFailure
         'admin.associations.store',
         'admin.associations.members.update',
         'admin.associations.president.update',
+        'admin.associations.registration-reference.*',
         'admin.projects.harvests.store',
         'admin.projects.harvests.sales.store',
         'field-officer.projects.visits.store',

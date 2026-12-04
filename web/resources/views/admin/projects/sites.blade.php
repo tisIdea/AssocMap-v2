@@ -1,9 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', 'Project sites')
+@section('title', 'Map Locations')
 
 @section('content')
-    <x-admin.page-header title="Project sites" :description="$project->project_name"
+    <x-admin.page-header title="Map Locations" :description="$project->project_name"
         :back="route('admin.projects.show', $project)" back-label="Back to project">
         <a class="workspace-button workspace-button-secondary" href="{{ route('public.map') }}">View public map</a>
     </x-admin.page-header>

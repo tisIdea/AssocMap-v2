@@ -13,6 +13,18 @@ The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP co
 
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
 
+Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Keep `storage/app/private/association-registration-references` on persistent storage and include it in the database backup plan.
+
+## Authenticated workspaces
+
+Administrators enter at `/admin`, Field Officers at `/field-officer`, and Association Members at `/member`. The sidebar uses the same role-specific links on desktop and in the phone drawer. On desktop, the header control switches between groups and an icon rail and saves the preference in the browser. Field Officer records follow current assignments, and member records follow current memberships and officer terms.
+
+Select your name or avatar to open **My Profile** and change your sign-in email or password. Email changes require confirmation from both mailboxes. People who need to link a roster entry can open **Claim an association membership** from the public account sign-in page.
+
+Staff can browse project pins in the read-only Project Map. Map Locations is available from eligible project details and opens the existing pin tools. System Users links to Field Officer Invitations. To review a roster, open the relevant association.
+
+Schedules, Timeline, Reports & Analytics, administrator Member Applications and Audit Log, and member Project Map keep their navigation and page titles while their content is pending. Existing project schedules, training records and association activities remain available from their project or association pages.
+
 ## Core backend smoke tests
 
 From `C:\AssocMap v2\web`, run this in PowerShell:
@@ -28,14 +40,14 @@ Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted data
 ### Backend workflows
 
 - A current President opens applications for their association. Guests submit a new membership application. The assigned Field Officer verifies the application and records any available FishR or RSBSA number. A current President or Vice President can decide a pending application. Manual approval requires verification and attendance at three consecutive qualifying meetings, the same rule used for automatic acceptance. The Secretary records and finalizes attendance. Approval creates one roster entry and the existing roster claim links an account.
-- The administrator appoints officers from the current roster and can configure commodity harvest windows in Projects. The assigned Field Officer schedules or confirms deliveries and trainings. Confirming a stocking delivery records a cycle and saves the window in effect at confirmation. Field Officers and current Treasurers maintain cycle targets, harvests, sales, and stock uses in Production monitoring.
+- The administrator appoints officers from the current roster and can configure commodity harvest windows in Projects. When confirming a delivery of fingerlings or seaweed propagules, the assigned Field Officer can start a cycle on the actual delivery date or add the batch to a cycle for the same project and commodity. Production monitoring shows stocking totals by unit. Field Officers and current Treasurers maintain cycle targets, harvests, sales, and stock uses there. A configured duration supplies the initial harvest window. When no duration is configured, enter the dates in Production monitoring. Recorded harvests are Early, On Time (including both boundary dates), or Late once a window is available.
 - Current members can see Association Activities and report issues for their own projects. The Secretary records training attendance, reviews member reports and logs official issues. The assigned Field Officer investigates and resolves official issues. Administrator closure requires a final visit, completed required deliveries and trainings, reviewed member reports, resolved official issues, and an approved income stability rule. The closure screen shows every outstanding condition.
 - Older project codes, targets and harvests remain available. Historical stocking deliveries can be classified from the project schedule when the Field Officer can verify the source. The upgrade leaves historical harvests with their existing project because their source cycle is unknown.
 - Admins and assigned Field Officers manage sites. Editing a site unpublishes it until it is reviewed again. `GET /map/project-sites.geojson` exposes published pins on approved, unarchived, non-cancelled projects of unarchived associations. Municipality comes from each site’s barangay.
 
 ### Upgrade an existing installation
 
-Confirm the configured Supabase target and take a backup before applying the two forward migrations. Use PowerShell from `web`.
+Confirm the configured Supabase target and take a backup before applying the pending Laravel migrations. Use PowerShell from `web`.
 
 ```powershell
 Set-Location 'C:\AssocMap v2\web'
@@ -45,7 +57,7 @@ php artisan db:seed --class=CommoditySeeder --force
 php artisan migrate:status
 ```
 
-The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The two forward migrations add scheduling and production records, membership attendance, and report review. Use the pre-upgrade backup for rollback because the earlier schema cannot represent the new records.
+The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The delivery-to-cycle migration links each existing cycle to its original delivery and records its project commodity where available. Use the pre-upgrade backup for rollback because the earlier schema cannot represent additional batches on a cycle.
 
 PostgreSQL deployments require `btree_gist` and PostGIS. Use a development migration role authorized to install the extensions or enable them first in the intended development database. If PostGIS is absent, the site migration installs it in the `extensions` schema. Review grants and use the existing Laravel database connection for public map delivery.
 
@@ -161,6 +173,12 @@ Remove-Item Env:DB_QUEUE
 Expect zero pending and zero failed jobs after processing. In Resend's email dashboard, confirm the message from `info@assocmap.app` to your test mailbox reaches **Delivered**. Open the message on the Windows machine running Laravel. Use the **Accept invitation** button or the signed link in the plain-text version. In a private window, complete the form and verify login as a Field Officer. Before expiry, reopening the link should return 404 and create no second account. Stop the local web server with Ctrl+C and clear `DB_QUEUE` in that terminal with `Remove-Item Env:DB_QUEUE`. Record the result without copying the link or credentials.
 
 ## Administrator workspace
+
+**Area Management** opens with **With barangays** selected. Choose **All municipalities** to include Cebu municipalities that have no barangays yet. Activity and association counts use each association’s registered barangay and municipality. A municipality is Active when an unarchived association has an unarchived project that is open for monitoring. It is Inactive when it has an unarchived association but no such project, or shows **No association** when none are registered.
+
+Use **Add barangay** to select any Cebu municipality and enter the official name and 10-digit PSGC code. The new barangay becomes available in the association establishment form.
+
+When establishing an association, select its municipality, home barangay, and eligible Field Officer. Enter the issuing agency and registration number under **Registration Reference**. Attach supporting evidence, if available, when approving the roster. The reference is recorded manually. Open **Association Details** to add a reference to an existing association, correct it, or replace its file. See the [browser test log](docs/association-registration-test-log.md).
 
 Use **Projects and monitoring** to review a project's delivery, production, gross sales, and activity records. The closure review shows the qualifying final visit and whether issues remain open.
 

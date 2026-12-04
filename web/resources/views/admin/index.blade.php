@@ -1,19 +1,22 @@
 @extends('layouts.admin')
 
+@use('App\Models\Municipality')
+
 @section('title', 'Admin overview')
 
 @section('content')
-    <x-admin.page-header title="Admin overview" description="Manage associations, approved projects, and records that need attention.">
+    <x-admin.page-header title="Admin overview">
         <a class="workspace-button" href="{{ route('admin.associations.create') }}"><x-workspace-icon name="plus" /> Establish association</a>
     </x-admin.page-header>
     <x-admin.feedback :validation="false" />
 
+    @if (array_sum($counts) || array_sum($attention) || $coverage->isNotEmpty())
     <div class="admin-record-sections">
         <section class="dashboard-metrics" aria-label="Registration overview">
             @foreach ([
                 ['Registered associations', 'associations', 'association', route('admin.associations.index')],
-                ['Roster memberships', 'memberships', 'members', route('admin.associations.index')],
-                ['Active Field Officers', 'field_officers', 'officer', null],
+                ['Roster memberships', 'memberships', 'members', route('admin.workspace.members')],
+                ['Active Field Officers', 'field_officers', 'officer', route('admin.workspace.users')],
             ] as [$label, $metric, $icon, $url])
                 <article class="workspace-card dashboard-metric">
                     <div class="dashboard-metric-label">
@@ -35,27 +38,23 @@
                 </ul>
             </section>
             <section class="workspace-card admin-record-panel" aria-labelledby="coverage-heading">
-                <div class="admin-record-panel-heading"><h2 id="coverage-heading">Cebu coverage</h2></div>
+                <div class="admin-record-panel-heading"><h2 id="coverage-heading">Cebu project activity</h2></div>
                 <ul class="admin-dashboard-links" role="list">
-                    <li><a href="{{ route('admin.areas.index', ['coverage' => 'active']) }}">Active municipalities <strong>{{ $coverage->get(1, 0) }}</strong></a></li>
-                    <li><a href="{{ route('admin.areas.index', ['coverage' => 'inactive']) }}">Inactive municipalities <strong>{{ $coverage->get(0, 0) }}</strong></a></li>
-                    <li><a href="{{ route('admin.areas.index') }}">View all Cebu municipalities <x-workspace-icon name="arrow" /></a></li>
+                    @foreach (Municipality::ACTIVITY_STATUSES as $value => $label)
+                        <li><a href="{{ route('admin.areas.index', ['municipalities' => 'all', 'coverage' => $value]) }}">{{ $label }} <strong>{{ $coverage->get($value, 0) }}</strong></a></li>
+                    @endforeach
+                    <li><a href="{{ route('admin.areas.index', ['municipalities' => 'all']) }}">View all Cebu municipalities <x-workspace-icon name="arrow" /></a></li>
                 </ul>
             </section>
         </div>
 
+        @if ($associations->isNotEmpty() || $associations->hasPages())
         <section class="workspace-card admin-record-panel" aria-labelledby="recent-associations-heading">
             <div class="admin-record-panel-heading">
                 <h2 id="recent-associations-heading">Recent associations</h2>
                 <a href="{{ route('admin.associations.index') }}">View all associations</a>
             </div>
-            @if ($associations->isEmpty())
-                <div class="dashboard-empty">
-                    <h3>No associations recorded.</h3>
-                    <p>Prepare the association details, an eligible Field Officer, and a roster of at least 15 distinct members.</p>
-                    <a class="workspace-button" href="{{ route('admin.associations.create') }}">Establish your first association</a>
-                </div>
-            @else
+            @if ($associations->isNotEmpty())
                 <x-admin.record-table label="Recent association records" class="admin-compact-table">
                     <thead>
                         <tr>
@@ -91,8 +90,10 @@
                         @endforeach
                     </tbody>
                 </x-admin.record-table>
-                <x-admin.record-pagination :records="$associations" label="Recent association pages" />
             @endif
+            <x-admin.record-pagination :records="$associations" label="Recent association pages" />
         </section>
+        @endif
     </div>
+    @endif
 @endsection

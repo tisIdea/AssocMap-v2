@@ -17,9 +17,12 @@
         <section class="workspace-card admin-record-panel">
             <h2>Cycle {{ $cycle->id }} &middot; {{ $cycle->started_on }}</h2>
             <p>{{ $cycle->window_starts_on ? $cycle->window_starts_on.' to '.$cycle->window_ends_on : 'Harvest window not set' }}</p>
-            @if ($cycle->timing)<p>{{ $cycle->timing }}</p>@endif
+            @if ($cycle->harvest_status)<p>{{ $cycle->harvest_status }}</p>@endif
             <dl class="admin-record-facts">
                 <div><dt>Harvest target</dt><dd>{{ $cycle->target_display }}</dd></div>
+                @if ($cycle->stocked->isNotEmpty())
+                    <div><dt>Stocking quantity</dt><dd>{{ $cycle->stocked->map(fn ($batch) => $batch['quantity'].' '.$batch['unit'])->implode(', ') }}</dd></div>
+                @endif
                 <div><dt>Harvested</dt><dd>{{ $cycle->totals['quantity'] }} kg</dd></div>
                 <div><dt>Sold</dt><dd>{{ $cycle->totals['sold_kg'] }} kg</dd></div>
                 <div><dt>Consumed or used</dt><dd>{{ $cycle->totals['used_kg'] }} kg</dd></div>
@@ -48,7 +51,7 @@
             @endif
             @forelse ($cycle->harvests as $harvest)
                 <article class="mt-4 border-t border-slate-200 pt-4">
-                    <h3>{{ $harvest->harvest_date->toDateString() }} &middot; {{ $harvest->quantity }} kg &middot; {{ $harvest->timing }}</h3>
+                    <h3>{{ $harvest->harvest_date->toDateString() }} &middot; {{ $harvest->quantity }} kg @if ($harvest->timing) &middot; {{ $harvest->timing }} @endif</h3>
                     <p>Remaining stock {{ $harvest->remaining_kg }} kg</p>
                     @if ($harvest->remarks)<p>{{ $harvest->remarks }}</p>@endif
                     @if ($project->acceptsMonitoring())

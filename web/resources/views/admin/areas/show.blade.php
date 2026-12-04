@@ -1,16 +1,17 @@
 @extends('layouts.admin')
 
+@use('App\Models\Municipality')
+
 @section('title', $municipality->name)
 
 @section('content')
-    <p class="admin-record-back"><a href="{{ route('admin.areas.index') }}">Back to Areas</a></p>
-    <header class="dashboard-heading">
-        <div>
-            <h1>{{ $municipality->name }}</h1>
-            <p>Cebu &middot; PSGC {{ $municipality->psgc_code }}</p>
-        </div>
-        <span @class(['admin-record-badge', 'admin-record-badge-active' => $municipality->is_active])>Coverage {{ $municipality->is_active ? 'Active' : 'Inactive' }}</span>
-    </header>
+    @php($status = $municipality->activityStatus())
+    <x-admin.page-header :title="$municipality->name" :description="'Cebu · PSGC '.$municipality->psgc_code"
+        :back="route('admin.areas.index')" back-label="Back to Area Management">
+        <x-admin.status :active="$status === 'active'">{{ Municipality::ACTIVITY_STATUSES[$status] }}</x-admin.status>
+        <span>{{ number_format($municipality->associations_count) }} {{ Str::plural('association', $municipality->associations_count) }}</span>
+    </x-admin.page-header>
+    <x-admin.feedback :validation="false" />
 
     <section class="workspace-card admin-record-panel" aria-labelledby="barangays-heading">
         <div class="admin-record-panel-heading">

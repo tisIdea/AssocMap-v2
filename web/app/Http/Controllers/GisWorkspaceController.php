@@ -14,7 +14,9 @@ class GisWorkspaceController extends Controller
     {
         $filters = $this->filters($request);
         $data = $directory->browse($request->user('web'), $filters, $site === null ? null : (int) $site);
+        $readOnly = $request->routeIs('project-map.*');
         $mode = match (true) {
+            $readOnly => null,
             $data['selected'] && $request->query('mode') === 'edit' => 'edit',
             ! $data['selected'] && $request->query('mode') === 'add' => 'add',
             default => null,
@@ -24,7 +26,7 @@ class GisWorkspaceController extends Controller
         $barangays = $editing ? Barangay::query()->with('municipality:id,name')->orderBy('name')->get(['id', 'name', 'municipality_id'])
             ->groupBy('municipality_id')->sortBy(fn ($group) => $group->first()->municipality->name) : collect();
 
-        return view('gis.workspace', $data + compact('filters', 'areas', 'mode', 'editing', 'barangays'));
+        return view('gis.workspace', $data + compact('filters', 'areas', 'mode', 'editing', 'barangays', 'readOnly'));
     }
 
     private function filters(Request $request): array

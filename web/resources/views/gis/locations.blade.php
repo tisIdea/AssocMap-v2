@@ -4,7 +4,7 @@
             <div>
                 <a class="admin-record-name" data-location-pin data-latitude="{{ $record->latitude }}" data-longitude="{{ $record->longitude }}"
                     data-published="{{ $record->published_at !== null ? 'true' : 'false' }}"
-                    href="{{ route('gis.locations.show', ['site' => $record->id] + $browseParams) }}#location-details"
+                    href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details"
                     @if ($selected?->id === $record->id) aria-current="location" @endif>{{ $record->name }}</a>
                 <p class="admin-record-note">{{ $record->project_name }} · {{ $record->barangay }}, {{ $record->municipality }}</p>
             </div>

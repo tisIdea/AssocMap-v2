@@ -1,6 +1,6 @@
 @extends($staff->staff_role === 'system_admin' ? 'layouts.admin' : 'layouts.field-officer')
 
-@section('title', 'GIS Mapping')
+@section('title', $readOnly ? 'Project Map' : 'Map Locations')
 
 @push('scripts')
     @vite('resources/js/gis-workspace.js')
@@ -9,21 +9,24 @@
 @section('content')
     @php
         $browseParams = $filters + ($records->currentPage() > 1 ? ['page' => $records->currentPage()] : []);
+        $indexRoute = $readOnly ? 'project-map.index' : 'gis.index';
+        $locationRoute = $readOnly ? 'project-map.locations.show' : 'gis.locations.show';
         $formContext = ['workspace' => 'gis', 'selected_project' => $filters['project'] ?? null] + Arr::except($browseParams, 'project');
     @endphp
-    <x-admin.page-header title="GIS Mapping" description="Find, map, and review project locations.">
-        @if ($projects->isNotEmpty())
-            <a class="workspace-button" href="{{ route('gis.index', array_merge($browseParams, ['view' => 'map', 'mode' => 'add'])) }}#location-details">
+    <x-admin.page-header :title="$readOnly ? 'Project Map' : 'Map Locations'">
+        @if (!$readOnly && $projects->isNotEmpty())
+            <a class="workspace-button" href="{{ route($indexRoute, array_merge($browseParams, ['view' => 'map', 'mode' => 'add'])) }}#location-details">
                 <x-workspace-icon name="plus" /> Add location
             </a>
         @endif
     </x-admin.page-header>
     <x-admin.feedback heading="Review the location details." />
 
+    @if ($records->total() || count($filters) > 1 || $selected || ($mode === 'add' && $projects->isNotEmpty()))
     <section class="workspace-card admin-record-panel gis-filter-panel" aria-label="Location filters">
         <nav class="admin-record-tabs" aria-label="GIS views">
             @foreach (['map' => 'Map', 'list' => 'Registered Locations'] as $view => $label)
-                <a href="{{ route('gis.index', array_merge($browseParams, ['view' => $view])) }}"
+                <a href="{{ route($indexRoute, array_merge($browseParams, ['view' => $view])) }}"
                     @if ($filters['view'] === $view) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
         </nav>
@@ -59,7 +62,7 @@
             <div class="admin-record-panel-heading">
                 <h2 id="gis-details-heading">{{ $mode === 'edit' ? 'Edit location' : ($mode === 'add' ? 'Add location' : 'Location details') }}</h2>
                 @if ($selected || $mode)
-                    <a href="{{ route('gis.index', $browseParams) }}">Clear selection</a>
+                    <a href="{{ route($indexRoute, $browseParams) }}">Clear selection</a>
                 @endif
             </div>
             @if ($selected)
@@ -68,7 +71,7 @@
             @if ($editing)
                 @include('gis.editor')
             @elseif ($mode === 'add')
-                <form class="admin-stacked-form" method="GET" action="{{ route('gis.index') }}">
+                <form class="admin-stacked-form" method="GET" action="{{ route($indexRoute) }}">
                     @foreach (Arr::except($filters, 'project') as $key => $value)
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                     @endforeach
@@ -89,4 +92,5 @@
             @endif
         </section>
     </div>
+    @endif
 @endsection

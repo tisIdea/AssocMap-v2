@@ -1,4 +1,5 @@
 @extends('layouts.field-officer')
+@use('App\Services\StockingMaterial')
 @section('title', 'Project schedule')
 @section('content')
     <p><a href="{{ route('field-officer.projects.show', $project) }}">Back to {{ $project->project_name }}</a></p>
@@ -23,13 +24,13 @@
             @endif
             <h2>{{ $selected ? 'Update' : 'Record' }} {{ $delivery ? 'delivery' : 'training' }}</h2>
             @if ($delivery)
-                <x-admin.project-field name="item" label="Item" :value="$selected?->item" maxlength="150" required />
+                <x-admin.project-field name="item" label="Item" :value="$selected ? StockingMaterial::deliveryLabel($selected->item) : null" maxlength="150" required />
                 <x-admin.project-field name="quantity" label="Quantity" type="number" :value="$selected?->quantity" min="0.01" step="0.01" required />
                 <x-admin.project-field name="unit" label="Unit" :value="$selected?->unit" maxlength="50" required />
                 <x-admin.project-field name="stock_type" label="Stocking material" type="select">
-                    <option value="">Other delivery</option>
+                    <option value="">Other delivery (feed, equipment, or supplies)</option>
                     <option value="fingerlings" @selected(old('stock_type', $selected?->stock_type) === 'fingerlings')>Fingerlings</option>
-                    <option value="seaweed_seedlings" @selected(old('stock_type', $selected?->stock_type) === 'seaweed_seedlings')>Seaweed seedlings</option>
+                    <option value="seaweed_propagules" @selected(StockingMaterial::formValue(old('stock_type', $selected?->stock_type)) === 'seaweed_propagules')>Seaweed propagules</option>
                 </x-admin.project-field>
             @else
                 <x-admin.project-field name="title" label="Training title" :value="$selected?->title" maxlength="150" required />
@@ -41,7 +42,26 @@
                 @endforeach
             </x-admin.project-field>
             <x-admin.project-field name="scheduled_on" label="Scheduled date" type="date" :value="$selected?->scheduled_on" />
-            <x-admin.project-field :name="$actual" label="Actual date (when completed)" type="date" :value="$selected?->{$actual}" />
+            <x-admin.project-field :name="$actual" :label="$delivery ? 'Actual delivery date (when completed)' : 'Actual date (when completed)'" type="date" :value="$selected?->{$actual}" />
+            @if ($delivery)
+                @if ($selected?->cycle_id)
+                    <p>Linked to <a href="{{ route('projects.production', $project) }}">cycle {{ $selected->cycle_id }} in Production monitoring</a>.</p>
+                @else
+                    <div data-delivery-cycle>
+                        <x-admin.project-field name="cycle_selection" label="Production cycle" type="select">
+                            <option value="">Choose for a confirmed stocking delivery</option>
+                            <option value="new" @selected(old('cycle_selection') === 'new')>Start a new cycle</option>
+                            @if ($cycleOptions->isNotEmpty())
+                                <optgroup label="Add to an existing cycle">
+                                    @foreach ($cycleOptions as $cycle)
+                                        <option value="{{ $cycle->id }}" @selected(in_array(old('cycle_selection'), [$cycle->id, (string) $cycle->id], true))>Cycle {{ $cycle->id }} started {{ $cycle->started_on }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        </x-admin.project-field>
+                    </div>
+                @endif
+            @endif
             <x-admin.project-field name="location" label="Location" :value="$selected?->location" maxlength="255" />
             <x-admin.project-field name="is_required" label="Required for project closure" type="select" required>
                 <option value="1" @selected((bool) old('is_required', $selected?->is_required ?? true))>Yes</option>
@@ -55,9 +75,10 @@
         <ul>
             @forelse ($records as $record)
                 <li>
-                    {{ $record->{$actual} ?? $record->scheduled_on }} &middot; {{ $delivery ? $record->item : $record->title }} &middot; {{ ucfirst($record->status) }}
+                    @php($label = $delivery ? StockingMaterial::deliveryLabel($record->item) : $record->title)
+                    {{ $record->{$actual} ?? $record->scheduled_on }} &middot; {{ $label }} &middot; {{ ucfirst($record->status) }}
                     @if ($project->acceptsMonitoring())
-                        <a href="{{ route('field-officer.projects.schedule', ['project' => $project, 'type' => $type, 'activity' => $record->id]) }}">Edit {{ $delivery ? $record->item : $record->title }}</a>
+                        <a href="{{ route('field-officer.projects.schedule', ['project' => $project, 'type' => $type, 'activity' => $record->id]) }}">Edit {{ $label }}</a>
                     @endif
                 </li>
             @empty

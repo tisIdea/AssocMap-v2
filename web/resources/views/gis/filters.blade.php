@@ -1,4 +1,4 @@
-<form class="gis-filters" method="GET" action="{{ route('gis.index') }}" role="search" aria-label="Search project locations">
+<form class="gis-filters" method="GET" action="{{ route($indexRoute) }}" role="search" aria-label="Search project locations">
     <input type="hidden" name="view" value="{{ $filters['view'] }}">
     <div class="admin-field gis-search">
         <label for="gis-search">Search locations</label>
@@ -42,7 +42,7 @@
     <div class="admin-record-actions">
         <button class="workspace-button" type="submit">Apply filters</button>
         @if (count($filters) > 1)
-            <a href="{{ route('gis.index', ['view' => $filters['view']]) }}">Clear filters</a>
+            <a href="{{ route($indexRoute, ['view' => $filters['view']]) }}">Clear filters</a>
         @endif
     </div>
 </form>

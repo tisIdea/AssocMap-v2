@@ -10,7 +10,7 @@
         <div><dt>Latitude</dt><dd>{{ $selected->latitude }}</dd></div>
         <div><dt>Longitude</dt><dd>{{ $selected->longitude }}</dd></div>
     </dl>
-    @if (!$editing)
+    @if (!$readOnly && !$editing)
         <div class="admin-record-actions admin-record-panel-actions">
             <a class="workspace-button workspace-button-secondary" href="{{ route('gis.locations.show', ['site' => $selected->id, 'mode' => 'edit'] + $browseParams) }}#location-details">Edit pin</a>
             <form method="POST" action="{{ route('projects.sites.publication', ['project' => $selected->project_id, 'site' => $selected->id] + $formContext) }}">

@@ -2,6 +2,7 @@
 
 @section('title', 'Sign in')
 @section('body-class', 'public-page staff-login-page')
+@section('main-class', 'staff-login-main')
 
 @push('styles')
     @vite('resources/css/staff-login.css')
@@ -12,10 +13,8 @@
 @endpush
 
 @section('content')
-    <div id="main-content" class="staff-login-main">
-        <div class="staff-login-shell">
+    <div id="main-content" class="staff-login-shell">
         <div class="staff-login-wrap">
-
             <div class="staff-login-brand">
                 <a href="{{ route('home') }}" class="public-brand public-brand-official assocmap-brand-link" aria-label="AssocMap home">
                     <span class="staff-login-emblem" aria-hidden="true">
@@ -142,6 +141,5 @@
             </section>
         </div>
         <div class="staff-login-photo" aria-hidden="true"></div>
-        </div>
     </div>
 @endsection

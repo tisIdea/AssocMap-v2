@@ -24,7 +24,10 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $preview = $this->actingAs($this->admin)->post('/admin/associations/preview', [
             'name' => 'Smoke Association',
             'barangay_id' => $this->barangayId,
+            'municipality_id' => DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id'),
             'field_officer_id' => $this->officer->id,
+            'issuing_agency' => 'DOLE',
+            'registration_number' => '0001-SMOKE',
             'members_csv' => UploadedFile::fake()->createWithContent('roster.csv', $csv),
         ])->assertOk();
 
@@ -331,6 +334,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->get('/gis?view=list&q=Eastern')->assertOk()->assertDontSee('Eastern cage')->assertDontSee($otherProject->project_name);
         $this->get('/gis?project='.$otherProject->id.'&mode=add')->assertNotFound();
         $this->get('/gis/locations/'.$otherSite)->assertNotFound();
+        $this->get(route('project-map.index', ['mode' => 'add']))->assertOk()->assertSee('Project Map')
+            ->assertSee('Western cage')->assertDontSee('Eastern cage')->assertDontSee('Add location');
+        $this->get(route('project-map.locations.show', ['site' => $site, 'mode' => 'edit']))->assertOk()
+            ->assertSee('Western cage')->assertDontSee('Edit pin')->assertDontSee('Save pin changes')
+            ->assertDontSee(route('projects.sites.publication', [$project, $site]), false);
+        $this->get(route('project-map.locations.show', $otherSite))->assertNotFound();
+        $this->actingAs(User::factory()->create(['staff_role' => null]))->get(route('project-map.index'))->assertForbidden();
+        $this->actingAs($this->officer);
         $editor = '/gis/locations/'.$site.'?mode=edit';
         $this->get($editor)->assertOk()->assertSee('Save pin changes');
         $this->actingAs($other)->get('/gis?view=list')->assertOk()->assertSee('Eastern cage')->assertDontSee('Western cage');

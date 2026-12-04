@@ -30,10 +30,10 @@ function initPublicNavigation() {
             }
         });
         publicNavbar.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && smallScreen.matches && !navigation.hidden) {
-                setMenu(false);
-                toggle.focus();
-            }
+            if (event.key !== 'Escape') return;
+            if (!smallScreen.matches || navigation.hidden) return;
+            setMenu(false);
+            toggle.focus();
         });
         smallScreen.addEventListener('change', syncMenu);
         syncMenu();

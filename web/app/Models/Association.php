@@ -30,6 +30,11 @@ class Association extends Model
         return $this->hasMany(Project::class);
     }
 
+    public function registrationReference(): HasOne
+    {
+        return $this->hasOne(AssociationRegistrationReference::class);
+    }
+
     public function fieldAssignments(): HasMany
     {
         return $this->hasMany(FieldAssignment::class);

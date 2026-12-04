@@ -35,6 +35,9 @@ class AssociationActivities
             $now = now('Asia/Manila');
             $past = $meeting ? $date->lt($now) : $date->toDateString() < $now->toDateString();
             $row->display_date = $date->format($meeting ? 'M j, Y, g:i A' : 'M j, Y');
+            if ($row->activity_type === 'Delivery') {
+                $row->title = StockingMaterial::deliveryLabel($row->title);
+            }
             $row->status_label = match ($row->status) {
                 'completed', 'finalized' => 'Completed',
                 'cancelled' => 'Cancelled',

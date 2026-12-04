@@ -45,7 +45,8 @@ class FieldOfficerAccountTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'staff_role' => 'field_officer']);
         $this->post($new, $fields)->assertNotFound();
         $this->post(route('account.login.store'), ['email' => 'officer@example.test', 'password' => 'local-password-123'])->assertRedirect(route('field-officer.index'));
-        $this->get(route('field-officer.index'))->assertOk()->assertSee('You have no current assignments.');
+        $this->get(route('field-officer.index'))->assertOk()->assertSee('<h1>Dashboard</h1>', false)
+            ->assertDontSee('id="assigned-heading"', false);
     }
 
     public function test_invitation_get_and_post_require_a_signature_for_the_configured_https_origin(): void

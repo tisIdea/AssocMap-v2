@@ -1,3 +1,5 @@
+@use('App\Services\StockingMaterial')
+
 <section class="workspace-card admin-record-panel" id="monitoring-records" aria-labelledby="monitoring-records-heading">
     <div class="admin-record-panel-heading"><h2 id="monitoring-records-heading">Monitoring records</h2></div>
     <nav class="admin-record-tabs" aria-label="Monitoring records">
@@ -24,7 +26,7 @@
                         </dl>
                         @break
                     @case('deliveries')
-                        <div><strong>{{ $record->item }}</strong><p class="admin-record-note">{{ $record->delivered_on ?? $record->scheduled_on }} &middot; {{ ucfirst($record->status) }}</p></div>
+                        <div><strong>{{ StockingMaterial::deliveryLabel($record->item) }}</strong><p class="admin-record-note">{{ $record->delivered_on ?? $record->scheduled_on }} &middot; {{ ucfirst($record->status) }}</p></div>
                         <div>{{ $record->quantity }} {{ $record->unit }}</div>
                         @break
                     @case('trainings')

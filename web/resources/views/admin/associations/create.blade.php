@@ -2,6 +2,10 @@
 
 @section('title', 'Establish association')
 
+@push('scripts')
+    @vite('resources/js/association-geography.js')
+@endpush
+
 @section('content')
     <x-admin.page-header title="Establish association" description="Enter the association details and upload a roster of at least 15 distinct members."
         :back="route('admin.associations.index')" back-label="Back to associations" />
@@ -13,13 +17,22 @@
             <legend>Association details</legend>
             <div class="admin-form-grid">
                 <x-admin.project-field name="name" label="Association name" maxlength="255" autocomplete="organization" required />
+                <x-admin.project-field name="acronym" label="Acronym (optional)" maxlength="50" />
                 <x-admin.project-field name="established_on" label="Date established" type="date" :max="$today" />
+                <x-admin.project-field name="municipality_id" label="Municipality" type="select" required>
+                    <option value="">Select a municipality</option>
+                    @foreach ($municipalities as $municipality)
+                        <option value="{{ $municipality->id }}" @selected(old('municipality_id') == $municipality->id)>{{ $municipality->name }}</option>
+                    @endforeach
+                </x-admin.project-field>
                 <x-admin.project-field name="barangay_id" label="Home barangay" type="select" required>
                     <option value="">Select a barangay</option>
-                    @foreach ($barangays as $barangay)
-                        <option value="{{ $barangay->id }}" @selected(old('barangay_id') == $barangay->id)>
-                            {{ $barangay->name }} — {{ $barangay->municipality->name }}
-                        </option>
+                    @foreach ($municipalities as $municipality)
+                        <optgroup label="{{ $municipality->name }}" data-municipality="{{ $municipality->id }}">
+                            @foreach ($municipality->barangays as $barangay)
+                                <option value="{{ $barangay->id }}" @selected(old('barangay_id') == $barangay->id)>{{ $barangay->name }}</option>
+                            @endforeach
+                        </optgroup>
                     @endforeach
                 </x-admin.project-field>
                 <x-admin.project-field name="field_officer_id" label="First Field Officer" type="select" required>
@@ -31,10 +44,18 @@
                     @endforeach
                 </x-admin.project-field>
             </div>
+            <p class="admin-record-note">If the barangay is missing, add it in <a href="{{ route('admin.areas.index') }}">Area Management</a>.</p>
             @if ($officers->isEmpty())
                 <p class="admin-record-note admin-record-panel-actions">No active Field Officer has capacity for an open-ended assignment.
                     <a href="{{ route('admin.invitations.index') }}">View Field Officer invitations</a>.</p>
             @endif
+        </fieldset>
+
+        <fieldset class="admin-form-section">
+            <legend>Registration Reference</legend>
+            <p class="admin-record-note">Recorded manually. AssocMap does not verify this reference with the issuing agency.</p>
+            @include('admin.associations.registration-reference-fields', ['reference' => null])
+            <p class="admin-record-note">You can attach a PDF, JPG, JPEG, or PNG up to 5 MB when you approve the roster.</p>
         </fieldset>
 
         <fieldset class="admin-form-section">

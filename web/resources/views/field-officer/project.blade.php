@@ -1,7 +1,7 @@
 @extends('layouts.field-officer')
 @section('title', $project->project_name)
 @section('content')
-    <p><a href="{{ route('field-officer.index') }}">Back to assigned associations</a></p>
+    <p><a href="{{ route('field-officer.workspace.projects') }}">Back to projects</a></p>
     <h1>{{ $project->project_name }}</h1>
     <p>{{ $project->association->name }} &middot; {{ $project->implementation_status }}</p>
     <nav class="flex flex-wrap gap-4" aria-label="Project workspace">
@@ -10,7 +10,7 @@
         <a href="{{ route('projects.issues.index', $project) }}">Official issues</a>
     </nav>
     @if ($project->canMapSites())
-        <p><a class="workspace-button" href="{{ route('gis.index', ['project' => $project->id]) }}">Map project sites</a></p>
+        <p><a class="workspace-button" href="{{ route('gis.index', ['project' => $project->id]) }}">Map Locations</a></p>
     @endif
     @if (session('status')) <p class="workspace-notice" role="status">{{ session('status') }}</p> @endif
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
@@ -28,13 +28,13 @@
         <x-admin.project-field name="follow_up_date" label="Follow-up date" type="date" />
         <button class="workspace-button" type="submit">Save visit</button>
     </form>
+    @if ($visits->isNotEmpty() || $visits->hasPages())
     <section class="workspace-card admin-record-panel">
         <h2>Your visit reports</h2>
-        @forelse ($visits as $visit)
+        @foreach ($visits as $visit)
             <article><h3>{{ $visit->visit_date->toDateString() }} &middot; {{ $visit->visit_type }}</h3><p>{{ $visit->observations }}</p><p>{{ $visit->recommendations }}</p></article>
-        @empty
-            <p>No visits recorded.</p>
-        @endforelse
+        @endforeach
         <x-admin.record-pagination :records="$visits" label="Visit pages" />
     </section>
+    @endif
 @endsection

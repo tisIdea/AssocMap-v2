@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Project extends Model
 {
+    private const ENDED_STATUSES = ['Completed', 'Cancelled'];
+
     protected function casts(): array
     {
         return [
@@ -64,7 +66,13 @@ class Project extends Model
 
     public function acceptsMonitoring(): bool
     {
-        return ! in_array($this->implementation_status, ['Completed', 'Cancelled'], true);
+        return ! in_array($this->implementation_status, self::ENDED_STATUSES, true);
+    }
+
+    public function scopeActiveForMonitoring(Builder $query): void
+    {
+        $query->whereNull('projects.archived_at')
+            ->whereNotIn('projects.implementation_status', self::ENDED_STATUSES);
     }
 
     public function canMapSites(): bool

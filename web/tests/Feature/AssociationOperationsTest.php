@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\ProductionCycles;
 use Database\Seeders\CommoditySeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -39,11 +38,13 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->actingAs($this->officer)->postJson($url, $payload + ['status' => 'scheduled'])->assertCreated();
         $this->assertDatabaseCount('project_production_cycles', 0);
         $delivery = DB::table('project_deliveries')->sole()->id;
-        $confirmed = $payload + ['status' => 'completed', 'delivered_on' => self::DAY];
+        $confirmed = $payload + ['status' => 'completed', 'delivered_on' => self::DAY, 'cycle_selection' => 'new'];
         $this->putJson("$url/$delivery", $confirmed)->assertOk();
         $this->putJson("$url/$delivery", $confirmed)->assertOk();
         $this->putJson("$url/$delivery", array_replace($confirmed, ['quantity' => '125']))->assertOk();
         $this->assertDatabaseCount('project_production_cycles', 1);
+        $cycle = DB::table('project_production_cycles')->sole()->id;
+        $this->assertDatabaseHas('project_deliveries', ['id' => $delivery, 'cycle_id' => $cycle]);
         $this->assertDatabaseHas('project_production_cycles', [
             'delivery_id' => $delivery, 'started_on' => self::DAY,
             'window_starts_on' => '2026-11-29', 'window_ends_on' => '2026-11-30',
@@ -57,7 +58,100 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->assertDatabaseCount('project_production_cycles', 2);
         $this->assertDatabaseHas('project_production_cycles', ['window_starts_on' => '2026-12-03', 'window_ends_on' => '2026-12-04']);
         $this->assertDatabaseHas('project_production_cycles', ['delivery_id' => $delivery, 'window_ends_on' => '2026-11-30']);
-        $this->get("/field-officer/projects/$project/schedule")->assertOk()->assertSee('Milkfish fingerlings');
+        $this->get("/field-officer/projects/$project/schedule")->assertOk()
+            ->assertSee('Milkfish fingerlings')->assertSee('Start a new cycle')->assertSee('Add to an existing cycle');
+    }
+
+    public function test_propagule_batches_link_once_and_keep_the_original_cycle_dates(): void
+    {
+        $association = $this->existingAssociation(1);
+        $commodity = DB::table('commodities')->insertGetId(['name' => 'Seaweed']);
+        $project = $this->project($association->id, ['commodity_id' => $commodity]);
+        $url = "/field-officer/projects/$project/deliveries";
+        $production = "/projects/$project/production";
+        $payload = ['item' => 'Seaweed propagules', 'stock_type' => 'seaweed_propagules', 'quantity' => '12.35', 'unit' => 'kg'];
+        $first = $this->actingAs($this->officer)->postJson($url, array_replace($payload, [
+            'item' => 'Seaweed seedlings', 'stock_type' => 'seaweed_seedlings', 'receipt_key' => (string) Str::uuid(),
+            'delivered_on' => '2026-11-27', 'cycle_selection' => 'new',
+        ]))->assertCreated()->json('id');
+        $cycle = DB::table('project_production_cycles')->where('delivery_id', $first)->sole()->id;
+        $this->assertDatabaseHas('project_deliveries', ['id' => $first, 'cycle_id' => $cycle]);
+        $this->getJson($production)->assertOk()
+            ->assertJsonPath('data.0.window_starts_on', null)->assertJsonPath('data.0.timing', null);
+
+        $this->putJson("$production/$cycle/target", [
+            'target_kg' => '80.00', 'window_starts_on' => '2026-11-29', 'window_ends_on' => '2026-12-02',
+        ])->assertNoContent();
+        $batch = array_replace($payload, [
+            'quantity' => '7.66', 'delivered_on' => self::DAY,
+            'receipt_key' => (string) Str::uuid(), 'cycle_selection' => (string) $cycle,
+        ]);
+        $second = $this->postJson($url, $batch)->assertCreated()->json('id');
+        $this->postJson($url, $batch)->assertCreated()->assertJsonPath('id', $second);
+        $this->postJson($url, array_replace($batch, ['cycle_selection' => 'new']))->assertUnprocessable();
+        $this->putJson("$url/$second", $batch)->assertOk();
+        $this->putJson("$url/$second", array_replace($batch, ['cycle_selection' => 'new']))->assertUnprocessable();
+        $this->assertDatabaseCount('project_production_cycles', 1);
+        $this->assertDatabaseCount('project_deliveries', 2);
+        $this->getJson($production)->assertOk()
+            ->assertJsonPath('data.0.started_on', '2026-11-27')
+            ->assertJsonPath('data.0.window_starts_on', '2026-11-29')
+            ->assertJsonPath('data.0.window_ends_on', '2026-12-02')
+            ->assertJsonPath('data.0.stocked.0.quantity', '20.01');
+        $this->get("/field-officer/projects/$project/schedule?activity=$first")->assertOk()
+            ->assertSee('Seaweed propagules')->assertDontSee('Seaweed seedlings');
+        $this->get($production)->assertOk()->assertSee('20.01 kg');
+
+        $scheduled = array_replace($payload, [
+            'status' => 'scheduled', 'scheduled_on' => self::DAY, 'quantity' => '40', 'unit' => 'bundles',
+        ]);
+        $this->postJson($url, $scheduled + ['cycle_selection' => (string) $cycle])
+            ->assertUnprocessable()->assertJsonValidationErrors('cycle_selection');
+        $third = $this->postJson($url, $scheduled)->assertCreated()->json('id');
+        $this->putJson("$url/$third", array_replace($scheduled, [
+            'status' => 'completed', 'delivered_on' => self::DAY, 'cycle_selection' => (string) $cycle,
+        ]))->assertOk();
+        $this->getJson($production)->assertOk()
+            ->assertJsonPath('data.0.stocked.0', ['unit' => 'bundles', 'quantity' => '40.00'])
+            ->assertJsonPath('data.0.stocked.1', ['unit' => 'kg', 'quantity' => '20.01']);
+        $this->assertDatabaseCount('project_production_cycles', 1);
+    }
+
+    public function test_only_confirmed_matching_deliveries_can_link_to_a_cycle(): void
+    {
+        $association = $this->existingAssociation(1);
+        $other = $this->existingAssociation(2);
+        $commodity = DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
+        $project = $this->project($association->id, ['commodity_id' => $commodity]);
+        $foreignProject = $this->project($other->id, ['commodity_id' => $commodity]);
+        $cycle = $this->startCycle($foreignProject);
+        $url = "/field-officer/projects/$project/deliveries";
+        $ordinary = ['item' => 'Feed', 'unit' => 'kg', 'quantity' => '50', 'delivered_on' => self::DAY];
+        $id = $this->postJson($url, $ordinary)->assertCreated()->json('id');
+        $this->assertDatabaseHas('project_deliveries', ['id' => $id, 'cycle_id' => null]);
+        $this->postJson($url, array_replace($ordinary, ['item' => 'Nets']))
+            ->assertCreated();
+        $this->postJson($url, $ordinary + ['cycle_selection' => 'new'])
+            ->assertUnprocessable()->assertJsonValidationErrors('cycle_selection');
+        $batch = $ordinary + [
+            'stock_type' => 'fingerlings', 'receipt_key' => (string) Str::uuid(), 'cycle_selection' => (string) $cycle,
+        ];
+        $this->postJson($url, $batch)->assertNotFound();
+        $unassigned = User::factory()->create(['staff_role' => 'field_officer']);
+        $this->actingAs($unassigned)->postJson("/field-officer/projects/$foreignProject/deliveries", $batch)->assertNotFound();
+        [$treasurer] = $this->member($association->id, 'treasurer');
+        $this->actingAs($treasurer)->postJson($url, $batch)->assertForbidden();
+
+        $this->actingAs($this->officer)->postJson($url, array_replace($batch, [
+            'stock_type' => 'seaweed_propagules', 'cycle_selection' => 'new',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('stock_type')->assertSee('seaweed propagules');
+        $localCycle = $this->startCycle($project);
+        $tilapia = DB::table('commodities')->insertGetId(['name' => 'Tilapia']);
+        DB::table('projects')->where('id', $project)->update(['commodity_id' => $tilapia]);
+        $this->postJson($url, array_replace($batch, ['cycle_selection' => (string) $localCycle]))
+            ->assertUnprocessable()->assertJsonValidationErrors('cycle_selection');
+        $this->assertDatabaseCount('project_deliveries', 4);
+        $this->assertDatabaseCount('project_production_cycles', 2);
     }
 
     public function test_stock_and_timing_include_individual_harvests_sales_and_uses_and_allow_scoped_edits(): void
@@ -75,15 +169,16 @@ class AssociationOperationsTest extends AssociationTestCase
         $target = ['target_kg' => '50.25', 'window_starts_on' => '2026-11-29', 'window_ends_on' => '2026-11-30'];
         $this->actingAs($otherTreasurer)->putJson("$url/$cycle/target", $target)->assertNotFound();
         $this->actingAs($secretary)->putJson("$url/$cycle/target", $target)->assertForbidden();
-        $this->actingAs($this->officer)->putJson("$url/$cycle/target", $target)->assertNoContent();
-        $this->assertSame('Awaiting harvest', ProductionCycles::timing('2026-11-29', '2026-11-30', null, '2026-11-30'));
-        $this->actingAs($treasurer)->getJson($url)->assertJsonPath('data.0.timing', 'Overdue');
+        $this->actingAs($treasurer)->getJson($url)->assertJsonPath('data.0.timing', null);
 
         $payload = ['cycle_id' => $cycle, 'quantity' => '10.50', 'unit' => 'kg', 'harvest_date' => self::DAY];
         $this->postJson("$url/harvests", array_replace($payload, ['cycle_id' => $otherCycle]))->assertNotFound();
         $this->postJson("$url/harvests", array_replace($payload, ['unit' => 'lbs']))->assertUnprocessable();
         $this->postJson("$url/harvests", array_replace($payload, ['quantity' => '10.501']))->assertUnprocessable();
         $harvest = $this->postJson("$url/harvests", $payload)->assertCreated()->json('id');
+        $this->getJson($url)->assertJsonPath('data.0.harvests.0.timing', null);
+        $this->actingAs($this->officer)->putJson("$url/$cycle/target", $target)->assertNoContent();
+        $this->actingAs($treasurer);
         foreach (['2026-11-29', '2026-11-30', '2026-12-01'] as $date) {
             $this->postJson("$url/harvests", array_replace($payload, ['harvest_date' => $date, 'quantity' => '1.25']))->assertCreated();
         }
@@ -98,8 +193,8 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->putJson("$url/$cycle/target", array_replace($target, ['target_kg' => '52.00']))->assertNoContent();
 
         $this->getJson($url)->assertOk()
-            ->assertJsonPath('data.0.harvests.0.timing', 'Early')->assertJsonPath('data.0.harvests.1.timing', 'On time')
-            ->assertJsonPath('data.0.harvests.2.timing', 'On time')->assertJsonPath('data.0.harvests.3.timing', 'Late')
+            ->assertJsonPath('data.0.harvests.0.timing', 'Early')->assertJsonPath('data.0.harvests.1.timing', 'On Time')
+            ->assertJsonPath('data.0.harvests.2.timing', 'On Time')->assertJsonPath('data.0.harvests.3.timing', 'Late')
             ->assertJsonPath('data.0.remaining_kg', '3.95')->assertJsonPath('data.0.totals.gross_sales', '75.27');
         $this->get($url)->assertOk()->assertSee('Production monitoring')->assertSee('52.00 kg');
     }
