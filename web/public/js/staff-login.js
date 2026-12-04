@@ -1,3 +1,4 @@
+// Controls interactions on the staff sign-in page.
 function initStaffLogin() {
     const password = document.getElementById('staff-password');
     const toggle = document.getElementById('staff-password-toggle');

@@ -1,5 +1,7 @@
 <?php
 
+// Restricts protected pages to active system administrators.
+
 namespace App\Http\Middleware;
 
 use Closure;
