@@ -1,5 +1,7 @@
 <?php
 
+// Defines the association record and its relationships.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;

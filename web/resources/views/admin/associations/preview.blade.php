@@ -1,3 +1,4 @@
+{{-- Lets an administrator review the imported roster before saving. --}}
 @extends('layouts.app')
 
 @section('title', 'Review association roster')
@@ -49,7 +50,7 @@
                     @foreach ($rows as $row)
                         <tr>
                             <th scope="row">{{ $row['row'] }}</th>
-                            <td>
+                            <td data-label="Approve">
                                 @if ($row['valid'])
                                     <input type="checkbox" name="approved_rows[]" value="{{ $row['row'] }}"
                                            aria-label="Approve CSV row {{ $row['row'] }}"
@@ -59,9 +60,9 @@
                                 @endif
                             </td>
                             @foreach ($columns as $key => $label)
-                                <td>{{ $row['data'][$key] ?? '' }}</td>
+                                <td data-label="{{ $label }}">{{ $row['data'][$key] ?? '' }}</td>
                             @endforeach
-                            <td>
+                            <td data-label="Validation and review">
                                 @foreach ($row['errors'] as $error)
                                     <p class="error">{{ $error }}</p>
                                 @endforeach

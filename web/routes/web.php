@@ -1,5 +1,7 @@
 <?php
 
+// Connects public pages and protected staff actions to their handlers.
+
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\AssociationEstablishmentController;
@@ -10,6 +12,7 @@ Route::view('/application', 'public.application')->name('public.application');
 Route::view('/privacy-notice', 'public.policy', ['policy' => 'privacy'])->name('public.privacy');
 Route::view('/terms-of-use', 'public.policy', ['policy' => 'terms'])->name('public.terms');
 
+// Sign-in is available only to guests.
 Route::middleware('guest:web')->group(function () {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
     Route::post('/login', [AdminSessionController::class, 'store'])
@@ -19,6 +22,7 @@ Route::middleware('guest:web')->group(function () {
 Route::post('/logout', [AdminSessionController::class, 'destroy'])
     ->middleware('auth:web')->name('logout');
 
+// Association administration requires an authenticated system administrator.
 Route::middleware(['auth:web', 'system-admin'])->group(function () {
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
     Route::get('/admin/associations/create', [AssociationEstablishmentController::class, 'create'])->name('admin.associations.create');

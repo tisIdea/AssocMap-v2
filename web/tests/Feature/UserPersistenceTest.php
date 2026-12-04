@@ -1,5 +1,7 @@
 <?php
 
+// Checks user persistence behavior.
+
 namespace Tests\Feature;
 
 use App\Models\User;

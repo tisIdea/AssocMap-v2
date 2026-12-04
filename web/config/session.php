@@ -1,5 +1,7 @@
 <?php
 
+// Contains session settings for the application.
+
 return [
 
     /*

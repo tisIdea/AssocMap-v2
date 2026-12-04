@@ -1,3 +1,4 @@
+{{-- Shows the terms of use in English. --}}
 <section aria-labelledby="terms-en-heading">
             <h3 id="terms-en-heading">Terms of Use</h3>
             <h4>1. Use of the application</h4>

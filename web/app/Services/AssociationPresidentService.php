@@ -1,5 +1,7 @@
 <?php
 
+// Records president appointments and preserves previous terms.
+
 namespace App\Services;
 
 use App\Models\Association;
@@ -20,6 +22,7 @@ class AssociationPresidentService
             $currentAssociation = $this->lockAssociation($association);
             $currentMembership = $this->lockCurrentMembership($currentAssociation, $membership, $today);
 
+            // End the previous term while retaining its history.
             $this->closePreviousTerms($currentAssociation, $currentMembership, $today);
 
             return $this->createPresidentTerm($currentAssociation, $currentMembership, $currentActor, $today);

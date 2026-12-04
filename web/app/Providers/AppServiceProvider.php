@@ -1,5 +1,7 @@
 <?php
 
+// Registers application-wide services and startup settings.
+
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;

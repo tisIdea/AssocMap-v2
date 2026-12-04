@@ -1,3 +1,4 @@
+{{-- Shows the staff sign-in form. --}}
 
 <!DOCTYPE html>
 <html lang="en">

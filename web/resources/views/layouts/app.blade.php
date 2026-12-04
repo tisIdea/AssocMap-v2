@@ -1,3 +1,4 @@
+{{-- Provides the shared layout for staff pages. --}}
 <!DOCTYPE html>
 <html lang="en">
 <head>

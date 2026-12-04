@@ -1,5 +1,7 @@
 <?php
 
+// Bootstraps the application and its request handling.
+
 use App\Http\Middleware\EnsureSystemAdministrator;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;

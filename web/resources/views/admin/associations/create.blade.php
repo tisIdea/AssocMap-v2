@@ -1,3 +1,4 @@
+{{-- Collects association details and the initial member roster. --}}
 @extends('layouts.app')
 
 @section('title', 'Establish association')

@@ -1,5 +1,7 @@
 <?php
 
+// Creates an association with its approved members and field officer.
+
 namespace App\Services;
 
 use App\Models\Association;
@@ -38,12 +40,14 @@ class AssociationRegistrationService
     ): Association {
         $data = $this->validateDetails($attributes);
 
+        // Save the association, roster, and appointments together.
         return DB::transaction(function () use ($actor, $data, $previewRows, $selection) {
             $today = now('Asia/Manila')->toDateString();
             [$currentActor, $officer] = $this->lockRegistrationUsers($actor, $data['field_officer_id']);
             $this->requireExistingBarangay($data['barangay_id']);
             $this->serializeRosterImports();
 
+            // Recheck selected members before creating any records.
             $members = $this->roster->approvedMembers(
                 $previewRows,
                 $selection['approved_rows'],

@@ -1,3 +1,4 @@
+/* Styles for policy alignment. */
 .public-page .application-notice-content p { text-align: justify; }
 
 @media (prefers-reduced-motion: no-preference) {

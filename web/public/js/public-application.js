@@ -1,3 +1,4 @@
+// Controls the membership form, review, and local test preview.
 const steps = [...document.querySelectorAll('[data-application-step]')];
 const idInput = document.querySelector('#applicant-id');
 const idPreview = document.querySelector('[data-id-preview]');
@@ -45,6 +46,28 @@ reason?.addEventListener('input', () => {
 const validationMessage = document.querySelector('[data-validation]');
 const mobile = document.querySelector('[name="mobile"]');
 const email = document.querySelector('[name="email"]');
+const fishingActivity = document.querySelector('[data-fishing-activity]');
+const otherActivityLabel = document.querySelector('[data-activity-other-label]');
+const otherActivity = document.querySelector('[name="fishing_activity_other"]');
+fishingActivity?.addEventListener('change', () => {
+    otherActivityLabel.hidden = fishingActivity.value !== 'Other';
+    if (otherActivityLabel.hidden) otherActivity.value = '';
+});
+const fishrInput = document.querySelector('[name="fishr"]');
+const fishrError = document.querySelector('#fishr-error');
+// This project uses the segmented CFR example from the 2005 draft, not a registry lookup.
+function validateFishr() {
+    const value = fishrInput.value.trim();
+    const valid = value === '' || /^[A-Z]{3}-[0-9]{2}-[A-Z0-9]-[0-9]{4}-[0-9]{6}$/.test(value);
+    fishrError.hidden = valid;
+    fishrInput.setAttribute('aria-invalid', String(!valid));
+    return valid;
+}
+fishrInput?.addEventListener('blur', validateFishr);
+fishrInput?.addEventListener('input', () => {
+    fishrInput.value = fishrInput.value.toUpperCase();
+    validateFishr();
+});
 const rsbsa = document.querySelector('[name="rsbsa"]');
 const rsbsaError = document.querySelector('#rsbsa-error');
 function validateRsbsa() {
@@ -55,15 +78,77 @@ function validateRsbsa() {
     return valid;
 }
 rsbsa?.addEventListener('blur', validateRsbsa);
-rsbsa?.addEventListener('input', () => { if (rsbsa.getAttribute('aria-invalid') === 'true') validateRsbsa(); });
+function formatRsbsa(value) {
+    const digits = value.replace(/[^0-9]/g, '').slice(0, 15);
+    const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 6), digits.slice(6, 9), digits.slice(9, 15)];
+    return parts.filter(Boolean).join('-');
+}
+rsbsa?.addEventListener('input', () => {
+    const selectionStart = rsbsa.selectionStart ?? rsbsa.value.length;
+    const digitsBeforeCursor = rsbsa.value.slice(0, selectionStart).replace(/[^0-9]/g, '').length;
+    rsbsa.value = formatRsbsa(rsbsa.value);
+    const cursor = formatRsbsa(rsbsa.value.replace(/[^0-9]/g, '').slice(0, digitsBeforeCursor)).length;
+    rsbsa.setSelectionRange(cursor, cursor);
+    validateRsbsa();
+});
+rsbsa?.addEventListener('keydown', event => {
+    const position = rsbsa.selectionStart;
+    if (event.key !== 'Backspace' || position !== rsbsa.selectionEnd || !position || rsbsa.value[position - 1] !== '-') return;
+    event.preventDefault();
+    rsbsa.value = rsbsa.value.slice(0, position - 2) + rsbsa.value.slice(position);
+    rsbsa.setSelectionRange(position - 2, position - 2);
+    rsbsa.dispatchEvent(new Event('input', { bubbles: true }));
+});
 
 email?.addEventListener('input', () => { email.value = email.value.toLowerCase(); });
+
+// Show immediate format feedback; successful formatting is not identity or registry verification.
+function fieldFeedback(field, requireValue) {
+    const value = field.value.trim();
+    if (!value && requireValue) return field.dataset.liveMessage || 'This field is required.';
+    if (!value) return '';
+    if (field.name === 'mobile' && !/^09\d{9}$/.test(value)) return 'Enter an 11-digit Philippine mobile number starting with 09.';
+    if (field.name === 'email' && field.validity.typeMismatch) return 'Enter a valid email address.';
+    if (field.matches('[data-reason]') && wordCount(value) > 300) return 'Please use no more than 300 words.';
+    return '';
+}
+
+const liveFields = [
+    document.querySelector('[data-id-type]'), mobile, email,
+    ...document.querySelectorAll('[data-application-step="2"] [data-label]'),
+    document.querySelector('[data-livelihood]'), otherActivity, reason,
+].filter(Boolean);
+liveFields.forEach((field, index) => {
+    const message = document.createElement('span');
+    message.id = `application-field-error-${index}`;
+    message.className = 'mt-1 block text-xs font-normal text-red-700';
+    message.hidden = true;
+    message.setAttribute('aria-live', 'polite');
+    field.insertAdjacentElement('afterend', message);
+    const describedBy = (field.getAttribute('aria-describedby') || '').trim();
+    field.setAttribute('aria-describedby', [describedBy, message.id].filter(Boolean).join(' '));
+    let touched = false;
+    const update = force => {
+        const required = field.required || (field === otherActivity && fishingActivity.value === 'Other');
+        const text = fieldFeedback(field, required && force);
+        message.textContent = text;
+        message.hidden = !text;
+        field.setAttribute('aria-invalid', String(Boolean(text)));
+    };
+    field.addEventListener('input', () => { if (field.value.trim() || touched) update(touched); });
+    field.addEventListener('change', () => { if (field.value.trim() || touched) update(touched); });
+    field.addEventListener('blur', () => { touched = true; update(true); });
+});
 function validateContact() {
-    if (mobile.value && !/^09\d{9}$/.test(mobile.value)) return 'Enter an 11-digit Philippine mobile number starting with 09.';
+    if (!/^09\d{9}$/.test(mobile.value.trim())) return 'Enter an 11-digit Philippine mobile number starting with 09.';
     if (email.value && !email.validity.valid) return 'Enter a valid email address.';
+    for (const input of document.querySelectorAll('[data-application-step="2"] [data-label]')) {
+        if (!input.value.trim()) return `Please enter your ${input.dataset.label.replace(' *', '').toLowerCase()}.`;
+    }
+    if (!document.querySelector('[data-livelihood]').value.trim()) return 'Please enter your fishing or livelihood background.';
+    if (fishingActivity.value === 'Other' && !otherActivity.value.trim()) return 'Please specify your fishing activity.';
     if (wordCount(reason.value) > 300) return 'Your reason must be 300 words or fewer.';
-    const fishr = document.querySelector('[name="fishr"]').value.trim();
-    if (fishr && !/^[\p{L}\p{N} ./-]+$/u.test(fishr)) return 'FishR number contains unsupported characters.';
+    if (!validateFishr()) return 'Enter a complete CFR control number using the format shown.';
     if (!validateRsbsa()) return 'Enter a valid RSBSA reference number.';
     return '';
 }
@@ -90,6 +175,7 @@ document.querySelectorAll('[data-document-row]').forEach(row => {
     remove.addEventListener('click', () => { input.value = ''; refresh(); });
 });
 
+// Keep progress, focus, and the visible form step in sync.
 function showStep(number) {
     steps.forEach(section => { section.hidden = Number(section.dataset.applicationStep) !== number; });
     document.querySelectorAll('[data-progress]').forEach(item => {
@@ -109,14 +195,36 @@ function showStep(number) {
 }
 document.querySelector('[data-progress="1"]')?.setAttribute('aria-current', 'step');
 
+// This control only exists in the local environment and never submits application data.
+let testMode = window.AssocMapTestMode?.enabled() ?? false;
+function updateTestMode(enabled) {
+    testMode = enabled;
+    document.querySelector('[data-normal-submit]').hidden = enabled;
+    document.querySelector('[data-normal-submit-message]').hidden = enabled;
+    const preview = document.querySelector('[data-preview-submit]');
+    if (preview) preview.hidden = !enabled;
+    if (enabled) validationMessage.hidden = true;
+}
+updateTestMode(testMode);
+window.addEventListener('assocmap-test-mode-change', event => updateTestMode(event.detail.enabled));
+const testSubmitDialog = document.querySelector('#test-submit-dialog');
+const testReceiptDialog = document.querySelector('#test-receipt-dialog');
+document.querySelector('[data-preview-submit]')?.addEventListener('click', () => testSubmitDialog.showModal());
+document.querySelector('[data-test-submit-back]')?.addEventListener('click', () => testSubmitDialog.close());
+document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
+    testSubmitDialog.close();
+    testReceiptDialog.showModal();
+});
+
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
     const target = Number(button.dataset.nextStep);
-    if (target === 3) {
+    if (target === 3 && !testMode) {
         const error = validateContact();
         validationMessage.hidden = !error;
         validationMessage.textContent = error;
         if (error) { validationMessage.focus(); return; }
     }
+    // Build the review from the values and files currently selected.
     if (target === 4) {
         const review = document.querySelector('[data-review]');
         review.replaceChildren();

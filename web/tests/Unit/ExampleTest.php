@@ -1,5 +1,7 @@
 <?php
 
+// Checks example behavior.
+
 namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;

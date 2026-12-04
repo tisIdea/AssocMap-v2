@@ -1,3 +1,4 @@
+/* Styles for privacy notice. */
 .public-page .application-notice { width: min(92vw, 46rem); max-height: 88vh; padding: 0; border: 1px solid #dce3ef; border-radius: 14px; background: #fff; color: #26394d; box-shadow: 0 24px 70px rgb(0 39 78 / 28%); }
 .public-page .application-notice::backdrop { background: rgb(0 39 78 / 60%); }
 .public-page .application-notice-header { padding: 28px 32px 20px; border-bottom: 1px solid #dce3ef; }

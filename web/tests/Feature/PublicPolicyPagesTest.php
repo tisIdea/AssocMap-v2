@@ -1,5 +1,7 @@
 <?php
 
+// Checks public policy pages behavior.
+
 namespace Tests\Feature;
 
 use Tests\TestCase;

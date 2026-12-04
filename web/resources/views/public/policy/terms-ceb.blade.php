@@ -1,3 +1,4 @@
+{{-- Shows the terms of use in Cebuano. --}}
 <section aria-labelledby="terms-ceb-heading">
             <h3 id="terms-ceb-heading">Mga Kondisyon sa Paggamit</h3>
             <h4>1. Paggamit sa aplikasyon</h4>

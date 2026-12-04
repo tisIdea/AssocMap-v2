@@ -1,5 +1,7 @@
 <?php
 
+// Checks uploaded member rosters and flags records that need review.
+
 namespace App\Services;
 
 use App\Models\Membership;
@@ -67,6 +69,7 @@ class AssociationRosterService
      */
     private function validateHeader($stream): void
     {
+        // The preview relies on the five columns staying in template order.
         $header = fgetcsv($stream, 0, ',', '"', '');
         $header = $this->removeHeaderBom($header);
 
@@ -184,6 +187,7 @@ class AssociationRosterService
             'rsbsa_number' => $this->identifierCounts($rows, 'rsbsa_number'),
             'fishr_number' => $this->identifierCounts($rows, 'fishr_number'),
         ];
+        // Matching names and registry numbers are reviewed differently.
         $nameCounts = array_count_values(array_map(fn (array $row) => $this->nameKey($row['data']), $rows));
         $matches = $this->existingMatches($rows);
 

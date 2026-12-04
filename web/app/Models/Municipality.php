@@ -1,5 +1,7 @@
 <?php
 
+// Defines the municipality record and its relationships.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

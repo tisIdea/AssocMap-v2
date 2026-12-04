@@ -1,3 +1,4 @@
+{{-- Provides footer links shared by public pages. --}}
 
 <footer class="public-footer">
     <div class="public-container public-footer-content">

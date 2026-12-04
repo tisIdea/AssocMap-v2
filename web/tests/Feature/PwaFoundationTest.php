@@ -1,5 +1,7 @@
 <?php
 
+// Checks pwa foundation behavior.
+
 namespace Tests\Feature;
 
 use App\Models\User;

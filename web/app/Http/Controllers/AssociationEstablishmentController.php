@@ -1,5 +1,7 @@
 <?php
 
+// Manages association setup, roster review, and president appointments.
+
 namespace App\Http\Controllers;
 
 use App\Models\Association;
@@ -62,6 +64,7 @@ class AssociationEstablishmentController extends Controller
         $draftId = (string) Str::uuid();
         $request->session()->put('association_establishment_draft', $draftId);
 
+        // Keep the preview tied to this administrator and a short-lived draft.
         $payload = [
             'draft_id' => $draftId,
             'actor_id' => (string) $request->user('web')->getKey(),
@@ -96,6 +99,7 @@ class AssociationEstablishmentController extends Controller
             return $this->renderPreview($payload, $request, $exception->errors(), 422);
         }
 
+        // A completed draft cannot be submitted again.
         $request->session()->forget('association_establishment_draft');
 
         return redirect()->route('admin')->with('status', 'Association established with its Field Officer and approved roster.');

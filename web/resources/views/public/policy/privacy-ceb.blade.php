@@ -1,3 +1,4 @@
+{{-- Shows the privacy notice in Cebuano. --}}
 <section aria-labelledby="privacy-ceb-heading">
             <h3 id="privacy-ceb-heading">Pahibalo sa Pagkapribado</h3>
             <p>Gipasabot niini nga pahibalo ang posibleng pagdumala sa personal nga impormasyon sa hangyo nga moapil sa usa ka asosasyon pinaagi sa AssocMap. Bulag ang pagkamiyembro sa asosasyon ug ang pagsusi sa kwalipikasyon sa SAAD.</p>

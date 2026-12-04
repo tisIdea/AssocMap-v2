@@ -1,3 +1,4 @@
+{{-- Shows the administrator dashboard. --}}
 @extends('layouts.app')
 
 @section('title', 'Administration')
@@ -35,24 +36,24 @@
                 @forelse ($associations as $association)
                     <tr>
                         <th scope="row">{{ $association->name }}</th>
-                        <td>{{ $association->barangay->name }}</td>
-                        <td>{{ $association->barangay->municipality->name }}</td>
-                        <td>Pending</td>
-                        <td>
+                        <td data-label="Barangay">{{ $association->barangay->name }}</td>
+                        <td data-label="Municipality">{{ $association->barangay->municipality->name }}</td>
+                        <td data-label="Project status">Pending</td>
+                        <td data-label="Field officer">
                             @if ($officer = $association->currentFieldAssignment?->officer)
                                 {{ trim($officer->first_name.' '.$officer->last_name) }}
                             @else
                                 No current Field Officer recorded
                             @endif
                         </td>
-                        <td>
+                        <td data-label="President">
                             @if ($president = $association->currentPresidentTerm?->membership)
                                 {{ trim($president->first_name.' '.$president->last_name) }}
                             @else
                                 No President recorded
                             @endif
                         </td>
-                        <td><a href="{{ route('admin.associations.president.edit', $association) }}">Appoint President</a></td>
+                        <td data-label="Actions"><a href="{{ route('admin.associations.president.edit', $association) }}">Appoint President</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="7">No associations recorded.</td></tr>

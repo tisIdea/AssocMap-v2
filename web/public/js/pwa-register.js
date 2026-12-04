@@ -1,3 +1,4 @@
+// Registers the app service worker and handles updates.
 (() => {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
 

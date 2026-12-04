@@ -1,3 +1,4 @@
+{{-- Provides navigation shared by public pages. --}}
 <header class="public-header" data-public-navbar>
     <div class="public-container public-navbar">
         

@@ -1,3 +1,4 @@
+{{-- Shows the selected privacy or terms page. --}}
 @extends('layouts.public')
 
 @section('title', ($policy === 'privacy' ? 'Privacy Notice' : 'Terms of Use').' · AssocMap')

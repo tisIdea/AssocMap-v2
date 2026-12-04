@@ -1,3 +1,4 @@
+{{-- Shows the membership application steps and review dialogs. --}}
 @extends('layouts.public')
 
 @section('title', 'Apply for membership · AssocMap')
@@ -10,6 +11,7 @@
             <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#00274e] sm:text-4xl">Apply to join an association</h1>
             <p class="mt-3 text-base leading-7">Complete your details and prepare your supporting documents.</p>
         </div>
+
 
         <nav class="mt-8 rounded-xl border border-[#dce3ef] bg-white px-5 py-5 sm:px-7" aria-label="Application progress">
             <ol class="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -30,8 +32,8 @@
 
                 <fieldset class="mt-7 space-y-6">
                     <label class="block text-sm font-semibold text-[#00274e]">ID type <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
-                        <select class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-700">
-                            <option>Select an ID type</option><option>PhilSys ID</option><option>Philippine passport</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Other accepted government ID</option>
+                        <select required data-id-type class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-700">
+                            <option value="">Select an ID type</option><option>PhilSys ID</option><option>Philippine passport</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Other accepted government ID</option>
                         </select>
                     </label>
                     <div class="rounded-xl border-2 border-dashed border-[#b9cbe1] bg-[#f7faff] p-6 text-center">
@@ -52,7 +54,7 @@
                 </fieldset>
 
                 <div class="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6">
-                    <div class="flex items-center gap-4"><a href="{{ route('home') }}" class="font-semibold text-[#125db2]">Back</a><span class="text-sm text-slate-600">Step 1 of 4</span></div>
+                    <div class="flex items-center gap-4"><a href="{{ route('home') }}" class="font-semibold !text-slate-600 hover:!text-[#125db2]">Back</a><span class="text-sm text-slate-600">Step 1 of 4</span></div>
                     <button type="button" data-next-step="2" class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Continue</button>
                 </div>
             </section>
@@ -64,12 +66,14 @@
                     <label class="block text-sm font-semibold text-[#00274e]">Philippine mobile number <span class="font-bold text-red-700" aria-hidden="true">*</span><input name="mobile" type="tel" inputmode="numeric" placeholder="09123456789" maxlength="11" pattern="09[0-9]{9}" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span class="mt-1 block text-xs font-normal">11 digits, starting with 09.</span></label>
                     <label class="block text-sm font-semibold text-[#00274e]">Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
                     @foreach (['Municipality *', 'Barangay *', 'Sitio or street address *'] as $field)
-                        <label class="block text-sm font-semibold text-[#00274e] {{ $field === 'Sitio or street address *' ? 'sm:col-span-2' : '' }}">{{ str_replace(' *', '', $field) }} <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input data-label="{{ $field }}" maxlength="120" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
+                        <label class="block text-sm font-semibold text-[#00274e] {{ $field === 'Sitio or street address *' ? 'sm:col-span-2' : '' }}">{{ str_replace(' *', '', $field) }} <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input required data-label="{{ $field }}" maxlength="120" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
                     @endforeach
-                    <label class="block text-sm font-semibold text-[#00274e]">FishR number<input name="fishr" autocomplete="off" maxlength="64" data-registration class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span class="mt-1 block text-xs font-normal">Enter the number shown on your registration record.</span></label>
-                    <label class="block text-sm font-semibold text-[#00274e]">RSBSA reference number<input name="rsbsa" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="00-00-00-000-000000" aria-describedby="rsbsa-help rsbsa-error" data-registration class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span id="rsbsa-help" class="mt-1 block text-xs font-normal">15 digits, with or without hyphens.</span><span id="rsbsa-error" role="alert" hidden class="mt-1 block text-xs font-normal text-red-700">Enter 15 digits in the format 00-00-00-000-000000.</span></label>
+                    <label class="block text-sm font-semibold text-[#00274e]">FishR / CFR control number<input name="fishr" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="CEB-01-A-2005-000001" aria-describedby="fishr-error" data-registration class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span id="fishr-error" role="alert" hidden class="mt-1 block text-xs font-normal text-red-700">Enter a complete CFR control number using the format shown.</span></label>
+                    <label class="block text-sm font-semibold text-[#00274e]">RSBSA reference number<input name="rsbsa" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="00-00-00-000-000000" aria-describedby="rsbsa-error" data-registration class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span id="rsbsa-error" role="alert" hidden class="mt-1 block text-xs font-normal text-red-700">Please complete the RSBSA reference number.</span></label>
                 </div>
-                <label class="mt-5 block text-sm font-semibold text-[#00274e]">Fishing or livelihood background <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><textarea rows="4" maxlength="2000" class="mt-2 block w-full rounded-lg border border-slate-300 p-3"></textarea></label>
+                <label class="mt-5 block text-sm font-semibold text-[#00274e]">Main fishing activity (if applicable)<select name="fishing_activity" data-fishing-activity class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4"><option value="">Select an activity</option><option value="Fish capture">Fish capture</option><option value="Aquaculture">Aquaculture</option><option value="Gleaning">Gleaning</option><option value="Fish processing">Fish processing</option><option value="Fish vending">Fish vending</option><option value="Other">Other</option></select></label>
+                <label data-activity-other-label hidden class="mt-4 block text-sm font-semibold text-[#00274e]">Please specify your activity<input name="fishing_activity_other" maxlength="120" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
+                <label class="mt-5 block text-sm font-semibold text-[#00274e]">Fishing or livelihood background <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><textarea required data-livelihood rows="4" maxlength="2000" class="mt-2 block w-full rounded-lg border border-slate-300 p-3"></textarea></label>
                 <label class="mt-5 block text-sm font-semibold text-[#00274e]">Reason for applying (optional)<textarea data-reason rows="5" maxlength="2000" aria-describedby="reason-counter" class="mt-2 block w-full rounded-lg border border-slate-300 p-3"></textarea></label><p id="reason-counter" class="mt-1 text-sm">0 / 300 words · 0 / 2,000 characters</p>
                 <p data-validation role="alert" tabindex="-1" hidden class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"></p>
                 <div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="1" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 2 of 4</span></div><button type="button" data-next-step="3" class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Continue</button></div>
@@ -90,7 +94,7 @@
                 </div>
                 <p data-document-error role="alert" hidden class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"></p><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="2" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 3 of 4</span></div><button type="button" data-next-step="4" class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Review</button></div>
             </section>
-            <section data-application-step="4" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="review-heading"><span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 4</span><h2 id="review-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Review your application</h2><div data-review class="mt-5 space-y-2 text-sm"></div><div class="mt-6 flex flex-wrap items-center gap-2 text-sm"><input id="privacy-acknowledgement" type="checkbox" data-privacy-check><label for="privacy-acknowledgement">I have read the Privacy Notice and agree to the Terms of Use.</label><button type="button" data-privacy-open class="font-semibold text-[#125db2] underline">Read Privacy Notice and Terms</button></div><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="3" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 4 of 4</span></div><button type="button" disabled class="min-h-12 rounded-lg bg-slate-400 px-6 font-semibold text-white">Submission unavailable</button></div><p class="mt-3 text-sm">Applications cannot yet be submitted or saved.</p></section>
+            <section data-application-step="4" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="review-heading"><span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 4</span><h2 id="review-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Review your application</h2><div data-review class="mt-5 space-y-2 text-sm"></div><div class="mt-6 flex flex-wrap items-center gap-2 text-sm"><input id="privacy-acknowledgement" type="checkbox" data-privacy-check><label for="privacy-acknowledgement">I have read the Privacy Notice and agree to the Terms of Use.</label><button type="button" data-privacy-open class="font-semibold text-[#125db2] underline">Read Privacy Notice and Terms</button></div><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="3" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 4 of 4</span></div><button type="button" data-normal-submit disabled class="min-h-12 rounded-lg bg-slate-400 px-6 font-semibold text-white">Submission unavailable</button>@if (config('app.env') === 'local')<button type="button" data-preview-submit hidden class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Submit application</button>@endif</div><p data-normal-submit-message class="mt-3 text-sm">Applications cannot yet be submitted or saved.</p></section>
 
             <aside class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm" aria-labelledby="prepare-heading">
                 <h2 id="prepare-heading" class="text-lg font-bold text-[#00274e]">Before you begin</h2>
@@ -116,6 +120,19 @@
     </ol>
     <form method="dialog" class="mt-6"><button class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold text-white">Close</button></form>
 </dialog>
+@if (config('app.env') === 'local')
+<dialog id="test-submit-dialog" aria-labelledby="test-submit-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
+    <h2 id="test-submit-heading" class="text-xl font-bold text-[#00274e]">Confirm application</h2>
+    <p class="mt-3 text-sm leading-6 text-slate-700">Please review your details before confirming your application.</p>
+    <div class="mt-6 flex flex-wrap justify-end gap-3"><button type="button" data-test-submit-back class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><button type="button" data-test-confirm class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Confirm submission</button></div>
+</dialog>
+<dialog id="test-receipt-dialog" aria-labelledby="test-receipt-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
+    <p class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Membership application</p>
+    <h2 id="test-receipt-heading" class="mt-2 text-xl font-bold text-[#00274e]">Application receipt</h2>
+    <div class="mt-5 rounded-lg bg-slate-50 p-4"><p class="text-sm text-slate-600">Tracking number</p><p class="mt-1 font-bold text-[#00274e]">SAMPLE-000001</p></div>
+    <form method="dialog" class="mt-6 flex justify-end"><button class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Close</button></form>
+</dialog>
+@endif
 @include('public.application-privacy')
 <script src="{{ asset('js/public-application.js') }}" defer></script>
 @endsection

@@ -1,3 +1,4 @@
+// Switches the language shown on policy pages.
 const languageButtons = document.querySelectorAll('[data-policy-language]');
 const languagePanels = document.querySelectorAll('[data-policy-content]');
 

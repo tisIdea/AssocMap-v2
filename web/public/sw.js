@@ -1,3 +1,4 @@
+// Provides the offline fallback without caching private pages.
 const CACHE_PREFIX = 'assocmap-offline-';
 const CACHE_NAME = `${CACHE_PREFIX}v1`;
 const OFFLINE_FILES = ['/offline.html', '/css/pwa-offline.css', '/icons/icon-192.png'];

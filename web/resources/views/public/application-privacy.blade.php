@@ -1,3 +1,4 @@
+{{-- Shows the privacy and terms dialog used by the application. --}}
 <dialog id="application-privacy-dialog" aria-labelledby="application-privacy-title" class="application-notice m-auto">
     <header class="application-notice-header">
         <span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">AssocMap</span>

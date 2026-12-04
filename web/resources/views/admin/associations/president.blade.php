@@ -1,3 +1,4 @@
+{{-- Lets an administrator appoint an association president. --}}
 @extends('layouts.app')
 
 @section('title', 'Appoint President')

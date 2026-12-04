@@ -1,3 +1,4 @@
+{{-- Shows the privacy notice in English. --}}
 <section aria-labelledby="privacy-en-heading">
             <h3 id="privacy-en-heading">Privacy Notice</h3>
             <p>This notice explains how personal information may be handled for a request to join an association through AssocMap. Association membership and SAAD beneficiary assessment are separate processes.</p>

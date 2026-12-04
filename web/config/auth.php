@@ -1,5 +1,7 @@
 <?php
 
+// Contains authentication settings for the application.
+
 use App\Models\User;
 
 return [

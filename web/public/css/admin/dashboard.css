@@ -1,3 +1,4 @@
+/* Styles for dashboard. */
 .admin-dashboard {
     width: min(100% - 2rem, 76rem);
 }
@@ -70,6 +71,15 @@
     opacity: .6;
 }
 
-@media (max-width: 36rem) {
-    .association-table { min-width: 44rem; }
+/* On phones, each row becomes a readable group of labeled details. */
+@media (max-width: 40rem) {
+    .association-table-wrapper { overflow: visible; }
+    .association-table, .association-table tbody, .association-table tr { display: block; width: 100%; }
+    .association-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .association-table tr { margin-bottom: 1rem; border: 1px solid #d7e2dd; border-radius: .5rem; overflow: hidden; }
+    .association-table tbody th, .association-table tbody td { display: block; width: 100%; padding: .65rem .8rem; overflow-wrap: anywhere; }
+    .association-table tbody tr > :last-child { border-bottom: 0; }
+    .association-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .2rem; color: #526679; font-size: .8rem; font-weight: 700; }
+    .association-table .association-checkbox { display: flex; align-items: flex-start; gap: .6rem; }
+    .association-table .association-checkbox input { flex: none; }
 }
