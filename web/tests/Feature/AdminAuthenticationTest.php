@@ -19,15 +19,17 @@ class AdminAuthenticationTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_account_portal_keeps_its_sign_in_action_and_recovery_links(): void
+    public function test_sign_in_pages_use_the_sign_in_layout_and_keep_their_actions_and_links(): void
     {
         $this->get('/account/sign-in')->assertOk()
+            ->assertSee('<main class="staff-login-main">', false)
             ->assertSee('action="'.route('account.login.store').'"', false)
             ->assertSee(route('account.password.forgot'))
             ->assertSee(route('account.signup'))
             ->assertSee('Field Officers and association members');
 
         $this->get('/login')->assertOk()
+            ->assertSee('<main class="staff-login-main">', false)
             ->assertSee('action="'.route('login.store').'"', false)
             ->assertSee(route('account.login'));
     }

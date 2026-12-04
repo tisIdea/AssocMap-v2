@@ -1,23 +1,36 @@
 @extends('layouts.field-officer')
-@section('title', 'Assigned associations')
+@section('title', $title)
 @section('content')
-    <h1>Assigned associations</h1>
-    <div class="admin-record-sections">
-        @forelse ($associations as $association)
-            <section class="workspace-card admin-record-panel">
-                <h2>{{ $association->name }}</h2>
-                <p>{{ $association->barangay->name }}, {{ $association->barangay->municipality->name }}</p>
-                <p><a href="{{ route('membership-applications.index', $association) }}">Review membership applications</a></p>
-                <ul>
-                    @forelse ($association->projects as $project)
-                        <li><a href="{{ route('field-officer.projects.show', $project) }}">{{ $project->project_name }}</a></li>
-                    @empty
-                        <li>No active projects.</li>
-                    @endforelse
-                </ul>
-            </section>
-        @empty
-            <p>You have no current assignments.</p>
-        @endforelse
-    </div>
+    <h1>{{ $title }}</h1>
+    @if ($associations->isNotEmpty() && request()->routeIs('field-officer.index'))
+        <section class="workspace-card admin-record-panel" aria-labelledby="assigned-heading">
+            <h2 id="assigned-heading">Assigned Associations</h2>
+            <ul class="admin-dashboard-links" role="list">
+                @foreach ($associations as $association)
+                    <li><a href="{{ route('field-officer.associations.index') }}#association-{{ $association->id }}">{{ $association->name }}</a></li>
+                @endforeach
+            </ul>
+        </section>
+    @elseif ($associations->isNotEmpty())
+        <div class="admin-record-sections">
+            @foreach ($associations as $association)
+                <section class="workspace-card admin-record-panel" id="association-{{ $association->id }}">
+                    <h2>{{ $association->name }}</h2>
+                    <p>{{ $association->barangay->name }}, {{ $association->barangay->municipality->name }}</p>
+                    <nav class="flex flex-wrap gap-4" aria-label="{{ $association->name }} records">
+                        <a href="{{ route('field-officer.workspace.association-officers', ['association' => $association->id]) }}">Association Officers</a>
+                        <a href="{{ route('field-officer.workspace.members', ['association' => $association->id]) }}">Member roster</a>
+                        <a href="{{ route('membership-applications.index', $association) }}">Review membership applications</a>
+                    </nav>
+                    @if ($association->projects->isNotEmpty())
+                        <ul>
+                            @foreach ($association->projects as $project)
+                                <li><a href="{{ route('field-officer.projects.show', $project) }}">{{ $project->project_name }}</a></li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+            @endforeach
+        </div>
+    @endif
 @endsection

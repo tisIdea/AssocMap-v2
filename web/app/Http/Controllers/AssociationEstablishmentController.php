@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AssociationReferenceRequest;
+use App\Http\Requests\StoreAssociationRequest;
 use App\Models\Association;
 use App\Models\Barangay;
 use App\Models\FieldAssignment;
 use App\Models\Membership;
+use App\Models\Municipality;
 use App\Models\User;
 use App\Services\AssociationOfficerService;
 use App\Services\AssociationRegistrationService;
@@ -37,9 +40,11 @@ class AssociationEstablishmentController extends Controller
         $officers = User::query()->select('id', 'first_name', 'last_name')
             ->where('is_active', true)->where('staff_role', 'field_officer')
             ->whereNotIn('id', $fullOfficers)->orderBy('last_name')->orderBy('id')->get();
-        $barangays = Barangay::query()->with('municipality')->orderBy('name')->orderBy('id')->get();
+        $municipalities = Municipality::query()->inCebu()->has('barangays')
+            ->with(['barangays' => fn ($barangays) => $barangays->orderBy('name')->orderBy('id')])
+            ->orderBy('name')->orderBy('id')->get();
 
-        return response()->view('admin.associations.create', compact('today', 'officers', 'barangays'))
+        return response()->view('admin.associations.create', compact('today', 'officers', 'municipalities'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -55,12 +60,9 @@ class AssociationEstablishmentController extends Controller
         ]);
     }
 
-    public function preview(Request $request, AssociationRosterService $roster, AssociationRegistrationService $registration): Response
+    public function preview(StoreAssociationRequest $request, AssociationRosterService $roster): Response
     {
-        $request->validate([
-            'members_csv' => ['required', 'file', 'extensions:csv', 'max:2048'],
-        ]);
-        $details = $registration->validateDetails($request->all());
+        $details = $request->safe()->except('members_csv');
         $rows = $roster->parse($request->file('members_csv')->getRealPath());
         $payload = [
             'actor_id' => (string) $request->user('web')->getKey(),
@@ -107,10 +109,11 @@ class AssociationEstablishmentController extends Controller
         $selection = [];
         try {
             $selection = RosterSelection::decode($request->input('selection'));
+            $attachment = $request->validate(AssociationReferenceRequest::attachmentRules());
 
             $registration->register(
                 $request->user('web'),
-                $payload['details'],
+                $payload['details'] + $attachment,
                 $payload['rows'],
                 $selection,
             );
@@ -202,7 +205,8 @@ class AssociationEstablishmentController extends Controller
             return false;
         }
 
-        return is_array($payload['rows']);
+        return is_array($payload['rows'])
+            && isset($payload['details']['municipality_id'], $payload['details']['issuing_agency'], $payload['details']['registration_number']);
     }
 
     private function isCurrentDraft(array $payload, Request $request): bool

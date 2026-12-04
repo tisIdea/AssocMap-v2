@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/pwa.js',
                 'resources/js/workspace.js',
+                'resources/js/association-geography.js',
                 'resources/js/roster-selection.js',
                 'resources/js/project-map.js',
                 'resources/js/gis-workspace.js',

@@ -11,9 +11,12 @@
         <h1>Review association roster</h1>
         <p><strong>{{ $details['name'] }}</strong></p>
         <dl class="admin-record-facts">
+            @if (isset($details['acronym']))<div><dt>Acronym</dt><dd>{{ $details['acronym'] }}</dd></div>@endif
             <div><dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd></div>
             <div><dt>Home barangay</dt><dd>{{ $barangay?->name ?? 'Unavailable' }} — {{ $barangay?->municipality?->name ?? 'Unavailable' }}</dd></div>
             <div><dt>First Field Officer</dt><dd>{{ $officer ? trim($officer->first_name.' '.$officer->last_name) : 'Unavailable' }}</dd></div>
+            <div><dt>Issuing agency</dt><dd>{{ $details['issuing_agency'] }}</dd></div>
+            <div><dt>Registration number</dt><dd>{{ $details['registration_number'] }}</dd></div>
         </dl>
         <p><strong>{{ $readyCount }} ready for approval</strong> · {{ $reviewCount }} require review</p>
         <p>Approve at least 15 distinct members. Flagged rows count only after review is confirmed. Invalid or duplicate rows cannot be saved.</p>
@@ -29,7 +32,7 @@
         @endif
 
         <noscript><p>Enable JavaScript to submit corrections or approvals.</p></noscript>
-        <form method="POST" action="{{ route('admin.associations.store') }}" class="association-form" data-roster-selection>
+        <form method="POST" action="{{ route('admin.associations.store') }}" enctype="multipart/form-data" class="association-form" data-roster-selection>
             @csrf
             <input type="hidden" name="draft" value="{{ $draftToken }}">
             <input type="hidden" name="selection" value="">
@@ -103,7 +106,8 @@
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
-                <button type="submit" formaction="{{ route('admin.associations.preview.correct') }}" formnovalidate>Apply correction</button>
+                <button type="submit" formaction="{{ route('admin.associations.preview.correct') }}"
+                    formenctype="application/x-www-form-urlencoded" formnovalidate>Apply correction</button>
             </fieldset>
 
             <label for="president_row">Current President (optional)</label>
@@ -118,6 +122,9 @@
                 @endforeach
             </select>
             <p>The selected President must be included in the approved roster.</p>
+
+            <x-admin.project-field name="registration_attachment" label="Supporting file (optional)" type="file"
+                accept=".pdf,.jpg,.jpeg,.png" help="Choose a PDF, JPG, JPEG, or PNG up to 5 MB after making any roster corrections." />
 
             <button type="submit" @disabled($validCount < 15)>Establish association</button>
         </form>

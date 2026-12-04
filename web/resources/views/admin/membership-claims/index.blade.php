@@ -1,8 +1,9 @@
 @extends('layouts.admin')
 @section('title', 'Membership claims')
 @section('content')
-    <x-admin.page-header title="Membership claims" description="Review account claims for people already on an association roster." />
+    <x-admin.page-header title="Membership claims" />
     <x-admin.feedback />
+    @if ($claims->total() || in_array($state, ['needs-review', 'awaiting-confirmation'], true))
     <div class="workspace-card admin-record-panel">
         <form class="admin-inline-form" method="GET" action="{{ route('admin.claims.index') }}">
             <div class="admin-field">
@@ -31,4 +32,5 @@
         </ul>
         <x-admin.record-pagination :records="$claims" label="Membership claim pages" />
     </div>
+    @endif
 @endsection

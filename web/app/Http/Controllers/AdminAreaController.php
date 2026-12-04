@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreBarangayRequest;
+use App\Models\Barangay;
 use App\Models\Municipality;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AdminAreaController extends Controller
@@ -14,11 +18,14 @@ class AdminAreaController extends Controller
         $query = $request->query('q');
         $search = is_string($query) ? mb_substr(trim($query), 0, 100) : '';
         $coverage = $request->query('coverage');
-        $coverage = in_array($coverage, ['active', 'inactive'], true) ? $coverage : '';
+        $coverage = is_string($coverage) && isset(Municipality::ACTIVITY_STATUSES[$coverage]) ? $coverage : '';
+        $showAll = $request->query('municipalities') === 'all';
 
         $municipalities = Municipality::query()->inCebu()
             ->withCount('barangays')
-            ->when($coverage !== '', fn (Builder $query) => $query->where('is_active', $coverage === 'active'))
+            ->withAssociationActivity()
+            ->when(! $showAll, fn (Builder $query) => $query->has('barangays'))
+            ->forActivityStatus($coverage)
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->whereLike('name', "%{$search}%")
@@ -28,14 +35,35 @@ class AdminAreaController extends Controller
             ->orderBy('name')->orderBy('id')->paginate(15)
             ->withQueryString();
 
-        return view('admin.areas.index', compact('municipalities', 'search', 'coverage'));
+        return view('admin.areas.index', compact('municipalities', 'search', 'coverage', 'showAll'));
     }
 
     public function show(string $municipality): View
     {
-        $municipality = Municipality::query()->inCebu()->findOrFail($municipality);
+        $municipality = Municipality::query()->inCebu()->withAssociationActivity()->findOrFail($municipality);
         $barangays = $municipality->barangays()->orderBy('name')->orderBy('id')->paginate(25);
 
         return view('admin.areas.show', compact('municipality', 'barangays'));
+    }
+
+    public function createBarangay(): View
+    {
+        $municipalities = Municipality::query()->inCebu()->orderBy('name')->orderBy('id')->get(['id', 'name']);
+
+        return view('admin.areas.create-barangay', compact('municipalities'));
+    }
+
+    public function storeBarangay(StoreBarangayRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $barangay = Barangay::query()->createOrFirst(
+            ['psgc_code' => $data['psgc_code']],
+            ['municipality_id' => $data['municipality_id'], 'name' => $data['name']],
+        );
+        if (! $barangay->wasRecentlyCreated) {
+            throw ValidationException::withMessages(['psgc_code' => 'A barangay with this PSGC code already exists.']);
+        }
+
+        return redirect()->route('admin.areas.show', $barangay->municipality_id)->with('status', 'Barangay added.');
     }
 }

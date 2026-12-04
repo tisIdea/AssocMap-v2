@@ -34,7 +34,7 @@ class ProjectSchedule
             $this->preserveCompletion($previous, $change);
             $id = $this->persist($project, $recorder, $previous, $change);
             if ($change->type === ProjectActivityType::Delivery && $change->status() === 'completed') {
-                $this->cycles->startForDelivery($project, $rows->where('id', $id)->firstOrFail());
+                $this->cycles->linkDelivery($project, $rows->where('id', $id)->firstOrFail(), $change->data['cycle_selection'] ?? null);
             }
 
             return $id;
@@ -58,6 +58,7 @@ class ProjectSchedule
         if (! $this->matchesReceipt($retry, $change->status(), $change->data)) {
             throw ValidationException::withMessages(['receipt_key' => 'This receipt key is already used for a different delivery.']);
         }
+        $this->cycles->preserveDeliveryCycle($retry, $change->data['cycle_selection'] ?? null);
 
         return $retry->id;
     }
@@ -82,13 +83,17 @@ class ProjectSchedule
             return true;
         }
 
-        return ! array_key_exists('stock_type', $change->data) || $previous->stock_type === $change->data['stock_type'];
+        return ! array_key_exists('stock_type', $change->data)
+            || StockingMaterial::formValue($previous->stock_type) === $change->data['stock_type'];
     }
 
     private function persist(Project $project, User $recorder, ?stdClass $previous, ProjectScheduleChange $change): int
     {
         $data = $change->data;
-        $values = Arr::except($data, ['receipt_key']) + ['is_required' => $previous?->is_required ?? true];
+        $values = Arr::except($data, ['receipt_key', 'cycle_selection']) + ['is_required' => $previous?->is_required ?? true];
+        if (isset($values['stock_type'])) {
+            $values['stock_type'] = StockingMaterial::from($values['stock_type'])->storageValue();
+        }
         $values['status'] = $change->status();
         $values[$change->type->completionDateColumn()] = $change->completionDate();
         if ($previous === null) {
@@ -104,11 +109,12 @@ class ProjectSchedule
 
     private function matchesReceipt(stdClass $receipt, string $status, array $data): bool
     {
-        $fields = ['item', 'unit', 'delivered_on', 'stock_type', 'scheduled_on', 'location'];
+        $fields = ['item', 'unit', 'delivered_on', 'scheduled_on', 'location'];
 
         return $receipt->status === $status
             && (bool) $receipt->is_required === (bool) ($data['is_required'] ?? true)
             && BigDecimal::of($receipt->quantity)->isEqualTo($data['quantity'])
+            && StockingMaterial::formValue($receipt->stock_type) === ($data['stock_type'] ?? null)
             && array_all($fields, fn ($field) => $receipt->{$field} === ($data[$field] ?? null));
     }
 

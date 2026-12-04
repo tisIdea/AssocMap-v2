@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Association;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\ProductionCycles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
@@ -19,7 +20,9 @@ class FieldOfficerWorkspaceController extends Controller
             ->with(['barangay.municipality', 'projects' => fn (HasMany $projects) => $projects->whereNull('archived_at')->orderBy('project_name')])
             ->orderBy('name')->get();
 
-        return view('field-officer.index', compact('associations'));
+        $title = $request->routeIs('field-officer.index') ? 'Dashboard' : 'Assigned Associations';
+
+        return view('field-officer.index', compact('associations', 'title'));
     }
 
     public function show(Request $request, string $project): View
@@ -32,7 +35,7 @@ class FieldOfficerWorkspaceController extends Controller
         return view('field-officer.project', compact('project', 'visits'));
     }
 
-    public function schedule(Request $request, string $project): View
+    public function schedule(Request $request, string $project, ProductionCycles $cycles): View
     {
         $project = Project::query()->whereNull('archived_at')
             ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
@@ -43,8 +46,10 @@ class FieldOfficerWorkspaceController extends Controller
             ? (clone $activities)->where('id', $request->validate(['activity' => ['integer', 'min:1']])['activity'])->firstOrFail()
             : null;
         $records = $activities->orderByDesc('id')->paginate(20)->withQueryString();
+        $cycleOptions = $type === 'deliveries' && $project->acceptsMonitoring() && $selected?->cycle_id === null
+            ? $cycles->deliveryOptions($project) : collect();
 
-        return view('field-officer.schedule', compact('project', 'type', 'selected', 'records'));
+        return view('field-officer.schedule', compact('project', 'type', 'selected', 'records', 'cycleOptions'));
     }
 
     private function assignedAssociations(User $user): Builder

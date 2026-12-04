@@ -131,7 +131,7 @@ test('login, admin records and APIs always use the network without caching', asy
     await worker.lifecycle('install');
     const before = worker.stores.get(cacheName).size;
     for (const route of [
-        'login', 'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
+        'login', 'account/security', 'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
         'admin/associations/7', 'admin/associations/7/president', 'admin/projects', 'admin/projects/create',
         'admin/projects/4', 'admin/projects/4/approval-document', 'admin/projects/4/sites',
         'gis', 'gis?view=list&q=cage&publication=unpublished', 'gis/locations/4?mode=edit',

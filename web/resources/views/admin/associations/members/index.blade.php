@@ -6,9 +6,7 @@
     <x-admin.page-header title="Association roster" :description="$association->name"
         :back="route('admin.associations.show', $association)" back-label="Back to association" />
 
-    @if ($memberships->isEmpty())
-        <p>No members on this page.</p>
-    @else
+    @if ($memberships->isNotEmpty())
         <x-admin.record-table label="Association roster" class="admin-compact-table">
                 <thead>
                     <tr>

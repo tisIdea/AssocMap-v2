@@ -2,10 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Services\StockingMaterial;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProjectActivityRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->route()->getActionMethod(), ['storeDelivery', 'updateDelivery'], true) && $this->has('stock_type')) {
+            $this->merge(['stock_type' => StockingMaterial::formValue($this->input('stock_type'))]);
+        }
+    }
+
     public function rules(): array
     {
         $text = ['required', 'string', 'not_regex:/[\x00-\x1f\x7f]/'];
@@ -26,7 +35,12 @@ class ProjectActivityRequest extends FormRequest
                 'item' => [...$text, 'max:150'],
                 'quantity' => ['bail', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
                 'unit' => [...$text, 'max:50'],
-                'stock_type' => ['nullable', 'in:fingerlings,seaweed_seedlings'],
+                'stock_type' => ['nullable', Rule::enum(StockingMaterial::class)],
+                'cycle_selection' => [
+                    'nullable',
+                    Rule::prohibitedIf(! $completed || ! $this->filled('stock_type')),
+                    Rule::when($this->input('cycle_selection') !== 'new', ['integer', 'min:1']),
+                ],
                 'receipt_key' => [
                     $this->route()->getActionMethod() === 'storeDelivery' && $completed ? 'required_with:stock_type' : 'nullable',
                     'nullable', 'uuid',
@@ -46,5 +60,15 @@ class ProjectActivityRequest extends FormRequest
             'investigateIssue' => ['corrective_action' => ['required', ...$note]],
             'resolveIssue' => ['resolution' => ['required', ...$note], 'corrective_action' => ['nullable', ...$note]],
         };
+    }
+
+    public function messages(): array
+    {
+        return [
+            'stock_type.enum' => 'Select fingerlings or seaweed propagules as the stocking material.',
+            'cycle_selection.prohibited' => 'Production cycles apply to confirmed deliveries of fingerlings or seaweed propagules.',
+            'cycle_selection.integer' => 'Choose to start a new cycle or select an existing cycle.',
+            'cycle_selection.min' => 'Choose to start a new cycle or select an existing cycle.',
+        ];
     }
 }

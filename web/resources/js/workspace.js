@@ -1,29 +1,93 @@
-const toggle = document.querySelector('.workspace-menu-button');
-const drawer = document.getElementById('workspace-navigation');
+const sidebarPreferenceKey = 'assocmap.workspace.sidebar';
 
-if (toggle && drawer) {
-    const narrow = window.matchMedia('(max-width: 56rem)');
+function prefersCollapsedSidebar() {
+    try {
+        return localStorage.getItem(sidebarPreferenceKey) === 'collapsed';
+    } catch {
+        return false;
+    }
+}
+
+function saveSidebarPreference(collapsed) {
+    try {
+        localStorage.setItem(sidebarPreferenceKey, collapsed ? 'collapsed' : 'expanded');
+    } catch {
+        // Keep the current layout even if it cannot be saved.
+    }
+}
+
+function setUpSidebarRail(railToggle, drawer, narrow) {
+    const groups = [...drawer.querySelectorAll('.workspace-nav-group')];
+    let expandedGroups = null;
+    let prefersRail = prefersCollapsedSidebar();
+
+    function updateGroupExpansion(rail) {
+        if (rail === (expandedGroups !== null)) return;
+        if (rail) {
+            expandedGroups = groups.map((group) => group.open);
+            groups.forEach((group) => { group.open = true; });
+            return;
+        }
+
+        groups.forEach((group, index) => { group.open = expandedGroups[index]; });
+        expandedGroups = null;
+    }
+
+    function updateRail() {
+        const rail = !narrow.matches && prefersRail;
+        updateGroupExpansion(rail);
+        document.body.classList.toggle('workspace-rail', rail);
+        const label = rail ? 'Expand sidebar' : 'Collapse sidebar';
+        railToggle.setAttribute('aria-expanded', String(!rail));
+        railToggle.setAttribute('aria-label', label);
+        railToggle.title = label;
+    }
+
+    railToggle.addEventListener('click', () => {
+        prefersRail = !prefersRail;
+        updateRail();
+        saveSidebarPreference(prefersRail);
+    });
+
+    return updateRail;
+}
+
+function keepTabFocusInDrawer(event, drawer) {
+    const controls = [...drawer.querySelectorAll('a[href], button:not([hidden]), summary')].filter((element) => {
+        const closedGroup = element.closest('details:not([open])');
+        return !closedGroup || element === closedGroup.firstElementChild;
+    });
+    const first = controls[0];
+    const last = controls.at(-1);
+    const [edge, destination] = event.shiftKey ? [first, last] : [last, first];
+    if (document.activeElement !== edge) return;
+
+    event.preventDefault();
+    destination.focus();
+}
+
+function setUpMobileDrawer(toggle, drawer, narrow) {
     const close = drawer.querySelector('.workspace-drawer-close');
     const scrim = document.querySelector('.workspace-scrim');
     const background = document.querySelectorAll('.workspace-topbar, .workspace-main, .workspace-skip-link');
-    document.body.classList.add('workspace-drawer-ready');
 
     function showDrawer(open) {
         const modal = narrow.matches && open;
-        drawer.hidden = !open;
+        drawer.hidden = narrow.matches && !open;
         close.hidden = !modal;
         scrim.hidden = !modal;
         toggle.setAttribute('aria-expanded', String(modal));
         document.body.classList.toggle('workspace-drawer-open', modal);
         background.forEach((element) => { element.inert = modal; });
-        if (modal) {
-            drawer.setAttribute('role', 'dialog');
-            drawer.setAttribute('aria-modal', 'true');
-            close.focus();
-        } else {
+        if (!modal) {
             drawer.removeAttribute('role');
             drawer.removeAttribute('aria-modal');
+            return;
         }
+
+        drawer.setAttribute('role', 'dialog');
+        drawer.setAttribute('aria-modal', 'true');
+        close.focus();
     }
 
     function closeDrawer() {
@@ -31,34 +95,71 @@ if (toggle && drawer) {
         toggle.focus();
     }
 
-    function adaptDrawer() {
-        const hadFocus = drawer.contains(document.activeElement);
-        toggle.hidden = !narrow.matches;
-        showDrawer(!narrow.matches);
-        if (narrow.matches && hadFocus) toggle.focus();
-    }
-
     toggle.addEventListener('click', () => showDrawer(true));
     close.addEventListener('click', closeDrawer);
     scrim.addEventListener('click', closeDrawer);
+    drawer.addEventListener('click', (event) => {
+        if (narrow.matches && event.target.closest('a[href]')) closeDrawer();
+    });
     drawer.addEventListener('keydown', (event) => {
         if (!narrow.matches) return;
         if (event.key === 'Escape') {
             event.preventDefault();
             closeDrawer();
+            return;
         }
-        if (event.key !== 'Tab') return;
-        const links = drawer.querySelectorAll('a, button:not([hidden])');
-        const first = links[0];
-        const last = links[links.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
+        if (event.key === 'Tab') keepTabFocusInDrawer(event, drawer);
     });
-    narrow.addEventListener('change', adaptDrawer);
-    adaptDrawer();
+
+    return showDrawer;
+}
+
+function restoreNavigationFocus(focused, drawer, hiddenToggle, visibleToggle) {
+    const hiddenDrawerControl = drawer.contains(focused) && !focused.getClientRects().length;
+    if (focused === hiddenToggle || hiddenDrawerControl) visibleToggle.focus();
+}
+
+function initWorkspaceNavigation() {
+    const toggle = document.querySelector('.workspace-menu-button');
+    const railToggle = document.querySelector('.workspace-rail-toggle');
+    const drawer = document.getElementById('workspace-navigation');
+    if (!drawer) return;
+    if (!toggle || !railToggle) return;
+
+    const narrow = window.matchMedia('(max-width: 56rem)');
+    const updateRail = setUpSidebarRail(railToggle, drawer, narrow);
+    const showDrawer = setUpMobileDrawer(toggle, drawer, narrow);
+    document.body.classList.add('workspace-drawer-ready');
+
+    function adaptLayout() {
+        const focused = document.activeElement;
+        const [hiddenToggle, visibleToggle] = narrow.matches ? [railToggle, toggle] : [toggle, railToggle];
+        hiddenToggle.hidden = true;
+        visibleToggle.hidden = false;
+        showDrawer(false);
+        updateRail();
+        restoreNavigationFocus(focused, drawer, hiddenToggle, visibleToggle);
+    }
+
+    narrow.addEventListener('change', adaptLayout);
+    adaptLayout();
+    if (!narrow.matches) drawer.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+}
+
+initWorkspaceNavigation();
+
+const deliveryCycle = document.querySelector('[data-delivery-cycle]');
+if (deliveryCycle) {
+    const { status, stock_type: stockType, cycle_selection: selection } = deliveryCycle.closest('form').elements;
+
+    function updateDeliveryCycle() {
+        const applies = status.value === 'completed' && stockType.value !== '';
+        deliveryCycle.hidden = !applies;
+        selection.disabled = !applies;
+        selection.required = applies;
+    }
+
+    status.addEventListener('change', updateDeliveryCycle);
+    stockType.addEventListener('change', updateDeliveryCycle);
+    updateDeliveryCycle();
 }

@@ -54,8 +54,8 @@ class AdminDashboardTest extends AssociationTestCase
         $this->get('/login')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->get('/admin')->assertRedirect('/login')->assertHeader('Cache-Control', 'no-store, private');
         $this->actingAs($this->admin, 'web')->get('/admin')->assertOk()
-            ->assertSee('Admin overview')->assertSee('No associations recorded.')
-            ->assertSee('Establish your first association')->assertSee('Sign out')
+            ->assertSee('Admin overview')->assertDontSee('Recent association records')
+            ->assertSee('Establish association')->assertSee('Sign out')
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->post('/logout')->assertRedirect('/login')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertGuest('web');

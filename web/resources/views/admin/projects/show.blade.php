@@ -1,6 +1,11 @@
 @extends('layouts.admin')
 
 @section('title', $project->project_name)
+@section('workspace-current-route', match (request()->query('records')) {
+    'trainings' => 'admin.workspace.trainings',
+    'deliveries' => 'admin.workspace.program-activities',
+    default => 'admin.projects.show',
+})
 
 @section('content')
     <p class="admin-record-back"><a href="{{ route('admin.projects.index') }}">Back to Projects</a></p>
@@ -16,10 +21,7 @@
                 <x-admin.status>Archived</x-admin.status>
             @endif
             @if ($sitesAvailable)
-                @if ($project->canMapSites())
-                    <a class="workspace-button" href="{{ route('gis.index', ['project' => $project->id]) }}">Map project sites</a>
-                @endif
-                <a href="{{ route('admin.projects.sites', $project) }}">Site register</a>
+                <a class="workspace-button" href="{{ route('admin.projects.sites', $project) }}">Map Locations</a>
             @endif
         </div>
     </header>

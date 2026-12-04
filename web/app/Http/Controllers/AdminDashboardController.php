@@ -21,8 +21,8 @@ class AdminDashboardController extends Controller
         $today = $updatedAt->toDateString();
         $counts = $this->overviewCounts($today);
         $associations = $this->recentAssociations($today);
-        $coverage = Municipality::query()->inCebu()->select('is_active')->selectRaw('COUNT(*) AS total')
-            ->groupBy('is_active')->get()->mapWithKeys(fn (Municipality $area) => [(int) $area->is_active => $area->total]);
+        $coverage = Municipality::query()->inCebu()->select('id')->withAssociationActivity()
+            ->get()->countBy(fn (Municipality $area) => $area->activityStatus());
         $attention = [
             'claims' => DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
                 ->whereNull('completed_at')->whereNull('approved_by')->whereNull('associations.archived_at')->count(),

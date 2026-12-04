@@ -3,11 +3,16 @@
 @section('title', 'Projects')
 
 @section('content')
-    <x-admin.page-header title="Projects and monitoring" description="Review approved projects, monitoring records, and closure decisions.">
+    <x-admin.page-header title="Projects and monitoring">
+        @if ($projects->total())
+            <a href="{{ route('admin.workspace.trainings') }}">Trainings</a>
+            <a href="{{ route('admin.workspace.program-activities') }}">Program Activities</a>
+        @endif
         <a href="{{ route('admin.commodities.harvest-windows') }}">Commodity harvest windows</a>
         <a class="workspace-button" href="{{ route('admin.projects.create') }}"><x-workspace-icon name="plus" /> Register project</a>
     </x-admin.page-header>
 
+    @if ($projects->total() || $search !== '' || $openIssues)
     <section class="workspace-card admin-record-panel" aria-labelledby="projects-heading">
         <x-admin.record-filters :action="route('admin.projects.index')" :search="$search" :filtered="$openIssues" label="Search by project code or name">
             <div class="admin-field">
@@ -44,4 +49,5 @@
         @endif
         <x-admin.record-pagination :records="$projects" label="Project register pages" />
     </section>
+    @endif
 @endsection

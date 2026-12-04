@@ -6,11 +6,11 @@
     <header class="dashboard-heading">
         <div>
             <h1>Associations</h1>
-            <p>Find an unarchived association and review its location, current officers, and roster.</p>
         </div>
         <a class="workspace-button" href="{{ route('admin.associations.create') }}"><x-workspace-icon name="plus" /> Register Association</a>
     </header>
 
+    @if ($associations->total() || $search !== '')
     <section class="workspace-card admin-record-panel" aria-labelledby="associations-heading">
         <x-admin.record-filters :action="route('admin.associations.index')" :search="$search" label="Search by association, municipality, or barangay" />
 
@@ -32,4 +32,5 @@
         @endif
         <x-admin.record-pagination :records="$associations" label="Association register pages" />
     </section>
+    @endif
 @endsection

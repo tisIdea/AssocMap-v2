@@ -32,9 +32,10 @@
             <p>Member</p>
         @endforelse
     </section>
+    @if ($projects->isNotEmpty() || $projects->hasPages())
     <section class="workspace-card admin-record-panel">
         <h2>Association projects</h2>
-        @forelse ($projects as $project)
+        @foreach ($projects as $project)
             <article class="my-4">
                 <h3>{{ $project->project_name }}</h3>
                 <ul>
@@ -47,9 +48,8 @@
                     @endif
                 </ul>
             </article>
-        @empty
-            <p>No association projects recorded.</p>
-        @endforelse
+        @endforeach
         <x-admin.record-pagination :records="$projects" label="Association project pages" />
     </section>
+    @endif
 @endsection
