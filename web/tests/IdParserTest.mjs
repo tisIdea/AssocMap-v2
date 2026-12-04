@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { parseNationalId } from '../resources/js/id-parser.js';
+const bilingual = parseNationalId(`Last Name/Apelyido\nSAMPLE\nGiven Names/Mga Pangalan\nMARIA\nMiddle Name/Gitnang Apelyido\nTEST\nDate of Birth/Petsa ng Kapanganakan\nJANUARY 20, 1990`);
+assert.deepEqual(bilingual,{last_name:'SAMPLE',first_name:'MARIA',middle_name:'TEST',birth_date:'1990-01-20'});
+assert.deepEqual(parseNationalId('Sex/Kasarian: FEMALE'),{sex:'Female'});
+assert.deepEqual(parseNationalId(`Sex / Kasarian\nFEMALE [=]`),{sex:'Female'});
+assert.deepEqual(parseNationalId(`Sex / Kasarian\nFEMALE OTHER`),{});
+assert.deepEqual(parseNationalId(`Kasarian/Sex\nMALE`),{sex:'Male'});
+assert.deepEqual(parseNationalId(`Sex\nUNREADABLE`),{});
+assert.deepEqual(parseNationalId(`Date of Birth\nFEBRUARY 31 2020`),{});
+assert.deepEqual(parseNationalId('REPUBLIC OF THE PHILIPPINES 123456'),{});
+console.log('National ID label, sex, and invalid-date checks passed.');

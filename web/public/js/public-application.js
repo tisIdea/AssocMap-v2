@@ -1,39 +1,5 @@
 // Controls the membership form, review, and local test preview.
 const steps = [...document.querySelectorAll('[data-application-step]')];
-const idInput = document.querySelector('#applicant-id');
-const idPreview = document.querySelector('[data-id-preview]');
-const idStatus = document.querySelector('[data-id-status]');
-const clearIdButton = document.querySelector('[data-clear-id]');
-let idPreviewUrl = null;
-
-function clearId() {
-    if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl);
-    idPreviewUrl = null;
-    idPreview.removeAttribute('src');
-    idPreview.hidden = true;
-    clearIdButton.hidden = true;
-    idInput.value = '';
-}
-
-idInput?.addEventListener('change', () => {
-    const file = idInput.files[0];
-    if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl);
-    idPreviewUrl = null;
-    if (!file) { clearId(); return; }
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-        clearId();
-        idStatus.textContent = 'Choose a JPG or PNG image smaller than 5 MB.';
-        return;
-    }
-    idPreviewUrl = URL.createObjectURL(file);
-    idPreview.src = idPreviewUrl;
-    idPreview.hidden = false;
-    clearIdButton.hidden = false;
-    idStatus.textContent = 'ID scanning is unavailable.';
-});
-clearIdButton?.addEventListener('click', () => { clearId(); idStatus.textContent = 'Image removed.'; });
-window.addEventListener('pagehide', () => { if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl); });
-
 const reason = document.querySelector('[data-reason]');
 const reasonCounter = document.querySelector('#reason-counter');
 function wordCount(value) { return value.trim() ? value.trim().split(/\s+/u).length : 0; }
@@ -195,8 +161,12 @@ function showStep(number) {
 }
 document.querySelector('[data-progress="1"]')?.setAttribute('aria-current', 'step');
 
-// This control only exists in the local environment and never submits application data.
-let testMode = window.AssocMapTestMode?.enabled() ?? false;
+// Connect this page to the shared switch: read its initial value and listen for changes.
+// Only a rendered local control can enable the application preview.
+const developmentControl = document.querySelector('[data-development-test-mode]');
+let testMode = Boolean(developmentControl && window.AssocMapDevelopmentTesting?.enabled());
+// Test mode opens the local receipt preview and lets testers pass the contact step.
+// It does not save an application or change server-side permissions.
 function updateTestMode(enabled) {
     testMode = enabled;
     document.querySelector('[data-normal-submit]').hidden = enabled;
@@ -206,7 +176,10 @@ function updateTestMode(enabled) {
     if (enabled) validationMessage.hidden = true;
 }
 updateTestMode(testMode);
-window.addEventListener('assocmap-test-mode-change', event => updateTestMode(event.detail.enabled));
+if (developmentControl) {
+    window.addEventListener('assocmap-development-testing-change', event => updateTestMode(event.detail.enabled));
+}
+// These dialogs show the submission flow without sending application data.
 const testSubmitDialog = document.querySelector('#test-submit-dialog');
 const testReceiptDialog = document.querySelector('#test-receipt-dialog');
 document.querySelector('[data-preview-submit]')?.addEventListener('click', () => testSubmitDialog.showModal());

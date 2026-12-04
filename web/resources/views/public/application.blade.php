@@ -33,22 +33,42 @@
                 <fieldset class="mt-7 space-y-6">
                     <label class="block text-sm font-semibold text-[#00274e]">ID type <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
                         <select required data-id-type class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-700">
-                            <option value="">Select an ID type</option><option>PhilSys ID</option><option>Philippine passport</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Other accepted government ID</option>
+                            <option value="">Select an ID type</option><option value="PhilSys ID">Physical PhilSys ID</option><option value="ePhilID">Printed / digital National ID</option><option>Philippine passport</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Other accepted government ID</option>
                         </select>
                     </label>
-                    <div class="rounded-xl border-2 border-dashed border-[#b9cbe1] bg-[#f7faff] p-6 text-center">
-                        <span aria-hidden="true" class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e6effb] text-[#125db2]"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V3.75m0 0L7.5 8.25M12 3.75l4.5 4.5M3.75 16.5v1.125A2.625 2.625 0 006.375 20.25h11.25a2.625 2.625 0 002.625-2.625V16.5"/></svg></span>
-                        <label for="applicant-id" class="mt-3 block font-semibold text-[#00274e]">Add your ID image</label>
-                        <p class="mt-1 text-sm">JPG or PNG</p>
-                        <input id="applicant-id" type="file" accept="image/jpeg,image/png" class="mx-auto mt-4 block max-w-full text-sm text-slate-600">
-                        <img data-id-preview alt="Selected ID preview" hidden class="mx-auto mt-4 max-h-48 max-w-full rounded-lg">
-                        <button type="button" data-clear-id hidden class="mt-3 text-sm font-semibold text-[#125db2] underline">Remove ID</button>
-                        <p data-id-status aria-live="polite" class="mt-2 text-sm">Select an image to preview it.</p>
-                    </div>
+                    <p data-id-type-hint class="rounded-lg bg-[#edf4fc] px-4 py-3 text-sm text-[#0f3d6e]">Select your ID type to see capture instructions.</p>
+                    <section data-id-capture data-id-side="front" hidden class="id-upload-card" aria-labelledby="id-upload-title">
+                        <header class="id-upload-header">
+                            <span class="id-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5h1.22a1.5 1.5 0 001.34-.83l.38-.76A1.5 1.5 0 0111.03 5.1h1.94a1.5 1.5 0 011.34.81l.38.76a1.5 1.5 0 001.34.83h1.22A2.25 2.25 0 0119.5 9.75v6A2.25 2.25 0 0117.25 18h-10.5a2.25 2.25 0 01-2.25-2.25v-6A2.25 2.25 0 016.75 7.5z"/><circle cx="12" cy="12.75" r="3"/></svg></span>
+                            <div><h3 id="id-upload-title">Add your ID image</h3><p>Use your camera or select a JPG or PNG up to 5 MB.</p></div>
+                        </header>
+                        <div data-id-side-selector class="id-side-selector" aria-label="Choose ID side">
+                            <button type="button" data-id-side-button="front" aria-pressed="true"><span data-id-side-label="front">Front of ID</span><span data-id-side-state="front" class="id-side-state">Not added</span></button>
+                            <button type="button" data-id-side-button="back" aria-pressed="false"><span data-id-side-label="back">Back of ID</span><span data-id-side-state="back" class="id-side-state">Not added</span></button>
+                        </div>
+                        <p data-id-side-summary class="sr-only" aria-live="polite"></p>
+                        <div data-id-camera-panel hidden class="id-camera-panel">
+                            <div class="id-camera-view"><video data-id-video autoplay muted playsinline aria-label="Live camera view"></video><span class="id-camera-guide" aria-hidden="true"></span><canvas data-id-live-outline class="id-camera-outline" aria-hidden="true"></canvas></div>
+                            <p data-id-live-guidance role="status" aria-live="polite" class="id-camera-message">Place the entire ID inside the guide in good lighting.</p>
+                            <div class="id-upload-actions"><button type="button" data-id-snapshot class="id-upload-primary">Take photo</button><button type="button" data-id-camera-cancel class="id-upload-secondary">Cancel</button></div>
+                        </div>
+                        <div data-id-empty class="id-upload-empty">
+                            <div class="id-card-art" data-id-art="card" aria-hidden="true"><span class="id-art-title" data-id-art-title>ID</span><span class="id-art-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3"/><path d="M6 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg></span><span class="id-art-line"></span><span class="id-art-line id-art-line-short"></span></div>
+                            <p data-id-prompt class="id-upload-prompt">Add your ID image</p>
+                            <p class="id-upload-help">Place it on a plain, well-lit surface with all corners visible.</p>
+                            <div data-id-empty-actions></div>
+                        </div>
+                        <div data-id-preview-panel hidden class="id-preview-panel">
+                            <div class="id-preview-heading"><strong data-id-preview-label>ID preview</strong><button type="button" data-clear-id class="id-remove">Remove</button></div>
+                            <div class="id-preview-image"><img data-id-preview alt="Selected ID image preview" hidden><canvas data-id-outline aria-label="ID image with detected corners" role="img" hidden></canvas></div>
+                        </div>
+                        <p data-id-status role="status" aria-live="polite" class="id-upload-status">Select or capture a clear image of your ID.</p>
+                        <div data-id-preview-actions><div data-id-actions class="id-upload-actions"><button type="button" data-id-camera-open class="id-upload-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h4l2-2h4l2 2h4v10H4z"/><circle cx="12" cy="13" r="3"/></svg><span data-id-camera-label>Use camera</span></button><label for="applicant-id" class="id-upload-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 16v4h16v-4"/></svg><span data-id-file-label>Choose image</span></label><input id="applicant-id" type="file" accept="image/jpeg,image/png" class="sr-only"></div></div>
+                    </section>
                     <div class="rounded-lg bg-[#edf4fc] px-4 py-3 text-sm leading-6 text-[#0f3d6e]">Your ID image is intended for temporary processing and will not be stored.</div>
                     <div class="grid gap-4 sm:grid-cols-2">
-                        @foreach (['First name *', 'Middle name (optional)', 'Last name *', 'Suffix (optional)', 'Birth date *'] as $label)
-                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input readonly aria-readonly="true" placeholder="From your ID" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800"></label>
+                        @foreach (['first_name' => 'First name *', 'middle_name' => 'Middle name (optional)', 'last_name' => 'Last name *', 'suffix' => 'Suffix (optional)', 'birth_date' => 'Birth date *', 'sex' => 'Sex *'] as $ocrField => $label)
+                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" placeholder="Enter or check your ID details" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800"></label>
                         @endforeach
                     </div>
                 </fieldset>
@@ -134,5 +154,7 @@
 </dialog>
 @endif
 @include('public.application-privacy')
+@vite('resources/js/id-processor.js')
+<script src="{{ asset('js/id-capture.js') }}" defer></script>
 <script src="{{ asset('js/public-application.js') }}" defer></script>
 @endsection

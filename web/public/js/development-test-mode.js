@@ -1,18 +1,23 @@
-// This control is rendered only in the local environment. It does not submit data.
+// Shared local development control; it does not change server permissions or submit data.
 (() => {
-    const key = 'assocmap-local-test-mode';
+    // Keep the existing session keys so current testers retain their settings.
+    const modeStorageKey = 'assocmap-local-test-mode';
+    // The setting is shared by pages in this tab and resets when the tab closes.
     let active = false;
-    try { active = sessionStorage.getItem(key) === 'on'; } catch (_) { /* Storage may be unavailable. */ }
-    const button = document.querySelector('[data-test-mode]');
-    const label = button?.querySelector('[data-test-mode-label]');
+    try { active = sessionStorage.getItem(modeStorageKey) === 'on'; } catch (_) { /* Storage may be unavailable. */ }
+    const button = document.querySelector('[data-development-test-mode]');
+    const label = button?.querySelector('[data-development-test-label]');
+    // Keep the visible label and accessible pressed state in sync.
     const render = () => {
         if (!button || !label) return;
         button.setAttribute('aria-pressed', String(active));
-        label.textContent = `Test mode: ${active ? 'On' : 'Off'}`;
+        label.textContent = `Development testing: ${active ? 'On' : 'Off'}`;
     };
-    const panel = document.querySelector('.local-test-panel');
-    const move = document.querySelector('[data-test-move]');
+    const panel = document.querySelector('.development-test-panel');
+    const move = document.querySelector('[data-development-test-move]');
+    // Remember the draggable position in this browser tab only.
     const positionKey = 'assocmap-local-test-position';
+    // Keep the control within the visible screen, including after a resize.
     const clamp = (value, maximum) => Math.max(0, Math.min(value, Math.max(0, maximum)));
     function position(x, y, save = false) {
         if (!panel) return;
@@ -23,11 +28,14 @@
             try { sessionStorage.setItem(positionKey, JSON.stringify({ left, top })); } catch (_) { /* Use the current position. */ }
         }
     }
+    // Restore a saved position only when both coordinates are valid numbers.
     try {
         const saved = JSON.parse(sessionStorage.getItem(positionKey));
         if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) position(saved.left, saved.top);
     } catch (_) { /* Use the default position. */ }
+    // The separate handle supports mouse, touch, and arrow-key movement.
     let drag = null;
+    // Capture the pointer so dragging continues if it leaves the handle.
     move?.addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
         const rect = panel.getBoundingClientRect();
@@ -39,6 +47,7 @@
         if (drag?.id !== event.pointerId) return;
         position(event.clientX - drag.x, event.clientY - drag.y);
     });
+    // Save the final position when dragging ends or is interrupted.
     const endDrag = event => {
         if (drag?.id !== event.pointerId) return;
         const rect = panel.getBoundingClientRect();
@@ -60,12 +69,14 @@
         const rect = panel.getBoundingClientRect();
         position(rect.left, rect.top, true);
     });
-    window.AssocMapTestMode = { enabled: () => active };
+    // Pages read the current value here, then listen for the change event below.
+    window.AssocMapDevelopmentTesting = { enabled: () => active };
+    // Notify page-specific previews when the shared setting changes.
     render();
     button?.addEventListener('click', () => {
         active = !active;
-        try { sessionStorage.setItem(key, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
+        try { sessionStorage.setItem(modeStorageKey, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
         render();
-        window.dispatchEvent(new CustomEvent('assocmap-test-mode-change', { detail: { enabled: active } }));
+        window.dispatchEvent(new CustomEvent('assocmap-development-testing-change', { detail: { enabled: active } }));
     });
 })();

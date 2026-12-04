@@ -7,6 +7,7 @@
 @import './public/privacy-notice.css';
 @import './public/policy-alignment.css';
 @import './public/mobile-layout.css';
+@import './public/id-capture.css';
 
 @source '../views/public/**/*.blade.php';
 @source '../views/layouts/public.blade.php';

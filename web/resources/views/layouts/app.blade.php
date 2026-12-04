@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('partials.pwa-head')
+    @include('partials.development-test-assets')
     <title>@yield('title') — AssocMap</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     @stack('styles')
@@ -13,5 +14,6 @@
     <main class="@yield('main-class')">
         @yield('content')
     </main>
+    @include('partials.development-test-control')
 </body>
 </html>

@@ -6,6 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('partials.pwa-head')
+    @include('partials.development-test-assets')
     <meta name="color-scheme" content="light">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
 
@@ -148,5 +149,6 @@
         <div class="staff-login-photo" role="img" aria-label="Coastal islands and boats on blue water"></div>
         </div>
     </main>
+    @include('partials.development-test-control')
 </body>
 </html>
