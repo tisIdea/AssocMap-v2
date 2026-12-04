@@ -1,0 +1,27 @@
+@reference "./app.css";
+
+.gis-filter-panel { margin-bottom: 1rem; }
+.gis-filters { @apply grid gap-3; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: end; }
+.gis-filters .admin-record-actions { min-height: 2.9rem; }
+.gis-workspace-grid { @apply grid gap-4; grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: start; }
+.gis-results, .gis-details { min-width: 0; }
+.gis-details { scroll-margin-top: .75rem; }
+.gis-list-alternative { margin-top: .5rem; }
+.gis-list-alternative summary { cursor: pointer; min-height: 2.75rem; padding: .6rem 0; color: var(--workspace-primary); }
+.gis-location-list { margin-top: 0; }
+.gis-location-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--workspace-line); }
+.gis-location-row:last-child { border-bottom: 0; }
+.gis-location-row a { min-height: 2.25rem; display: inline-flex; align-items: center; }
+.gis-location-row .admin-record-badge { flex-shrink: 0; }
+.gis-selected-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
+.gis-selected-heading h3 { margin: 0; }
+.gis-location-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gis-location-facts > :nth-child(3) { grid-column: 1 / -1; }
+.gis-coordinate-fields { @apply grid grid-cols-2 gap-2; }
+@media (max-width: 60rem) {
+    .gis-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+    .gis-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gis-search, .gis-filters .admin-record-actions { grid-column: 1 / -1; }
+}

@@ -2,42 +2,63 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendAccountMail;
+use App\Models\User;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use LogicException;
 
 class AdminSessionController extends Controller
 {
-    public function create(): View
+    private const FAILURE_MESSAGE = 'Unable to sign in with those credentials.';
+
+    public function create(Request $request): View
     {
-        return view('auth.login');
+        return view('auth.login', ['accountPortal' => $request->routeIs('account.login')]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        if (is_string($request->input('email'))) {
-            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        $accountPortal = $request->routeIs('account.login.store');
+        $loginRoute = $accountPortal ? 'account.login' : 'login';
+        $credentials = $this->validateCredentials($request, $loginRoute);
+        $credentials['is_active'] = true;
+        $email = $credentials['email'];
+        unset($credentials['email']);
+        $credentials[] = fn (Builder $query) => $query->whereRaw('LOWER(email) = ?', [$email]);
+        $guard = Auth::guard('web');
+        if (! $guard instanceof SessionGuard) {
+            throw new LogicException('The web guard must use the session driver.');
         }
 
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email:rfc', 'max:255'],
-            'password' => ['required', 'string', 'max:4096'],
-        ]);
+        $signedIn = $accountPortal
+            ? $guard->attemptWhen($credentials, fn (User $user) => $user->staff_role === 'field_officer'
+                || ($user->staff_role === null && $user->email_verified_at !== null))
+            : $guard->attempt($credentials + ['staff_role' => 'system_admin']);
 
-        $credentials['staff_role'] = 'system_admin';
-        $credentials['is_active'] = true;
-
-        if (! Auth::guard('web')->attempt($credentials)) {
-            return back()->withErrors([
-                'email' => 'Unable to sign in with those credentials.',
+        if (! $signedIn) {
+            return redirect()->route($loginRoute)->withErrors([
+                'email' => self::FAILURE_MESSAGE,
             ])->onlyInput('email');
         }
 
         $request->session()->regenerate();
+        $user = $guard->user();
+        $time = now('Asia/Manila')->format('M j, Y g:i a T');
+        SendAccountMail::deliver($user->email, 'New sign-in to your AssocMap account',
+            "Your account signed in on {$time}. If you do not recognize this sign-in, reset your password and contact your AssocMap administrator.");
 
-        return redirect()->route('admin');
+        return redirect()->route(match ($user->staff_role) {
+            'system_admin' => 'admin',
+            'field_officer' => 'field-officer.index',
+            default => 'member.index',
+        });
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -47,5 +68,26 @@ class AdminSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login')->with('status', 'You have been signed out.');
+    }
+
+    private function validateCredentials(Request $request, string $loginRoute): array
+    {
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+
+        try {
+            return $request->validate([
+                'email' => ['bail', 'required', 'string', 'email:rfc', 'max:255'],
+                'password' => ['required', 'string', 'max:4096'],
+            ]);
+        } catch (ValidationException $exception) {
+            if (! $request->expectsJson()) {
+                $exception->validator->errors()->add('login', self::FAILURE_MESSAGE);
+            }
+
+            throw $exception->redirectTo(route($loginRoute));
+        }
     }
 }

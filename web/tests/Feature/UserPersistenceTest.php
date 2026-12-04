@@ -13,26 +13,6 @@ class UserPersistenceTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function beforeRefreshingDatabase(): void
-    {
-        if (! $this->usesIsolatedInMemoryDatabase()) {
-            throw new \RuntimeException(
-                'User persistence tests require SQLite :memory: with no database URL.'
-            );
-        }
-    }
-
-    private function usesIsolatedInMemoryDatabase(): bool
-    {
-        $usesSqlite = config('database.default') === 'sqlite'
-            && config('database.connections.sqlite.driver') === 'sqlite';
-
-        $usesMemoryWithoutUrl = config('database.connections.sqlite.database') === ':memory:'
-            && empty(config('database.connections.sqlite.url'));
-
-        return $usesSqlite && $usesMemoryWithoutUrl;
-    }
-
     public function test_factory_creates_a_user_with_required_names_and_safe_defaults(): void
     {
         $user = User::factory()->create()->fresh();

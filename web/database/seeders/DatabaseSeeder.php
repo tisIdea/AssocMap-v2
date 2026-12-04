@@ -14,6 +14,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Accounts are provisioned explicitly; do not seed default credentials.
+        $this->call(CommoditySeeder::class);
     }
 }

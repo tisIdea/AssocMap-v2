@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Services;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\Rule;
+
+class MembershipDemographics
+{
+    public const COLUMNS = ['birth_date' => 'Birth Date', 'sex' => 'Sex'];
+
+    public const SEX_OPTIONS = ['male' => 'Male', 'female' => 'Female'];
+
+    public const APPROVAL_MESSAGES = [
+        'birth_date.before_or_equal' => 'The birth date must show the member is at least 18 on the approval date and cannot be in the future.',
+    ];
+
+    public static function profileRules(): array
+    {
+        return [
+            'birth_date' => self::birthDateRules('nullable', now('Asia/Manila')->toDateString()),
+            'sex' => self::sexRules(),
+        ];
+    }
+
+    public static function approvalRules(string $approvalDate): array
+    {
+        $latestBirthDate = CarbonImmutable::parse($approvalDate, 'Asia/Manila')->subYearsNoOverflow(18)->toDateString();
+
+        return [
+            'birth_date' => self::birthDateRules('required', $latestBirthDate),
+            'sex' => self::sexRules(),
+        ];
+    }
+
+    private static function birthDateRules(string $presence, string $latestBirthDate): array
+    {
+        return ['bail', $presence, 'string', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.$latestBirthDate];
+    }
+
+    private static function sexRules(): array
+    {
+        return ['nullable', 'string', Rule::in(array_keys(self::SEX_OPTIONS))];
+    }
+}

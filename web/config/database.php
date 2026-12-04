@@ -97,6 +97,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'assocmap',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslrootcert' => env('PGSSLROOTCERT'),
         ],
 
         'sqlsrv' => [
