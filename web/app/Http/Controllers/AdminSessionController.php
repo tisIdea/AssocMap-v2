@@ -1,5 +1,7 @@
 <?php
 
+// Handles staff sign-in and sign-out.
+
 namespace App\Http\Controllers;
 
 use App\Jobs\SendAccountMail;

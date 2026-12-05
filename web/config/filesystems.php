@@ -1,5 +1,7 @@
 <?php
 
+// Contains filesystems settings for the application.
+
 return [
 
     /*

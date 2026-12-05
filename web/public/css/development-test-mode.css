@@ -1,0 +1,14 @@
+/* Shared floating control for local development testing. */
+/* Float above page content without changing the page layout. */
+.development-test-panel { position: fixed; z-index: 50; right: 1rem; bottom: 1rem; display: flex; align-items: stretch; border: 1px solid #b7c9df; border-radius: 9999px; background: #fff; box-shadow: 0 4px 16px rgb(0 39 78 / .2); }
+.development-test-panel button { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: 0; border: 0; background: transparent; color: #00274e; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.development-test-panel [data-development-test-mode] { padding: .5rem .85rem .5rem .4rem; border-radius: 0 9999px 9999px 0; }
+/* Keep the drag handle separate from the on/off button. */
+.development-test-panel .development-test-move { padding: .5rem .4rem .5rem .8rem; border-radius: 9999px 0 0 9999px; color: #526679; font-size: 1.25rem; cursor: grab; touch-action: none; user-select: none; }
+.development-test-panel .development-test-move:active { cursor: grabbing; }
+.development-test-panel button:focus-visible { outline: 3px solid #125db2; outline-offset: 2px; }
+/* The dot reflects the switch state; the label also states On or Off. */
+.development-test-dot { width: .5rem; height: .5rem; border-radius: 50%; background: #94a3b8; }
+.development-test-panel [aria-pressed="true"] .development-test-dot { background: #16a34a; }
+/* Respect the phone safe area near the bottom edge. */
+@media (max-width: 480px) { .development-test-panel { right: .5rem; bottom: max(.5rem, env(safe-area-inset-bottom)); } }

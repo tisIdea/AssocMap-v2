@@ -1,5 +1,7 @@
 <?php
 
+// Contains logging settings for the application.
+
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;

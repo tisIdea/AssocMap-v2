@@ -37,7 +37,7 @@
             <input type="hidden" name="draft" value="{{ $draftToken }}">
             <input type="hidden" name="selection" value="">
 
-            <p class="admin-record-note" id="roster-review-help">On a small screen, scroll within the table to review every column.</p>
+            <p class="admin-record-note" id="roster-review-help">On a small screen, each roster row is shown as a labeled group.</p>
             <x-admin.record-table label="Imported roster review" help="roster-review-help" class="admin-review-table">
                     @php($detailColumns = Arr::except($columns, ['first_name', 'middle_name', 'last_name']))
                     <thead>
@@ -55,7 +55,7 @@
                         @foreach ($rows as $row)
                             <tr>
                                 <th scope="row">{{ $row['row'] }}</th>
-                                <td>
+                                <td data-label="Approve">
                                     @if ($row['valid'])
                                         <input type="checkbox" data-approve-row value="{{ $row['row'] }}"
                                                aria-label="Approve CSV row {{ $row['row'] }}"
@@ -64,11 +64,11 @@
                                         Invalid
                                     @endif
                                 </td>
-                                <td>{{ implode(' ', array_filter([$row['data']['first_name'] ?? null, $row['data']['middle_name'] ?? null, $row['data']['last_name'] ?? null])) }}</td>
+                                <td data-label="Member name">{{ implode(' ', array_filter([$row['data']['first_name'] ?? null, $row['data']['middle_name'] ?? null, $row['data']['last_name'] ?? null])) }}</td>
                                 @foreach ($detailColumns as $key => $label)
-                                    <td>{{ $row['data'][$key] ?? '' }}</td>
+                                    <td data-label="{{ $label }}">{{ $row['data'][$key] ?? '' }}</td>
                                 @endforeach
-                                <td>
+                                <td data-label="Validation and review">
                                     @foreach ([...$row['errors'], ...$row['demographic_errors']] as $error)
                                         <p class="error">{{ $error }}</p>
                                     @endforeach

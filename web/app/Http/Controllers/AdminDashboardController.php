@@ -1,5 +1,7 @@
 <?php
 
+// Loads the administrator dashboard.
+
 namespace App\Http\Controllers;
 
 use App\Models\Association;

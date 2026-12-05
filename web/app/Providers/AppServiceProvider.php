@@ -1,5 +1,7 @@
 <?php
 
+// Registers application-wide services and startup settings.
+
 namespace App\Providers;
 
 use App\Models\User;

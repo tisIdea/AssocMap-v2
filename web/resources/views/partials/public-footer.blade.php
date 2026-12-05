@@ -1,3 +1,4 @@
+{{-- Provides footer links shared by public pages. --}}
 
 <footer class="public-footer">
     <div class="public-container public-footer-content">
@@ -25,10 +26,10 @@
                 About AssocMap
             </a>
             <a href="{{ route('home') }}#features">
-                System features
+                Features
             </a>
             <a href="{{ route('home') }}#public-gis">
-                Map preview
+                Project Map
             </a>
             <a href="{{ route('login') }}">
                 Account login
@@ -71,6 +72,11 @@
             Not an official BFAR or SAAD website.
             No agency endorsement is implied.
         </p>
+
+        <nav class="public-footer-legal" aria-label="Legal information">
+            <a href="{{ route('public.privacy') }}">Privacy Notice</a>
+            <a href="{{ route('public.terms') }}">Terms of Use</a>
+        </nav>
 
         <a href="#top">
             Back to top

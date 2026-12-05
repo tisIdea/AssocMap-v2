@@ -1,5 +1,7 @@
 <?php
 
+// Contains database settings for the application.
+
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
