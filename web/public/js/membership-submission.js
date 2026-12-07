@@ -30,13 +30,14 @@
         return submitApplication();
     });
     let associationRequest = 0;
-    function updateButton() {
-        button.disabled = testMode || !ready || sending || submitted;
+    function updateButton(valid = window.AssocMapApplicationValidation.validate()) {
+        button.disabled = testMode || !ready || sending || submitted || !valid;
         button.textContent = testMode ? 'Submission unavailable' : sending ? 'Submitting…' : submitted ? 'Application submitted' : 'Submit application';
         if (testMode) status.textContent = '';
         else if (!ready) status.textContent = 'Associations could not be loaded. Please reload the page and try again.';
         else if (!sending && !submitted) status.textContent = '';
     }
+    window.AssocMapApplicationValidation.onChange(updateButton);
     window.addEventListener('assocmap-development-testing-change', event => {
         testMode = Boolean(event.detail.enabled);
         updateButton();

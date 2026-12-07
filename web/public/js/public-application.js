@@ -147,6 +147,7 @@ document.querySelectorAll('[data-document-row]').forEach(row => {
 // Keep progress, focus, and the visible form step in sync.
 function showStep(number) {
     steps.forEach(section => { section.hidden = Number(section.dataset.applicationStep) !== number; });
+    if (number === 4) window.AssocMapApplicationValidation?.validate();
     document.querySelectorAll('[data-progress]').forEach(item => {
         const active = Number(item.dataset.progress) === number;
         if (active) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
@@ -175,7 +176,9 @@ function updateTestMode(enabled) {
     document.querySelector('[data-normal-submit]').hidden = enabled;
     document.querySelector('[data-normal-submit-message]').hidden = enabled;
     const preview = document.querySelector('[data-preview-submit]');
-    if (preview) preview.hidden = !enabled;
+    if (preview) { preview.hidden = !enabled; preview.disabled = !enabled; }
+    const requiredNote = document.querySelector('[data-required-submit-note]');
+    if (requiredNote) requiredNote.hidden = enabled;
     if (enabled) validationMessage.hidden = true;
 }
 updateTestMode(testMode);
@@ -185,7 +188,9 @@ if (developmentControl) {
 // These dialogs show the submission flow without sending application data.
 const testSubmitDialog = document.querySelector('#test-submit-dialog');
 const testReceiptDialog = document.querySelector('#test-receipt-dialog');
-document.querySelector('[data-preview-submit]')?.addEventListener('click', () => testSubmitDialog.showModal());
+document.querySelector('[data-preview-submit]')?.addEventListener('click', () => {
+    if (testMode) testSubmitDialog.showModal();
+});
 document.querySelector('[data-test-submit-back]')?.addEventListener('click', () => testSubmitDialog.close());
 document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
     if (!testMode) return;
@@ -197,7 +202,7 @@ document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
         testSubmitDialog.close();
         testReceiptDialog.showModal();
     } catch (_) {
-        error.textContent = 'Unable to prepare the preview. Enable browser session storage and try again.';
+        error.textContent = 'Unable to prepare the preview. Check that browser session storage is available and try again.';
     }
 });
 document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', async () => {

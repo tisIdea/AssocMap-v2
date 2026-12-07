@@ -26,7 +26,7 @@ const vm = require('node:vm');
     for (const [selector, value] of Object.entries(values)) elements[selector] = {value};
     const document = {querySelector: selector => elements[selector] || null, querySelectorAll: () => []};
     const events = {};
-    const window = {AssocMapDevelopmentTesting:{enabled:()=>false}, AssocMapApplicationValidation:{validate:()=>true}, addEventListener:(name, callback) => {events[name]=callback;}};
+    const window = {AssocMapDevelopmentTesting:{enabled:()=>false}, AssocMapApplicationValidation:{validate:()=>true,onChange:()=>{}}, addEventListener:(name, callback) => {events[name]=callback;}};
     let posted;
     const fetch = async (url, options) => {
         if (url.endsWith('/associations')) return {ok:true, json:async()=>[{id:4,name:'Association'}]};

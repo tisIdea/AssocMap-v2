@@ -23,7 +23,41 @@ assert.equal(production.listeners['assocmap-development-testing-change'],undefin
 const local = setup(true);
 assert.equal(local.normal.hidden,true);
 assert.equal(local.preview.hidden,false);
+assert.equal(local.preview.disabled,false);
 local.listeners['assocmap-development-testing-change']({detail:{enabled:false}});
 assert.equal(local.normal.hidden,false);
 assert.equal(local.preview.hidden,true);
+assert.equal(local.preview.disabled,true);
+local.listeners['assocmap-development-testing-change']({detail:{enabled:true}});
+assert.equal(local.preview.disabled,false);
+const dialogSource = source.slice(source.indexOf('const testSubmitDialog'), source.indexOf("document.querySelector('[data-test-copy-receipt]')"));
+const handlers = {};
+const dialog = { shown: false, showModal() { this.shown = true; }, close() { this.shown = false; } };
+const receipt = { shown: false, showModal() { this.shown = true; } };
+const error = { textContent: '' };
+const dialogElements = {
+    '#test-submit-dialog': dialog, '#test-receipt-dialog': receipt,
+    '[data-preview-submit]': { addEventListener: (_, fn) => { handlers.preview = fn; } },
+    '[data-test-submit-back]': { addEventListener: (_, fn) => { handlers.back = fn; } },
+    '[data-test-confirm]': { addEventListener: (_, fn) => { handlers.confirm = fn; } },
+    '[data-test-preview-error]': error,
+};
+const dialogDocument = { querySelector: selector => dialogElements[selector] ?? null };
+let populated = false;
+const dialogWindow = {
+    AssocMapApplicationValidation: { validate: () => { throw new Error('Test mode must not require completed fields'); } },
+    AssocMapDevelopmentApplicationPreview: { create: () => ({ application: {}, access_code: 'TEST' }) },
+    AssocMapApplicationReceipt: { populate: () => { populated = true; } },
+};
+const context = { document: dialogDocument, window: dialogWindow, testMode: true };
+vm.runInNewContext(dialogSource, context);
+handlers.preview();
+assert.equal(dialog.shown, true);
+handlers.confirm();
+assert.equal(receipt.shown, true);
+assert.equal(populated, true);
+context.testMode = false;
+receipt.shown = false;
+handlers.confirm();
+assert.equal(receipt.shown, false);
 console.log('Test mode exposes a simulated submission.');

@@ -12,6 +12,7 @@
     const fields = selectors.map(selector => document.querySelector(selector)).filter(Boolean);
     let attempted = false;
     let timer;
+    let onChange = () => {};
     function errorFor(field) {
         if (field.matches('[data-privacy-check]')) return field.checked ? '' : 'please accept the privacy notice and terms.';
         if (field.matches('[data-photo]')) return field.files.length ? '' : 'please add your 2×2 photo.';
@@ -55,6 +56,7 @@
         const idPending = idCheck === 'pending' || idCheck === 'mismatch';
         const valid = !first && !idPending;
         button.setAttribute('aria-disabled', String(!valid));
+        onChange(valid);
         if (showErrors && !valid) {
             toast.textContent = idPending && !first ? 'please check your id.' : 'please complete the highlighted fields.';
             toast.hidden = false;
@@ -72,7 +74,9 @@
         field.addEventListener('change', () => validate());
     }
     document.querySelector('[name="fishing_activity"]')?.addEventListener('change', () => validate());
-    document.querySelector('[data-remove-document]')?.addEventListener('click', () => validate());
-    window.AssocMapApplicationValidation = { validate };
+    document.querySelectorAll('[data-remove-document]').forEach(button => button.addEventListener('click', () => validate()));
+    const capture = document.querySelector('[data-id-capture]');
+    if (capture) new MutationObserver(() => validate()).observe(capture, { attributes: true, attributeFilter: ['data-id-type-check'] });
+    window.AssocMapApplicationValidation = { validate, onChange: callback => { onChange = callback; } };
     validate();
 })();

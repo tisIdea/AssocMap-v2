@@ -19,7 +19,7 @@ const privacy = field('[data-privacy-check]', '', {checked:false});
 const button = { setAttribute(key, value) { this[key] = value; } };
 const toast = {hidden:true};
 const lookup = {'[data-normal-submit]':button, '[data-application-toast]':toast, '[data-ocr-field="first_name"]':first, '[data-privacy-check]':privacy};
-const document = { querySelector: key => lookup[key] || null, createElement: () => ({}) };
+const document = { querySelector: key => lookup[key] || null, querySelectorAll: () => [], createElement: () => ({}) };
 let step;
 const window = {AssocMapApplicationForm:{showStep:value => {step = value;}}};
 vm.runInNewContext(fs.readFileSync('public/js/application-validation.js', 'utf8'), {document,window,clearTimeout(){},setTimeout(){return 1;}});

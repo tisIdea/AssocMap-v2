@@ -40,5 +40,6 @@
         </section>
     </div>
 </div>
+@if (config('app.env') === 'local')<script src="{{ asset('js/development-application-preview.js') }}" defer></script>@endif
 <script src="{{ asset('js/membership-tracking.js') }}" defer></script>
 @endsection
