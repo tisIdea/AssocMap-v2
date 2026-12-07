@@ -41,7 +41,7 @@
                     <p class="login-status" role="status">{{ session('status') }}</p>
                 @endif
 
-                <form method="POST" action="{{ route('login.store') }}" aria-describedby="staff-login-note">
+                <form method="POST" action="{{ route('login.store') }}" data-staff-login data-admin-url="{{ route('admin') }}" aria-describedby="staff-login-note">
                     @csrf
 
                     <!-- Work Email -->
@@ -133,6 +133,7 @@
                     </div>
                 </div>
                 </form>
+
 
                 <a href="{{ route('home') }}" class="staff-login-back">
                     <x-icon name="back" />

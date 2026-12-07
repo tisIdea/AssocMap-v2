@@ -1,10 +1,11 @@
-// Shared local development control; it does not change server permissions or submit data.
+// The local-only switch also enables a server-side, read-only preview session.
 (() => {
     // Keep the existing session keys so current testers retain their settings.
     const modeStorageKey = 'assocmap-local-test-mode';
     // The setting is shared by pages in this tab and resets when the tab closes.
     let active = false;
-    try { active = sessionStorage.getItem(modeStorageKey) === 'on'; } catch (_) { /* Storage may be unavailable. */ }
+    let savedActive = false;
+    try { savedActive = sessionStorage.getItem(modeStorageKey) === 'on'; } catch (_) { /* Storage may be unavailable. */ }
     const button = document.querySelector('[data-development-test-mode]');
     const label = button?.querySelector('[data-development-test-label]');
     // Keep the visible label and accessible pressed state in sync.
@@ -71,12 +72,28 @@
     });
     // Pages read the current value here, then listen for the change event below.
     window.AssocMapDevelopmentTesting = { enabled: () => active };
-    // Notify page-specific previews when the shared setting changes.
+    const url = document.querySelector('meta[name="development-testing-url"]')?.content;
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    async function setActive(enabled) {
+        if (!button || !url || !token) return;
+        button.disabled = true;
+        try {
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify({enabled}) });
+            if (!response.ok) throw new Error('Development testing is available only on this computer.');
+            active = enabled;
+            try { sessionStorage.setItem(modeStorageKey, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
+            button.title = '';
+        } catch (_) {
+            active = false;
+            try { sessionStorage.setItem(modeStorageKey, 'off'); } catch (_) { /* Storage may be unavailable. */ }
+            button.title = 'Development testing could not be enabled. Open the application on this computer and try again.';
+        } finally {
+            button.disabled = false;
+            render();
+            window.dispatchEvent(new CustomEvent('assocmap-development-testing-change', { detail: { enabled: active } }));
+        }
+    }
     render();
-    button?.addEventListener('click', () => {
-        active = !active;
-        try { sessionStorage.setItem(modeStorageKey, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
-        render();
-        window.dispatchEvent(new CustomEvent('assocmap-development-testing-change', { detail: { enabled: active } }));
-    });
+    void setActive(savedActive);
+    button?.addEventListener('click', () => setActive(!active));
 })();

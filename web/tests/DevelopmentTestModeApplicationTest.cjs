@@ -1,3 +1,4 @@
+// Checks application submission controls when development testing changes.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -25,4 +26,4 @@ assert.equal(local.preview.hidden,false);
 local.listeners['assocmap-development-testing-change']({detail:{enabled:false}});
 assert.equal(local.normal.hidden,false);
 assert.equal(local.preview.hidden,true);
-console.log('Application preview requires the local development control.');
+console.log('Test mode exposes a simulated submission.');

@@ -162,11 +162,10 @@ function showStep(number) {
 document.querySelector('[data-progress="1"]')?.setAttribute('aria-current', 'step');
 
 // Connect this page to the shared switch: read its initial value and listen for changes.
-// Only a rendered local control can enable the application preview.
+// Only a rendered local control can enable development testing.
 const developmentControl = document.querySelector('[data-development-test-mode]');
 let testMode = Boolean(developmentControl && window.AssocMapDevelopmentTesting?.enabled());
-// Test mode opens the local receipt preview and lets testers pass the contact step.
-// It does not save an application or change server-side permissions.
+// Test mode exposes a simulated submission and lets testers pass the contact step.
 function updateTestMode(enabled) {
     testMode = enabled;
     document.querySelector('[data-normal-submit]').hidden = enabled;
@@ -191,6 +190,17 @@ document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
 
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
     const target = Number(button.dataset.nextStep);
+    if (target === 2) {
+        const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+        const error = document.querySelector('[data-id-type-error]');
+        if (error && (check === 'mismatch' || check === 'pending')) {
+            error.textContent = check === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Change your selection or upload a different ID.';
+            error.hidden = false;
+            error.focus();
+            return;
+        }
+        if (error) error.hidden = true;
+    }
     if (target === 3 && !testMode) {
         const error = validateContact();
         validationMessage.hidden = !error;

@@ -1,3 +1,4 @@
+// Checks the shared test switch, its saved state, and its draggable position.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -11,16 +12,19 @@ function page() {
     const move = { addEventListener(name,fn){handlers[`move:${name}`]=fn;}, setPointerCapture(){} };
     const panel = {offsetWidth:180,offsetHeight:44,style:{},getBoundingClientRect(){return {left:Number.parseFloat(this.style.left)||10,top:Number.parseFloat(this.style.top)||10}}};
     const window = {innerWidth:400,innerHeight:700,events:[],addEventListener(name,fn){handlers[`window:${name}`]=fn;},dispatchEvent(event){this.events.push(event);}};
-    const document = {querySelector(selector){return ({'[data-development-test-mode]':button,'.development-test-panel':panel,'[data-development-test-move]':move})[selector];}};
+    const document = {querySelector(selector){return ({'[data-development-test-mode]':button,'.development-test-panel':panel,'[data-development-test-move]':move,'meta[name="development-testing-url"]':{content:'/_development/testing'},'meta[name="csrf-token"]':{content:'csrf'}})[selector];}};
     const sessionStorage = {getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
     class CustomEvent {constructor(type,options){this.type=type;this.detail=options.detail;}}
-    vm.runInNewContext(source,{window,document,sessionStorage,CustomEvent});
+    const fetch = async () => ({ok:true});
+    vm.runInNewContext(source,{window,document,sessionStorage,CustomEvent,fetch});
     return {window,button,label,move,panel,handlers};
 }
+(async () => {
 const first=page();
+await new Promise(resolve => setImmediate(resolve));
 assert.equal(first.window.AssocMapDevelopmentTesting.enabled(),true);
 assert.equal(first.label.textContent,'Development testing: On');
-first.handlers['toggle:click']();
+await first.handlers['toggle:click']();
 assert.equal(saved.get('assocmap-local-test-mode'),'off');
 assert.equal(first.window.events[0].type,'assocmap-development-testing-change');
 first.handlers['move:pointerdown']({button:0,pointerId:1,clientX:20,clientY:20,preventDefault(){}});
@@ -34,3 +38,4 @@ assert.equal(second.panel.style.left,'220px');
 second.handlers['move:keydown']({key:'ArrowLeft',preventDefault(){}});
 assert.equal(second.panel.style.left,'200px');
 console.log('Development testing setting, movement, and cross-page session passed.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -12,6 +12,17 @@ class PwaFoundationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_application_guidance_explains_each_stage_and_submission_starts_safely(): void
+    {
+        $this->get('/application')->assertOk()
+            ->assertSee('Before applying')
+            ->assertSee('During the application')
+            ->assertSee('After applying')
+            ->assertSee('Loading submission options')
+            ->assertSee('data-normal-submit', false)
+            ->assertSee(route('public.application.store'));
+    }
+
     public function test_public_sign_in_and_staff_pages_share_the_install_metadata(): void
     {
         foreach (['/', '/login', '/application', '/privacy-notice', '/terms-of-use'] as $path) {
@@ -25,6 +36,13 @@ class PwaFoundationTest extends TestCase
         $this->actingAs($admin, 'web')->get('/admin')->assertOk()
             ->assertSee('rel="manifest"', false)
             ->assertSee('js/pwa-register.js', false);
+    }
+
+    public function test_offline_notice_loads_the_shared_update_notifier(): void
+    {
+        $html = file_get_contents(public_path('offline.html'));
+        $this->assertStringContainsString('js/pwa-register.js', $html);
+        $this->assertStringContainsString('css/pwa-ui.css', $html);
     }
 
     public function test_policy_pages_are_reachable_from_public_footer(): void

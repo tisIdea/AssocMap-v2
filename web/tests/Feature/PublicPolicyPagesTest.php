@@ -14,6 +14,8 @@ class PublicPolicyPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Privacy Notice')
             ->assertSee('Pahibalo sa Pagkapribado')
+            ->assertSee('The ID image is not included in the application submission.')
+            ->assertDontSee('OCR and identity verification are not connected to the application.')
             ->assertSee(route('public.terms'));
 
         $this->get(route('public.terms'))

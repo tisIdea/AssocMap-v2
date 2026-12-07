@@ -9,7 +9,7 @@
             <h4>3. Purpose and processing</h4>
             <p>The information is intended to help an authorized reviewer identify and contact an applicant, review a membership request, check relevant supporting information, and maintain application records. A submitted request is not itself proof of association membership, registry status, or eligibility for SAAD assistance.</p>
             <h4>4. ID image and automated reading</h4>
-            <p>The intended ID-reading feature would temporarily process an ID image to extract details for the form without keeping the image. Reading text does not establish that an ID is authentic or belongs to its presenter. OCR and identity verification are not connected to the application.</p>
+            <p>The ID-reading feature temporarily processes the selected image on your device to suggest details for the form. The ID image is not included in the application submission. Reading text does not establish that an ID is authentic or belongs to its presenter.</p>
             <h4>5. Access, service providers, and security</h4>
             <p>Access to applications and supporting documents should be limited to people authorized to handle them. A service provider may process information on the responsible organization’s instructions, subject to appropriate safeguards. The actual recipients, storage locations, service providers, and security arrangements must be identified before applications are accepted.</p>
             <h4>6. Retention and deletion</h4>

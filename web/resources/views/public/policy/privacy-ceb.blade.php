@@ -9,7 +9,7 @@
             <h4>3. Katuyoan sa pagproseso</h4>
             <p>Ang impormasyon gituyo aron matabangan ang awtorisadong tigrepaso sa pag-ila ug pagkontak sa aplikante, pagsusi sa hangyo ug mga dokumento, ug pagdumala sa rekord sa aplikasyon. Ang pagsumite dili awtomatikong ebidensya sa pagkamiyembro, rehistrasyon, o kwalipikasyon sa tabang sa SAAD.</p>
             <h4>4. Hulagway sa ID ug awtomatikong pagbasa</h4>
-            <p>Ang giplanong pag-scan sa ID temporaryong mobasa sa hulagway aron makuha ang detalye alang sa porma nga dili tipigan ang hulagway. Ang pagbasa sa teksto lamang dili makapamatuod nga tinuod ang ID o nga kini iya sa nagpakita niini. Wala pa makonektar ang OCR ug pag-verify sa identidad.</p>
+            <p>Ang pag-scan sa ID temporaryong moproseso sa gipiling hulagway sa imong device aron makatabang sa pagpuno sa porma. Dili apil ang hulagway sa ID sa ipadala nga aplikasyon. Ang pagbasa sa teksto lamang dili makapamatuod nga tinuod ang ID o nga kini iya sa nagpakita niini.</p>
             <h4>5. Access, mga service provider, ug seguridad</h4>
             <p>Ang access sa mga aplikasyon ug dokumento angay limitado sa mga awtorisadong tawo. Ang usa ka service provider mahimong moproseso sa datos ubos sa instruksyon sa responsableng organisasyon ug uban sa angay nga panalipod. Kinahanglan mailhan ang aktuwal nga makadawat, storage, provider, ug mga pamaagi sa seguridad sa dili pa modawat og aplikasyon.</p>
             <h4>6. Gidugayon sa pagtipig ug pagtangtang</h4>

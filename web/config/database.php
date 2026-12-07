@@ -99,6 +99,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'assocmap',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Limit how long PDO waits to establish a PostgreSQL connection.
+            'options' => extension_loaded('pdo_pgsql') ? [
+                PDO::ATTR_TIMEOUT => max(2, (int) env('DB_CONNECT_TIMEOUT', 3)),
+            ] : [],
         ],
 
         'sqlsrv' => [
