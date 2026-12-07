@@ -1,3 +1,4 @@
+// Exercises file capture, camera interactions, and image cleanup.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -18,5 +19,21 @@ function setup(getUserMedia){
  for(const value of ['UMID',"Voter's ID",'Other accepted government ID','ePhilID']){t.type.value=value;t.type.fire('change');assert.equal(e['[data-id-side-selector]'].hidden,true,value)}
  t.type.value="Driver's license";t.type.fire('change');assert.equal(e['[data-id-side-selector]'].hidden,false);
  t.type.value='';t.type.fire('change');assert.equal(t.root.hidden,true);assert.equal(t.hint.hidden,false);
- console.log('ID-specific sides, switching, image cleanup and passport state passed.');
+ let stopped=0;
+ const camera=setup(async()=>({getTracks:()=>[{stop(){stopped++}}]})),c=camera.els;
+ camera.type.value='PhilSys ID';camera.type.fire('change');
+ c['[data-id-video]'].videoWidth=1920;c['[data-id-video]'].videoHeight=1080;
+ await c['[data-id-camera-open]'].fire('click');
+ assert.equal(c['[data-id-camera-panel]'].hidden,false);
+ c['[data-id-snapshot]'].fire('click');
+ assert.equal(stopped,1,'camera stream is stopped after capturing');
+ const captured=camera.window.events.find(event=>event.type==='id-capture-image');
+ assert.equal(captured.detail.side,'front');
+ assert.equal(captured.detail.blob.type,'image/jpeg');
+ assert.equal(c['[data-id-camera-panel]'].hidden,true);
+ const denied=setup(async()=>{const error=new Error();error.name='NotAllowedError';throw error});
+ denied.type.value='PhilSys ID';denied.type.fire('change');
+ await denied.els['[data-id-camera-open]'].fire('click');
+ assert.match(denied.els['[data-id-status]'].textContent,/permission was denied/i);
+ console.log('Uploads, camera snapshots, permission errors, switching and image cleanup passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

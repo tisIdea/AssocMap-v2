@@ -40,6 +40,41 @@ export function findCard(canvas, cv, tool) {
                 }
             } finally { contours.delete(); hierarchy.delete(); }
         }
+        // jscanify's full contour pass is a fallback when the stricter polygon pass fails.
+        if (!best && typeof tool.findPaperContour === 'function') {
+            const contour = tool.findPaperContour(image);
+            try {
+                if (contour) {
+                    const fraction = Math.abs(cv.contourArea(contour)) / imageArea;
+                    const corner = tool.getCornerPoints(contour);
+                    const points = [corner.topLeftCorner, corner.topRightCorner, corner.bottomRightCorner, corner.bottomLeftCorner];
+                    if (fraction >= .08 && fraction <= .88 && points.every(Boolean)) {
+                        const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+                        const width = (distance(points[0], points[1]) + distance(points[3], points[2])) / 2;
+                        const height = (distance(points[0], points[3]) + distance(points[1], points[2])) / 2;
+                        if (height >= 20 && width / height >= 1.15 && width / height <= 2.4 && fraction * imageArea / (width * height) >= .55) {
+                            best = { points, fraction, estimated: true, score: fraction * .8 };
+                        }
+                    }
+                }
+            } finally { contour?.delete(); }
+        }
         return best;
     } finally { image.delete(); gray.delete(); blurred.delete(); edges.delete(); kernel.delete(); }
+}
+
+// For nearly level cards, avoid warping slightly inaccurate corners into distorted text.
+export function levelCardBounds(points, imageWidth, imageHeight) {
+    const [tl, tr, br, bl] = points;
+    const left = Math.min(...points.map(point => point.x));
+    const right = Math.max(...points.map(point => point.x));
+    const top = Math.min(...points.map(point => point.y));
+    const bottom = Math.max(...points.map(point => point.y));
+    const width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0 || Math.max(Math.abs(tl.y - tr.y), Math.abs(bl.y - br.y)) / height > .10 ||
+        Math.max(Math.abs(tl.x - bl.x), Math.abs(tr.x - br.x)) / width > .10) return null;
+    const x = Math.max(0, Math.floor(left - width * .035));
+    const y = Math.max(0, Math.floor(top - height * .06));
+    return { x, y, width: Math.min(imageWidth, Math.ceil(right + width * .035)) - x,
+        height: Math.min(imageHeight, Math.ceil(bottom + height * .06)) - y };
 }

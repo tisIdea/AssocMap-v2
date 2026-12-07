@@ -1,9 +1,9 @@
 import { createWorker } from 'tesseract.js';
-import jsQR from 'jsqr';
 import { readNationalId } from './id-ocr';
 import { createLiveScanner } from './id-live';
-import { findCard } from './id-detection';
+import { findCard, levelCardBounds } from './id-detection';
 import { createIdFieldState } from './id-field-state';
+import { inspectIdType, compareIdType, idTypeNames } from './id-type';
 
 const root = document.querySelector('[data-id-capture]');
 if (root) {
@@ -19,13 +19,13 @@ if (root) {
     const frontFields = ['first_name', 'middle_name', 'last_name', 'suffix', 'birth_date'];
     let scannerPromise = null;
     const fieldState = createIdFieldState(name => document.querySelector(`[data-ocr-field="${name}"]`), [...frontFields, 'sex']);
-    const fieldNames = side => side === 'front' ? frontFields : ['sex'];
+    const fieldNames = side => side === 'back' ? (type.value === 'PhilSys ID' ? ['sex'] : []) : type.value === 'PhilSys ID' ? frontFields : [...frontFields, 'sex'];
 
     function clearFields(side) {
         fieldState.clear(fieldNames(side));
     }
     function message(side, text) {
-        const kind = /could not|not detected|may be the|unavailable|readings disagreed/i.test(text) ? 'warning' : /detecting|reading/i.test(text) ? 'pending' : 'ready';
+        const kind = /could not|couldn.t|not detected|may be the|unavailable|readings disagreed|does not match/i.test(text) ? 'warning' : /detecting|reading|checking/i.test(text) ? 'pending' : 'ready';
         state[side].message = text;
         state[side].kind = kind;
         if (root.dataset.idSide === side) { status.hidden = false; status.textContent = text; status.dataset.state = kind; }
@@ -36,6 +36,7 @@ if (root) {
         item.serial++;
         item.message = '';
         item.kind = '';
+        if (side === 'front') root.dataset.idTypeCheck = '';
         if (root.dataset.idSide === side) status.dataset.state = '';
         clearFields(side);
         if (root.dataset.idSide === side) { outline.hidden = true; outline.width = 0; outline.height = 0; }
@@ -94,14 +95,21 @@ if (root) {
     function detect(source, cv, tool) {
         const card = findCard(source, cv, tool);
         if (!card || card.fraction < .08) return null;
+        const bounds = levelCardBounds(card.points, source.width, source.height);
+        if (bounds) {
+            const cropped = document.createElement('canvas');
+            cropped.width = 1800; cropped.height = 1134;
+            cropped.getContext('2d').drawImage(source, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, cropped.width, cropped.height);
+            return { source, cropped, corners: card.points, estimated: card.estimated };
+        }
         const [tl, tr, br, bl] = card.points;
         const mat = cv.imread(source);
         const sourcePoints = cv.matFromArray(4, 1, cv.CV_32FC2, [tl.x,tl.y,tr.x,tr.y,bl.x,bl.y,br.x,br.y]);
-        const targetPoints = cv.matFromArray(4, 1, cv.CV_32FC2, [0,0,1200,0,0,756,1200,756]);
+        const targetPoints = cv.matFromArray(4, 1, cv.CV_32FC2, [0,0,1800,0,0,1134,1800,1134]);
         const transform = cv.getPerspectiveTransform(sourcePoints, targetPoints);
         const warped = new cv.Mat();
         try {
-            cv.warpPerspective(mat, warped, transform, new cv.Size(1200, 756));
+            cv.warpPerspective(mat, warped, transform, new cv.Size(1800, 1134));
             const cropped = document.createElement('canvas');
             cv.imshow(cropped, warped);
             return { source, cropped, corners: card.points, estimated: card.estimated };
@@ -124,6 +132,7 @@ if (root) {
         const side = event.detail.side;
         const item = state[side];
         const current = ++item.serial;
+        if (side === 'front') root.dataset.idTypeCheck = 'pending';
         clearFields(side);
         const allowed = fieldNames(side);
         const fieldSnapshot = fieldState.snapshot(allowed);
@@ -133,22 +142,29 @@ if (root) {
             if (current !== item.serial) return;
             const source = imageCanvas(image);
             let result = null;
+            let scannerUnavailable = false;
             try {
                 const { cv, tool } = await scanner();
                 if (current !== item.serial) return;
                 result = detect(source, cv, tool);
             } catch (_) {
                 // The original image can still be read when the outline scanner is unavailable.
+                scannerUnavailable = true;
             }
             if (current !== item.serial) return;
             const outlineFound = Boolean(result);
-            if (!result) result = { source, cropped: source };
+            if (!result) {
+                const cropped = document.createElement('canvas');
+                const scale = Math.max(1, 1800 / Math.max(source.width, source.height));
+                cropped.width = Math.round(source.width * scale);
+                cropped.height = Math.round(source.height * scale);
+                cropped.getContext('2d').drawImage(source, 0, 0, cropped.width, cropped.height);
+                result = { source, cropped };
+            }
             if (outlineFound && root.dataset.idSide === side) drawOutline(result);
-            if (type.value !== 'PhilSys ID') { message(side, 'Text reading currently supports the physical PhilSys ID. You can enter your details manually.'); return; }
-            message(side, outlineFound ? `Reading details from the ${side} image…` : `Could not detect the full outline. Reading the original ${side} image…`);
-            const ctx = result.cropped.getContext('2d', { willReadFrequently: true });
-            const pixels = ctx.getImageData(0, 0, result.cropped.width, result.cropped.height);
-            const hasQr = Boolean(jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' }));
+            if (!['PhilSys ID', 'ePhilID', "Driver's license", "Voter's ID"].includes(type.value)) { message(side, 'Image added. Check your details before continuing.'); return; }
+            if (!allowed.length) { message(side, 'Back image added. Details are read from the front of this ID.'); return; }
+            message(side, outlineFound ? `Reading details from the ${side} image…` : scannerUnavailable ? `Card outline detection is unavailable. Reading the original ${side} image…` : `Could not detect the full outline. Reading the original ${side} image…`);
             const worker = await createWorker('eng', 1, {
                 workerPath: `${location.origin}${base}/worker.min.js`,
                 corePath: `${location.origin}${base}/core`,
@@ -158,25 +174,37 @@ if (root) {
             if (current !== item.serial) { await worker.terminate(); return; }
             item.worker = worker;
             let reading;
-            try { reading = await readNationalId(worker, result.cropped, result.source, { side, outlineFound, isCurrent: () => current === item.serial }); }
+            try {
+                let firstReading;
+                let classification = 'unknown';
+                if (side === 'front') {
+                    message(side, 'Checking the ID type and reading details…');
+                    const inspection = await inspectIdType(worker, result.cropped, () => current === item.serial);
+                    firstReading = inspection.firstReading;
+                    if (current !== item.serial) return;
+                    const detected = inspection.detected;
+                    classification = compareIdType(type.value, detected);
+                    root.dataset.idTypeCheck = classification;
+                    if (classification === 'mismatch') {
+                        message(side, `The ID does not match your selection. This looks like a ${idTypeNames[detected]}. Please select the matching ID type or upload a different ID.`);
+                        return;
+                    }
+                }
+                reading = await readNationalId(worker, result.cropped, outlineFound ? result.source : result.cropped, { side, type: type.value, outlineFound, firstReading, allowSpatial: classification === 'match', isCurrent: () => current === item.serial });
+            }
             finally { if (item.worker === worker) item.worker = null; await worker.terminate(); result.cropped.width = 0; result.cropped.height = 0; }
             if (current !== item.serial) return;
             const fields = reading.values;
-            const looksLikeBack = Boolean(fields.sex && hasQr && !fields.first_name && !fields.last_name);
-            const looksLikeFront = Boolean(fields.first_name && fields.last_name && !hasQr && !fields.sex);
-            if (side === 'front' && looksLikeBack) { message(side, 'This may be the back of the ID. Please add it under Back of ID.'); return; }
-            if (side === 'back' && looksLikeFront) { message(side, 'This may be the front of the ID. Please add it under Front of ID.'); return; }
             const count = fieldState.apply(fields, allowed, fieldSnapshot);
-            const outlineWarning = outlineFound ? '' : 'Could not detect all corners; text was read from the original image. ';
-            const conflictWarning = reading.conflicts.length ? 'Some readings disagreed; enter those details manually. ' : '';
-            if (side === 'back') {
-                const check = hasQr ? 'QR code detected.' : 'QR code not detected.';
-                message(side, `${outlineWarning}${conflictWarning}${check} ${count ? 'Sex read from the ID.' : 'Check or enter sex manually.'} ID authenticity has not been verified.`);
-            } else {
-                message(side, `${outlineWarning}${conflictWarning}${count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Details could not be read; enter them manually or try a clearer image.'} ID authenticity has not been verified.`);
-            }
+            const outlineWarning = outlineFound ? '' : scannerUnavailable ? 'Card outline detection was unavailable; text was read from the original image. ' : 'Could not detect all corners; text was read from the original image. ';
+            const conflictWarning = reading.conflicts.length ? 'Some readings disagreed. ' : '';
+            const typeWarning = side === 'front' && root.dataset.idTypeCheck === 'unknown' ? 'Could not identify the ID type. Check your selection or try a clearer image. ' : '';
+            message(side, `${typeWarning}${outlineWarning}${conflictWarning}${count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Details could not be read. Try a clearer image and check the details.'}`);
         } catch (_) {
-            if (current === item.serial) message(side, `The ${side} of the ID could not be scanned. Enter your details manually or try again. ID authenticity has not been verified.`);
+            if (current === item.serial) {
+                if (side === 'front') root.dataset.idTypeCheck = 'unknown';
+                message(side, `The ${side} of the ID could not be scanned. Try a clearer image and check the details.`);
+            }
         }
     });
 }
