@@ -33,4 +33,23 @@ class DevelopmentPreviewTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10', 'HTTP_HOST' => 'localhost']);
         $this->postJson('/_development/testing', ['enabled' => true])->assertNotFound();
     }
+
+    public function test_local_preview_uses_a_sample_association_and_blocks_real_submissions(): void
+    {
+        config(['app.env' => 'local']);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost']);
+        $this->withSession(['development_preview' => true])->getJson('/application/associations')
+            ->assertOk()->assertExactJson([['id' => 0, 'name' => 'Example Association']]);
+        $this->withSession(['development_preview' => true])->postJson('/application', [])->assertForbidden();
+        $this->withSession(['development_preview' => true])->postJson('/track-application', [])->assertForbidden();
+        $this->assertDatabaseCount('membership_applications', 0);
+    }
+
+    public function test_a_preview_session_cannot_bypass_checks_from_a_remote_client(): void
+    {
+        config(['app.env' => 'local']);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10', 'HTTP_HOST' => 'localhost']);
+        $this->withSession(['development_preview' => true])->getJson('/application/associations')->assertOk()->assertExactJson([]);
+        $this->withSession(['development_preview' => true])->postJson('/application', [])->assertUnprocessable();
+    }
 }

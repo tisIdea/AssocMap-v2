@@ -1,29 +1,39 @@
-// Checks application validation behavior.
+// Ensure incomplete applications cannot reach confirmation and errors clear on correction.
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const deployedScript = path.join(__dirname, '../public/js/public-application.js');
-const source = fs.readFileSync(fs.existsSync(deployedScript) ? deployedScript : path.join(__dirname, 'public-application.js'), 'utf8');
-const read = name => source.match(new RegExp(`function ${name}\\([^]*?\\n}`))[0];
-const rsbsa = { value: '', setAttribute() {} };
-const inputs = ['Municipality *', 'Barangay *', 'Sitio or street address *'].map(label => ({ value: 'Cebu', dataset: {label} }));
-const context = {
-  rsbsa, rsbsaError: { hidden: true }, fishrInput: { value: '', setAttribute() {} }, fishrError: { hidden: true }, mobile: { value: '09123456789' }, email: { value: '', validity: { valid: true } }, reason: { value: '' }, fishingActivity: {value: ''}, otherActivity: {value: ''}, wordCount: value => value.trim() ? value.trim().split(/\s+/u).length : 0,
-  document: { querySelectorAll: () => inputs, querySelector: selector => selector === '[data-livelihood]' ? { value: 'Fishing' } : { value: '' } }
-};
-vm.createContext(context);
-vm.runInContext(`${read('formatRsbsa')}\n${read('validateRsbsa')}\n${read('validateFishr')}\n${read('validateContact')}\nthis.api = {formatRsbsa, validateRsbsa, validateFishr, validateContact}`, context);
-assert.equal(context.api.formatRsbsa('012803006000001'), '01-28-03-006-000001');
-assert.equal(context.api.formatRsbsa('01-28-03-006-000001999'), '01-28-03-006-000001');
-assert.equal(context.api.formatRsbsa('01-2'), '01-2');
-rsbsa.value='01-28-03-006-000001'; assert.equal(context.api.validateRsbsa(),true);
-rsbsa.value='01-28'; assert.equal(context.api.validateRsbsa(),false);
-context.fishrInput.value='CEB-01-A-2005-000001'; assert.equal(context.api.validateFishr(),true);
-context.fishrInput.value='CEB-01-A-2005-00001'; assert.equal(context.api.validateFishr(),false);
-context.fishrInput.value='CEB-01-A-2005-0000012'; assert.equal(context.api.validateFishr(),false);
-context.fishrInput.value=''; assert.equal(context.api.validateFishr(),true);
-rsbsa.value=''; assert.equal(context.api.validateContact(),'');
-context.mobile.value='123'; assert.match(context.api.validateContact(),/Philippine mobile/);
-context.mobile.value='09123456789'; inputs[0].value='  '; assert.match(context.api.validateContact(),/municipality/);
-console.log('Field formatting and validation checks passed.');
+
+function field(selector, value, extra = {}) {
+    const attributes = {}, events = {};
+    return { value, required: true, validity: {valid: true}, name: '', ...extra, events,
+        matches: query => query === selector,
+        setAttribute: (key, val) => { attributes[key] = val; }, getAttribute: key => attributes[key] || '',
+        addEventListener: (name, fn) => { events[name] = fn; },
+        insertAdjacentElement(_where, node) { this.message = node; },
+        closest(query) { return query === '[data-application-step]' ? {dataset:{applicationStep:'1'}} : {classList:{toggle(){ }}, append() {}}; },
+        focus() { this.focused = true; }, parentElement: {append(){}}, attributes,
+    };
+}
+const first = field('[data-ocr-field="first_name"]', '');
+const privacy = field('[data-privacy-check]', '', {checked:false});
+const button = { setAttribute(key, value) { this[key] = value; } };
+const toast = {hidden:true};
+const lookup = {'[data-normal-submit]':button, '[data-application-toast]':toast, '[data-ocr-field="first_name"]':first, '[data-privacy-check]':privacy};
+const document = { querySelector: key => lookup[key] || null, createElement: () => ({}) };
+let step;
+const window = {AssocMapApplicationForm:{showStep:value => {step = value;}}};
+vm.runInNewContext(fs.readFileSync('public/js/application-validation.js', 'utf8'), {document,window,clearTimeout(){},setTimeout(){return 1;}});
+assert.equal(button['aria-disabled'], 'true');
+assert.equal(window.AssocMapApplicationValidation.validate(true), false);
+assert.equal(first.attributes['aria-invalid'], 'true');
+assert.equal(privacy.attributes['aria-invalid'], 'true');
+assert.equal(toast.textContent, 'please complete the highlighted fields.');
+assert.equal(step, 1);
+first.value = 'Maria'; first.events.input();
+assert.equal(first.attributes['aria-invalid'], 'false');
+assert.equal(button['aria-disabled'], 'true');
+privacy.checked = true; privacy.events.change();
+assert.equal(privacy.attributes['aria-invalid'], 'false');
+assert.equal(button['aria-disabled'], 'false');
+assert.equal(window.AssocMapApplicationValidation.validate(true), true);
+console.log('Required fields and privacy acknowledgement block submission until corrected.');
