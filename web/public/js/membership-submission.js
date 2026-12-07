@@ -11,6 +11,25 @@
     let ready = false;
     let sending = false;
     let submitted = false;
+    const confirmDialog = document.querySelector('#submission-confirm-dialog');
+    const receiptDialog = document.querySelector('#submission-receipt-dialog');
+    document.querySelector('[data-copy-receipt]')?.addEventListener('click', async () => {
+        const feedback = document.querySelector('[data-copy-receipt-message]');
+        const tracking = document.querySelector('[data-receipt-tracking]').textContent;
+        const code = document.querySelector('[data-receipt-code]').textContent;
+        try {
+            await navigator.clipboard.writeText(`Tracking number: ${tracking}\nPrivate access code: ${code}`);
+            feedback.textContent = 'Copied.';
+        } catch {
+            feedback.textContent = 'Could not copy. Please write down both details.';
+        }
+    });
+    document.querySelector('[data-confirm-back]')?.addEventListener('click', () => confirmDialog.close());
+    document.querySelector('[data-confirm-submission]')?.addEventListener('click', () => {
+        confirmDialog.close();
+        return submitApplication();
+    });
+    let associationRequest = 0;
     function updateButton() {
         button.disabled = testMode || !ready || sending || submitted;
         button.textContent = testMode ? 'Submission unavailable' : sending ? 'Submitting…' : submitted ? 'Application submitted' : 'Submit application';
@@ -21,10 +40,16 @@
     window.addEventListener('assocmap-development-testing-change', event => {
         testMode = Boolean(event.detail.enabled);
         updateButton();
+        loadAssociations();
     });
-    fetch(association.dataset.associationsUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    function loadAssociations() {
+        const request = ++associationRequest;
+        ready = false;
+        updateButton();
+        fetch(association.dataset.associationsUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
         .then(response => { if (!response.ok) throw new Error('Association list unavailable'); return response.json(); })
         .then(items => {
+            if (request !== associationRequest) return;
             association.replaceChildren(new Option('Select an association', ''));
             for (const item of items) association.add(new Option(item.name, item.id));
             ready = items.length > 0;
@@ -32,14 +57,21 @@
             updateButton();
         })
         .catch(() => {
+            if (request !== associationRequest) return;
             association.replaceChildren(new Option('Associations unavailable', ''));
             associationStatus.textContent = 'The association list could not be loaded. Please reload and try again.';
             updateButton();
         });
+    }
+    loadAssociations();
     updateButton();
 
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
+        if (!testMode && ready && !sending && !submitted && window.AssocMapApplicationValidation.validate(true)) confirmDialog.showModal();
+    });
+    async function submitApplication() {
         if (testMode || !ready || sending || submitted) return;
+        if (!window.AssocMapApplicationValidation.validate(true)) return;
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         if (idCheck === 'mismatch' || idCheck === 'pending') {
             status.textContent = idCheck === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Return to Step 1 to update it.';
@@ -81,7 +113,9 @@
             const result = await response.json();
             if (!response.ok) throw new Error(response.status === 422 ? (Object.values(result.errors || {}).flat()[0] || result.message) : 'Submission could not be completed. Please try again.');
             submitted = true;
-            status.textContent = `Application submitted for review. Reference number: ${result.reference}`;
+            status.textContent = 'Application submitted for review.';
+            window.AssocMapApplicationReceipt.populate('', result, result.access_code);
+            receiptDialog.showModal();
         } catch (error) {
             status.textContent = error.message || 'Submission could not be completed. Please try again.';
         } finally {
@@ -90,5 +124,5 @@
             updateButton();
             if (message && !testMode) status.textContent = message;
         }
-    });
+    }
 })();

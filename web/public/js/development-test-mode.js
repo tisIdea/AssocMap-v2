@@ -82,6 +82,9 @@
             if (!response.ok) throw new Error('Development testing is available only on this computer.');
             active = enabled;
             try { sessionStorage.setItem(modeStorageKey, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
+            if (!active) {
+                try { window.AssocMapDevelopmentApplicationPreview?.clear(); } catch (_) { /* Storage may be unavailable. */ }
+            }
             button.title = '';
         } catch (_) {
             active = false;

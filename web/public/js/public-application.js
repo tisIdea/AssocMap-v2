@@ -125,17 +125,20 @@ document.querySelectorAll('[data-document-row]').forEach(row => {
     const filename = row.querySelector('[data-file-name]');
     const action = row.querySelector('[data-file-action]');
     const remove = row.querySelector('[data-remove-document]');
+    const isPhoto = input.hasAttribute('data-photo');
     const refresh = () => {
         const file = input.files[0];
-        filename.textContent = file ? `${file.name} · ${(file.size / 1048576).toFixed(2)} MB` : 'JPG, PNG or PDF · up to 5 MB';
-        action.textContent = file ? 'Replace' : 'Select file';
+        filename.textContent = file ? `${file.name} · ${(file.size / 1048576).toFixed(2)} MB` : isPhoto ? '' : 'JPG, PNG or PDF · up to 5 MB';
+        filename.hidden = isPhoto && !file;
+        action.textContent = file ? 'Replace' : isPhoto ? 'Select photo' : 'Select file';
         remove.hidden = !file;
     };
     input.addEventListener('change', () => {
         const file = input.files[0];
-        const valid = !file || (['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024);
+        const allowedTypes = isPhoto ? ['image/jpeg', 'image/png'] : ['application/pdf', 'image/jpeg', 'image/png'];
+        const valid = !file || (allowedTypes.includes(file.type) && file.size <= 5 * 1024 * 1024);
         documentError.hidden = valid;
-        if (!valid) { documentError.textContent = 'Choose a JPG, PNG, or PDF file no larger than 5 MB.'; input.value = ''; }
+        if (!valid) { documentError.textContent = isPhoto ? 'Choose a JPG or PNG photo no larger than 5 MB.' : 'Choose a JPG, PNG, or PDF file no larger than 5 MB.'; input.value = ''; }
         refresh();
     });
     remove.addEventListener('click', () => { input.value = ''; refresh(); });
@@ -160,6 +163,7 @@ function showStep(number) {
     heading?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 document.querySelector('[data-progress="1"]')?.setAttribute('aria-current', 'step');
+window.AssocMapApplicationForm = { showStep };
 
 // Connect this page to the shared switch: read its initial value and listen for changes.
 // Only a rendered local control can enable development testing.
@@ -184,8 +188,24 @@ const testReceiptDialog = document.querySelector('#test-receipt-dialog');
 document.querySelector('[data-preview-submit]')?.addEventListener('click', () => testSubmitDialog.showModal());
 document.querySelector('[data-test-submit-back]')?.addEventListener('click', () => testSubmitDialog.close());
 document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
-    testSubmitDialog.close();
-    testReceiptDialog.showModal();
+    if (!testMode) return;
+    const error = document.querySelector('[data-test-preview-error]');
+    try {
+        const preview = window.AssocMapDevelopmentApplicationPreview.create();
+        window.AssocMapApplicationReceipt.populate('test-', preview.application, preview.access_code);
+        error.textContent = '';
+        testSubmitDialog.close();
+        testReceiptDialog.showModal();
+    } catch (_) {
+        error.textContent = 'Unable to prepare the preview. Enable browser session storage and try again.';
+    }
+});
+document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', async () => {
+    const tracking = document.querySelector('[data-test-receipt-tracking]').textContent;
+    const code = document.querySelector('[data-test-receipt-code]').textContent;
+    const message = document.querySelector('[data-test-copy-message]');
+    try { await navigator.clipboard.writeText(`Tracking number: ${tracking}\nPrivate access code: ${code}`); message.textContent = 'Copied.'; }
+    catch (_) { message.textContent = 'Could not copy. Please write down both details.'; }
 });
 
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
@@ -193,7 +213,7 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
     if (target === 2) {
         const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         const error = document.querySelector('[data-id-type-error]');
-        if (error && (check === 'mismatch' || check === 'pending')) {
+        if (!testMode && error && (check === 'mismatch' || check === 'pending')) {
             error.textContent = check === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Change your selection or upload a different ID.';
             error.hidden = false;
             error.focus();
@@ -209,6 +229,14 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
     }
     // Build the review from the values and files currently selected.
     if (target === 4) {
+        const photo = document.querySelector('[data-photo]');
+        if (!testMode && !photo?.files.length) {
+            documentError.textContent = 'Please upload your 2×2 ID photo.';
+            documentError.hidden = false;
+            photo?.focus();
+            return;
+        }
+        documentError.hidden = true;
         const review = document.querySelector('[data-review]');
         review.replaceChildren();
         for (const [number, title] of [[1, 'ID and personal information'], [2, 'Contact and livelihood']]) {
@@ -261,7 +289,7 @@ document.querySelector('[data-privacy-open]')?.addEventListener('click', () => p
 privacyCheck?.addEventListener('click', event => {
     if (privacyCheck.checked) { event.preventDefault(); privacyDialog.showModal(); }
 });
-document.querySelector('[data-privacy-accept]')?.addEventListener('click', () => { privacyCheck.checked = true; privacyDialog.close(); });
+document.querySelector('[data-privacy-accept]')?.addEventListener('click', () => { privacyCheck.checked = true; privacyCheck.dispatchEvent(new Event('change', { bubbles: true })); privacyDialog.close(); });
 document.querySelector('[data-privacy-cancel]')?.addEventListener('click', () => privacyDialog.close());
 document.querySelectorAll('[data-privacy-language]').forEach(button => button.addEventListener('click', () => {
     document.querySelectorAll('[data-privacy-language]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));

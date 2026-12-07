@@ -5,12 +5,18 @@
 
 @section('content')
 <div class="bg-[#f4f6fa] px-5 py-10 sm:px-8 sm:py-14">
-    <div class="mx-auto max-w-5xl">
-        <div class="max-w-3xl">
-            <span class="text-xs font-bold uppercase tracking-[0.16em] text-[#125db2]">Membership application</span>
-            <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#00274e] sm:text-4xl">Apply to join an association</h1>
-            <p class="mt-3 text-base leading-7">Complete your details and prepare your supporting documents.</p>
-        </div>
+    <div class="mx-auto max-w-6xl">
+        <header class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="max-w-3xl">
+                <span class="text-xs font-bold uppercase tracking-[0.16em] text-[#125db2]">Membership application</span>
+                <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#00274e] sm:text-4xl">Apply to join an association</h1>
+                <p class="mt-3 text-base leading-7 text-slate-600">Complete your details and prepare your supporting documents.</p>
+            </div>
+            <a href="{{ route('public.application.tracking') }}" class="group flex min-h-16 items-center gap-4 rounded-xl border border-[#dce3ef] bg-white px-5 py-4 shadow-sm transition-colors hover:border-[#125db2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#125db2] motion-reduce:transition-none lg:shrink-0">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#125db2]" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M12 3 4.5 6v5.25c0 4.6 3.2 8.7 7.5 9.75 4.3-1.05 7.5-5.15 7.5-9.75V6L12 3Z"/></svg></span>
+                <span class="min-w-0 text-sm leading-6"><span class="block text-slate-600">Already submitted an application?</span><span class="inline-flex items-center gap-2 font-bold text-[#125db2]">Track your application <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3"/></svg></span></span>
+            </a>
+        </header>
 
 
         <nav class="mt-8 rounded-xl border border-[#dce3ef] bg-white px-5 py-5 sm:px-7" aria-label="Application progress">
@@ -18,7 +24,7 @@
                 @foreach (['ID & personal', 'Contact & livelihood', 'Documents', 'Review & submit'] as $step)
                     <li data-progress="{{ $loop->iteration }}" class="flex items-center gap-3 text-sm font-semibold {{ $loop->first ? 'text-[#125db2]' : 'text-slate-500' }}">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $loop->first ? 'bg-[#125db2] text-white' : 'bg-[#edf2fa] text-[#526679]' }}">{{ $loop->iteration }}</span>
-                        <span>{{ $step }}</span>
+                        <div class="min-w-0"><span class="block text-xs font-semibold">Step {{ $loop->iteration }}</span><span class="block text-sm font-semibold leading-5">{{ $step }}</span></div>
                     </li>
                 @endforeach
             </ol>
@@ -26,9 +32,8 @@
 
         <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <div data-application-step="1" class="space-y-6">
-                <span class="block text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 1 of 4</span>
                 <section class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="association-heading">
-                    <h2 id="association-heading" tabindex="-1" class="text-2xl font-bold text-[#00274e]">Select an association</h2>
+                    <div class="border-b border-slate-200 pb-4"><span class="block text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 1 of 4</span><h2 id="association-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Select an association</h2></div>
                     <p class="mt-2 text-sm leading-6">Choose the association you would like to join.</p>
                     @csrf
                     <label class="mt-6 block text-sm font-semibold text-[#00274e]">Association <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
@@ -38,8 +43,8 @@
                 </section>
 
                 <section class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="personal-heading">
-                <h2 id="personal-heading" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
-                <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p>
+                <div class="border-b border-slate-200 pb-4"><h2 id="personal-heading" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
+                <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p></div>
 
                 <fieldset class="mt-7 space-y-6">
                     <label class="block text-sm font-semibold text-[#00274e]">ID type <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
@@ -78,7 +83,7 @@
                     </section>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach (['first_name' => 'First name *', 'middle_name' => 'Middle name (optional)', 'last_name' => 'Last name *', 'suffix' => 'Suffix (optional)', 'birth_date' => 'Birth date *', 'sex' => 'Sex *'] as $ocrField => $label)
-                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" placeholder="Enter or check your ID details" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800"></label>
+                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" @if(str_ends_with($label, ' *')) required @endif placeholder="Enter or check your ID details" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800"></label>
                         @endforeach
                     </div>
                 </fieldset>
@@ -96,7 +101,7 @@
                 <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p>
                 <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <label class="block text-sm font-semibold text-[#00274e]">Philippine mobile number <span class="font-bold text-red-700" aria-hidden="true">*</span><input name="mobile" type="tel" inputmode="numeric" placeholder="09123456789" maxlength="11" pattern="09[0-9]{9}" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span class="mt-1 block text-xs font-normal">11 digits, starting with 09.</span></label>
-                    <label class="block text-sm font-semibold text-[#00274e]">Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
+                    <label class="block text-sm font-semibold text-[#00274e]">Email <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
                     @foreach (['Municipality *', 'Barangay *', 'Sitio or street address *'] as $field)
                         <label class="block text-sm font-semibold text-[#00274e] {{ $field === 'Sitio or street address *' ? 'sm:col-span-2' : '' }}">{{ str_replace(' *', '', $field) }} <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input required data-label="{{ $field }}" maxlength="120" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
                     @endforeach
@@ -111,8 +116,17 @@
                 <div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="1" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 2 of 4</span></div><button type="button" data-next-step="3" class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Continue</button></div>
             </section>
             <section data-application-step="3" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="documents-heading">
-                <span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 3 of 4</span><h2 id="documents-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Supporting documents</h2><p class="mt-2 text-sm">Add documents if available or applicable. JPG, PNG or PDF, up to 5 MB per file.</p>
+                <span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 3 of 4</span><h2 id="documents-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Supporting documents</h2><p class="mt-2 text-sm">Upload your required photo and add other documents if available or applicable.</p>
                 <div class="mt-6 space-y-3">
+                    <div class="flex flex-col gap-4 rounded-xl border border-[#dce3ef] p-4 sm:flex-row sm:items-center sm:justify-between" data-document-row>
+                        <div class="min-w-0">
+                            <label for="applicant-photo" class="font-semibold text-[#00274e]">2×2 ID photo <span class="text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
+                            <p id="applicant-photo-help" class="mt-1 text-sm">Use a white background and a photo taken within the last six months. JPG or PNG, up to 5 MB.</p>
+                            <p data-file-name hidden class="mt-1 break-all text-sm"></p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-3"><label for="applicant-photo" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#b9cbe1] px-4 text-sm font-semibold text-[#125db2]"><span data-file-action>Select photo</span></label><button type="button" data-remove-document hidden class="min-h-11 text-sm font-semibold text-red-700">Remove</button></div>
+                        <input id="applicant-photo" type="file" required accept="image/jpeg,image/png" data-document data-photo data-document-name="2x2 ID photo" aria-describedby="applicant-photo-help" class="sr-only">
+                    </div>
                     @foreach (['FishR registration proof', 'RSBSA registration proof', 'Barangay Certificate of Residency', 'Barangay Certificate of Fishing or Livelihood', 'Other association-specific document'] as $document)
                     <div class="flex flex-col gap-4 rounded-xl border border-[#dce3ef] p-4 sm:flex-row sm:items-center sm:justify-between" data-document-row>
                         <div class="flex min-w-0 items-start gap-3">
@@ -128,12 +142,12 @@
             </section>
             <section data-application-step="4" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="review-heading"><span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 4</span><h2 id="review-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Review your application</h2><div data-review class="mt-5 space-y-2 text-sm"></div><div class="mt-6 flex flex-wrap items-center gap-2 text-sm"><input id="privacy-acknowledgement" type="checkbox" data-privacy-check><label for="privacy-acknowledgement">I have read the Privacy Notice and agree to the Terms of Use.</label><button type="button" data-privacy-open class="font-semibold text-[#125db2] underline">Read Privacy Notice and Terms</button></div><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="3" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 4 of 4</span></div><button type="button" data-normal-submit data-submission-url="{{ route('public.application.store') }}" disabled class="application-primary min-h-12 rounded-lg px-6 font-semibold text-white">Submit application</button>@if (config('app.env') === 'local')<button type="button" data-preview-submit hidden class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Submit application</button>@endif</div><p data-normal-submit-message role="status" aria-live="polite" class="mt-3 text-sm text-slate-700">Loading submission options…</p></section>
 
-            <aside class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm" aria-labelledby="prepare-heading">
-                <h2 id="prepare-heading" class="text-lg font-bold text-[#00274e]">Before you begin</h2>
-                <ul class="mt-4 list-disc space-y-3 pl-5 text-sm leading-6 text-slate-600">
-                    <li>Have an accepted ID and your personal details ready. If adding an ID image, use a clear JPG or PNG up to 5 MB.</li>
-                    <li>Prepare your Philippine mobile number, address, and fishing or livelihood background. Email is optional.</li>
-                    <li>Have your FishR or RSBSA number and supporting documents ready, if available. Documents can be JPG, PNG, or PDF, up to 5 MB each.</li>
+            <aside class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm lg:sticky lg:top-6" aria-labelledby="prepare-heading">
+                <div class="flex items-center gap-3 border-b border-slate-200 pb-4"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5.25H6.75A2.25 2.25 0 0 0 4.5 7.5v12A2.25 2.25 0 0 0 6.75 21h10.5a2.25 2.25 0 0 0 2.25-1.5v-12a2.25 2.25 0 0 0-2.25-2.25H15M9 5.25A2.25 2.25 0 0 1 11.25 3h1.5A2.25 2.25 0 0 1 15 5.25M9 5.25v1.5h6v-1.5M8.25 12h7.5m-7.5 3h7.5"/></svg><h2 id="prepare-heading" class="text-lg font-bold text-[#00274e]">Before you begin</h2></div>
+                <ul class="mt-4 space-y-4 text-sm leading-6 text-slate-600">
+                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372c1.038 0 2.041-.168 2.979-.478a3 3 0 0 0-5.603-1.172M15 19.128v-.003c0-.462-.105-.9-.292-1.29M15 19.128v.159A12.318 12.318 0 0 1 9.375 20.25c-1.86 0-3.625-.41-5.21-1.142v-.11a5.21 5.21 0 0 1 9.737-2.576M12.75 7.5a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM18.75 10.5a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg><span>Have an accepted ID and your personal details ready. If adding an ID image, use a clear JPG or PNG up to 5 MB.</span></li>
+                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75A2.25 2.25 0 0 1 4.5 4.5h15a2.25 2.25 0 0 1 2.25 2.25v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75ZM6.75 9h10.5M6.75 12h7.5m-7.5 3h4.5"/></svg><span>Prepare your email, Philippine mobile number, address, and fishing or livelihood background.</span></li>
+                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 21h-15a.75.75 0 0 1-.75-.75V3.75A.75.75 0 0 1 4.5 3h9.44a.75.75 0 0 1 .53.22l5.06 5.06a.75.75 0 0 1 .22.53v11.44a.75.75 0 0 1-.75.75ZM14.25 3.75V9h5.25M8.25 13.5h7.5m-7.5 3h7.5"/></svg><span>Have your FishR or RSBSA number and supporting documents ready, if available. Documents can be JPG, PNG, or PDF, up to 5 MB each.</span></li>
                 </ul>
                 <button type="button" data-application-next-open class="mt-5 min-h-11 font-semibold text-[#125db2] underline underline-offset-4">Application guide</button>
                 <p class="mt-5 border-t border-slate-200 pt-4 text-sm leading-6">SAAD assistance requires a separate assessment.</p>
@@ -168,23 +182,46 @@
     </section>
     <form method="dialog" class="mt-6"><button class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold text-white">Close</button></form>
 </dialog>
+<dialog id="submission-confirm-dialog" aria-labelledby="submission-confirm-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
+    <h2 id="submission-confirm-heading" class="text-xl font-bold text-[#00274e]">Confirm application</h2>
+    <p class="mt-3 text-sm leading-6 text-slate-700">Please review your details before confirming your application.</p>
+    <div class="mt-6 flex flex-wrap justify-end gap-3"><button type="button" data-confirm-back class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><button type="button" data-confirm-submission class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Confirm submission</button></div>
+</dialog>
+<dialog id="submission-receipt-dialog" aria-labelledby="submission-receipt-heading" class="m-auto max-h-[90vh] w-[min(90vw,30rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
+    <p class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Membership application</p>
+    <h2 id="submission-receipt-heading" class="mt-2 text-xl font-bold text-[#00274e]">Application received</h2>
+    <p class="mt-3 text-sm leading-6 text-slate-700">Save both details below. You will need them to view your application.</p>
+    @include('public.application-receipt-details', ['receiptPrefix' => ''])
+    <p class="mt-3 text-sm text-slate-600">Keep your access code private. It cannot be shown again.</p>
+    <button type="button" data-copy-receipt class="mt-3 min-h-11 font-semibold text-[#125db2] underline underline-offset-4">Copy tracking details</button><span data-copy-receipt-message role="status" class="ml-2 text-sm text-slate-600"></span>
+    <div class="mt-6 flex flex-wrap gap-3"><a data-receipt-track href="{{ route('public.application.tracking') }}" class="inline-flex min-h-11 items-center rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Track your application</a><button type="button" data-receipt-close class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Close</button></div>
+</dialog>
 @if (config('app.env') === 'local')
 <dialog id="test-submit-dialog" aria-labelledby="test-submit-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
     <h2 id="test-submit-heading" class="text-xl font-bold text-[#00274e]">Confirm application</h2>
     <p class="mt-3 text-sm leading-6 text-slate-700">Please review your details before confirming your application.</p>
+    <p data-test-preview-error role="alert" class="mt-2 text-sm text-red-700"></p>
     <div class="mt-6 flex flex-wrap justify-end gap-3"><button type="button" data-test-submit-back class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><button type="button" data-test-confirm class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Confirm submission</button></div>
 </dialog>
-<dialog id="test-receipt-dialog" aria-labelledby="test-receipt-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
+<dialog id="test-receipt-dialog" aria-labelledby="test-receipt-heading" class="m-auto max-h-[90vh] w-[min(90vw,30rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
     <p class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Membership application</p>
     <h2 id="test-receipt-heading" class="mt-2 text-xl font-bold text-[#00274e]">Application receipt</h2>
-    <p class="mt-2 text-sm text-slate-600">Test submission; no application was saved.</p>
-    <div class="mt-5 rounded-lg bg-slate-50 p-4"><p class="text-sm text-slate-600">Tracking number</p><p class="mt-1 font-bold text-[#00274e]">SAMPLE-000001</p></div>
-    <form method="dialog" class="mt-6 flex justify-end"><button class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Close</button></form>
+    @include('public.application-receipt-details', ['receiptPrefix' => 'test-'])
+    <button type="button" data-test-copy-receipt class="mt-3 min-h-11 font-semibold text-[#125db2] underline underline-offset-4">Copy tracking details</button><span data-test-copy-message role="status" class="ml-2 text-sm text-slate-600"></span>
+    <div class="mt-6 flex flex-wrap gap-3"><a data-receipt-track href="{{ route('public.application.tracking') }}" class="inline-flex min-h-11 items-center rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Track your application</a><button type="button" data-receipt-close class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Close</button></div>
 </dialog>
 @endif
+<dialog id="receipt-close-confirmation" aria-labelledby="receipt-close-heading" aria-describedby="receipt-close-description" class="m-auto w-[min(90vw,28rem)] rounded-xl border border-slate-200 bg-white p-6 shadow-2xl backdrop:bg-[#00274e]/60 sm:p-7">
+    <h2 id="receipt-close-heading" class="text-xl font-bold text-[#00274e]">Have you saved your receipt?</h2>
+    <p id="receipt-close-description" class="mt-3 text-sm leading-6 text-slate-700">Before leaving, take a screenshot or copy your tracking number and private access code. You need both to view your application, and your access code cannot be shown again.</p>
+    <div class="mt-6 flex flex-wrap justify-end gap-3"><button type="button" data-receipt-keep class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold text-[#00274e]">Go back</button><button type="button" data-receipt-confirm-close class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">I’ve saved it</button></div>
+</dialog>
+<div data-application-toast role="alert" aria-live="assertive" hidden class="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-sm rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-800 shadow-lg sm:left-auto"></div>
 @include('public.application-privacy')
 @vite('resources/js/id-processor.js')
 <script src="{{ asset('js/id-capture.js') }}" defer></script>
+<script src="{{ asset('js/application-receipt.js') }}" defer></script>
 <script src="{{ asset('js/public-application.js') }}" defer></script>
+<script src="{{ asset('js/application-validation.js') }}" defer></script>
 <script src="{{ asset('js/membership-submission.js') }}" defer></script>
 @endsection

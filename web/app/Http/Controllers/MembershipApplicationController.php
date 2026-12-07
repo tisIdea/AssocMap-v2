@@ -5,20 +5,27 @@
 namespace App\Http\Controllers;
 
 use App\Models\Association;
+use App\Http\Middleware\DevelopmentPreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class MembershipApplicationController extends Controller
 {
-    public function associations(): JsonResponse
+    public function associations(Request $request): JsonResponse
     {
-        $associations = Association::query()->whereNull('archived_at')
+        if (DevelopmentPreview::enabled($request)) {
+            // A fixed sample avoids reading or changing the shared database during a preview.
+            return response()->json([['id' => 0, 'name' => 'Example Association']])->header('Cache-Control', 'no-store');
+        }
+        $associations = Association::query()->whereNull('archived_at')->where('membership_applications_open', true)
             ->orderBy('name')->orderBy('id')->get(['id', 'name']);
 
         return response()->json($associations)->header('Cache-Control', 'no-store');
@@ -26,6 +33,8 @@ class MembershipApplicationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Never allow a direct request to turn a preview into a real submission.
+        abort_if(DevelopmentPreview::enabled($request), 403);
         $data = $request->validate([
             'association_id' => ['required', 'integer', Rule::exists('associations', 'id')->whereNull('archived_at')],
             'id_type' => ['required', Rule::in(['PhilSys ID', 'ePhilID', "Driver's license", "Voter's ID"])],
@@ -36,7 +45,7 @@ class MembershipApplicationController extends Controller
             'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'sex' => ['required', 'string', 'max:30'],
             'mobile' => ['required', 'regex:/^09[0-9]{9}$/'],
-            'email' => ['nullable', 'email', 'max:254'],
+            'email' => ['required', 'email', 'max:254'],
             'municipality' => ['required', 'string', 'max:120'],
             'barangay' => ['required', 'string', 'max:120'],
             'address' => ['required', 'string', 'max:120'],
@@ -47,10 +56,10 @@ class MembershipApplicationController extends Controller
             'livelihood' => ['required', 'string', 'max:2000'],
             'reason' => ['nullable', 'string', 'max:2000'],
             'privacy_accepted' => ['accepted'],
-            'documents' => ['nullable', 'array', 'max:5'],
+            'documents' => ['required', 'array', 'max:6'],
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'document_types' => ['nullable', 'array', 'max:5'],
-            'document_types.*' => ['string', Rule::in(['FishR registration proof', 'RSBSA registration proof', 'Barangay Certificate of Residency', 'Barangay Certificate of Fishing or Livelihood', 'Other association-specific document'])],
+            'document_types' => ['required', 'array', 'max:6'],
+            'document_types.*' => ['string', Rule::in(['2x2 ID photo', 'FishR registration proof', 'RSBSA registration proof', 'Barangay Certificate of Residency', 'Barangay Certificate of Fishing or Livelihood', 'Other association-specific document'])],
         ]);
 
         $files = $request->file('documents', []);
@@ -58,10 +67,16 @@ class MembershipApplicationController extends Controller
         if (count($files) !== count($types) || array_keys($files) !== array_keys($types)) {
             return response()->json(['message' => 'Please reselect the supporting documents and try again.'], 422);
         }
+        $photoIndexes = array_keys($types, '2x2 ID photo', true);
+        if (count($photoIndexes) !== 1 || ! in_array($files[$photoIndexes[0]]->getMimeType(), ['image/jpeg', 'image/png'], true)) {
+            throw ValidationException::withMessages(['documents' => 'Upload one 2×2 ID photo as a JPG or PNG.']);
+        }
         if (str_word_count($data['reason'] ?? '') > 300) {
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
         }
         $reference = (string) Str::uuid();
+        $accessCode = implode('-', str_split(strtoupper(bin2hex(random_bytes(12))), 6));
+        $accessHash = Hash::make($accessCode);
         $stored = [];
         try {
             // Encrypt files before writing them to private storage.
@@ -70,25 +85,50 @@ class MembershipApplicationController extends Controller
                 if (! Storage::disk('local')->put($path, Crypt::encryptString($file->get()))) {
                     throw new \RuntimeException('Unable to save supporting document.');
                 }
-                $stored[] = ['path' => $path, 'type' => $types[$index], 'mime' => $file->getMimeType()];
+                $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
             }
             unset($data['documents'], $data['document_types'], $data['privacy_accepted']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
-            DB::table('membership_applications')->insert([
-                'reference' => $reference,
-                'association_id' => $data['association_id'],
-                'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
-                'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
-                'status' => 'pending_review',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash): array {
+                // The shared workflow uses the same association lock for opening and submission.
+                $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
+                if (! $association || $association->archived_at !== null || ! $association->membership_applications_open) {
+                    throw ValidationException::withMessages(['association_id' => 'This association is not accepting applications.']);
+                }
+                $email = Str::lower($data['email']);
+                if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
+                    throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
+                }
+                // Serialize allocations across associations for one Philippine calendar day.
+                $submittedAt = now();
+                $date = $submittedAt->copy()->setTimezone('Asia/Manila')->toDateString();
+                DB::table('membership_application_daily_sequences')->insertOrIgnore(['application_date' => $date, 'last_number' => 0]);
+                $sequence = DB::table('membership_application_daily_sequences')->where('application_date', $date)->lockForUpdate()->first();
+                $number = $sequence->last_number + 1;
+                DB::table('membership_application_daily_sequences')->where('application_date', $date)->update(['last_number' => $number]);
+                $first = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($data['first_name'])), 0, 1)) ?: 'X';
+                $last = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($data['last_name'])), 0, 1)) ?: 'X';
+                $tracking = 'AM-'.$first.$last.'-'.str_replace('-', '', $date).'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+                DB::table('membership_applications')->insert([
+                    'association_id' => $association->id,
+                    'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
+                    'last_name' => $data['last_name'], 'birth_date' => $data['birth_date'],
+                    'contact_email' => $email, 'contact_number' => $data['mobile'],
+                    'fishr_number' => $data['fishr'] ?? null, 'rsbsa_number' => $data['rsbsa'] ?? null,
+                    'consented_at' => $submittedAt, 'submitted_at' => $submittedAt, 'status' => 'submitted', 'reference' => $reference,
+                    'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
+                    'photo_uploaded_at' => now(),
+                    'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+                    'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
+                ]);
+                return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
+            });
         } catch (Throwable $exception) {
             // Avoid leaving files behind when storage or database persistence fails.
             Storage::disk('local')->deleteDirectory('membership-applications/'.$reference);
             throw $exception;
         }
 
-        return response()->json(['reference' => $reference], 201)->header('Cache-Control', 'no-store, private');
+        return response()->json(['reference' => $reference, 'access_code' => $accessCode] + $receipt, 201)->header('Cache-Control', 'no-store, private');
     }
 }

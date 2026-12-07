@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\MembershipApplicationController;
+use App\Http\Controllers\MembershipTrackingController;
 use App\Http\Middleware\DevelopmentPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,8 @@ Route::view('/', 'public.landing')->name('home');
 Route::view('/application', 'public.application')->name('public.application');
 Route::get('/application/associations', [MembershipApplicationController::class, 'associations'])->name('public.application.associations');
 Route::post('/application', [MembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
+Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');
+Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->middleware('throttle:5,1')->name('public.application.tracking.lookup');
 Route::view('/privacy-notice', 'public.policy', ['policy' => 'privacy'])->name('public.privacy');
 Route::view('/terms-of-use', 'public.policy', ['policy' => 'terms'])->name('public.terms');
 

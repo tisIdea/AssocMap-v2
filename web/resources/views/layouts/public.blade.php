@@ -11,6 +11,9 @@
     <title>@yield('title', 'AssocMap · Community Livelihood Monitoring')</title>
     @vite('resources/css/public.css')
     @include('partials.development-test-assets')
+    @if (config('app.env') === 'local')
+        <script src="{{ asset('js/development-application-preview.js') }}" defer></script>
+    @endif
     <script src="{{ asset('js/public-navigation.js') }}" defer></script>
 </head>
 <body class="public-page" id="top">

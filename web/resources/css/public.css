@@ -8,12 +8,14 @@
 @import './public/policy-alignment.css';
 @import './public/mobile-layout.css';
 @import './public/id-capture.css';
+@import './public/application-validation.css';
 
 @source '../views/public/**/*.blade.php';
 @source '../views/layouts/public.blade.php';
 @source '../views/welcome.blade.php';
 @source '../views/partials/public-*.blade.php';
 @source '../views/components/*.blade.php';
+@source '../../public/js/membership-tracking.js';
 
 @theme {
     --font-sans: 'Segoe UI', Arial, sans-serif;
