@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { createLiveScanner } from '../resources/js/id-live.js';
+
+const overlay = { width: 10, height: 10 };
+const guidance = { textContent: '' };
+const frame = { width: 5, height: 5, getContext: () => ({}) };
+globalThis.document = { createElement: () => frame };
+const root = { querySelector: selector => selector === '[data-id-live-outline]' ? overlay : guidance };
+let resolveScanner;
+const scanner = createLiveScanner(root, () => new Promise(resolve => { resolveScanner = resolve; }));
+const opening = scanner.start({});
+assert.match(guidance.textContent, /Preparing/);
+scanner.stop();
+resolveScanner({});
+await opening;
+assert.equal(overlay.width, 0);
+assert.equal(overlay.height, 0);
+assert.equal(frame.width, 0);
+assert.equal(frame.height, 0);
+const failing = createLiveScanner(root, async () => { throw new Error('unavailable'); });
+await failing.start({});
+assert.match(guidance.textContent, /unavailable/i);
+failing.stop();
+console.log('Live scanner cancellation and load-failure checks passed.');

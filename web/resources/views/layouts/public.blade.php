@@ -9,6 +9,7 @@
     <meta name="description" content="AssocMap supports community livelihood association management, project monitoring, and GIS mapping.">
     <title>@yield('title', 'AssocMap · Community Livelihood Monitoring')</title>
     @vite('resources/css/public.css')
+    @include('partials.development-test-assets')
     <script src="{{ asset('js/public-navigation.js') }}" defer></script>
 </head>
 <body class="public-page" id="top" data-service-worker-url="{{ url('sw.js') }}">
@@ -18,6 +19,7 @@
         @yield('content')
     </main>
     @include('partials.public-footer')
+    @include('partials.development-test-control')
     @vite('resources/js/pwa.js')
 </body>
 </html>

@@ -1,5 +1,7 @@
 <?php
 
+// Adds the initial cebu geography data.
+
 namespace Database\Seeders;
 
 use Carbon\CarbonInterface;

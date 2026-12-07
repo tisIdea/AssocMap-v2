@@ -8,6 +8,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/id-processor.js',
                 'resources/js/pwa.js',
                 'resources/js/workspace.js',
                 'resources/js/roster-selection.js',

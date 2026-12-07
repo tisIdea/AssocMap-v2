@@ -1,5 +1,7 @@
 <?php
 
+// Adds the initial cebu barangay data.
+
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;

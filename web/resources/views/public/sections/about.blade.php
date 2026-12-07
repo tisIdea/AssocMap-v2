@@ -1,3 +1,4 @@
+{{-- Introduces AssocMap and its purpose. --}}
 <section id="about" class="public-section public-about" aria-labelledby="public-about-title">
     <div class="public-container">
         <div class="public-section-label" data-public-reveal><span>01 / The purpose</span></div>

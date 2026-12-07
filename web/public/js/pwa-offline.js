@@ -1,0 +1,72 @@
+(() => {
+    // Keep the decorative gear still for users who prefer reduced motion.
+    function animateGear() {
+        if (typeof window === 'undefined' || !window.matchMedia) return;
+        const gear = document.querySelector('.offline-gear');
+        if (!gear?.animate) return;
+
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let animation;
+        const updateMotion = () => {
+            animation?.cancel();
+            animation = undefined;
+            if (!motion.matches) {
+                animation = gear.animate(
+                    [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+                    { duration: 6000, iterations: Infinity, easing: 'linear' },
+                );
+            }
+        };
+        motion.addEventListener('change', updateMotion);
+        updateMotion();
+    }
+
+    animateGear();
+
+    const title = document.getElementById('offline-title');
+    const description = document.getElementById('offline-description');
+    const status = document.getElementById('offline-status');
+    const retry = document.getElementById('offline-retry');
+    const continueLink = document.getElementById('offline-continue');
+
+    retry.hidden = false;
+    retry.addEventListener('click', async () => {
+        retry.disabled = true;
+        status.textContent = 'Checking your connection…';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+
+        try {
+            const response = await fetch(new URL('connection-status', document.baseURI), {
+                cache: 'no-store',
+                credentials: 'omit',
+                redirect: 'error',
+                signal: controller.signal,
+            });
+            if (!response.ok || response.redirected || response.type === 'opaque') throw new Error('Unavailable');
+            const result = await response.json();
+            if (result.available !== true) throw new Error('Unavailable');
+
+            // A database health check cannot confirm an unrelated server error is fixed.
+            if (document.body.dataset.failureType === 'server') {
+                title.textContent = 'Connection check complete.';
+                document.title = 'Connection check complete · AssocMap';
+                description.textContent = 'AssocMap is reachable, but the earlier problem may still need attention.';
+                status.textContent = 'You can try opening AssocMap again.';
+            } else {
+                title.textContent = 'Your connection has been restored.';
+                document.title = 'Connection restored · AssocMap';
+                description.textContent = 'AssocMap is available again. You can continue when you’re ready.';
+                status.textContent = 'Connection restored.';
+            }
+            retry.hidden = true;
+            continueLink.hidden = false;
+            continueLink.focus();
+        } catch {
+            status.textContent = 'AssocMap is still unavailable. Check your connection and try again.';
+            retry.disabled = false;
+        } finally {
+            clearTimeout(timeout);
+        }
+    });
+})();

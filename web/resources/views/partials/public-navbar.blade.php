@@ -1,3 +1,4 @@
+{{-- Provides navigation shared by public pages. --}}
 <header class="public-header" data-public-navbar>
     <div class="public-container public-navbar">
         <a href="{{ route('home') }}#home" class="public-brand assocmap-brand-link" aria-label="AssocMap home">
@@ -18,8 +19,9 @@
             <a href="{{ route('home') }}#home">Home</a>
             <a href="{{ route('home') }}#about">About</a>
             <a href="{{ route('home') }}#features">Features</a>
-            <a href="{{ route('home') }}#public-gis">Map preview</a>
+            <a href="{{ route('home') }}#public-gis">Project Map</a>
             <a href="{{ route('home') }}#contact">Contact</a>
+            <a href="{{ route('public.application') }}" class="public-nav-apply" @if(request()->routeIs('public.application')) aria-current="page" @endif>Apply for Membership</a>
             <a href="{{ route('login') }}" class="public-nav-access">Login <x-icon name="arrow" /></a>
         </nav>
     </div>

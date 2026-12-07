@@ -1,0 +1,7 @@
+/* Keep anchor navigation comfortable for visitors who allow motion. */
+@media (prefers-reduced-motion: no-preference) {
+    :root:has(.public-page) {
+        scroll-behavior: smooth;
+        scroll-padding-top: 88px;
+    }
+}

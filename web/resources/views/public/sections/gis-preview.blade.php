@@ -1,3 +1,4 @@
+{{-- Shows the public project map section. --}}
 <section id="public-gis" class="public-map-feature-section" aria-labelledby="public-map-feature-title">
     <div class="public-container">
         <div class="public-section-label" data-public-reveal><span>03 / The geographic view</span><span>Put the work in perspective</span></div>

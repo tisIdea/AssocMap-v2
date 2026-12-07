@@ -1,8 +1,6 @@
-/* This fallback must work without Laravel's versioned Vite assets, so its small
-   standalone stylesheet is cached beside the offline page. */
-* {
-    box-sizing: border-box;
-}
+/* Standalone assets are cached so this page works without the network. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
     min-height: 100vh;
@@ -10,53 +8,30 @@ body {
     display: grid;
     place-items: center;
     margin: 0;
-    padding: 24px;
-    background: #f2f7fa;
-    color: #102f50;
-    font: 16px/1.6 'Segoe UI', Arial, sans-serif;
-}
-
-.offline-card {
-    width: min(100%, 440px);
-    padding: 36px 28px;
-    border: 1px solid #d7e0e7;
-    border-radius: 18px;
+    padding: 36px 20px;
     background: #fff;
-    box-shadow: 0 12px 36px rgb(16 47 80 / 8%);
-    text-align: center;
+    color: #15324c;
+    font: 14px/1.6 'Segoe UI', Arial, sans-serif;
 }
 
-.offline-logo {
-    display: block;
-    margin: 0 auto 16px;
-}
-
-h1 {
-    margin: 0;
-    font-size: 30px;
-    line-height: 1.2;
-}
-
-p {
-    margin: 16px 0 26px;
-    color: #526679;
-}
-
-.offline-retry {
-    display: inline-block;
-    padding: 12px 20px;
-    border-radius: 8px;
-    background: #0b427b;
-    color: #fff;
-    font-weight: 650;
-    text-decoration: none;
-}
-
-.offline-retry:hover {
-    background: #08345f;
-}
-
-.offline-retry:focus-visible {
-    outline: 3px solid #35679d;
-    outline-offset: 4px;
+.offline-card { width: min(100%, 560px); text-align: center; }
+.offline-brand { margin: 0 0 20px; color: #3b6a75; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.offline-brand span { color: #91a7ad; padding: 0 3px; }
+h1 { margin: 0; color: #102f50; font-size: clamp(21px, 4vw, 26px); line-height: 1.25; letter-spacing: -.02em; }
+.offline-description { max-width: 390px; margin: 10px auto 0; color: #5b7080; font-size: 14px; }
+/* Position the gear separately so reduced-motion users see a static image. */
+.offline-illustration { position: relative; width: min(100%, 355px); margin: 25px auto 14px; }
+.offline-admin { display: block; width: 100%; height: auto; }
+.offline-gear { position: absolute; top: 2%; right: 1%; width: 19%; height: auto; transform-origin: center; }
+.offline-help { max-width: 355px; margin: 12px auto 20px; color: #6a7d89; font-size: 12px; }
+.offline-status { margin: 0 auto 14px; color: #356079; font-size: 13px; }
+.offline-status:empty { display: none; }
+.offline-retry { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 21px; border: 0; border-radius: 7px; background: #0b427b; color: #fff; font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.offline-retry:hover { background: #08345f; }
+.offline-retry:focus-visible { outline: 3px solid #35679d; outline-offset: 4px; }
+.offline-retry:disabled { opacity: .7; cursor: wait; }
+noscript p { font-size: 13px; color: #5b7080; }
+@media (max-width: 400px) {
+    body { padding: 28px 18px; }
+    .offline-illustration { width: min(100%, 300px); margin-top: 22px; }
 }
