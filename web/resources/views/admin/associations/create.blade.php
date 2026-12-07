@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    <h1>Establish association</h1>
+    <h1 class="font-bold">Establish association</h1>
     <p>Register the association, its first Field Officer, and at least 15 distinct members together.</p>
 
     @if ($errors->any())
@@ -23,7 +23,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.associations.preview') }}" enctype="multipart/form-data" class="association-form">
+    <form method="POST" action="{{ route('admin.associations.preview') }}" enctype="multipart/form-data" class="association-form w-full">
         @csrf
 
         <label for="name">Association name</label>

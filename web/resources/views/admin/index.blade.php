@@ -10,7 +10,7 @@
 @endpush
 
 @section('content')
-    <h1>Administration</h1>
+    <h1 class="font-bold">Administration</h1>
     <p>Welcome, {{ auth('web')->user()->first_name }}.</p>
     <p>You are signed in as a System Administrator.</p>
     @if (session('status'))
@@ -18,7 +18,7 @@
     @endif
     <p><a href="{{ route('admin.associations.create') }}">Establish association</a></p>
 
-    <div class="association-table-wrapper" role="region" aria-label="Association overview" tabindex="0">
+    <div class="association-table-wrapper w-full" role="region" aria-label="Association overview" tabindex="0">
         <table class="association-table">
             <caption>Associations</caption>
             <thead>

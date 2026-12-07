@@ -11,6 +11,7 @@
 
 @source '../views/public/**/*.blade.php';
 @source '../views/layouts/public.blade.php';
+@source '../views/welcome.blade.php';
 @source '../views/partials/public-*.blade.php';
 @source '../views/components/*.blade.php';
 

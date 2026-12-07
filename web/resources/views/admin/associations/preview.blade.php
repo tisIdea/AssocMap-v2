@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    <h1>Review association roster</h1>
+    <h1 class="font-bold">Review association roster</h1>
     <p><strong>{{ $details['name'] }}</strong></p>
     <dl>
         <dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd>
@@ -33,7 +33,7 @@
         @csrf
         <input type="hidden" name="draft" value="{{ $draftToken }}">
 
-        <div class="association-table-wrapper" role="region" aria-label="Imported roster review" tabindex="0">
+        <div class="association-table-wrapper w-full" role="region" aria-label="Imported roster review" tabindex="0">
             <table class="association-table">
                 <caption>Imported roster</caption>
                 <thead>

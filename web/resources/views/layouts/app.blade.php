@@ -7,6 +7,7 @@
     @include('partials.pwa-head')
     @include('partials.development-test-assets')
     <title>@yield('title') — AssocMap</title>
+    @vite('resources/css/admin.css')
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     @stack('styles')
 </head>

@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    <h1>Appoint President</h1>
+    <h1 class="font-bold">Appoint President</h1>
     <p>{{ $association->name }}</p>
     <p>The appointment takes effect today in Manila. The previous term is retained with an exclusive end date.</p>
 
@@ -23,7 +23,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.associations.president.update', $association) }}" class="association-form">
+    <form method="POST" action="{{ route('admin.associations.president.update', $association) }}" class="association-form w-full">
         @csrf
         @method('PATCH')
         <label for="membership_id">Current member</label>
