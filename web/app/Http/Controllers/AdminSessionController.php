@@ -20,9 +20,9 @@ class AdminSessionController extends Controller
 {
     private const FAILURE_MESSAGE = 'Unable to sign in with those credentials.';
 
-    public function create(Request $request): View
+    public function create(): View
     {
-        return view('auth.login', ['accountPortal' => $request->routeIs('account.login')]);
+        return view('auth.login');
     }
 
     public function store(Request $request): RedirectResponse
@@ -39,10 +39,8 @@ class AdminSessionController extends Controller
             throw new LogicException('The web guard must use the session driver.');
         }
 
-        $signedIn = $accountPortal
-            ? $guard->attemptWhen($credentials, fn (User $user) => $user->staff_role === 'field_officer'
-                || ($user->staff_role === null && $user->email_verified_at !== null))
-            : $guard->attempt($credentials + ['staff_role' => 'system_admin']);
+        $signedIn = $guard->attemptWhen($credentials, fn (User $user) => in_array($user->staff_role, ['system_admin', 'field_officer'], true)
+            || ($user->staff_role === null && $user->email_verified_at !== null));
 
         if (! $signedIn) {
             return redirect()->route($loginRoute)->withErrors([

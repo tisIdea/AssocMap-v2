@@ -48,7 +48,7 @@ Route::post('/associations/{association}/membership-applications', [MembershipAp
 Route::middleware('guest:web')->group(function () {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
     Route::post('/login', [AdminSessionController::class, 'store'])
-        ->middleware('throttle:5,1')->name('login.store');
+        ->middleware('throttle:5,1,workspace-sign-in')->name('login.store');
 });
 
 Route::post('/logout', [AdminSessionController::class, 'destroy'])
@@ -56,7 +56,7 @@ Route::post('/logout', [AdminSessionController::class, 'destroy'])
 
 Route::middleware('guest:web')->group(function () {
     Route::get('/account/sign-in', [AdminSessionController::class, 'create'])->name('account.login');
-    Route::post('/account/sign-in', [AdminSessionController::class, 'store'])->middleware('throttle:5,1,account-sign-in')->name('account.login.store');
+    Route::post('/account/sign-in', [AdminSessionController::class, 'store'])->middleware('throttle:5,1,workspace-sign-in')->name('account.login.store');
 });
 
 Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'show'])

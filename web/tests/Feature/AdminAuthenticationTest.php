@@ -21,17 +21,45 @@ class AdminAuthenticationTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_account_portal_keeps_its_sign_in_action_and_recovery_links(): void
+    public function test_both_sign_in_addresses_show_the_same_workspace_form(): void
     {
-        $this->get('/account/sign-in')->assertOk()
-            ->assertSee('action="'.route('account.login.store').'"', false)
-            ->assertSee(route('account.password.forgot'))
-            ->assertSee(route('account.signup'))
-            ->assertSee('Field Officers and association members');
+        foreach (['/login', '/account/sign-in'] as $path) {
+            $this->get($path)->assertOk()
+                ->assertSee('action="'.route('login.store').'"', false)
+                ->assertSee(route('account.password.forgot'))
+                ->assertSee(route('account.signup'))
+                ->assertDontSee('Administrators, Field Officers, and association members')
+                ->assertDontSee('Field Officer and member sign-in')
+                ->assertDontSee('Administrator sign-in');
+        }
+    }
 
-        $this->get('/login')->assertOk()
-            ->assertSee('action="'.route('login.store').'"', false)
-            ->assertSee(route('account.login'));
+    #[DataProvider('workspaceRoles')]
+    public function test_workspace_sign_in_routes_each_role_to_its_workspace(?string $role, string $destination): void
+    {
+        $user = User::factory()->create(['staff_role' => $role]);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect($destination);
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
+    public static function workspaceRoles(): array
+    {
+        return [
+            'administrator' => ['system_admin', '/admin'],
+            'field officer' => ['field_officer', '/field-officer'],
+            'verified member' => [null, '/member'],
+        ];
+    }
+
+    public function test_unverified_member_cannot_sign_in(): void
+    {
+        $member = User::factory()->unverified()->create(['staff_role' => null]);
+
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])
+            ->assertRedirect('/login')->assertSessionHasErrors('email');
+        $this->assertGuest('web');
     }
 
     public function test_guests_can_view_login_but_cannot_enter_admin(): void
@@ -124,8 +152,6 @@ class AdminAuthenticationTest extends TestCase
             'unknown email' => ['system_admin', true, 'unknown@example.test', 'password'],
             'wrong password' => ['system_admin', true, 'admin@example.test', 'wrong-password'],
             'inactive admin' => ['system_admin', false, 'admin@example.test', 'password'],
-            'field officer' => ['field_officer', true, 'admin@example.test', 'password'],
-            'no staff role' => [null, true, 'admin@example.test', 'password'],
         ];
     }
 
@@ -223,6 +249,27 @@ class AdminAuthenticationTest extends TestCase
         ])->assertStatus(429)->assertHeader('Retry-After');
 
         $this->assertGuest('web');
+    }
+
+    #[DataProvider('signInAddressOrders')]
+    public function test_sign_in_addresses_share_the_same_attempt_limit(string $first, string $second): void
+    {
+        $credentials = ['email' => 'unknown@example.test', 'password' => 'incorrect'];
+
+        foreach ([$first, $second, $first, $second, $first] as $address) {
+            $this->post($address, $credentials)->assertRedirect();
+        }
+
+        $this->post($second, $credentials)->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertGuest('web');
+    }
+
+    public static function signInAddressOrders(): array
+    {
+        return [
+            'login first' => ['/login', '/account/sign-in'],
+            'legacy address first' => ['/account/sign-in', '/login'],
+        ];
     }
 
     public function test_login_rejects_requests_without_a_csrf_token(): void

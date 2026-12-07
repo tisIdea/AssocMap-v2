@@ -26,7 +26,7 @@
             </div>
 
             <section class="staff-login-card" aria-labelledby="staff-login-title">
-                <h1 id="staff-login-title">{{ $accountPortal ? 'Sign in' : 'Welcome back' }}</h1>
+                <h1 id="staff-login-title">Welcome back</h1>
 
                 <p class="staff-login-intro">
                     Sign in to access your authorized AssocMap workspace.
@@ -40,7 +40,7 @@
                     <p class="login-error" role="alert">{{ $message }}</p>
                 @enderror
 
-                <form method="POST" action="{{ route($accountPortal ? 'account.login.store' : 'login.store') }}" aria-describedby="staff-login-note">
+                <form method="POST" action="{{ route('login.store') }}">
                     @csrf
 
                     <!-- Work Email -->
@@ -116,26 +116,15 @@
                     <button
                         type="submit"
                         class="public-button public-button-primary staff-sign-in"
-                        aria-describedby="staff-login-note"
                     >
                         <span>Sign In to Workspace</span>
                         <x-icon name="arrow" />
                     </button>
 
-                    <div class="staff-login-support">
-                        <div id="staff-login-note" class="staff-login-status-badge" role="note">
-                            <svg class="staff-login-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <rect x="5" y="10" width="14" height="10" rx="2"></rect>
-                                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
-                            </svg>
-                            <span>{{ $accountPortal ? 'Field Officers and association members' : 'Authorized administrator accounts only' }}</span>
-                        </div>
-                    </div>
                 </form>
 
                 <nav class="staff-login-links" aria-label="Account help">
                     <a href="{{ route('account.password.forgot') }}">Forgot your password?</a>
-                    <a href="{{ route($accountPortal ? 'login' : 'account.login') }}">{{ $accountPortal ? 'Administrator sign-in' : 'Field Officer and member sign-in' }}</a>
                     <a href="{{ route('account.signup') }}">Claim an association membership</a>
                     <a href="{{ route('public.map') }}">View public project map</a>
                 </nav>
