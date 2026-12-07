@@ -1,5 +1,7 @@
 <?php
 
+// Checks admin authentication behavior.
+
 namespace Tests\Feature;
 
 use App\Models\User;

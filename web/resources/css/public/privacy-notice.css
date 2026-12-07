@@ -1,0 +1,20 @@
+/* Styles for privacy notice. */
+.public-page .application-notice { width: min(92vw, 46rem); max-height: 88vh; padding: 0; border: 1px solid #dce3ef; border-radius: 14px; background: #fff; color: #26394d; box-shadow: 0 24px 70px rgb(0 39 78 / 28%); }
+.public-page .application-notice::backdrop { background: rgb(0 39 78 / 60%); }
+.public-page .application-notice-header { padding: 28px 32px 20px; border-bottom: 1px solid #dce3ef; }
+.public-page .application-notice-header h2 { margin: 8px 0 0; color: #00274e; font-size: clamp(1.2rem, 3.5vw, 1.45rem); line-height: 1.35; }
+.public-page .application-notice-languages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.public-page .application-notice-languages button { min-height: 44px; padding: 8px 16px; border: 1px solid #b9cbe1; border-radius: 7px; color: #0f3d6e; font-weight: 600; }
+.public-page .application-notice-languages button[aria-pressed=true] { border-color: #125db2; background: #eaf2fc; color: #0b427b; }
+.public-page .application-notice-content { padding: 28px 32px; font-size: .9375rem; line-height: 1.65; }
+.public-page .application-notice-content section + section { margin-top: 30px; padding-top: 26px; border-top: 1px solid #dce3ef; }
+.public-page .application-notice-content h3 { margin: 0 0 14px; color: #00274e; font-size: 1.0625rem; line-height: 1.4; }
+.public-page .application-notice-content h4 { margin: 22px 0 8px; color: #0f3d6e; font-size: .9375rem; line-height: 1.5; }
+.public-page .application-notice-content p { margin: 0 0 14px; color: #34495e; line-height: 1.65; }
+.public-page .application-notice-content ul { margin: 8px 0 18px; padding-left: 1.4rem; list-style: disc; }
+.public-page .application-notice-content li + li { margin-top: 8px; }
+.public-page .application-notice-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding: 20px 32px 28px; border-top: 1px solid #dce3ef; }
+@media (max-width: 600px) {
+    .public-page .application-notice-header, .public-page .application-notice-content { padding-left: 20px; padding-right: 20px; }
+    .public-page .application-notice-footer { padding-left: 20px; padding-right: 20px; }
+}

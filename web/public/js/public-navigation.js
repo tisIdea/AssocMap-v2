@@ -1,3 +1,4 @@
+// Controls public navigation and page interactions.
 function initPublicNavigation() {
     const publicNavbar = document.querySelector('[data-public-navbar]');
     if (publicNavbar) {

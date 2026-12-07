@@ -1,5 +1,7 @@
 <?php
 
+// Defines the user record and its relationships.
+
 namespace App\Models;
 
 use Database\Factories\UserFactory;

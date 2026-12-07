@@ -1,3 +1,4 @@
+{{-- Combines the sections of the public landing page. --}}
 @extends('layouts.public')
 
 @section('content')

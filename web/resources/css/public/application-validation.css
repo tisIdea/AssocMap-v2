@@ -1,0 +1,11 @@
+/* Highlight fields that need attention after a submission attempt. */
+[data-application-step] input[aria-invalid="true"]:not([type="file"]):not([type="checkbox"]),
+[data-application-step] select[aria-invalid="true"],
+[data-application-step] textarea[aria-invalid="true"] {
+    border-color: #b91c1c;
+    box-shadow: 0 0 0 1px #b91c1c;
+}
+[data-document-row].application-invalid { border-color: #b91c1c; }
+[data-privacy-check][aria-invalid="true"] { outline: 2px solid #b91c1c; outline-offset: 2px; }
+[data-privacy-check][aria-invalid="true"] + label { color: #b91c1c; }
+[data-normal-submit][aria-disabled="true"] { opacity: .6; }

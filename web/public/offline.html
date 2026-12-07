@@ -1,20 +1,32 @@
 <!doctype html>
+<!-- Shared, session-free fallback for offline and unexpected server errors. -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b427b">
     <meta name="robots" content="noindex">
-    <title>You're offline · AssocMap</title>
+    <title>Service unavailable · AssocMap</title>
     <link rel="icon" href="icons/icon-192.png">
     <link rel="stylesheet" href="css/pwa-offline.css">
+    <link rel="stylesheet" href="css/pwa-ui.css">
+    <script src="js/pwa-offline.js" defer></script>
 </head>
-<body>
+<body data-failure-type="connection">
     <main class="offline-card">
-        <img class="offline-logo" src="icons/icon-192.png" alt="AssocMap" width="80" height="80">
-        <h1>You’re offline. Reconnect to continue.</h1>
-        <p>Reconnect to use AssocMap. Applications, document uploads, and workspace records need an internet connection.</p>
-        <a class="offline-retry" href="./">Retry connection</a>
+        <p class="offline-brand">ASSOCMAP <span>·</span> CONNECTION STATUS</p>
+        <h1 id="offline-title">Service temporarily unavailable.</h1>
+        <p id="offline-description" class="offline-description">AssocMap can’t connect right now. Please check your internet connection and try again.</p>
+        <!-- Decorative assets are stored locally for use without a network. -->
+        <div class="offline-illustration" aria-hidden="true">
+            <img class="offline-admin" src="images/offline/admin-fixing.png" alt="">
+            <img class="offline-gear" src="images/offline/settings-icon.png" alt="">
+        </div>
+        <p class="offline-help">If you submitted a form, check its status before submitting it again.</p>
+        <p id="offline-status" class="offline-status" role="status" aria-live="polite"></p>
+        <button id="offline-retry" class="offline-retry" type="button" hidden>Retry connection</button>
+        <a id="offline-continue" class="offline-retry" href="./" hidden>Continue to AssocMap</a>
+        <noscript><p>JavaScript is needed to check the connection. <a href="./">Try opening AssocMap</a>.</p></noscript>
     </main>
 </body>
 </html>

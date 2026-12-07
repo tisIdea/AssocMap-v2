@@ -128,6 +128,30 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->assertDatabaseCount('membership_claims', 0);
     }
 
+    public function test_public_submission_enters_the_existing_officer_review_workflow(): void
+    {
+        Storage::fake('local');
+        $association = $this->existingAssociation(1);
+        [$president] = $this->president($association->id);
+        $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
+        $this->app['auth']->guard()->logout();
+
+        $this->postJson('/application', [
+            'association_id' => $association->id, 'id_type' => 'PhilSys ID',
+            'first_name' => 'Public', 'last_name' => 'Applicant', 'birth_date' => '1990-01-20', 'sex' => 'Female',
+            'mobile' => '09123456789', 'email' => 'public-applicant@example.test', 'municipality' => 'Example',
+            'barangay' => 'Example', 'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
+            'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='))],
+            'document_types' => ['2x2 ID photo'],
+        ])->assertCreated();
+
+        $application = DB::table('membership_applications')->where('contact_email', 'public-applicant@example.test')->first();
+        $this->actingAs($this->officer)->getJson("/associations/{$association->id}/membership-applications")
+            ->assertOk()->assertJsonPath('data.0.status', 'submitted');
+        $this->postJson("/field-officer/membership-applications/{$application->id}/verify", ['verified' => true])
+            ->assertOk()->assertJsonPath('status', 'verified');
+    }
+
     public function test_declining_a_verified_application_keeps_the_decision_without_creating_a_member(): void
     {
         $association = $this->existingAssociation(1);

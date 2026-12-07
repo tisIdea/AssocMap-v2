@@ -1,5 +1,7 @@
 <?php
 
+// Contains queue settings for the application.
+
 return [
 
     /*

@@ -1,3 +1,4 @@
+/* Styles for layout. */
 * { box-sizing: border-box; }
 body { margin: 0; background: #f3f6f5; color: #172f29; font: 1rem/1.6 system-ui, sans-serif; }
 main { width: min(100% - 2rem, 32rem); margin: 4rem auto; padding: 2rem; background: white; border: 1px solid #d7e2dd; border-radius: .75rem; }

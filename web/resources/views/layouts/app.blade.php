@@ -6,6 +6,7 @@
     @include('partials.pwa-head')
     <title>@yield('title') — AssocMap</title>
     @vite('resources/css/layout.css')
+    @include('partials.development-test-assets')
     @stack('styles')
 </head>
 <body class="@yield('body-class')" data-service-worker-url="{{ url('sw.js') }}">
@@ -17,6 +18,7 @@
         </main>
     @endif
     @vite('resources/js/pwa.js')
+    @include('partials.development-test-control')
     @stack('scripts')
 </body>
 </html>
