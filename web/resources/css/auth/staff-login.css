@@ -8,6 +8,7 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid #35679d; outline-offset: 3px; }
 .icon { width: 20px; height: 20px; flex-shrink: 0; }
+.staff-login-page > main { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .staff-login-main { @apply grid min-h-svh place-items-center p-5; }
 .staff-login-shell { @apply grid overflow-hidden bg-white; width: min(100%, 1050px); min-height: min(650px, calc(100svh - 40px)); grid-template-columns: 1fr 1fr; border: 1px solid #dce6ec; border-radius: 20px; box-shadow: 0 16px 48px rgb(20 90 125 / 8%); }
 .staff-login-wrap { width: min(100%, 420px); align-self: center; justify-self: center; padding: 24px 26px; }
@@ -26,7 +27,7 @@ button { cursor: pointer; }
 .staff-input-wrap > input:focus { border-color: #35679d; background: #fff; box-shadow: 0 0 0 3px rgb(53 103 157 / 13%); }
 .staff-input-wrap > input[aria-invalid="true"] { border-color: #b42335; }
 .staff-password-control > input { padding-right: 100px; }
-.staff-password-toggle { position: absolute; top: 50%; right: 9px; display: inline-flex; align-items: center; justify-content: center; min-width: 81px; min-height: 39px; gap: 6px; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: #526b83; font-size: 13px; font-weight: 650; transform: translateY(-50%); }
+.staff-password-toggle { position: absolute; top: 50%; right: 9px; display: inline-flex; align-items: center; justify-content: center; min-width: 81px; min-height: 39px; gap: 6px; margin: 0; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: #526b83; font-size: 13px; font-weight: 650; transform: translateY(-50%); }
 .staff-password-toggle:hover { background: #e8f1f8; color: #0b427b; }
 .staff-password-toggle .icon { width: 18px; height: 18px; }
 .staff-sign-in { @apply flex w-full items-center justify-center gap-3 text-white; min-height: 54px; padding: 13px 18px; border: 1px solid #0b427b; border-radius: 13px; background: #0b427b; font-size: 15px; font-weight: 700; }
