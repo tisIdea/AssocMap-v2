@@ -9,13 +9,20 @@ export function createIdFieldState(getField, names) {
             automatic.delete(name);
         });
     }
+    function clearAutomaticValue(name) {
+        const field = getField(name);
+        const previousValue = automatic.get(name);
+        if (field && automatic.has(name) && field.value === previousValue) field.value = '';
+        automatic.delete(name);
+    }
+    function canApply(name, field, value, previous) {
+        if (!value || !field || !previous) return false;
+        if (field.value !== previous.value || revisions.get(name) !== previous.revision) return false;
+        return !field.value || automatic.get(name) === field.value;
+    }
     return {
         clear(fields) {
-            for (const name of fields) {
-                const field = getField(name);
-                if (field && automatic.has(name) && field.value === automatic.get(name)) field.value = '';
-                automatic.delete(name);
-            }
+            fields.forEach(clearAutomaticValue);
         },
         snapshot(fields) {
             return Object.fromEntries(fields.map(name => [name, { value: getField(name)?.value ?? '', revision: revisions.get(name) }]));
@@ -26,8 +33,7 @@ export function createIdFieldState(getField, names) {
                 const value = values[name];
                 const field = getField(name);
                 const previous = snapshot[name];
-                if (!value || !field || !previous || field.value !== previous.value || revisions.get(name) !== previous.revision) continue;
-                if (field.value && automatic.get(name) !== field.value) continue;
+                if (!canApply(name, field, value, previous)) continue;
                 field.value = value;
                 automatic.set(name, value);
                 count++;

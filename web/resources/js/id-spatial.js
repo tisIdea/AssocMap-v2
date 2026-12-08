@@ -1,5 +1,12 @@
 import { parseNationalId } from './id-parser.js';
 
+function readRegionValue(name, words) {
+    const value = words.sort((a, b) => a.left - b.left).map(word => word.text).join(' ').trim();
+    if (name === 'birth_date') return parseNationalId(`Date of Birth\n${value}`).birth_date;
+    if (value === value.toLocaleUpperCase() && /^[\p{L} .,'’\-]{2,100}$/u.test(value)) return value;
+    return null;
+}
+
 // Use only on an identified and aligned card-shaped PhilSys front. Some ID
 // versions have different layouts; ambiguous results remain empty for review.
 export function readPhilSysRegions(tsv, width, height) {
@@ -30,13 +37,8 @@ export function readPhilSysRegions(tsv, width, height) {
     for (const [name, lines] of Object.entries(groups)) {
         const values = [];
         for (const words of lines.values()) {
-            const value = words.sort((a, b) => a.left - b.left).map(word => word.text).join(' ').trim();
-            if (name === 'birth_date') {
-                const date = parseNationalId(`Date of Birth\n${value}`).birth_date;
-                if (date) values.push(date);
-            } else if (value === value.toLocaleUpperCase() && /^[\p{L} .,'’\-]{2,100}$/u.test(value)) {
-                values.push(value);
-            }
+            const value = readRegionValue(name, words);
+            if (value) values.push(value);
         }
         if (new Set(values).size === 1) result[name] = values[0];
     }

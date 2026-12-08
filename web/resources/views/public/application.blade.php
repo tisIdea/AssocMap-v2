@@ -83,7 +83,7 @@
                     </section>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach (['first_name' => 'First name *', 'middle_name' => 'Middle name (optional)', 'last_name' => 'Last name *', 'suffix' => 'Suffix (optional)', 'birth_date' => 'Birth date *', 'sex' => 'Sex *'] as $ocrField => $label)
-                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" @if(str_ends_with($label, ' *')) required @endif placeholder="Enter or check your ID details" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800"></label>
+                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" disabled @if(str_ends_with($label, ' *')) required @endif placeholder="Enter or check your ID details" type="{{ $label === 'Birth date *' ? 'date' : 'text' }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-100"></label>
                         @endforeach
                     </div>
                 </fieldset>

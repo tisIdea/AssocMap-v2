@@ -1,3 +1,11 @@
+function cardDimensions(points) {
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    return {
+        width: (distance(points[0], points[1]) + distance(points[3], points[2])) / 2,
+        height: (distance(points[0], points[3]) + distance(points[1], points[2])) / 2,
+    };
+}
+
 // Find card-shaped contours, including edges with small gaps caused by lighting or fingers.
 export function findCard(canvas, cv, tool) {
     const image = cv.imread(canvas);
@@ -29,9 +37,7 @@ export function findCard(canvas, cv, tool) {
                         const corner = tool.getCornerPoints(polygon);
                         const points = [corner.topLeftCorner, corner.topRightCorner, corner.bottomRightCorner, corner.bottomLeftCorner];
                         if (!points.every(Boolean)) continue;
-                        const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-                        const width = (distance(points[0], points[1]) + distance(points[3], points[2])) / 2;
-                        const height = (distance(points[0], points[3]) + distance(points[1], points[2])) / 2;
+                        const { width, height } = cardDimensions(points);
                         if (height < 20 || width / height < 1.15 || width / height > 2.4) continue;
                         const estimated = polygon.rows !== 4 || pass === 1;
                         const score = fraction * (estimated ? .85 : 1);
@@ -49,9 +55,7 @@ export function findCard(canvas, cv, tool) {
                     const corner = tool.getCornerPoints(contour);
                     const points = [corner.topLeftCorner, corner.topRightCorner, corner.bottomRightCorner, corner.bottomLeftCorner];
                     if (fraction >= .08 && fraction <= .88 && points.every(Boolean)) {
-                        const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-                        const width = (distance(points[0], points[1]) + distance(points[3], points[2])) / 2;
-                        const height = (distance(points[0], points[3]) + distance(points[1], points[2])) / 2;
+                        const { width, height } = cardDimensions(points);
                         if (height >= 20 && width / height >= 1.15 && width / height <= 2.4 && fraction * imageArea / (width * height) >= .55) {
                             best = { points, fraction, estimated: true, score: fraction * .8 };
                         }

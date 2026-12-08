@@ -70,22 +70,9 @@
     button.addEventListener('click', () => {
         if (!testMode && ready && !sending && !submitted && window.AssocMapApplicationValidation.validate(true)) confirmDialog.showModal();
     });
-    async function submitApplication() {
-        if (testMode || !ready || sending || submitted) return;
-        if (!window.AssocMapApplicationValidation.validate(true)) return;
-        const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
-        if (idCheck === 'mismatch' || idCheck === 'pending') {
-            status.textContent = idCheck === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Return to Step 1 to update it.';
-            return;
-        }
-        const get = selector => document.querySelector(selector)?.value.trim() || '';
-        const personal = name => get(`[data-ocr-field="${name}"]`);
-        const accepted = document.querySelector('[data-privacy-check]')?.checked;
-        if (!association.value || !get('[data-id-type]') || !personal('first_name') || !personal('last_name') || !personal('birth_date') || !personal('sex')) {
-            status.textContent = 'Select an association and ID type, and complete the required personal details before submitting.';
-            return;
-        }
-        if (!accepted) { status.textContent = 'Please read and accept the Privacy Notice and Terms of Use before submitting.'; return; }
+    const get = selector => document.querySelector(selector)?.value.trim() || '';
+    const personal = name => get(`[data-ocr-field="${name}"]`);
+    function applicationFormData() {
         const body = new FormData();
         const values = {
             association_id: association.value,
@@ -104,6 +91,23 @@
         for (const input of document.querySelectorAll('[data-document]')) {
             if (input.files[0]) { body.append('documents[]', input.files[0]); body.append('document_types[]', input.dataset.documentName); }
         }
+        return body;
+    }
+    async function submitApplication() {
+        if (testMode || !ready || sending || submitted) return;
+        if (!window.AssocMapApplicationValidation.validate(true)) return;
+        const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+        if (idCheck === 'mismatch' || idCheck === 'pending') {
+            status.textContent = idCheck === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Return to Step 1 to update it.';
+            return;
+        }
+        const accepted = document.querySelector('[data-privacy-check]')?.checked;
+        if (!association.value || !get('[data-id-type]') || !personal('first_name') || !personal('last_name') || !personal('birth_date') || !personal('sex')) {
+            status.textContent = 'Select an association and ID type, and complete the required personal details before submitting.';
+            return;
+        }
+        if (!accepted) { status.textContent = 'Please read and accept the Privacy Notice and Terms of Use before submitting.'; return; }
+        const body = applicationFormData();
         sending = true;
         updateButton();
         try {

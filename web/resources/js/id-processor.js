@@ -199,6 +199,7 @@ if (root) {
             const outlineWarning = outlineFound ? '' : scannerUnavailable ? 'Card outline detection was unavailable; text was read from the original image. ' : 'Could not detect all corners; text was read from the original image. ';
             const conflictWarning = reading.conflicts.length ? 'Some readings disagreed. ' : '';
             const typeWarning = side === 'front' && root.dataset.idTypeCheck === 'unknown' ? 'Could not identify the ID type. Check your selection or try a clearer image. ' : '';
+            if (side === 'front') window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
             message(side, `${typeWarning}${outlineWarning}${conflictWarning}${count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Details could not be read. Try a clearer image and check the details.'}`);
         } catch (_) {
             if (current === item.serial) {

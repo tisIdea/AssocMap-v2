@@ -54,7 +54,8 @@
         }
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         const idPending = idCheck === 'pending' || idCheck === 'mismatch';
-        const valid = !first && !idPending;
+        const idFieldsLocked = fields.some(field => field.matches('[data-ocr-field="first_name"]') && field.disabled);
+        const valid = !first && !idPending && !idFieldsLocked;
         button.setAttribute('aria-disabled', String(!valid));
         onChange(valid);
         if (showErrors && !valid) {

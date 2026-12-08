@@ -170,9 +170,21 @@ window.AssocMapApplicationForm = { showStep };
 // Only a rendered local control can enable development testing.
 const developmentControl = document.querySelector('[data-development-test-mode]');
 let testMode = Boolean(developmentControl && window.AssocMapDevelopmentTesting?.enabled());
+let frontScanComplete = false;
+const idFields = [...document.querySelectorAll('[data-ocr-field]')];
+function updateIdFields() {
+    const unlocked = testMode || frontScanComplete;
+    idFields.forEach(field => { field.disabled = !unlocked; });
+    window.AssocMapApplicationValidation?.validate();
+}
+window.addEventListener('id-capture-clear', event => {
+    if (event.detail.side === 'front') { frontScanComplete = false; updateIdFields(); }
+});
+window.addEventListener('id-front-scan-complete', () => { frontScanComplete = true; updateIdFields(); });
 // Test mode exposes a simulated submission and lets testers pass the contact step.
 function updateTestMode(enabled) {
     testMode = enabled;
+    updateIdFields();
     document.querySelector('[data-normal-submit]').hidden = enabled;
     document.querySelector('[data-normal-submit-message]').hidden = enabled;
     const preview = document.querySelector('[data-preview-submit]');
@@ -213,9 +225,56 @@ document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', as
     catch (_) { message.textContent = 'Could not copy. Please write down both details.'; }
 });
 
+function buildApplicationReview() {
+    const review = document.querySelector('[data-review]');
+    review.replaceChildren();
+    for (const [number, title] of [[1, 'ID and personal information'], [2, 'Contact and livelihood']]) {
+        const section = document.createElement('section');
+        section.className = 'rounded-lg border border-slate-200 p-4';
+        const heading = document.createElement('h3');
+        heading.className = 'font-bold text-[#00274e]';
+        heading.textContent = title;
+        section.append(heading);
+        for (const label of document.querySelectorAll(`[data-application-step="${number}"] label`)) {
+            const field = label.querySelector('input:not([type="file"]), textarea, select');
+            if (!field || !field.value || field.selectedIndex === 0) continue;
+            const row = document.createElement('p');
+            row.className = 'mt-2 break-words';
+            const key = document.createElement('strong');
+            key.textContent = `${label.firstChild.textContent.trim()}: `;
+            row.append(key, document.createTextNode(field.value));
+            section.append(row);
+        }
+        if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
+        review.append(section);
+    }
+    const documents = document.createElement('section');
+    documents.className = 'rounded-lg border border-slate-200 p-4';
+    const heading = document.createElement('h3');
+    heading.className = 'font-bold text-[#00274e]';
+    heading.textContent = 'Supporting documents';
+    documents.append(heading);
+    const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
+    if (!files.length) documents.append(document.createTextNode('No documents selected.'));
+    for (const input of files) {
+        const row = document.createElement('p');
+        row.className = 'mt-2 break-words';
+        row.textContent = `${input.dataset.documentName}: ${input.files[0].name}`;
+        documents.append(row);
+    }
+    review.append(documents);
+}
+
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
     const target = Number(button.dataset.nextStep);
     if (target === 2) {
+        if (!testMode && !frontScanComplete) {
+            const error = document.querySelector('[data-id-type-error]');
+            error.textContent = 'Scan the front of your ID before continuing. If scanning fails, try a clearer image.';
+            error.hidden = false;
+            error.focus();
+            return;
+        }
         const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         const error = document.querySelector('[data-id-type-error]');
         if (!testMode && error && (check === 'mismatch' || check === 'pending')) {
@@ -242,43 +301,7 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
             return;
         }
         documentError.hidden = true;
-        const review = document.querySelector('[data-review]');
-        review.replaceChildren();
-        for (const [number, title] of [[1, 'ID and personal information'], [2, 'Contact and livelihood']]) {
-            const section = document.createElement('section');
-            section.className = 'rounded-lg border border-slate-200 p-4';
-            const heading = document.createElement('h3');
-            heading.className = 'font-bold text-[#00274e]';
-            heading.textContent = title;
-            section.append(heading);
-            for (const label of document.querySelectorAll(`[data-application-step="${number}"] label`)) {
-                const field = label.querySelector('input:not([type="file"]), textarea, select');
-                if (!field || !field.value || field.selectedIndex === 0) continue;
-                const row = document.createElement('p');
-                row.className = 'mt-2 break-words';
-                const key = document.createElement('strong');
-                key.textContent = `${label.firstChild.textContent.trim()}: `;
-                row.append(key, document.createTextNode(field.value));
-                section.append(row);
-            }
-            if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
-            review.append(section);
-        }
-        const documents = document.createElement('section');
-        documents.className = 'rounded-lg border border-slate-200 p-4';
-        const heading = document.createElement('h3');
-        heading.className = 'font-bold text-[#00274e]';
-        heading.textContent = 'Supporting documents';
-        documents.append(heading);
-        const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
-        if (!files.length) documents.append(document.createTextNode('No documents selected.'));
-        for (const input of files) {
-            const row = document.createElement('p');
-            row.className = 'mt-2 break-words';
-            row.textContent = `${input.dataset.documentName}: ${input.files[0].name}`;
-            documents.append(row);
-        }
-        review.append(documents);
+        buildApplicationReview();
     }
     showStep(target);
 }));
