@@ -58,7 +58,7 @@ const dialogDocument = { querySelector: selector => dialogElements[selector] ?? 
 let populated = false;
 const dialogWindow = {
     AssocMapApplicationValidation: { validate: () => { throw new Error('Test mode must not require completed fields'); } },
-    AssocMapDevelopmentApplicationPreview: { create: () => ({ application: {}, access_code: 'TEST' }) },
+    AssocMapDevelopmentApplicationPreview: { create: () => ({ application: {} }) },
     AssocMapApplicationReceipt: { populate: () => { populated = true; } },
 };
 const context = { document: dialogDocument, window: dialogWindow, testMode: true };

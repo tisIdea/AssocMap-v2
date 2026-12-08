@@ -17,23 +17,21 @@ const crypto = require('node:crypto').webcrypto;
     const window = {};
     vm.runInNewContext(fs.readFileSync('public/js/development-application-preview.js', 'utf8'), { document, window, sessionStorage, crypto, Uint8Array, Intl, Date });
     const preview = window.AssocMapDevelopmentApplicationPreview.create();
-    assert.match(preview.application.tracking_number, /^TEST-MS-\d{8}-[A-F0-9]{6}$/);
+    assert.match(preview.application.tracking_number, /^TEST-MS-\d{8}-000001-[A-F0-9]{32}$/);
     assert.equal(preview.application.details.first_name, 'Maria');
     assert.equal(preview.application.documents[0].name, 'proof.pdf');
     assert.doesNotMatch([...storage.values()][0], /not stored/);
-    assert.equal(window.AssocMapDevelopmentApplicationPreview.lookup(preview.application.tracking_number, 'wrong'), null);
-    assert.equal(window.AssocMapDevelopmentApplicationPreview.lookup(preview.application.tracking_number, preview.access_code).association, 'Example Association');
-    for (const key of ['tracking', 'status', 'association', 'date', 'code']) fields[`[data-test-receipt-${key}]`] = {};
+    assert.equal(window.AssocMapDevelopmentApplicationPreview.lookup('wrong'), null);
+    assert.equal(window.AssocMapDevelopmentApplicationPreview.lookup(preview.application.tracking_number).association, 'Example Association');
+    for (const key of ['tracking', 'status', 'association', 'date']) fields[`[data-test-receipt-${key}]`] = {};
     vm.runInNewContext(fs.readFileSync('public/js/application-receipt.js', 'utf8'), { document, window, Intl, Date });
-    window.AssocMapApplicationReceipt.populate('test-', preview.application, preview.access_code);
+    window.AssocMapApplicationReceipt.populate('test-', preview.application);
     assert.equal(fields['[data-test-receipt-association]'].textContent, 'Example Association');
     assert.equal(fields['[data-test-receipt-status]'].textContent, 'Submitted');
-    assert.equal(fields['[data-test-receipt-code]'].textContent, preview.access_code);
 
     const listeners = {};
     const makeElement = () => ({ children: [], append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; }, setAttribute(){}, focus(){}, addEventListener(){} });
-    const access = {type:'password', value:'private'};
-    const form = { dataset: { url: '/track-application' }, addEventListener: (name, fn) => { listeners[name] = fn; }, querySelector: selector => selector === '[name="access_code"]' ? access : makeElement(), reset(){} };
+    const form = { dataset: { url: '/track-application' }, addEventListener: (name, fn) => { listeners[name] = fn; }, querySelector: () => makeElement(), reset(){} };
     Object.assign(fields, {
         '[data-tracking-form]': form, '[data-tracking-message]': {}, '[data-tracking-result]': { hidden: true },
         '[data-tracking-association]': {}, '[data-tracking-number]': {}, '[data-tracking-timeline]': makeElement(),
@@ -47,7 +45,7 @@ const crypto = require('node:crypto').webcrypto;
     window.AssocMapDevelopmentTesting = { enabled: () => true };
     window.addEventListener = () => {};
     let fetches = 0;
-    class FakeFormData { get(key) { return key === 'tracking_number' ? preview.application.tracking_number : preview.access_code; } }
+    class FakeFormData { get(key) { return key === 'tracking_number' ? preview.application.tracking_number : null; } }
     vm.runInNewContext(fs.readFileSync('public/js/membership-tracking.js', 'utf8'), { document, window, FormData: FakeFormData, fetch: () => { fetches++; }, Date });
     await listeners.submit({ preventDefault() {} });
     assert.equal(fetches, 0);
@@ -55,7 +53,9 @@ const crypto = require('node:crypto').webcrypto;
     assert.equal(fields['[data-tracking-association]'].textContent, 'Example Association');
     assert.equal(fields['[data-tracking-status]'].textContent, 'Current status: Submitted');
     assert.equal(fields['[data-tracking-entry]'].hidden, true);
-    assert.equal(access.value, '');
+    const next = window.AssocMapDevelopmentApplicationPreview.create();
+    assert.match(next.application.tracking_number, /^TEST-MS-\d{8}-000002-[A-F0-9]{32}$/);
+    assert.notEqual(next.application.tracking_number, preview.application.tracking_number);
     window.AssocMapDevelopmentApplicationPreview.clear();
     assert.equal(storage.size, 0);
     console.log('Simulated applications and tracking stay in the browser session.');

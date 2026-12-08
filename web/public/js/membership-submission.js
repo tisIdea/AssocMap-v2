@@ -16,12 +16,11 @@
     document.querySelector('[data-copy-receipt]')?.addEventListener('click', async () => {
         const feedback = document.querySelector('[data-copy-receipt-message]');
         const tracking = document.querySelector('[data-receipt-tracking]').textContent;
-        const code = document.querySelector('[data-receipt-code]').textContent;
         try {
-            await navigator.clipboard.writeText(`Tracking number: ${tracking}\nPrivate access code: ${code}`);
+            await navigator.clipboard.writeText(`Tracking number: ${tracking}`);
             feedback.textContent = 'Copied.';
         } catch {
-            feedback.textContent = 'Could not copy. Please write down both details.';
+            feedback.textContent = 'Could not copy. Please write down your tracking number.';
         }
     });
     document.querySelector('[data-confirm-back]')?.addEventListener('click', () => confirmDialog.close());
@@ -119,7 +118,7 @@
             if (!response.ok) throw new Error(response.status === 422 ? (Object.values(result.errors || {}).flat()[0] || result.message) : 'Submission could not be completed. Please try again.');
             submitted = true;
             status.textContent = 'Application submitted for review.';
-            window.AssocMapApplicationReceipt.populate('', result, result.access_code);
+            window.AssocMapApplicationReceipt.populate('', result);
             receiptDialog.showModal();
         } catch (error) {
             status.textContent = error.message || 'Submission could not be completed. Please try again.';

@@ -21,5 +21,6 @@
     @include('partials.public-footer')
     @include('partials.development-test-control')
     @vite('resources/js/pwa.js')
+    @stack('scripts')
 </body>
 </html>

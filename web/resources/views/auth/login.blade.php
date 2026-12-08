@@ -40,7 +40,7 @@
                     <p class="login-error" role="alert">{{ $message }}</p>
                 @enderror
 
-                <form method="POST" action="{{ route('login.store') }}">
+                <form method="POST" action="{{ route('login.store') }}" data-staff-login data-admin-url="{{ route('admin') }}">
                     @csrf
 
                     <!-- Work Email -->

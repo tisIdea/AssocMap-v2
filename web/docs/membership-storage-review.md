@@ -8,6 +8,8 @@ The review queue already has an index beginning with association and status, so 
 
 ## Applicant field coverage
 
+New public submissions receive one private tracking number containing a Philippine calendar date, a daily sequence, and a 128-bit random suffix. The sequence resets each day and is allocated under a database lock. The database stores the unique sequence portion in `tracking_number` and only a one-way hash of the suffix in `tracking_access_hash`; the full number is returned on the receipt and cannot be recovered from the database. Anyone with the full number can view the application, so it must be kept private. Development previews use a separate sequence in the current browser session and never create a database record. This format assumes there are no previously issued tracking credentials, as confirmed for this change.
+
 The submission controller writes the existing review workflow columns: `association_id`, `first_name`, `middle_name`, `last_name`, `birth_date`, `contact_email`, `contact_number`, `fishr_number`, `rsbsa_number`, `consented_at`, and `status` (`submitted`). These fields are readable by database users with access to the table; they are not application-encrypted. The existing workflow uses them for duplicate checks and review.
 
 The separate `2026_12_07_130000_add_submitted_at_to_membership_applications` migration adds a nullable submission timestamp. New submissions save the server-generated submission instant; existing records stay null until a reliable time is available. The receipt and tracking timeline show the time in Philippine time.

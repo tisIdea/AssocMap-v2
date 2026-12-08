@@ -1,11 +1,9 @@
-// Render only the application returned after both tracking credentials are checked.
+// Render the application after the complete tracking number is verified.
 (() => {
     const form = document.querySelector('[data-tracking-form]');
     const message = document.querySelector('[data-tracking-message]');
     const result = document.querySelector('[data-tracking-result]');
     const entry = document.querySelector('[data-tracking-entry]');
-    const accessCode = form.querySelector('[name="access_code"]');
-    const toggle = document.querySelector('[data-tracking-toggle-code]');
     const groups = {
         personal: [['first_name', 'First name'], ['middle_name', 'Middle name'], ['last_name', 'Last name'], ['suffix', 'Suffix'], ['birth_date', 'Birth date'], ['sex', 'Sex'], ['id_type', 'ID type']],
         contact: [['mobile', 'Mobile number'], ['email', 'Email'], ['municipality', 'Municipality'], ['barangay', 'Barangay'], ['address', 'Sitio or street address']],
@@ -62,19 +60,14 @@
             const item = document.createElement('li'); item.className = 'break-words rounded-lg bg-slate-50 px-3 py-2 leading-6'; item.textContent = doc.type + (doc.name ? `: ${doc.name}` : ''); documents.append(item);
         }
         document.querySelector('[data-tracking-privacy]').textContent = application.details.privacy_accepted_at ? date(application.details.privacy_accepted_at) : 'Not available';
-        accessCode.value = '';
         entry.hidden = true; result.hidden = false; heading.focus();
     }
     function reset() {
         result.hidden = true; entry.hidden = false;
         for (const selector of ['[data-tracking-association]', '[data-tracking-number]', '[data-tracking-status]', '[data-tracking-submitted]', '[data-tracking-privacy]']) document.querySelector(selector).textContent = '';
         for (const selector of ['[data-tracking-timeline]', '[data-tracking-documents]', ...Object.keys(groups).map(key => `[data-tracking-group="${key}"]`)]) document.querySelector(selector).replaceChildren();
-        form.reset(); accessCode.type = 'password'; toggle.textContent = 'Show'; toggle.setAttribute('aria-pressed', 'false'); toggle.setAttribute('aria-label', 'Show access code'); message.textContent = '';
+        form.reset(); message.textContent = '';
     }
-    toggle.addEventListener('click', () => {
-        const show = accessCode.type === 'password'; accessCode.type = show ? 'text' : 'password';
-        toggle.textContent = show ? 'Hide' : 'Show'; toggle.setAttribute('aria-pressed', String(show)); toggle.setAttribute('aria-label', show ? 'Hide access code' : 'Show access code');
-    });
     document.querySelector('[data-tracking-reset]').addEventListener('click', () => { reset(); form.querySelector('[name="tracking_number"]').focus(); });
     form.addEventListener('submit', async event => {
         event.preventDefault(); result.hidden = true; message.textContent = 'Finding your application…';
@@ -82,8 +75,8 @@
         try {
             if (document.querySelector('[data-development-test-mode]') && window.AssocMapDevelopmentTesting?.enabled()) {
                 const data = new FormData(form);
-                const preview = window.AssocMapDevelopmentApplicationPreview.lookup(data.get('tracking_number'), data.get('access_code'));
-                if (!preview) throw new Error('The tracking number or access code is incorrect.');
+                const preview = window.AssocMapDevelopmentApplicationPreview.lookup(data.get('tracking_number'));
+                if (!preview) throw new Error('The tracking number is incorrect.');
                 display(preview); message.textContent = ''; return;
             }
             const response = await fetch(form.dataset.url, {method:'POST', body:new FormData(form), cache:'no-store', headers:{Accept:'application/json'}});

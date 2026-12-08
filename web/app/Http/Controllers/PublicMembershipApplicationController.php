@@ -4,9 +4,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Services\MembershipApplications;
-use App\Http\Middleware\DevelopmentPreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -76,8 +76,8 @@ class PublicMembershipApplicationController extends Controller
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
         }
         $reference = (string) Str::uuid();
-        $accessCode = implode('-', str_split(strtoupper(bin2hex(random_bytes(12))), 6));
-        $accessHash = Hash::make($accessCode);
+        $trackingSecret = strtoupper(bin2hex(random_bytes(16)));
+        $accessHash = Hash::make($trackingSecret);
         $stored = [];
         try {
             // Encrypt files before writing them to private storage.
@@ -90,7 +90,7 @@ class PublicMembershipApplicationController extends Controller
             }
             unset($data['documents'], $data['document_types'], $data['privacy_accepted']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
-            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash): array {
+            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash, $trackingSecret): array {
                 // The shared workflow uses the same association lock for opening and submission.
                 $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
                 if (! $association || $association->archived_at !== null || ! $association->membership_applications_open) {
@@ -125,7 +125,8 @@ class PublicMembershipApplicationController extends Controller
                     'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
                     'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
                 ]);
-                return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
+
+                return ['tracking_number' => $tracking.'-'.$trackingSecret, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
             });
         } catch (Throwable $exception) {
             // Avoid leaving files behind when storage or database persistence fails.
@@ -133,6 +134,6 @@ class PublicMembershipApplicationController extends Controller
             throw $exception;
         }
 
-        return response()->json(['reference' => $reference, 'access_code' => $accessCode] + $receipt, 201)->header('Cache-Control', 'no-store, private');
+        return response()->json(['reference' => $reference] + $receipt, 201)->header('Cache-Control', 'no-store, private');
     }
 }

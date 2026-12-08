@@ -5,10 +5,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -151,7 +153,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->assertDatabaseCount('membership_applications', 0);
     }
 
-    public function test_tracking_requires_private_code_and_daily_numbers_are_unique(): void
+    public function test_tracking_requires_the_complete_private_number_and_daily_numbers_are_unique(): void
     {
         Storage::fake('local');
         $this->travelTo(now('Asia/Manila')->setDate(2026, 12, 7)->setTime(10, 0));
@@ -159,21 +161,30 @@ class MembershipApplicationSubmissionTest extends TestCase
         $payload = $this->application($association);
         $first = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $first->assertJsonPath('status', 'submitted')->assertJsonPath('association', 'Example Association');
-        $this->assertSame('2026-12-07', \Carbon\Carbon::parse($first->json('submitted_at'))->setTimezone('Asia/Manila')->toDateString());
+        $this->assertSame('2026-12-07', Carbon::parse($first->json('submitted_at'))->setTimezone('Asia/Manila')->toDateString());
         $payload['email'] = 'second@example.test';
         $second = $this->postJson(route('public.application.store'), $payload)->assertCreated();
-        $this->assertSame('AM-MS-20261207-000001', $first->json('tracking_number'));
-        $this->assertSame('AM-MS-20261207-000002', $second->json('tracking_number'));
-        $row = DB::table('membership_applications')->where('tracking_number', $first->json('tracking_number'))->first();
-        $this->assertSame(\Carbon\Carbon::parse($row->submitted_at, config('app.timezone'))->timestamp, \Carbon\Carbon::parse($first->json('submitted_at'))->timestamp);
-        $this->assertNotSame($first->json('access_code'), $row->tracking_access_hash);
-        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $first->json('tracking_number'), 'access_code' => 'incorrect'])
+        $firstNumber = $first->json('tracking_number');
+        $secondNumber = $second->json('tracking_number');
+        $this->assertMatchesRegularExpression('/^AM-MS-20261207-000001-[A-F0-9]{32}$/', $firstNumber);
+        $this->assertMatchesRegularExpression('/^AM-MS-20261207-000002-[A-F0-9]{32}$/', $secondNumber);
+        $this->assertNotSame($firstNumber, $secondNumber);
+        $first->assertJsonMissingPath('access_code');
+        $row = DB::table('membership_applications')->where('tracking_number', 'AM-MS-20261207-000001')->first();
+        $this->assertSame(Carbon::parse($row->submitted_at, config('app.timezone'))->timestamp, Carbon::parse($first->json('submitted_at'))->timestamp);
+        $this->assertTrue(Hash::check(substr($firstNumber, -32), $row->tracking_access_hash));
+        $this->assertStringNotContainsString(substr($firstNumber, -32), $row->tracking_access_hash);
+        $wrongNumber = substr($firstNumber, 0, -1).(str_ends_with($firstNumber, '0') ? '1' : '0');
+        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $wrongNumber])
             ->assertUnprocessable()->assertJsonMissing(['first_name' => 'Maria']);
-        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $first->json('tracking_number'), 'access_code' => $first->json('access_code')])
+        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $row->tracking_number])
+            ->assertUnprocessable()->assertJsonMissing(['first_name' => 'Maria']);
+        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $firstNumber])
             ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('details.first_name', 'Maria')->assertJsonPath('status', 'submitted')->assertJsonPath('submitted_at', $first->json('submitted_at'))
             ->assertJsonMissingPath('tracking_access_hash');
         $this->travel(1)->day();
         $payload['email'] = 'third@example.test';
-        $this->postJson(route('public.application.store'), $payload)->assertCreated()->assertJsonPath('tracking_number', 'AM-MS-20261208-000001');
+        $third = $this->postJson(route('public.application.store'), $payload)->assertCreated();
+        $this->assertMatchesRegularExpression('/^AM-MS-20261208-000001-[A-F0-9]{32}$/', $third->json('tracking_number'));
     }
 }

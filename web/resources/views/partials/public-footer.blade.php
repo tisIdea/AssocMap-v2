@@ -28,7 +28,7 @@
             <a href="{{ route('home') }}#features">
                 Features
             </a>
-            <a href="{{ route('home') }}#public-gis">
+            <a href="{{ route('public.map') }}">
                 Project Map
             </a>
             <a href="{{ route('login') }}">

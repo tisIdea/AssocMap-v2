@@ -190,9 +190,9 @@
 <dialog id="submission-receipt-dialog" aria-labelledby="submission-receipt-heading" class="m-auto max-h-[90vh] w-[min(90vw,30rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
     <p class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Membership application</p>
     <h2 id="submission-receipt-heading" class="mt-2 text-xl font-bold text-[#00274e]">Application received</h2>
-    <p class="mt-3 text-sm leading-6 text-slate-700">Save both details below. You will need them to view your application.</p>
+    <p class="mt-3 text-sm leading-6 text-slate-700">Save your complete tracking number. You will need it to view your application.</p>
     @include('public.application-receipt-details', ['receiptPrefix' => ''])
-    <p class="mt-3 text-sm text-slate-600">Keep your access code private. It cannot be shown again.</p>
+    <p class="mt-3 text-sm text-slate-600">Keep your tracking number private. It cannot be shown again.</p>
     <button type="button" data-copy-receipt class="mt-3 min-h-11 font-semibold text-[#125db2] underline underline-offset-4">Copy tracking details</button><span data-copy-receipt-message role="status" class="ml-2 text-sm text-slate-600"></span>
     <div class="mt-6 flex flex-wrap gap-3"><a data-receipt-track href="{{ route('public.application.tracking') }}" class="inline-flex min-h-11 items-center rounded-lg bg-[#125db2] px-5 font-semibold !text-white">Track your application</a><button type="button" data-receipt-close class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold">Close</button></div>
 </dialog>
@@ -213,7 +213,7 @@
 @endif
 <dialog id="receipt-close-confirmation" aria-labelledby="receipt-close-heading" aria-describedby="receipt-close-description" class="m-auto w-[min(90vw,28rem)] rounded-xl border border-slate-200 bg-white p-6 shadow-2xl backdrop:bg-[#00274e]/60 sm:p-7">
     <h2 id="receipt-close-heading" class="text-xl font-bold text-[#00274e]">Have you saved your receipt?</h2>
-    <p id="receipt-close-description" class="mt-3 text-sm leading-6 text-slate-700">Before leaving, take a screenshot or copy your tracking number and private access code. You need both to view your application, and your access code cannot be shown again.</p>
+    <p id="receipt-close-description" class="mt-3 text-sm leading-6 text-slate-700">Before leaving, take a screenshot or copy your complete tracking number. You need it to view your application, and it cannot be shown again.</p>
     <div class="mt-6 flex flex-wrap justify-end gap-3"><button type="button" data-receipt-keep class="min-h-11 rounded-lg border border-slate-300 px-5 font-semibold text-[#00274e]">Go back</button><button type="button" data-receipt-confirm-close class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold !text-white">I’ve saved it</button></div>
 </dialog>
 <div data-application-toast role="alert" aria-live="assertive" hidden class="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-sm rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-800 shadow-lg sm:left-auto"></div>

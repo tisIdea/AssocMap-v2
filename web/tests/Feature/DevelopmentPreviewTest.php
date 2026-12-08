@@ -16,6 +16,10 @@ class DevelopmentPreviewTest extends TestCase
     {
         config(['app.env' => 'local']);
         $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost']);
+        foreach (['/login', '/account/sign-in'] as $login) {
+            $this->get($login)->assertOk()->assertSee('data-staff-login', false)
+                ->assertSee('data-admin-url="'.route('admin').'"', false);
+        }
         $this->withSession(['development_preview' => true])->get('/admin')->assertOk()->assertSee('Admin overview');
         $this->withSession(['development_preview' => true])->post('/admin/associations')
             ->assertRedirect('/admin')->assertSessionHas('status', 'Test action completed. No changes were saved.');

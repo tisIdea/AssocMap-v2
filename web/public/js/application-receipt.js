@@ -1,6 +1,6 @@
 // Present the same receipt fields for saved and simulated applications.
 (() => {
-    function populate(prefix, application, accessCode) {
+    function populate(prefix, application) {
         const set = (field, value) => { document.querySelector(`[data-${prefix}receipt-${field}]`).textContent = value; };
         const submitted = application.submitted_at ? new Date(application.submitted_at) : null;
         const date = !submitted || Number.isNaN(submitted.getTime()) ? 'Unavailable' : new Intl.DateTimeFormat('en-US', {
@@ -10,7 +10,6 @@
         set('status', application.status === 'submitted' ? 'Submitted' : application.status);
         set('association', application.association || 'Association not selected');
         set('date', date);
-        set('code', accessCode);
     }
     window.AssocMapApplicationReceipt = { populate };
 

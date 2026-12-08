@@ -209,7 +209,7 @@ document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
     const error = document.querySelector('[data-test-preview-error]');
     try {
         const preview = window.AssocMapDevelopmentApplicationPreview.create();
-        window.AssocMapApplicationReceipt.populate('test-', preview.application, preview.access_code);
+        window.AssocMapApplicationReceipt.populate('test-', preview.application);
         error.textContent = '';
         testSubmitDialog.close();
         testReceiptDialog.showModal();
@@ -219,10 +219,9 @@ document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
 });
 document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', async () => {
     const tracking = document.querySelector('[data-test-receipt-tracking]').textContent;
-    const code = document.querySelector('[data-test-receipt-code]').textContent;
     const message = document.querySelector('[data-test-copy-message]');
-    try { await navigator.clipboard.writeText(`Tracking number: ${tracking}\nPrivate access code: ${code}`); message.textContent = 'Copied.'; }
-    catch (_) { message.textContent = 'Could not copy. Please write down both details.'; }
+    try { await navigator.clipboard.writeText(`Tracking number: ${tracking}`); message.textContent = 'Copied.'; }
+    catch (_) { message.textContent = 'Could not copy. Please write down your tracking number.'; }
 });
 
 function buildApplicationReview() {

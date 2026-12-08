@@ -21,7 +21,7 @@ const vm = require('node:vm');
         '[data-normal-submit-message]':status, '[data-association-status]':associationStatus,
         '[data-privacy-check]':{checked:true}, '[data-development-test-mode]':{}, '[data-id-capture]':{dataset:{idTypeCheck:'mismatch'}},
         '#submission-confirm-dialog':confirmDialog, '#submission-receipt-dialog':receiptDialog,
-        '[data-confirm-submission]':confirmButton, '[data-receipt-tracking]':{}, '[data-receipt-code]':{},
+        '[data-confirm-submission]':confirmButton, '[data-receipt-tracking]':{},
         '[data-receipt-status]':{}, '[data-receipt-association]':{}, '[data-receipt-date]':{}};
     for (const [selector, value] of Object.entries(values)) elements[selector] = {value};
     const document = {querySelector: selector => elements[selector] || null, querySelectorAll: () => []};
@@ -31,7 +31,7 @@ const vm = require('node:vm');
     const fetch = async (url, options) => {
         if (url.endsWith('/associations')) return {ok:true, json:async()=>[{id:4,name:'Association'}]};
         posted = options;
-        return {ok:true, json:async()=>({tracking_number:'AM-MS-20261207-000001',access_code:'test-code',status:'submitted',association:'Example Association',submitted_at:'2026-11-19T18:00:00Z'})};
+        return {ok:true, json:async()=>({tracking_number:'AM-MS-20261207-000001-0123456789ABCDEF0123456789ABCDEF',status:'submitted',association:'Example Association',submitted_at:'2026-11-19T18:00:00Z'})};
     };
     vm.runInNewContext(fs.readFileSync('public/js/application-receipt.js','utf8'), {document,window,Intl,Date});
     vm.runInNewContext(fs.readFileSync('public/js/membership-submission.js','utf8'), {document,window,fetch,FormData,Option:class {}});
@@ -58,8 +58,7 @@ const vm = require('node:vm');
     assert.equal(posted.body.get('first_name'), 'Maria');
     assert.equal(posted.body.has('id_image'), false);
     assert.equal(posted.headers['X-CSRF-TOKEN'], 'csrf');
-    assert.equal(elements['[data-receipt-tracking]'].textContent, 'AM-MS-20261207-000001');
-    assert.equal(elements['[data-receipt-code]'].textContent, 'test-code');
+    assert.equal(elements['[data-receipt-tracking]'].textContent, 'AM-MS-20261207-000001-0123456789ABCDEF0123456789ABCDEF');
     assert.equal(elements['[data-receipt-status]'].textContent, 'Submitted');
     assert.equal(elements['[data-receipt-association]'].textContent, 'Example Association');
     assert.equal(elements['[data-receipt-date]'].textContent, 'November 20, 2026 at 2:00 AM (Philippine time)');
