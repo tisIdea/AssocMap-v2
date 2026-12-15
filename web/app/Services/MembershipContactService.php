@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Association;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class MembershipContactService
 {
+    public function __construct(private AssociationWorkflowAccess $access) {}
+
     public const COLUMNS = [
         'contact_number' => 'Contact number',
         'contact_email' => 'Contact email',
@@ -38,10 +39,9 @@ class MembershipContactService
     public function update(User $actor, string $associationId, string $membershipId, array $contact): void
     {
         DB::transaction(function () use ($actor, $associationId, $membershipId, $contact) {
-            $currentActor = User::query()->lockForUpdate()->find($actor->getKey());
-            abort_unless($currentActor?->is_active && $currentActor->staff_role === 'system_admin', 403);
-
-            $currentAssociation = Association::query()->whereNull('archived_at')->lockForUpdate()->findOrFail($associationId);
+            $currentActor = $this->access->lockActor($actor, 'system_admin', 'field_officer');
+            $currentAssociation = $this->access->lockAssociation($associationId, exclusive: true);
+            $this->access->lockStaffAssignment($currentActor, $currentAssociation->id);
             $currentMembership = $currentAssociation->memberships()->lockForUpdate()->findOrFail($membershipId);
             $currentMembership->forceFill($contact)->save();
         }, 3);

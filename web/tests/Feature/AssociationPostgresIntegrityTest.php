@@ -14,7 +14,7 @@ class AssociationPostgresIntegrityTest extends AssociationEstablishmentTestCase
     {
         $this->requirePostgres();
         $preview = $this->preview($this->roster());
-        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 

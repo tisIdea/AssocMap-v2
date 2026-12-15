@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Membership;
+use App\Models\OfficerTerm;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationActivities;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -44,6 +46,23 @@ class MemberWorkspaceController extends Controller
             ->orderBy('project_name')->paginate(20);
 
         return view('member.association', compact('membership', 'positions', 'projects'));
+    }
+
+    public function roster(Request $request, string $association, AssociationAccountAccess $access): Response
+    {
+        $membership = $this->currentMembership($request, $association, $access);
+        $record = $membership->association;
+        $today = now('Asia/Manila')->toDateString();
+        $members = $record->memberships()->currentOn($today)
+            ->select('id', 'first_name', 'middle_name', 'last_name')
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25);
+        $positions = OfficerTerm::query()->where('association_id', $record->id)->currentOn($today)
+            ->whereIn('membership_id', $members->getCollection()->modelKeys())
+            ->orderBy('position')->get(['membership_id', 'position'])->groupBy('membership_id')
+            ->map(fn ($terms) => $terms->pluck('position')->map(fn (string $position) => str($position)->replace('_', ' ')->title()->toString())->implode(', '));
+
+        return response()->view('member.roster', ['association' => $record, 'members' => $members, 'positions' => $positions])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     private function currentMembership(Request $request, string $association, AssociationAccountAccess $access): Membership

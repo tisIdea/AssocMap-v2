@@ -10,6 +10,10 @@ function initStaffLogin() {
         toggle.querySelector('span').textContent = show ? 'Hide' : 'Show';
         toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     });
+    enableDevelopmentPreview();
+}
+
+function enableDevelopmentPreview() {
     const form = document.querySelector('[data-staff-login]');
     const testControl = document.querySelector('[data-development-test-mode]');
     if (!form || !testControl) return;

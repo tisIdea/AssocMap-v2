@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 class ProjectSiteReadiness
 {
@@ -38,12 +39,7 @@ class ProjectSiteReadiness
             if ($previous->installation_started_on === $start && $previous->installation_completed_on === $completion) {
                 return;
             }
-            if ($previous->installation_started_on !== null && $previous->installation_started_on !== $start) {
-                throw ValidationException::withMessages(['installation_started_on' => 'The recorded installation start date is preserved.']);
-            }
-            if ($previous->readiness === 'ready' && $previous->installation_completed_on !== null) {
-                throw ValidationException::withMessages(['installation_completed_on' => 'Ask the Field Officer to return the site before changing its verified installation.']);
-            }
+            $this->checkInstallationChanges($previous, $start);
 
             $site->update(self::reviewReset('pending') + [
                 'installation_started_on' => $start,
@@ -65,7 +61,8 @@ class ProjectSiteReadiness
             $site = self::sites($project)->where('id', $siteId);
             $existing = (clone $site)->lockForUpdate()->firstOrFail();
 
-            if ($decision['readiness'] === 'ready' && $existing->installation_started_on !== null && $existing->installation_completed_on === null) {
+            $installationInProgress = $existing->installation_started_on !== null && $existing->installation_completed_on === null;
+            if ($decision['readiness'] === 'ready' && $installationInProgress) {
                 throw ValidationException::withMessages(['readiness' => 'The Secretary must record completion for an installation that has started.']);
             }
 
@@ -77,6 +74,16 @@ class ProjectSiteReadiness
                 'updated_at' => now(),
             ]);
         }, 3);
+    }
+
+    private function checkInstallationChanges(stdClass $site, mixed $start): void
+    {
+        if ($site->installation_started_on !== null && $site->installation_started_on !== $start) {
+            throw ValidationException::withMessages(['installation_started_on' => 'The recorded installation start date is preserved.']);
+        }
+        if ($site->readiness === 'ready' && $site->installation_completed_on !== null) {
+            throw ValidationException::withMessages(['installation_completed_on' => 'Ask the Field Officer to return the site before changing its verified installation.']);
+        }
     }
 
     public static function reviewReset(string $state = 'unverified'): array

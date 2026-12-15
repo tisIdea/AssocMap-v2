@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Services\MembershipApplications;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -36,7 +37,39 @@ class PublicMembershipApplicationController extends Controller
     {
         // Never allow a direct request to turn a preview into a real submission.
         abort_if(DevelopmentPreview::enabled($request), 403);
-        $data = $request->validate([
+        $data = $request->validate($this->applicationRules());
+
+        $files = $request->file('documents', []);
+        $types = $data['document_types'] ?? [];
+        if (array_keys($files) !== array_keys($types)) {
+            return response()->json(['message' => 'Please reselect the supporting documents and try again.'], 422);
+        }
+        $this->validatePhoto($files, $types);
+        if (str_word_count($data['reason'] ?? '') > 300) {
+            return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
+        }
+        $reference = (string) Str::uuid();
+        $trackingSecret = strtoupper(bin2hex(random_bytes(16)));
+        $accessHash = Hash::make($trackingSecret);
+        try {
+            $stored = $this->storeDocuments($reference, $files, $types);
+            unset($data['documents'], $data['document_types'], $data['privacy_accepted']);
+            $data['privacy_accepted_at'] = now()->toIso8601String();
+            $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash));
+        } catch (Throwable $exception) {
+            // Avoid leaving files behind when storage or database persistence fails.
+            Storage::disk('local')->deleteDirectory('membership-applications/'.$reference);
+            throw $exception;
+        }
+
+        $receipt['tracking_number'] .= '-'.$trackingSecret;
+
+        return response()->json(['reference' => $reference] + $receipt, 201)->header('Cache-Control', 'no-store, private');
+    }
+
+    private function applicationRules(): array
+    {
+        return [
             'association_id' => ['required', 'integer', Rule::exists('associations', 'id')->whereNull('archived_at')],
             'id_type' => ['required', Rule::in(['PhilSys ID', 'ePhilID', "Driver's license", "Voter's ID"])],
             'first_name' => ['required', 'string', 'max:100'],
@@ -61,79 +94,81 @@ class PublicMembershipApplicationController extends Controller
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'document_types' => ['required', 'array', 'max:6'],
             'document_types.*' => ['string', Rule::in(['2x2 ID photo', 'FishR registration proof', 'RSBSA registration proof', 'Barangay Certificate of Residency', 'Barangay Certificate of Fishing or Livelihood', 'Other association-specific document'])],
-        ]);
+        ];
+    }
 
-        $files = $request->file('documents', []);
-        $types = $data['document_types'] ?? [];
-        if (count($files) !== count($types) || array_keys($files) !== array_keys($types)) {
-            return response()->json(['message' => 'Please reselect the supporting documents and try again.'], 422);
-        }
+    private function validatePhoto(array $files, array $types): void
+    {
         $photoIndexes = array_keys($types, '2x2 ID photo', true);
         if (count($photoIndexes) !== 1 || ! in_array($files[$photoIndexes[0]]->getMimeType(), ['image/jpeg', 'image/png'], true)) {
             throw ValidationException::withMessages(['documents' => 'Upload one 2×2 ID photo as a JPG or PNG.']);
         }
-        if (str_word_count($data['reason'] ?? '') > 300) {
-            return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
-        }
-        $reference = (string) Str::uuid();
-        $trackingSecret = strtoupper(bin2hex(random_bytes(16)));
-        $accessHash = Hash::make($trackingSecret);
+    }
+
+    private function storeDocuments(string $reference, array $files, array $types): array
+    {
         $stored = [];
-        try {
-            // Encrypt files before writing them to private storage.
-            foreach ($files as $index => $file) {
-                $path = 'membership-applications/'.$reference.'/'.Str::uuid().'.enc';
-                if (! Storage::disk('local')->put($path, Crypt::encryptString($file->get()))) {
-                    throw new \RuntimeException('Unable to save supporting document.');
-                }
-                $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
+        // Encrypt files before writing them to private storage.
+        foreach ($files as $index => $file) {
+            $path = 'membership-applications/'.$reference.'/'.Str::uuid().'.enc';
+            if (! Storage::disk('local')->put($path, Crypt::encryptString($file->get()))) {
+                throw new \RuntimeException('Unable to save supporting document.');
             }
-            unset($data['documents'], $data['document_types'], $data['privacy_accepted']);
-            $data['privacy_accepted_at'] = now()->toIso8601String();
-            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash, $trackingSecret): array {
-                // The shared workflow uses the same association lock for opening and submission.
-                $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
-                if (! $association || $association->archived_at !== null || ! $association->membership_applications_open) {
-                    throw ValidationException::withMessages(['association_id' => 'This association is not accepting applications.']);
-                }
-                $email = Str::lower($data['email']);
-                if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
-                    throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
-                }
-                // Serialize allocations across associations for one Philippine calendar day.
-                $submittedAt = now();
-                $date = $submittedAt->copy()->setTimezone('Asia/Manila')->toDateString();
-                DB::table('membership_application_daily_sequences')->insertOrIgnore(['application_date' => $date, 'last_number' => 0]);
-                $sequence = DB::table('membership_application_daily_sequences')->where('application_date', $date)->lockForUpdate()->first();
-                $number = $sequence->last_number + 1;
-                DB::table('membership_application_daily_sequences')->where('application_date', $date)->update(['last_number' => $number]);
-                $first = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($data['first_name'])), 0, 1)) ?: 'X';
-                $last = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($data['last_name'])), 0, 1)) ?: 'X';
-                $tracking = 'AM-'.$first.$last.'-'.str_replace('-', '', $date).'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
-                // Reuse the existing workflow's duplicate checks and association lock.
-                $application = app(MembershipApplications::class)->submit((string) $association->id, [
-                    'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
-                    'last_name' => $data['last_name'], 'birth_date' => $data['birth_date'],
-                    'contact_email' => $email, 'contact_number' => $data['mobile'],
-                    'fishr_number' => $data['fishr'] ?? null, 'rsbsa_number' => $data['rsbsa'] ?? null,
-                    'consent' => true,
-                ]);
-                DB::table('membership_applications')->where('id', $application['id'])->update([
-                    'submitted_at' => $submittedAt, 'reference' => $reference,
-                    'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
-                    'photo_uploaded_at' => $submittedAt,
-                    'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
-                    'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
-                ]);
-
-                return ['tracking_number' => $tracking.'-'.$trackingSecret, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
-            });
-        } catch (Throwable $exception) {
-            // Avoid leaving files behind when storage or database persistence fails.
-            Storage::disk('local')->deleteDirectory('membership-applications/'.$reference);
-            throw $exception;
+            $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
         }
 
-        return response()->json(['reference' => $reference] + $receipt, 201)->header('Cache-Control', 'no-store, private');
+        return $stored;
+    }
+
+    private function recordApplication(array $data, string $reference, array $stored, string $accessHash): array
+    {
+        // The shared workflow uses the same association lock for opening and submission.
+        $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
+        $active = $association !== null && $association->archived_at === null;
+        if (! $active || ! $association->membership_applications_open) {
+            throw ValidationException::withMessages(['association_id' => 'This association is not accepting applications.']);
+        }
+        $email = Str::lower($data['email']);
+        if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
+            throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
+        }
+        $submittedAt = now();
+        $tracking = $this->allocateTrackingNumber($data, $submittedAt);
+        // Reuse the existing workflow's duplicate checks and association lock.
+        $application = app(MembershipApplications::class)->submit((string) $association->id, [
+            'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
+            'last_name' => $data['last_name'], 'birth_date' => $data['birth_date'],
+            'contact_email' => $email, 'contact_number' => $data['mobile'],
+            'fishr_number' => $data['fishr'] ?? null, 'rsbsa_number' => $data['rsbsa'] ?? null,
+            'consent' => true,
+        ]);
+        DB::table('membership_applications')->where('id', $application['id'])->update([
+            'submitted_at' => $submittedAt, 'reference' => $reference,
+            'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
+            'photo_uploaded_at' => $submittedAt,
+            'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+            'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
+        ]);
+
+        return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
+    }
+
+    private function allocateTrackingNumber(array $data, CarbonInterface $submittedAt): string
+    {
+        // Serialize allocations across associations for one Philippine calendar day.
+        $date = $submittedAt->copy()->setTimezone('Asia/Manila')->toDateString();
+        DB::table('membership_application_daily_sequences')->insertOrIgnore(['application_date' => $date, 'last_number' => 0]);
+        $sequence = DB::table('membership_application_daily_sequences')->where('application_date', $date)->lockForUpdate()->first();
+        $number = $sequence->last_number + 1;
+        DB::table('membership_application_daily_sequences')->where('application_date', $date)->update(['last_number' => $number]);
+        $first = $this->trackingInitial($data['first_name']);
+        $last = $this->trackingInitial($data['last_name']);
+
+        return 'AM-'.$first.$last.'-'.str_replace('-', '', $date).'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+    }
+
+    private function trackingInitial(string $name): string
+    {
+        return strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($name)), 0, 1)) ?: 'X';
     }
 }

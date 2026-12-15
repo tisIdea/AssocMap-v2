@@ -58,9 +58,7 @@ class ProjectReceiptPhotos
     {
         try {
             // Keep a file if a failed commit response left its database reference intact.
-            if (DB::table('project_delivery_photos')->useWritePdo()->where('storage_key', $path)->exists()
-                || DB::table('project_receipt_submission_photos')->useWritePdo()->where('storage_key', $path)->exists()
-                || Storage::disk('local')->delete($path)) {
+            if ($this->hasReference($path) || Storage::disk('local')->delete($path)) {
                 return;
             }
         } catch (Throwable) {
@@ -68,5 +66,11 @@ class ProjectReceiptPhotos
         }
 
         Log::error('Project receipt photo cleanup could not be confirmed.');
+    }
+
+    private function hasReference(string $path): bool
+    {
+        return DB::table('project_delivery_photos')->useWritePdo()->where('storage_key', $path)->exists()
+            || DB::table('project_receipt_submission_photos')->useWritePdo()->where('storage_key', $path)->exists();
     }
 }

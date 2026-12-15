@@ -21,15 +21,16 @@ class MembershipTrackingController extends Controller
         ]);
         $trackingNumber = strtoupper(trim($credentials['tracking_number']));
         if (! preg_match('/^(AM-[A-Z]{2}-[0-9]{8}-[0-9]{6,})-([A-F0-9]{32})$/D', $trackingNumber, $parts)) {
-            return response()->json(['message' => 'The tracking number is incorrect.'], 422)->header('Cache-Control', 'no-store, private');
+            return $this->invalidTrackingNumber();
         }
         $application = DB::table('membership_applications')
             ->join('associations', 'membership_applications.association_id', '=', 'associations.id')
             ->where('membership_applications.tracking_number', $parts[1])
             ->select('membership_applications.*', 'associations.name as association_name')->first();
 
-        if (! $application || ! $application->tracking_access_hash || ! Hash::check($parts[2], $application->tracking_access_hash)) {
-            return response()->json(['message' => 'The tracking number is incorrect.'], 422)->header('Cache-Control', 'no-store, private');
+        $accessHash = $application?->tracking_access_hash;
+        if (! $accessHash || ! Hash::check($parts[2], $accessHash)) {
+            return $this->invalidTrackingNumber();
         }
 
         $details = json_decode(Crypt::decryptString($application->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
@@ -47,5 +48,10 @@ class MembershipTrackingController extends Controller
                 'type' => $document['type'], 'name' => $document['name'] ?? null,
             ], $documents),
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function invalidTrackingNumber(): JsonResponse
+    {
+        return response()->json(['message' => 'The tracking number is incorrect.'], 422)->header('Cache-Control', 'no-store, private');
     }
 }

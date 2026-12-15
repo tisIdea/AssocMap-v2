@@ -13,60 +13,88 @@
     let attempted = false;
     let timer;
     let onChange = () => {};
+    const fieldRules = new Map([
+        ['mobile', {pattern: /^09\d{9}$/, error: 'enter a valid philippine mobile number.'}],
+        ['fishr', {pattern: /^[A-Z]{3}-\d{2}-[A-Z0-9]-\d{4}-\d{6}$/, error: 'enter a valid fishr number.'}],
+        ['rsbsa', {pattern: /^(?:\d{15}|\d{2}-\d{2}-\d{2}-\d{3}-\d{6})$/, error: 'enter a valid rsbsa number.'}],
+    ]);
+    function missingValueError(field) {
+        if (field.required) return 'this field is required.';
+        if (field.name !== 'fishing_activity_other') return '';
+        return document.querySelector('[name="fishing_activity"]')?.value === 'Other' ? 'please specify your activity.' : '';
+    }
     function errorFor(field) {
         if (field.matches('[data-privacy-check]')) return field.checked ? '' : 'please accept the privacy notice and terms.';
         if (field.matches('[data-photo]')) return field.files.length ? '' : 'please add your 2×2 photo.';
         const value = field.value.trim();
-        if (!value && field.required) return 'this field is required.';
-        if (field.name === 'fishing_activity_other' && document.querySelector('[name="fishing_activity"]')?.value === 'Other' && !value) return 'please specify your activity.';
-        if (!value) return '';
-        if (field.name === 'mobile' && !/^09\d{9}$/.test(value)) return 'enter a valid philippine mobile number.';
-        if (field.name === 'fishr' && !/^[A-Z]{3}-\d{2}-[A-Z0-9]-\d{4}-\d{6}$/.test(value)) return 'enter a valid fishr number.';
-        if (field.name === 'rsbsa' && !/^(?:\d{15}|\d{2}-\d{2}-\d{2}-\d{3}-\d{6})$/.test(value)) return 'enter a valid rsbsa number.';
+        return value ? formatError(field, value) : missingValueError(field);
+    }
+    function formatError(field, value) {
+        const rule = fieldRules.get(field.name);
+        if (rule && !rule.pattern.test(value)) return rule.error;
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';
         if (field.validity && !field.validity.valid) return 'please check this field.';
         return '';
+    }
+    function createMessage(field) {
+        const message = document.createElement('span');
+        message.className = 'mt-1 block text-xs font-normal text-red-700';
+        message.id = `application-submit-error-${fields.indexOf(field)}`;
+        const describedBy = (field.getAttribute('aria-describedby') || '').trim();
+        field.setAttribute('aria-describedby', [describedBy, message.id].filter(Boolean).join(' '));
+        if (field.matches('[data-photo]')) field.closest('[data-document-row]').append(message);
+        else if (field.matches('[data-privacy-check]')) field.parentElement.append(message);
+        else field.insertAdjacentElement('afterend', message);
+        return message;
     }
     function showError(field, error) {
         field.setAttribute('aria-invalid', String(Boolean(error)));
         if (field.matches('[data-photo]')) field.closest('[data-document-row]')?.classList.toggle('application-invalid', Boolean(error));
         let message = field._applicationValidationMessage;
         if (!message && error) {
-            message = document.createElement('span');
-            message.className = 'mt-1 block text-xs font-normal text-red-700';
-            message.id = `application-submit-error-${fields.indexOf(field)}`;
-            const describedBy = (field.getAttribute('aria-describedby') || '').trim();
-            field.setAttribute('aria-describedby', [describedBy, message.id].filter(Boolean).join(' '));
-            if (field.matches('[data-photo]')) field.closest('[data-document-row]').append(message);
-            else if (field.matches('[data-privacy-check]')) field.parentElement.append(message);
-            else field.insertAdjacentElement('afterend', message);
+            message = createMessage(field);
             field._applicationValidationMessage = message;
         }
         if (message) { message.textContent = error; message.hidden = !error; }
     }
-    function validate(showErrors = false) {
-        if (showErrors) attempted = true;
+    function reportInvalid(first, idPending) {
+        toast.textContent = idPending && !first ? 'please check your id.' : 'please complete the highlighted fields.';
+        toast.hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => { toast.hidden = true; }, 5000);
+        focusInvalidField(first || document.querySelector('[data-id-type]'));
+    }
+    function focusInvalidField(target) {
+        if (!target) return;
+        const step = target.closest('[data-application-step]')?.dataset.applicationStep;
+        if (step && step !== '4') window.AssocMapApplicationForm?.showStep(Number(step));
+        if (!target.matches('[data-photo]')) target.focus();
+    }
+    function validateFields() {
         let first = null;
         for (const field of fields) {
             const error = errorFor(field);
             if (error && !first) first = field;
             if (attempted) showError(field, error);
         }
-        const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
-        const idPending = idCheck === 'pending' || idCheck === 'mismatch';
-        const idFieldsLocked = fields.some(field => field.matches('[data-ocr-field="first_name"]') && field.disabled);
-        const valid = !first && !idPending && !idFieldsLocked;
+        return first;
+    }
+    function isIdPending() {
+        const state = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+        return state === 'pending' || state === 'mismatch';
+    }
+    function areIdFieldsLocked() {
+        return fields.some(field => field.matches('[data-ocr-field="first_name"]') && field.disabled);
+    }
+    function validate(showErrors = false) {
+        if (showErrors) attempted = true;
+        const first = validateFields();
+        const idPending = isIdPending();
+        const valid = !first && !idPending && !areIdFieldsLocked();
         button.setAttribute('aria-disabled', String(!valid));
         onChange(valid);
         if (showErrors && !valid) {
-            toast.textContent = idPending && !first ? 'please check your id.' : 'please complete the highlighted fields.';
-            toast.hidden = false;
-            clearTimeout(timer);
-            timer = setTimeout(() => { toast.hidden = true; }, 5000);
-            const target = first || document.querySelector('[data-id-type]');
-            const step = target?.closest('[data-application-step]')?.dataset.applicationStep;
-            if (step && step !== '4') window.AssocMapApplicationForm?.showStep(Number(step));
-            if (!target?.matches('[data-photo]')) target?.focus();
+            reportInvalid(first, idPending);
         }
         return valid;
     }

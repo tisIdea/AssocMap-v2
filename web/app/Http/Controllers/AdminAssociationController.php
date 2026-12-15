@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -56,17 +55,9 @@ class AdminAssociationController extends Controller
         return redirect()->route('admin.associations.show', $association)->with('status', 'Registration reference saved.');
     }
 
-    public function downloadRegistrationReference(Association $association): StreamedResponse
+    public function downloadRegistrationReference(Association $association, AssociationRegistrationReferences $references): StreamedResponse
     {
-        abort_if($association->archived_at !== null, 404);
-        $path = $association->registrationReference?->attachment_path;
-        $disk = Storage::disk('local');
-        abort_unless($path !== null && $disk->exists($path), 404);
-
-        return $disk->download($path, 'registration-reference.'.pathinfo($path, PATHINFO_EXTENSION), [
-            'Cache-Control' => 'no-store, private',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $references->download($association);
     }
 
     private function register(): Builder

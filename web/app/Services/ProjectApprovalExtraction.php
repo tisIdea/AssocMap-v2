@@ -56,11 +56,16 @@ class ProjectApprovalExtraction
     private function label(array $lines, string $labels, int $limit): ?string
     {
         foreach ($lines as $index => $line) {
-            if (preg_match('/^\s*(?:'.$labels.')\s*(?::|[ \t]{2,})\s*(.*?)\s*$/iu', $line, $matches)) {
-                $value = $this->cells($matches[1] ?: ($lines[$index + 1] ?? ''))[0] ?? '';
-                if ($value !== '' && mb_strlen($value) <= $limit && ! preg_match('/₱|\b(?:PHP|PhP)\s*[\d,]/u', $value)) {
-                    return $value;
-                }
+            if (! preg_match('/^\s*(?:'.$labels.')\s*(?::|[ \t]{2,})\s*(.*?)\s*$/iu', $line, $matches)) {
+                continue;
+            }
+
+            $value = $this->cells($matches[1] ?: ($lines[$index + 1] ?? ''))[0] ?? '';
+            if ($value === '' || mb_strlen($value) > $limit) {
+                continue;
+            }
+            if (! preg_match('/₱|\b(?:PHP|PhP)\s*[\d,]/u', $value)) {
+                return $value;
             }
         }
 
@@ -79,7 +84,7 @@ class ProjectApprovalExtraction
 
                 continue;
             }
-            if ($columns === [] || count($inputs) >= 50) {
+            if ($columns === []) {
                 continue;
             }
             if (preg_match('/^\s*(?:grand\s+total|sub\s*total|total(?:\s+amount)?)(?:\s|:|$)/i', $line)) {
@@ -87,19 +92,41 @@ class ProjectApprovalExtraction
 
                 continue;
             }
-            $item = $cells[$columns['item']] ?? '';
-            $unit = $cells[$columns['unit']] ?? '';
-            $quantity = str_replace(',', '', $cells[$columns['quantity']] ?? '');
-            if ($item === '' || mb_strlen($item) > 150 || ! preg_match('/^[\pL]+[\pL\d .\/-]{0,49}$/u', $unit)
-                || ! preg_match('/^\d{1,12}(?:\.\d{1,2})?$/', $quantity) || (float) $quantity <= 0
-                || preg_match('/₱|\bPHP\s*[\d,]/iu', $item)) {
+            $input = $this->inputFromCells($cells, $columns);
+            if ($input === null) {
                 continue;
             }
 
-            $inputs[] = ['item' => $item, 'quantity' => $quantity, 'unit' => $unit, 'stock_type' => $this->stockType($item)];
+            $inputs[] = $input;
+            if (count($inputs) === 50) {
+                break;
+            }
         }
 
         return $inputs;
+    }
+
+    private function inputFromCells(array $cells, array $columns): ?array
+    {
+        $item = $cells[$columns['item']] ?? '';
+        if ($item === '' || mb_strlen($item) > 150) {
+            return null;
+        }
+        if (preg_match('/₱|\bPHP\s*[\d,]/iu', $item)) {
+            return null;
+        }
+
+        $unit = $cells[$columns['unit']] ?? '';
+        if (! preg_match('/^[\pL]+[\pL\d .\/-]{0,49}$/u', $unit)) {
+            return null;
+        }
+
+        $quantity = str_replace(',', '', $cells[$columns['quantity']] ?? '');
+        if (! preg_match('/^\d{1,12}(?:\.\d{1,2})?$/', $quantity) || (float) $quantity <= 0) {
+            return null;
+        }
+
+        return ['item' => $item, 'quantity' => $quantity, 'unit' => $unit, 'stock_type' => $this->stockType($item)];
     }
 
     private function cells(string $line): array

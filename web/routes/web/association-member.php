@@ -13,6 +13,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.index');
     Route::prefix('/member/associations/{association}')->whereNumber('association')->group(function () {
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
+        Route::get('/roster', [MemberWorkspaceController::class, 'roster'])->name('member.associations.roster');
         Route::get('/meetings', [AssociationMeetingController::class, 'index'])->name('member.meetings');
         Route::post('/meetings', [AssociationMeetingController::class, 'schedule'])->name('member.meetings.schedule');
         Route::put('/meetings/{meeting}/attendance', [AssociationMeetingController::class, 'attendance'])

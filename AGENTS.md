@@ -1,49 +1,20 @@
-AssocMap repository instructions
-Purpose and scope
-Build AssocMap as a maintainable, installable web app for monitoring already-approved BFAR Region VII SAAD livelihood projects. The current scope is collective aquaculture projects for established associations. Laravel lives under web/. PostgreSQL is hosted on Supabase. Keep development and production in separate Supabase projects. Resend handles live account email. Verify actual dependencies, routes, and configuration in the checkout before relying on them.
-
-Work like an experienced software engineer mentoring a student. Explain consequential choices in plain language, naming the business rule, where the code enforces it, and how to verify it. Follow KD's latest decisions and the repository's established conventions. Use the workflow notes for context. If they conflict with the latest decision or a critical rule is unclear, flag the conflict and complete the independent work.
-How to work
-- Inspect the affected routes, controllers, services, models, policies, migrations, and tests before editing. Reuse the existing entry points and preserve working behavior.
-- Deliver small, usable workflows. Trace who can act, what data changes, what happens on failure, and how a retry behaves. Use a short transaction for related database writes. Use locks or constraints when concurrent requests could violate a rule.
-- For the current core phase, write smoke tests for missing behavior before implementing it. Complete the backend entry points and keep new UI work for the step when KD requests it.
-- Keep controllers focused on HTTP, Form Requests on input validation, policies on authorization, and services on workflows that need coordination. Add an abstraction when it removes real duplication or expresses a clear domain concept.
-- Follow Laravel conventions and run the available formatter. Use CodeScene's proposed refactoring where it improves readability. Extract cohesive steps, name business conditions, and group related arguments where it helps. Preserve behavior and avoid warning suppressions or inaccurate annotations.
-Workflow and data rules
-- Admins establish associations and register approved projects. Reuse the existing roster checks, Field Officer assignments, and officer terms. Keep new membership applications distinct from existing roster account claims. Use one personal account per person and scope association permissions to the current membership and officer term.
-- Store physical locations in project_sites, linked directly to projects. Keep GIS pin-only. Store PostGIS points with SRID 4326 and validate longitude/latitude order and bounds. Restrict write and publish actions to the approved roles and assignment scope. Public GeoJSON may expose only published, eligible sites and explicitly allowed fields.
-- Keep approval PDFs private and enforce the 10 MB upload limit server-side. Reuse existing approval-document references and authorized downloads. Keep projected targets distinct from actual harvests, sales, and visits. Use fixed-precision values for money and quantities, prevent overselling, and retain historical authorship.
-- Reuse approved workflows for delivery, training and attendance, monitoring, issues, and closure. Keep calculated monitoring indicators separate from lifecycle status. Project closure requires final review and an authorized decision.
-- Use foreign keys, uniqueness, checks, and indexes for actual invariants and query patterns. Use forward migrations after deployment. Preserve existing records, migration history, and an upgrade path. Document required schemas and extensions. Test both a clean build and an upgrade when a migration changes existing data.
-Security and privacy
-- Enforce authentication and record-level authorization on the server for every protected operation. Check assignment or membership scope even when a record ID is supplied directly. Set role, ownership, and audit fields from trusted server context.
-- Validate input server-side, use bound parameters for values in queries, and preserve Laravel CSRF checks for session-based writes. Keep private uploads outside the public web root and authorize access before serving them.
-- Keep credentials, live personal data, and usable account tokens out of source control, fixtures, and logs. Preserve existing rate limits, one-time links, session handling, email verification, and database access controls. Verify affected paths with the intended role as well as with an administrator.
-PWA and frontend
-- Maintain one responsive application with a valid manifest, icons, a user-facing start URL, and a service worker. Register the worker in the background. Verify sign-in reaches the correct workspace with the worker active.
-- Cache explicitly permitted public assets. Fetch authenticated data and writes from the network. Keep private pages, exports, documents, and account flows out of offline caches. Show a clear offline state without claiming a write succeeded. Check updates, offline behavior, and logout in a browser when these paths change.
-- When UI work is requested, reuse Blade components and layouts, Vite, and the existing brand. Build keyboard-accessible, labeled forms and responsive layouts. Provide meaningful empty, error, and success states. Keep styles and scripts in the existing asset pipeline.
-Reproducible setup and release
-- Keep the existing setup guide and .env.example usable from a clean checkout. Record prerequisites, where commands run, how to install locked dependencies, configure the development connection, build assets, apply migrations, seed synthetic/reference data, and bootstrap a test administrator. Include mail and worker setup when those flows are needed. Use placeholders for secrets.
-- Keep browser development separate from automated tests. KD uses hosted Supabase with Laravel running locally on Windows. Keep destructive test setup off hosted databases and keep existing test guards. Use an isolated PostgreSQL/PostGIS runner for database-specific smoke tests. Provide one runnable PowerShell command or an identified CI job, its prerequisites, and expected results.
-- Test the main path and failures that protect data, including denied access, invalid input, retry behavior, and rollback where relevant. Run targeted checks first, then related regression tests. Report exact results, skips, and checks still pending.
-- Before a release, verify the target connection, migration status, runtime permissions, backups, and an upgrade or recovery path. KD runs production migrations. Keep deployment configuration, queue workers, and private file storage documented so the app can be rebuilt and operated again.
-Handoff
-Report what works through normal entry points, changed files, commands and results, assumptions, and anything KD still needs to verify. Update existing project documentation when setup or behavior changes. Keep implementation notes concise enough for a teammate to use.
-
-Additional:
-Read the relevant code and preserve working behavior before changing it. Group role-specific pages and logic by actual user role, with shared code in shared locations. Allow at most one subfolder level inside each role folder. Follow Laravel's required framework structure when it needs deeper paths.
-- Build one responsive, installable PWA. Add a manifest, service worker, HTTPS deployment, careful asset caching, and a clear offline fallback. The application itself requires an internet connection; do not add offline data entry or automatic syncing without a new user decision. Never cache sensitive records or private responses by default.
-- Use Tailwind for common layout and component styling. Keep necessary custom CSS in focused stylesheets and JavaScript in separate files. Do not embed CSS or JavaScript in Blade templates.
-- Keep names descriptive, functions focused, and user roles and permissions explicit. Association membership and BFAR SAAD beneficiary profiling are separate workflows. OCR assists data entry but never replaces human verification.
-- Make forms and navigation accessible, responsive, and clear about loading, errors, success, and unavailable features. Respect reduced-motion preferences.
-- Add or update meaningful tests for behavior changes. Run relevant formatting, test, build, and PWA checks; report what was verified and what remains unverified.
-Additional rehs guidance:
-# AssocMap development instructions
-
-- Read the relevant code and preserve working behavior before changing it. Group role-specific pages and logic by actual user role, with shared code in shared locations. Allow at most one subfolder level inside each role folder. Follow Laravel's required framework structure when it needs deeper paths.
-- Build one responsive, installable PWA across supported devices. Maintain the manifest, service worker, HTTPS deployment guidance, careful asset caching, update notices, and a clear offline fallback. The application requires an internet connection; do not add offline data entry or automatic syncing without a new user decision. Never cache sensitive records or private responses by default. Report browser limitations and any installation, update, offline, or device checks not actually performed.
-- Use Tailwind for layout and component styling, with reusable patterns where appropriate. Keep necessary custom CSS in focused stylesheets and JavaScript in separate files. Do not embed CSS or JavaScript in Blade templates or use inline style or event-handler attributes.
-- Keep names descriptive, functions focused, dependencies minimal, and user roles and permissions explicit. Separate presentation, application logic, and data access, and extract genuinely shared behavior. Refactor in small steps while preserving working behavior. Explain non-obvious decisions with useful, current comments rather than restating code. Association membership and BFAR SAAD beneficiary profiling are separate workflows. OCR assists data entry but never replaces human verification.
-- Make forms and navigation accessible, responsive, and clear about loading, empty states, errors, success, offline operation, and unavailable features. Use semantic controls, visible keyboard focus, readable contrast, and appropriate touch targets; respect reduced-motion preferences. Keep the design and language consistent across roles.
-- Add or update meaningful tests for behavior changes. Run relevant formatting, test, build, and PWA checks; report what was verified and what remains unverified.
+AssocMap
+Laravel lives in web/. AssocMap monitors approved BFAR Region VII SAAD aquaculture projects. See [README.md](web/README.md) for setup and checks. Keep development and production Supabase projects separate.
+Workflow
+- Follow KD’s latest decisions. Use openspec/specs/ for agreed behavior and openspec/changes/ for proposed changes. Check the current code and tests. Raise conflicts that affect behavior or access.
+- Keep changes small and end to end. For behavior changes, use one focused OpenSpec change. Specify actors, permissions, outcomes, and relevant failure scenarios with Given/When/Then. Planning requests end with the spec and tasks.
+- Verify through normal entry points. Check off tasks with evidence and archive verified changes. Use focused verification for behavior-preserving fixes.
+Code, data, and access
+- Follow Laravel conventions. Keep controllers focused on HTTP, Form Requests on validation, policies on authorization, and services on workflows. Reuse existing code, use descriptive names, and keep role folders shallow.
+- Enforce action and record scope server-side, including downloads. Derive identity, ownership, and audit fields from trusted context. Preserve CSRF, rate limits, sessions, one-time links, and mailbox verification. Bind query values. Collect only needed data and keep live personal data and credentials out of repositories and fixtures.
+- Use transactions and constraints for invariants and locking for concurrent writes when needed. Preserve existing data, authorship, and migration history. Use forward migrations and fixed-precision quantities and money.
+- Keep membership applications, roster claims, and SAAD profiling distinct. Use one account per person and current memberships and officer terms. Have users verify OCR output.
+- Store uploads privately and enforce the 10 MB approval PDF limit. Keep planned targets distinct from actual outcomes, and indicators distinct from lifecycle status. Require authorized final review for closure.
+- Keep GIS pin-only. Store project points in project_sites with SRID 4326. Validate coordinate order and bounds, scope edits, and expose only eligible published sites and approved fields.
+UI and PWA
+- Reuse shared Blade layouts and the Tailwind/Vite pipeline. Follow Stitch references. Keep pages responsive with labeled controls, visible focus, readable contrast, reduced motion, and meaningful states.
+- Keep the PWA installable with an offline fallback. Cache approved public assets only. Serve protected content and writes over the network. Offline data entry or sync requires a product decision.
+Verification
+- Use synthetic data and isolated tests away from hosted Supabase. Preserve database guards. Use disposable PostgreSQL/PostGIS when needed. KD runs shared and hosted migrations. Honor migration restrictions in tests and setup scripts.
+- Append every automated run and manual check, including failures and reruns, to the existing test log or docs/testing/test-results.md. Record date, change or commit, command and working directory or steps, environment, outcome, available counts, and evidence. Include browser and viewport. List pending checks separately. Redact secrets and personal data.
+- Run focused tests first, then relevant regression, formatting, build, and browser checks. Report results and pending work. Update setup docs when setup changes.

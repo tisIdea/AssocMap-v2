@@ -1,9 +1,13 @@
 const form = document.querySelector('[data-project-intake]');
+const previewTextFields = ['project_name', 'production_system', 'estimated_delivery_duration'];
 
 if (form) setUpIntake(form);
 
 function setUpIntake(form) {
     const element = (name) => form.elements.namedItem(name);
+    const association = element('association_id');
+    const file = element('approval_pdf');
+    const commodity = element('commodity_id');
     const preview = form.querySelector('[data-project-preview]');
     const status = form.querySelector('[data-project-preview-status]');
     const rows = form.querySelector('[data-project-input-rows]');
@@ -33,21 +37,34 @@ function setUpIntake(form) {
         add.disabled = rows.children.length >= 50;
     }
 
-    function applyPreview(fields) {
-        for (const key of ['project_name', 'production_system', 'estimated_delivery_duration']) {
-            if (!element(key).value && fields[key]) element(key).value = fields[key];
+    function fillEmptyFields(fields) {
+        for (const key of previewTextFields) {
+            const field = element(key);
+            if (field.value) continue;
+            if (fields[key]) field.value = fields[key];
         }
-        const commodity = element('commodity_id');
-        if (!commodity.value && fields.commodity) {
-            const choice = [...commodity.options].find((option) => option.dataset.commodity === fields.commodity);
-            if (choice) commodity.value = choice.value;
-        }
+    }
+
+    function selectSuggestedCommodity(suggestion) {
+        if (commodity.value || !suggestion) return;
+        const choice = [...commodity.options].find((option) => option.dataset.commodity === suggestion);
+        if (choice) commodity.value = choice.value;
+    }
+
+    function fillEmptyInputRows(inputs) {
+        if (!inputs?.length) return;
         const hasEnteredInputs = [...rows.querySelectorAll('[data-input-field]')].some((field) => field.value);
-        if (!hasEnteredInputs && fields.planned_inputs?.length) {
-            rows.replaceChildren();
-            fields.planned_inputs.forEach(addRow);
-            updateAddButton();
-        }
+        if (hasEnteredInputs) return;
+
+        rows.replaceChildren();
+        inputs.forEach(addRow);
+        updateAddButton();
+    }
+
+    function applyPreview(fields) {
+        fillEmptyFields(fields);
+        selectSuggestedCommodity(fields.commodity);
+        fillEmptyInputRows(fields.planned_inputs);
     }
 
     preview.hidden = false;
@@ -69,16 +86,15 @@ function setUpIntake(form) {
     });
 
     preview.addEventListener('click', async () => {
-        const association = element('association_id');
-        const file = element('approval_pdf');
+        const associationId = association.value;
         const selectedFile = file.files[0];
-        if (!association.value || !selectedFile) {
+        if (!associationId || !selectedFile) {
             status.textContent = 'Select an association and a new approval PDF to preview.';
-            (!association.value ? association : file).focus();
+            (associationId ? file : association).focus();
             return;
         }
         const data = new FormData();
-        data.set('association_id', association.value);
+        data.set('association_id', associationId);
         data.set('approval_pdf', selectedFile);
         data.set('_token', element('_token').value);
         preview.disabled = true;
@@ -89,19 +105,23 @@ function setUpIntake(form) {
             });
             if (!response.ok) throw new Error('Preview unavailable');
             const { fields } = await response.json();
-            if (file.files[0] !== selectedFile || association.value !== data.get('association_id')) {
+            if (file.files[0] !== selectedFile || association.value !== associationId) {
                 status.textContent = 'The selection changed. Preview the current approval PDF to review its values.';
-            } else {
-                applyPreview(fields);
-                status.textContent = fields.project_name || fields.commodity || fields.production_system
-                    || fields.estimated_delivery_duration || fields.planned_inputs?.length
-                    ? 'Review the suggested values and complete any missing fields. Existing entries were kept.'
-                    : 'No values could be extracted. Enter the details and planned inputs manually.';
+                return;
             }
+            applyPreview(fields);
+            status.textContent = previewStatus(fields);
         } catch {
             status.textContent = 'The approval PDF could not be previewed. Check the selection or enter its details manually.';
         } finally {
             preview.disabled = false;
         }
     });
+}
+
+function previewStatus(fields) {
+    const hasSuggestions = [...previewTextFields, 'commodity'].some((key) => fields[key]);
+    return hasSuggestions || fields.planned_inputs?.length
+        ? 'Review the suggested values and complete any missing fields. Existing entries were kept.'
+        : 'No values could be extracted. Enter the details and planned inputs manually.';
 }

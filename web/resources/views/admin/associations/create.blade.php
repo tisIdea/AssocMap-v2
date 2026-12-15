@@ -7,7 +7,7 @@
 @endpush
 
 @section('content')
-    <x-admin.page-header title="Establish association" description="Enter the association details and upload a roster of at least 15 distinct members."
+    <x-admin.page-header title="Establish association" description="Enter the details and choose who will import the initial roster."
         :back="route('admin.associations.index')" back-label="Back to associations" />
     <x-admin.feedback heading="Check the association details and CSV." />
 
@@ -55,24 +55,34 @@
             <legend>Registration Reference</legend>
             <p class="admin-record-note">Recorded manually. AssocMap does not verify this reference with the issuing agency.</p>
             @include('admin.associations.registration-reference-fields', ['reference' => null])
-            <p class="admin-record-note">You can attach a PDF, JPG, JPEG, or PNG up to 5 MB when you approve the roster.</p>
         </fieldset>
 
         <fieldset class="admin-form-section">
-            <legend>Member roster</legend>
-            <p><a href="{{ route('admin.associations.template') }}">Download the CSV template</a></p>
-            <x-admin.project-field name="members_csv" label="Existing members CSV" type="file" accept=".csv,text/csv"
-                help="Upload a UTF-8 CSV up to 2 MB and 1,000 rows. Select the file again if you return after a validation error." required />
-            <details class="admin-confirmation">
-                <summary>CSV formatting rules</summary>
-                <ul>
-                    <li>Format optional RSBSA and FishR identifiers as text to preserve leading zeroes.</li>
-                    <li>Contact number, email, and address are optional. Format phone numbers as text to preserve 0 or +63.</li>
-                    <li>Use YYYY-MM-DD for birth dates. Each approved member must be 18 or older. You can correct missing birth dates in the preview.</li>
-                    <li>For sex, enter male or female, or leave it blank.</li>
-                </ul>
-            </details>
+            <legend>Initial roster</legend>
+            <div class="admin-form-grid">
+                <label><input type="radio" name="roster_setup" value="import" @checked(old('roster_setup', 'import') === 'import')> Import during setup</label>
+                <label><input type="radio" name="roster_setup" value="defer" @checked(old('roster_setup') === 'defer')> Assign import to Field Officer</label>
+            </div>
+            <div data-roster-option="defer">
+                <x-admin.project-field name="registration_attachment" label="Supporting file for save-first setup (optional)" type="file"
+                    accept=".pdf,.jpg,.jpeg,.png" help="Choose a PDF, JPG, JPEG, or PNG up to 5 MB." />
+            </div>
+            <div data-roster-option="import">
+                <p><a href="{{ route('admin.associations.template') }}">Download the CSV template</a></p>
+                <x-admin.project-field name="members_csv" label="Existing members CSV" type="file" accept=".csv,text/csv"
+                    help="Upload a UTF-8 CSV up to 2 MB and 1,000 rows. Select the file again if you return after a validation error." />
+                <details class="admin-confirmation">
+                    <summary>CSV formatting rules</summary>
+                    <ul>
+                        <li>Format optional RSBSA and FishR identifiers as text to preserve leading zeroes.</li>
+                        <li>Contact number, email, and address are optional. Format phone numbers as text to preserve 0 or +63.</li>
+                        <li>Use YYYY-MM-DD for birth dates. Each approved member must be 18 or older. You can correct missing birth dates in the preview.</li>
+                        <li>For sex, enter male or female, or leave it blank.</li>
+                    </ul>
+                </details>
+            </div>
         </fieldset>
-        <button class="workspace-button" type="submit">Preview roster</button>
+        <button class="workspace-button" type="submit" data-roster-submit
+            data-import-label="Preview roster" data-defer-label="Save association">Continue</button>
     </form>
 @endsection

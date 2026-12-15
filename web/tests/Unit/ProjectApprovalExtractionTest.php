@@ -48,4 +48,36 @@ class ProjectApprovalExtractionTest extends TestCase
             'estimated_delivery_duration' => null, 'planned_inputs' => [],
         ], $fields);
     }
+
+    public function test_it_counts_only_valid_rows_and_stops_at_fifty_across_tables(): void
+    {
+        $lines = [
+            'Project Title: PHP 1,000',
+            'Project Title:',
+            'Seaweed Production',
+            'Qty | Unit | Description',
+            '0 | pieces | Empty stock',
+            '1.005 | bags | Feed',
+            '10 | 123 | Invalid unit',
+            '10 | pieces | PHP 250',
+            '1,000.25 | pieces | Seaweed seedlings',
+            'Subtotal',
+            '10 | pieces | Outside the table',
+            'Item | Quantity | Unit',
+        ];
+        for ($index = 1; $index <= 50; $index++) {
+            $lines[] = "Feed $index | 1 | bags";
+        }
+
+        $fields = new ProjectApprovalExtraction()->parse(implode("\n", $lines));
+        $inputs = $fields['planned_inputs'];
+
+        $this->assertSame('Seaweed Production', $fields['project_name']);
+        $this->assertSame('Seaweed', $fields['commodity']);
+        $this->assertCount(50, $inputs);
+        $this->assertSame([
+            'item' => 'Seaweed seedlings', 'quantity' => '1000.25', 'unit' => 'pieces', 'stock_type' => 'seaweed_propagules',
+        ], $inputs[0]);
+        $this->assertSame('Feed 49', $inputs[49]['item']);
+    }
 }

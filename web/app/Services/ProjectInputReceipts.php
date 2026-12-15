@@ -56,22 +56,14 @@ class ProjectInputReceipts
 
                 return $receipt->id;
             }
-            if (! ProjectInputs::canReceive($plan)) {
-                throw ValidationException::withMessages(['submission_id' => 'Resume the scheduled input before confirming another receipt.']);
-            }
-            if ($plan->stock_type !== null) {
-                ProjectSiteReadiness::requireReady($project, $plan->site_id);
-            }
+            $this->requireReceivablePlan($project, $plan);
             $photos = ProjectReceiptSubmissions::photos($submission->id)->orderBy('position')
                 ->get(['storage_key', 'mime_type', 'sha256'])->keyBy('sha256')->map(fn (stdClass $photo) => (array) $photo)->all();
         }
 
         $this->access->requireOpenProject($project);
         $receipt = $this->existingReceipt($plan, $change);
-        if ($receipt !== null && $photos !== [] && ProjectReceiptSubmissions::forPlan($project, $plan->id)
-            ->where('confirmed_delivery_id', $receipt->id)->exists()) {
-            throw ValidationException::withMessages(['photos' => 'The Secretary’s submitted proof is preserved.']);
-        }
+        $this->preserveSubmittedProof($project, $plan, $receipt, $photos);
         $this->validateReceiptDetails($plan, $receipt, $data);
         $legacyReceipt = $receipt?->id === $plan->id;
         $total = $legacyReceipt ? null : $this->receivedTotal($plan, $receipt, $data['quantity']);
@@ -80,17 +72,43 @@ class ProjectInputReceipts
         $this->cycles->linkDelivery($project, $receipt, $data['cycle_selection'] ?? null);
         $this->photos->attach($receipt->id, $photos);
         if ($submission !== null) {
-            ProjectReceiptSubmissions::forPlan($project, $plan->id)->where('id', $submission->id)
-                ->update(['confirmed_delivery_id' => $receipt->id]);
-            if ($receipt->stock_type !== null) {
-                $project->recordImplementationStart($receipt->delivered_on, stocking: true);
-            }
+            $this->confirmSubmission($project, $submission, $receipt);
         }
         if ($total !== null) {
             $this->updateProgress($plan, $total);
         }
 
         return $receipt->id;
+    }
+
+    private function preserveSubmittedProof(Project $project, stdClass $plan, ?stdClass $receipt, array $photos): void
+    {
+        if ($receipt === null || $photos === []) {
+            return;
+        }
+
+        if (ProjectReceiptSubmissions::forPlan($project, $plan->id)->where('confirmed_delivery_id', $receipt->id)->exists()) {
+            throw ValidationException::withMessages(['photos' => 'The Secretary’s submitted proof is preserved.']);
+        }
+    }
+
+    private function requireReceivablePlan(Project $project, stdClass $plan): void
+    {
+        if (! ProjectInputs::canReceive($plan)) {
+            throw ValidationException::withMessages(['submission_id' => 'Resume the scheduled input before confirming another receipt.']);
+        }
+        if ($plan->stock_type !== null) {
+            ProjectSiteReadiness::requireReady($project, $plan->site_id);
+        }
+    }
+
+    private function confirmSubmission(Project $project, stdClass $submission, stdClass $receipt): void
+    {
+        ProjectReceiptSubmissions::forPlan($project, $submission->planned_delivery_id)->where('id', $submission->id)
+            ->update(['confirmed_delivery_id' => $receipt->id]);
+        if ($receipt->stock_type !== null) {
+            $project->recordImplementationStart($receipt->delivered_on, stocking: true);
+        }
     }
 
     /** @return array{User, Project} */

@@ -34,7 +34,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->post('/admin/associations', [
             'draft' => $preview->viewData('draftToken'),
             'selection' => json_encode(['approved_rows' => range(2, 16), 'reviewed_rows' => [], 'president_row' => 2]),
-        ])->assertRedirect('/admin')->assertSessionHasNoErrors();
+        ])->assertRedirectContains('/admin/associations/')->assertSessionHasNoErrors();
         $this->assertDatabaseCount('memberships', 15);
         $association = DB::table('associations')->sole();
         $this->assertDatabaseHas('field_assignments', ['association_id' => $association->id, 'field_officer_id' => $this->officer->id]);

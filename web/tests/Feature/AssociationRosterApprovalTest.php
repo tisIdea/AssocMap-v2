@@ -62,7 +62,7 @@ class AssociationRosterApprovalTest extends AssociationEstablishmentTestCase
         $selected = $preview['approved'];
         $this->assertCount(1000, $selected);
 
-        $this->submitRoster($preview['token'], $selected, $selected, 1001)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $selected, $selected, 1001)->assertRedirectContains('/admin/associations/');
 
         $this->assertDatabaseCount('memberships', 1000);
         $this->assertSame('0000001000', OfficerTerm::query()->sole()->membership->rsbsa_number);

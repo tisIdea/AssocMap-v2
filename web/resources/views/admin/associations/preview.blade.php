@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends($association ? 'layouts.field-officer' : 'layouts.admin')
 
 @section('title', 'Review association roster')
 
@@ -9,15 +9,17 @@
 @section('content')
     <div class="workspace-card workspace-form-card">
         <h1>Review association roster</h1>
-        <p><strong>{{ $details['name'] }}</strong></p>
-        <dl class="admin-record-facts">
-            @if (isset($details['acronym']))<div><dt>Acronym</dt><dd>{{ $details['acronym'] }}</dd></div>@endif
-            <div><dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd></div>
-            <div><dt>Home barangay</dt><dd>{{ $barangay?->name ?? 'Unavailable' }} — {{ $barangay?->municipality?->name ?? 'Unavailable' }}</dd></div>
-            <div><dt>First Field Officer</dt><dd>{{ $officer ? trim($officer->first_name.' '.$officer->last_name) : 'Unavailable' }}</dd></div>
-            <div><dt>Issuing agency</dt><dd>{{ $details['issuing_agency'] }}</dd></div>
-            <div><dt>Registration number</dt><dd>{{ $details['registration_number'] }}</dd></div>
-        </dl>
+        <p><strong>{{ $association?->name ?? $details['name'] }}</strong></p>
+        @unless ($association)
+            <dl class="admin-record-facts">
+                @if (isset($details['acronym']))<div><dt>Acronym</dt><dd>{{ $details['acronym'] }}</dd></div>@endif
+                <div><dt>Date established</dt><dd>{{ $details['established_on'] ?? 'Not recorded' }}</dd></div>
+                <div><dt>Home barangay</dt><dd>{{ $barangay?->name ?? 'Unavailable' }} — {{ $barangay?->municipality?->name ?? 'Unavailable' }}</dd></div>
+                <div><dt>First Field Officer</dt><dd>{{ $officer ? trim($officer->first_name.' '.$officer->last_name) : 'Unavailable' }}</dd></div>
+                <div><dt>Issuing agency</dt><dd>{{ $details['issuing_agency'] }}</dd></div>
+                <div><dt>Registration number</dt><dd>{{ $details['registration_number'] }}</dd></div>
+            </dl>
+        @endunless
         <p><strong>{{ $readyCount }} ready for approval</strong> · {{ $reviewCount }} require review</p>
         <p>Approve at least 15 distinct members. Flagged rows count only after review is confirmed. Invalid or duplicate rows cannot be saved.</p>
 
@@ -32,7 +34,7 @@
         @endif
 
         <noscript><p>Enable JavaScript to submit corrections or approvals.</p></noscript>
-        <form method="POST" action="{{ route('admin.associations.store') }}" enctype="multipart/form-data" class="association-form" data-roster-selection>
+        <form method="POST" action="{{ $association ? route('field-officer.associations.roster.store', $association) : route('admin.associations.store') }}" enctype="multipart/form-data" class="association-form" data-roster-selection>
             @csrf
             <input type="hidden" name="draft" value="{{ $draftToken }}">
             <input type="hidden" name="selection" value="">
@@ -106,29 +108,31 @@
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
-                <button type="submit" formaction="{{ route('admin.associations.preview.correct') }}"
+                <button type="submit" formaction="{{ $association ? route('field-officer.associations.roster.correct', $association) : route('admin.associations.preview.correct') }}"
                     formenctype="application/x-www-form-urlencoded" formnovalidate>Apply correction</button>
             </fieldset>
 
-            <label for="president_row">Current President (optional)</label>
-            <select id="president_row" data-president-row>
-                <option value="">No President recorded</option>
-                @foreach ($rows as $row)
-                    @if ($row['valid'])
-                        <option value="{{ $row['row'] }}" @selected((string) $presidentRow === (string) $row['row'])>
-                            Row {{ $row['row'] }} — {{ $row['data']['first_name'] }} {{ $row['data']['last_name'] }}
-                        </option>
-                    @endif
-                @endforeach
-            </select>
-            <p>The selected President must be included in the approved roster.</p>
+            @unless ($association)
+                <label for="president_row">Current President (optional)</label>
+                <select id="president_row" data-president-row>
+                    <option value="">No President recorded</option>
+                    @foreach ($rows as $row)
+                        @if ($row['valid'])
+                            <option value="{{ $row['row'] }}" @selected((string) $presidentRow === (string) $row['row'])>
+                                Row {{ $row['row'] }} — {{ $row['data']['first_name'] }} {{ $row['data']['last_name'] }}
+                            </option>
+                        @endif
+                    @endforeach
+                </select>
+                <p>The selected President must be included in the approved roster.</p>
 
-            <x-admin.project-field name="registration_attachment" label="Supporting file (optional)" type="file"
-                accept=".pdf,.jpg,.jpeg,.png" help="Choose a PDF, JPG, JPEG, or PNG up to 5 MB after making any roster corrections." />
+                <x-admin.project-field name="registration_attachment" label="Supporting file (optional)" type="file"
+                    accept=".pdf,.jpg,.jpeg,.png" help="Choose a PDF, JPG, JPEG, or PNG up to 5 MB after making any roster corrections." />
 
-            <button type="submit" @disabled($validCount < 15)>Establish association</button>
+            @endunless
+            <button class="workspace-button" type="submit" @disabled($validCount < 15)>{{ $association ? 'Import roster' : 'Establish association' }}</button>
         </form>
 
-        <p><a href="{{ route('admin.associations.create') }}">Edit details or upload a corrected CSV</a></p>
+        <p><a href="{{ $association ? route('field-officer.associations.roster.create', $association) : route('admin.associations.create') }}">{{ $association ? 'Upload a replacement CSV' : 'Edit details or upload a corrected CSV' }}</a></p>
     </div>
 @endsection

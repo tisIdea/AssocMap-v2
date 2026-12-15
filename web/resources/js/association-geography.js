@@ -20,3 +20,25 @@ if (municipality && barangay) {
     municipality.addEventListener('change', filterBarangays);
     filterBarangays();
 }
+
+const rosterOptions = document.querySelectorAll('[name="roster_setup"]');
+const rosterFields = document.querySelectorAll('[data-roster-option]');
+const rosterSubmit = document.querySelector('[data-roster-submit]');
+
+if (rosterSubmit && rosterOptions.length) {
+    const updateRosterFields = () => {
+        const mode = document.querySelector('[name="roster_setup"]:checked').value;
+        for (const section of rosterFields) {
+            section.hidden = section.dataset.rosterOption !== mode;
+            for (const input of section.querySelectorAll('input')) {
+                input.disabled = section.hidden;
+                input.required = !section.hidden && input.name === 'members_csv';
+            }
+        }
+        rosterSubmit.textContent = mode === 'defer' ? rosterSubmit.dataset.deferLabel : rosterSubmit.dataset.importLabel;
+    };
+    for (const option of rosterOptions) {
+        option.addEventListener('change', updateRosterFields);
+    }
+    updateRosterFields();
+}

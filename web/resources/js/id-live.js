@@ -8,14 +8,12 @@ export function createLiveScanner(root, loadScanner) {
     const context = frame.getContext('2d', { willReadFrequently: true });
     let generation = 0;
     let timer = null;
-    let running = false;
 
     function message(text) {
         if (guidance.textContent !== text) guidance.textContent = text;
     }
     function stop() {
         generation++;
-        running = false;
         if (timer !== null) clearTimeout(timer);
         timer = null;
         overlay.width = 0;
@@ -44,33 +42,45 @@ export function createLiveScanner(root, loadScanner) {
         ctx.closePath(); ctx.stroke();
         for (const point of points) { ctx.beginPath(); ctx.arc(point.x, point.y, Math.max(4, frame.width / 100), 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); }
     }
+    function inspectFrame(video, cv, tool) {
+        if (!video.videoWidth || !video.videoHeight) return;
+        const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+        frame.width = Math.round(video.videoWidth * scale);
+        frame.height = Math.round(video.videoHeight * scale);
+        context.drawImage(video, 0, 0, frame.width, frame.height);
+        const light = lighting();
+        const card = findCard(frame, cv, tool);
+        draw(card?.points, card?.estimated);
+        showGuidance(light, card);
+    }
+    function showGuidance(light, card) {
+        if (light.brightness < 45) return message('Move to a brighter place and keep all four corners visible.');
+        if (light.glare > .60) return message('Reduce glare by changing the angle or moving away from direct light.');
+        showCardGuidance(card);
+    }
+    function showCardGuidance(card) {
+        if (!card) return message('Place the entire ID against a plain background with all four corners visible.');
+        if (card.fraction < .10) return message('Move the ID closer while keeping all four corners visible.');
+        if (card.points.some(touchesFrameEdge)) return message('Move the ID away slightly so all corners fit in view.');
+        if (card.estimated) return message('Possible outline. Check all four corners and hold steady.');
+        return message('Outline detected. Hold steady and take a clear photo.');
+    }
+    function touchesFrameEdge({ x, y }) {
+        const nearHorizontalEdge = x < 4 || x > frame.width - 5;
+        const nearVerticalEdge = y < 4 || y > frame.height - 5;
+        return nearHorizontalEdge || nearVerticalEdge;
+    }
     async function start(video) {
         stop();
         const current = generation;
-        running = true;
         message('Preparing the camera guide…');
         try {
             const { cv, tool } = await loadScanner();
-            if (!running || current !== generation) return;
+            if (current !== generation) return;
             const tick = () => {
-                if (!running || current !== generation) return;
+                if (current !== generation) return;
                 try {
-                    if (video.videoWidth && video.videoHeight) {
-                        const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
-                        frame.width = Math.round(video.videoWidth * scale);
-                        frame.height = Math.round(video.videoHeight * scale);
-                        context.drawImage(video, 0, 0, frame.width, frame.height);
-                        const light = lighting();
-                        const card = findCard(frame, cv, tool);
-                        draw(card?.points, card?.estimated);
-                        if (light.brightness < 45) message('Move to a brighter place and keep all four corners visible.');
-                        else if (light.glare > .60) message('Reduce glare by changing the angle or moving away from direct light.');
-                        else if (!card) message('Place the entire ID against a plain background with all four corners visible.');
-                        else if (card.fraction < .10) message('Move the ID closer while keeping all four corners visible.');
-                        else if (card.points.some(point => point.x < 4 || point.y < 4 || point.x > frame.width - 5 || point.y > frame.height - 5)) message('Move the ID away slightly so all corners fit in view.');
-                        else if (card.estimated) message('Possible outline. Check all four corners and hold steady.');
-                        else message('Outline detected. Hold steady and take a clear photo.');
-                    }
+                    inspectFrame(video, cv, tool);
                 } catch (_) {
                     message('Keep the ID well lit and fully visible, then take a photo.');
                 }
@@ -78,7 +88,7 @@ export function createLiveScanner(root, loadScanner) {
             };
             tick();
         } catch (_) {
-            if (running && current === generation) message('Live outline is unavailable. You can still take a photo or choose an image.');
+            if (current === generation) message('Live outline is unavailable. You can still take a photo or choose an image.');
         }
     }
     return { start, stop };

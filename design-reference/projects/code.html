@@ -1,0 +1,838 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projects — AssocMap</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'status-active-bg': '#E8F3EC',
+        'status-active-text': '#1E4D31',
+        'status-delayed-bg': '#FEF3E2',
+        'status-delayed-text': '#8C4A08',
+        'status-planned-bg': '#E8F2FF',
+        'status-planned-text': '#0E4B75',
+        'status-hold-bg': '#FEECEB',
+        'status-hold-text': '#931A1A',
+        'light-primary': '#0E4B75',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEAF6',
+        'light-on-primary-container': '#093352',
+        'light-secondary': '#45664E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE9DF',
+        'light-on-secondary-container': '#243D2B',
+        'light-tertiary': '#8C4A08',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3E2',
+        'light-on-tertiary-container': '#5C2F04',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#E8E6DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3EE',
+        'light-surface-container': '#ECEBE5',
+        'light-surface-container-high': '#E4E3DC',
+        'light-surface-container-highest': '#DCDAD2',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E6E8E4',
+        'light-on-surface-variant': '#495057',
+        'light-outline': '#72787F',
+        'light-outline-variant': '#DDDBD3',
+        'light-inverse-surface': '#2E3134',
+        'light-inverse-on-surface': '#F4F3EE',
+        'light-inverse-primary': '#9BCBFC',
+        'light-sidebar-bg': '#0B3B5E',
+        'light-sidebar-surface-active': '#185582',
+        'light-on-sidebar': '#F0F5F9',
+        'light-on-sidebar-muted': '#B4CCE0',
+        'dark-primary': '#9BCBFC',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#0E4B75',
+        'dark-on-primary-container': '#CEE5FF',
+        'dark-secondary': '#ABCFB2',
+        'dark-on-secondary': '#173722',
+        'dark-secondary-container': '#2E4E37',
+        'dark-on-secondary-container': '#C7ECCE',
+        'dark-tertiary': '#FDB974',
+        'dark-on-tertiary': '#4A2800',
+        'dark-tertiary-container': '#6B3D00',
+        'dark-on-tertiary-container': '#FFDCBE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111416',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#111416',
+        'dark-surface-dim': '#111416',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#41474E',
+        'dark-on-surface-variant': '#C1C7CF',
+        'dark-outline': '#8B9199',
+        'dark-outline-variant': '#41474E',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2E3134',
+        'dark-inverse-primary': '#2E628D',
+        'dark-sidebar-bg': '#082840',
+        'dark-sidebar-surface-active': '#124266',
+        'dark-on-sidebar': '#F0F5F9',
+        'dark-on-sidebar-muted': '#9DBAD1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Grouped Sidebar -->
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header -->
+      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
+        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
+          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Field Officer workspace</span>
+        </div>
+      </div>
+
+      <!-- Grouped Navigation -->
+      <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <!-- OVERVIEW -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
+          <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+        </div>
+
+        <!-- AREAS & ASSOCIATIONS -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
+          <a href="../officer-association-overview/OfficerAssociationOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apartment</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Assigned Associations</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#member-applications" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+          </a>
+        </div>
+
+        <!-- PROJECTS & ACTIVITIES -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <a href="../projects/Projects.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">folder_open</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+          </a>
+          <a href="../officer-schedules/OfficerSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          </a>
+          <a href="../officer-timeline/OfficerTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+          </a>
+        </div>
+
+        <!-- MONITORING -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../site-readiness/SiteReadiness.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Monitoring</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#needs-attention" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">report_problem</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Issues</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Map</span>
+          </a>
+        </div>
+
+        <!-- INSIGHTS -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
+          <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports &amp; Analytics</span>
+          </a>
+        </div>
+
+        <!-- ACCOUNT -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Account</span>
+          <a href="../officer-dashboard/OfficerDashboard.html#profile" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">My Profile</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#public-map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">public</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Public project map</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Sticky Header -->
+      <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <!-- COMPONENT: button-icon -->
+          <button id="sidebar-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle sidebar" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+          </button>
+
+          <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm">
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Projects &amp; Activities</span>
+            <span class="text-light-outline-variant" aria-hidden="true">/</span>
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Projects</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary" aria-hidden="true"></span>
+          </button>
+
+          <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">MV</span>
+            </div>
+            <div class="hidden sm:flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface leading-tight" data-design-text-token="title-sm">M. Villanueva</span>
+              <span class="font-label text-label-md text-light-on-surface-variant leading-tight" data-design-text-token="label-md">Field Officer — Region VII</span>
+            </div>
+          </div>
+
+          <!-- COMPONENT: button-secondary -->
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign out</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="flex-1 p-page-margin flex flex-col gap-gutter-xl max-w-[1440px] w-full mx-auto">
+
+        <!-- Title Row with New Project beside page title -->
+        <section class="flex flex-wrap items-center justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-md">
+              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Projects</h1>
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">8 registered</span>
+              </span>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+              Manage livelihood projects, commodities, and implementation schedules across BFAR Region VII fisherfolk associations.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <!-- COMPONENT: button-with-icon -->
+            <a href="../create-project-step1/CreateProjectStep1.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">New Project</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Search & Filter Toolbar + Compact Table -->
+        <section class="flex flex-col gap-gutter-lg">
+
+          <!-- Search & Filters Bar -->
+          <div class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-md flex-1 min-w-0">
+              <!-- Search Input -->
+              <!-- COMPONENT: input-field-icon -->
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs flex-1 min-w-[200px] max-w-[240px]">
+                <span class="sr-only font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Search projects</span>
+                <div class="relative flex items-center">
+                  <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
+                  <input id="search-input" type="search" placeholder="Search project or keyword..." class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest pl-9 pr-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                </div>
+              </label>
+
+              <!-- Filter: Association -->
+              <!-- COMPONENT: select-native -->
+              <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="flex items-center gap-gutter-sm w-40">
+                <span class="sr-only font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Association</span>
+                <select id="filter-association" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest pl-gutter-md pr-8 py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  <option value data-design-text-token="body-md">All Associations</option>
+                  <option value="Alcantara Association" data-design-text-token="body-md">Alcantara Association</option>
+                  <option value="Bantayan Fisherfolk Assoc." data-design-text-token="body-md">Bantayan Fisherfolk Assoc.</option>
+                  <option value="Daanbantayan Fishers Coop" data-design-text-token="body-md">Daanbantayan Fishers Coop</option>
+                  <option value="Moalboal Coastal Guild" data-design-text-token="body-md">Moalboal Coastal Guild</option>
+                  <option value="Oslob Marine Livelihood Assoc." data-design-text-token="body-md">Oslob Marine Livelihood Assoc.</option>
+                  <option value="Panglao Seaweed Growers" data-design-text-token="body-md">Panglao Seaweed Growers</option>
+                  <option value="Siquijor Reef Keepers" data-design-text-token="body-md">Siquijor Reef Keepers</option>
+                  <option value="Tubigon Mangrove Farmers" data-design-text-token="body-md">Tubigon Mangrove Farmers</option>
+                </select>
+              </label>
+
+              <!-- Filter: Commodity -->
+              <!-- COMPONENT: select-native -->
+              <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="flex items-center gap-gutter-sm w-40">
+                <span class="sr-only font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
+                <select id="filter-commodity" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest pl-gutter-md pr-8 py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  <option value data-design-text-token="body-md">All Commodities</option>
+                  <option value="Milkfish" data-design-text-token="body-md">Milkfish</option>
+                  <option value="Seaweed" data-design-text-token="body-md">Seaweed</option>
+                  <option value="Mud Crab" data-design-text-token="body-md">Mud Crab</option>
+                  <option value="Tilapia" data-design-text-token="body-md">Tilapia</option>
+                  <option value="Oyster" data-design-text-token="body-md">Oyster</option>
+                  <option value="Siganid" data-design-text-token="body-md">Siganid</option>
+                  <option value="Grouper" data-design-text-token="body-md">Grouper</option>
+                </select>
+              </label>
+
+              <!-- Filter: Status -->
+              <!-- COMPONENT: select-native -->
+              <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="flex items-center gap-gutter-sm w-40">
+                <span class="sr-only font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Status</span>
+                <select id="filter-status" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest pl-gutter-md pr-8 py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  <option value data-design-text-token="body-md">All Statuses</option>
+                  <option value="Delayed Start" data-design-text-token="body-md">Delayed Start</option>
+                  <option value="In Progress" data-design-text-token="body-md">In Progress</option>
+                  <option value="Planned" data-design-text-token="body-md">Planned</option>
+                  <option value="Completed" data-design-text-token="body-md">Completed</option>
+                  <option value="On Hold" data-design-text-token="body-md">On Hold</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-gutter-md shrink-0">
+              <button id="clear-filters-btn" type="button" class="hidden font-label text-label-md text-light-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+                <span data-design-text-token="label-md">Clear filters</span>
+              </button>
+              <span id="results-count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">8 projects</span>
+            </div>
+          </div>
+
+          <!-- Compact Projects Table -->
+          <!-- COMPONENT: table-compact -->
+          <div data-component-id="table-compact" data-component-type="table" data-component-variant="compact" class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant">
+                    <span data-design-text-token="label-md">Project name</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant">
+                    <span data-design-text-token="label-md">Association</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Commodity</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Status</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Planned start</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Actual start</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant text-right whitespace-nowrap">
+                    <span data-design-text-token="label-md">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="projects-tbody" class="divide-y divide-light-outline-variant">
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Milkfish Grow-Out in a Fish Cage" data-association="Alcantara Association" data-commodity="Milkfish" data-status="Delayed Start">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Milkfish Grow-Out in a Fish Cage</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Alcantara Association</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Milkfish</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Mar 15, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">—</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Seaweed Longline Culture" data-association="Bantayan Fisherfolk Assoc." data-commodity="Seaweed" data-status="In Progress">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Seaweed Longline Culture</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Bantayan Fisherfolk Assoc.</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Seaweed</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Feb 10, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-sm">Feb 12, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Mud Crab Fattening in Bamboo Pens" data-association="Tubigon Mangrove Farmers" data-commodity="Mud Crab" data-status="In Progress">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Mud Crab Fattening in Bamboo Pens</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Tubigon Mangrove Farmers</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Mud Crab</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Jan 20, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-sm">Jan 22, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Brackishwater Tilapia Fingerling Nursery" data-association="Daanbantayan Fishers Coop" data-commodity="Tilapia" data-status="Delayed Start">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Brackishwater Tilapia Fingerling Nursery</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Daanbantayan Fishers Coop</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Tilapia</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Apr 01, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">—</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Hanging-Line Oyster Culture Expansion" data-association="Moalboal Coastal Guild" data-commodity="Oyster" data-status="Planned">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Hanging-Line Oyster Culture Expansion</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Moalboal Coastal Guild</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Oyster</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-planned" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Planned</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">May 12, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">—</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Siganid (Danggit) Cage Culture" data-association="Panglao Seaweed Growers" data-commodity="Siganid" data-status="Completed">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">Siganid (Danggit) Cage Culture</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Panglao Seaweed Growers</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Siganid</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-completed" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Completed</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Nov 05, 2025</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-sm">Nov 08, 2025</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="High-Value Grouper Grow-Out" data-association="Oslob Marine Livelihood Assoc." data-commodity="Grouper" data-status="In Progress">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline whitespace-nowrap" data-design-text-token="title-sm">High-Value Grouper Grow-Out</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Oslob Marine Livelihood Assoc.</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Grouper</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Feb 24, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-sm">Feb 26, 2026</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="project-row hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change" data-name="Kappaphycus Seaweed Solar Drying Facility" data-association="Siquijor Reef Keepers" data-commodity="Seaweed" data-status="On Hold">
+                  <td class="px-gutter-sm py-gutter-md font-title text-title-sm text-light-on-surface">
+                    <a href="../project-overview/ProjectOverview.html" class="text-light-primary hover:underline" data-design-text-token="title-sm">Kappaphycus Seaweed Solar Drying Facility</a>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-md text-light-on-surface">
+                    <span data-design-text-token="body-md">Siquijor Reef Keepers</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Seaweed</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md">
+                    <span data-component-id="badge-status-hold" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-hold-bg text-status-hold-text border border-light-outline-variant">
+                      <span class="font-label text-label-md" data-design-text-token="label-md">On Hold</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">Mar 01, 2026</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm">—</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-gutter-sm">
+                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
+                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
+                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    </div>
+                  </td>
+                </tr>
+
+              </tbody>
+            </table>
+
+            <!-- Empty Filter State -->
+            <div id="empty-state" class="hidden py-12 px-gutter-xl text-center border-t border-light-outline-variant">
+              <p class="font-title text-title-sm text-light-on-surface mb-gutter-xs" data-design-text-token="title-sm">No matching projects</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Try adjusting your search query or clearing the Association, Commodity, or Status filters.</p>
+            </div>
+
+            <!-- Table Footer / Pagination -->
+            <div class="px-gutter-lg py-gutter-md bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <span id="pagination-summary" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Showing 1–8 of 8 projects</span>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" disabled class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container font-label text-label-md text-light-on-surface-variant cursor-not-allowed">
+                  <span data-design-text-token="label-md">Previous</span>
+                </button>
+                <button type="button" disabled class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container font-label text-label-md text-light-on-surface-variant cursor-not-allowed">
+                  <span data-design-text-token="label-md">Next</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('sidebar');
+      const toggleBtn = document.getElementById('sidebar-toggle-btn');
+      const sidebarLabels = document.querySelectorAll('.sidebar-label');
+      let collapsed = false;
+
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', function () {
+          collapsed = !collapsed;
+          if (collapsed) {
+            sidebar.classList.remove('w-64');
+            sidebar.classList.add('w-[68px]');
+            sidebarLabels.forEach(function (el) { el.classList.add('hidden'); });
+          } else {
+            sidebar.classList.remove('w-[68px]');
+            sidebar.classList.add('w-64');
+            sidebarLabels.forEach(function (el) { el.classList.remove('hidden'); });
+          }
+        });
+      }
+
+      document.querySelectorAll('.nav-group-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const group = btn.closest('.nav-group');
+          const items = group ? group.querySelector('.nav-group-items') : null;
+          const isExpanded = btn.getAttribute('aria-expanded') === 'true';
+          if (items) {
+            items.classList.toggle('hidden', isExpanded);
+            btn.setAttribute('aria-expanded', String(!isExpanded));
+          }
+        });
+      });
+
+      const searchInput = document.getElementById('search-input');
+      const filterAssociation = document.getElementById('filter-association');
+      const filterCommodity = document.getElementById('filter-commodity');
+      const filterStatus = document.getElementById('filter-status');
+      const clearBtn = document.getElementById('clear-filters-btn');
+      const rows = Array.from(document.querySelectorAll('.project-row'));
+      const emptyState = document.getElementById('empty-state');
+      const resultsCount = document.getElementById('results-count');
+      const paginationSummary = document.getElementById('pagination-summary');
+
+      function applyFilters() {
+        const q = (searchInput.value || '').trim().toLowerCase();
+        const assoc = filterAssociation.value;
+        const comm = filterCommodity.value;
+        const stat = filterStatus.value;
+
+        let visible = 0;
+        rows.forEach(function (row) {
+          const name = (row.dataset.name || '').toLowerCase();
+          const rowAssoc = row.dataset.association || '';
+          const rowComm = row.dataset.commodity || '';
+          const rowStat = row.dataset.status || '';
+
+          const matchesSearch = !q || name.includes(q) || rowAssoc.toLowerCase().includes(q) || rowComm.toLowerCase().includes(q);
+          const matchesAssoc = !assoc || rowAssoc === assoc;
+          const matchesComm = !comm || rowComm === comm;
+          const matchesStat = !stat || rowStat === stat;
+
+          const show = matchesSearch && matchesAssoc && matchesComm && matchesStat;
+          row.classList.toggle('hidden', !show);
+          if (show) visible++;
+        });
+
+        const hasActiveFilter = Boolean(q || assoc || comm || stat);
+        clearBtn.classList.toggle('hidden', !hasActiveFilter);
+        emptyState.classList.toggle('hidden', visible > 0);
+        resultsCount.textContent = visible + (visible === 1 ? ' project' : ' projects');
+        paginationSummary.textContent = visible === 0
+          ? 'Showing 0 of ' + rows.length + ' projects'
+          : 'Showing 1–' + visible + ' of ' + visible + ' projects';
+      }
+
+      function saveFilters() {
+        try {
+          sessionStorage.setItem('assocmap_projects_filters', JSON.stringify({
+            q: searchInput.value || '',
+            assoc: filterAssociation.value || '',
+            comm: filterCommodity.value || '',
+            stat: filterStatus.value || ''
+          }));
+        } catch (e) {}
+      }
+
+      function restoreFilters() {
+        try {
+          const raw = sessionStorage.getItem('assocmap_projects_filters');
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.q !== undefined) searchInput.value = saved.q;
+          if (saved.assoc !== undefined) filterAssociation.value = saved.assoc;
+          if (saved.comm !== undefined) filterCommodity.value = saved.comm;
+          if (saved.stat !== undefined) filterStatus.value = saved.stat;
+        } catch (e) {}
+      }
+
+      [searchInput, filterAssociation, filterCommodity, filterStatus].forEach(function (el) {
+        if (el) {
+          el.addEventListener('input', function () { saveFilters(); applyFilters(); });
+          el.addEventListener('change', function () { saveFilters(); applyFilters(); });
+        }
+      });
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          searchInput.value = '';
+          filterAssociation.value = '';
+          filterCommodity.value = '';
+          filterStatus.value = '';
+          saveFilters();
+          applyFilters();
+        });
+      }
+
+      restoreFilters();
+      applyFilters();
+    })();
+  </script>
+
+
+</body></html>

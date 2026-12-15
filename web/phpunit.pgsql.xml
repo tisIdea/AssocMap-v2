@@ -3,6 +3,7 @@
     <testsuites>
         <testsuite name="AssocMap admin and monitoring on local PostgreSQL">
             <file>tests/Feature/EstablishAssociationTest.php</file>
+            <file>tests/Feature/AssociationWorkspaceTest.php</file>
             <file>tests/Feature/AssociationRegistrationReferenceTest.php</file>
             <file>tests/Feature/AssociationRosterImportTest.php</file>
             <file>tests/Feature/AssociationRosterApprovalTest.php</file>

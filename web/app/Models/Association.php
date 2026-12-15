@@ -19,6 +19,7 @@ class Association extends Model
             'established_on' => 'date',
             'coverage_from' => 'date',
             'archived_at' => 'datetime',
+            'initial_roster_pending' => 'boolean',
         ];
     }
 

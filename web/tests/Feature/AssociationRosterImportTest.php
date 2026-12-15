@@ -27,7 +27,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->assertFalse($preview['rows'][15]['valid']);
         $this->assertCount(2, $preview['rows'][15]['errors']);
 
-        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
 
         $association = Association::query()->firstOrFail();
         $president = $association->currentPresidentTerm->membership;
@@ -52,7 +52,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->assertTrue($preview['rows'][0]['valid']);
         $this->assertTrue($preview['rows'][1]['valid']);
 
-        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
 
         $association = Association::query()->firstOrFail();
         $president = $association->currentPresidentTerm->membership;
@@ -136,7 +136,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->submitRoster($preview['token'], $preview['approved'])->assertStatus(422)->assertSee('Confirm distinct identity');
         $this->assertNothingEstablished();
 
-        $this->submitRoster($preview['token'], $preview['approved'], [2, 3])->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], [2, 3])->assertRedirectContains('/admin/associations/');
         $this->assertDatabaseCount('memberships', 15);
         $this->assertSame(15, Membership::query()->whereNull('rsbsa_number')->whereNull('fishr_number')->count());
         $this->assertSame(2, Membership::query()->where('first_name', 'Member1')->where('last_name', 'Surname1')->count());
@@ -156,7 +156,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->submitRoster($preview['token'], $preview['approved'])->assertStatus(422)->assertSee('Confirm distinct identity');
         $this->assertDatabaseCount('associations', 1);
 
-        $this->submitRoster($preview['token'], $preview['approved'], [2])->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], [2])->assertRedirectContains('/admin/associations/');
         $this->assertSame(2, Membership::query()->where('rsbsa_number', '0000000001')->count());
         $this->assertDatabaseCount('associations', 2);
     }

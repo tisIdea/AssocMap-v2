@@ -53,6 +53,25 @@ class AssociationWorkflowAccess
             ->currentOn(now('Asia/Manila')->toDateString());
     }
 
+    public function lockStaffAssignment(User $actor, int $associationId): void
+    {
+        if ($actor->staff_role === 'system_admin') {
+            return;
+        }
+
+        $assignment = $this->currentAssignments($actor)->where('association_id', $associationId)->sharedLock()->first(['id']);
+        abort_if($assignment === null, 404);
+    }
+
+    public function fieldOfficerAssociation(User $actor, int|string $associationId): Association
+    {
+        abort_unless($actor->is_active && $actor->staff_role === 'field_officer', 403);
+
+        return Association::query()->whereNull('archived_at')
+            ->whereIn('id', $this->currentAssignments($actor)->select('association_id'))
+            ->findOrFail($associationId);
+    }
+
     public function requirePresident(User $actor, int $associationId): void
     {
         $this->requireOfficer($actor, $associationId, 'president');

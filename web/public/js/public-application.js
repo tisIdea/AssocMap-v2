@@ -59,7 +59,8 @@ rsbsa?.addEventListener('input', () => {
 });
 rsbsa?.addEventListener('keydown', event => {
     const position = rsbsa.selectionStart;
-    if (event.key !== 'Backspace' || position !== rsbsa.selectionEnd || !position || rsbsa.value[position - 1] !== '-') return;
+    if (event.key !== 'Backspace' || position !== rsbsa.selectionEnd) return;
+    if (!position || rsbsa.value[position - 1] !== '-') return;
     event.preventDefault();
     rsbsa.value = rsbsa.value.slice(0, position - 2) + rsbsa.value.slice(position);
     rsbsa.setSelectionRange(position - 2, position - 2);
@@ -68,13 +69,17 @@ rsbsa?.addEventListener('keydown', event => {
 
 email?.addEventListener('input', () => { email.value = email.value.toLowerCase(); });
 
+const contactFeedback = new Map([
+    ['mobile', (_, value) => /^09\d{9}$/.test(value) ? '' : 'Enter an 11-digit Philippine mobile number starting with 09.'],
+    ['email', field => field.validity.typeMismatch ? 'Enter a valid email address.' : ''],
+]);
+
 // Show immediate format feedback; successful formatting is not identity or registry verification.
 function fieldFeedback(field, requireValue) {
     const value = field.value.trim();
-    if (!value && requireValue) return field.dataset.liveMessage || 'This field is required.';
-    if (!value) return '';
-    if (field.name === 'mobile' && !/^09\d{9}$/.test(value)) return 'Enter an 11-digit Philippine mobile number starting with 09.';
-    if (field.name === 'email' && field.validity.typeMismatch) return 'Enter a valid email address.';
+    if (!value) return requireValue ? (field.dataset.liveMessage || 'This field is required.') : '';
+    const error = contactFeedback.get(field.name)?.(field, value);
+    if (error) return error;
     if (field.matches('[data-reason]') && wordCount(value) > 300) return 'Please use no more than 300 words.';
     return '';
 }
@@ -105,14 +110,19 @@ liveFields.forEach((field, index) => {
     field.addEventListener('change', () => { if (field.value.trim() || touched) update(touched); });
     field.addEventListener('blur', () => { touched = true; update(true); });
 });
-function validateContact() {
-    if (!/^09\d{9}$/.test(mobile.value.trim())) return 'Enter an 11-digit Philippine mobile number starting with 09.';
-    if (email.value && !email.validity.valid) return 'Enter a valid email address.';
+const validateContactDetails = () => {
     for (const input of document.querySelectorAll('[data-application-step="2"] [data-label]')) {
         if (!input.value.trim()) return `Please enter your ${input.dataset.label.replace(' *', '').toLowerCase()}.`;
     }
     if (!document.querySelector('[data-livelihood]').value.trim()) return 'Please enter your fishing or livelihood background.';
     if (fishingActivity.value === 'Other' && !otherActivity.value.trim()) return 'Please specify your fishing activity.';
+    return '';
+};
+function validateContact() {
+    if (!/^09\d{9}$/.test(mobile.value.trim())) return 'Enter an 11-digit Philippine mobile number starting with 09.';
+    if (email.value && !email.validity.valid) return 'Enter a valid email address.';
+    const missingDetails = validateContactDetails();
+    if (missingDetails) return missingDetails;
     if (wordCount(reason.value) > 300) return 'Your reason must be 300 words or fewer.';
     if (!validateFishr()) return 'Enter a complete CFR control number using the format shown.';
     if (!validateRsbsa()) return 'Enter a valid RSBSA reference number.';
@@ -224,35 +234,39 @@ document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', as
     catch (_) { message.textContent = 'Could not copy. Please write down your tracking number.'; }
 });
 
+const createReviewSection = title => {
+    const section = document.createElement('section');
+    section.className = 'rounded-lg border border-slate-200 p-4';
+    const heading = document.createElement('h3');
+    heading.className = 'font-bold text-[#00274e]';
+    heading.textContent = title;
+    section.append(heading);
+    return section;
+};
+
+const reviewPersonalDetails = (number, title) => {
+    const section = createReviewSection(title);
+    for (const label of document.querySelectorAll(`[data-application-step="${number}"] label`)) {
+        const field = label.querySelector('input:not([type="file"]), textarea, select');
+        if (!field?.value || field.selectedIndex === 0) continue;
+        const row = document.createElement('p');
+        row.className = 'mt-2 break-words';
+        const key = document.createElement('strong');
+        key.textContent = `${label.firstChild.textContent.trim()}: `;
+        row.append(key, document.createTextNode(field.value));
+        section.append(row);
+    }
+    if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
+    return section;
+};
+
 function buildApplicationReview() {
     const review = document.querySelector('[data-review]');
     review.replaceChildren();
-    for (const [number, title] of [[1, 'ID and personal information'], [2, 'Contact and livelihood']]) {
-        const section = document.createElement('section');
-        section.className = 'rounded-lg border border-slate-200 p-4';
-        const heading = document.createElement('h3');
-        heading.className = 'font-bold text-[#00274e]';
-        heading.textContent = title;
-        section.append(heading);
-        for (const label of document.querySelectorAll(`[data-application-step="${number}"] label`)) {
-            const field = label.querySelector('input:not([type="file"]), textarea, select');
-            if (!field || !field.value || field.selectedIndex === 0) continue;
-            const row = document.createElement('p');
-            row.className = 'mt-2 break-words';
-            const key = document.createElement('strong');
-            key.textContent = `${label.firstChild.textContent.trim()}: `;
-            row.append(key, document.createTextNode(field.value));
-            section.append(row);
-        }
-        if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
-        review.append(section);
-    }
-    const documents = document.createElement('section');
-    documents.className = 'rounded-lg border border-slate-200 p-4';
-    const heading = document.createElement('h3');
-    heading.className = 'font-bold text-[#00274e]';
-    heading.textContent = 'Supporting documents';
-    documents.append(heading);
+    review.append(reviewPersonalDetails(1, 'ID and personal information'));
+    review.append(reviewPersonalDetails(2, 'Contact and livelihood'));
+
+    const documents = createReviewSection('Supporting documents');
     const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
     if (!files.length) documents.append(document.createTextNode('No documents selected.'));
     for (const input of files) {
@@ -264,45 +278,58 @@ function buildApplicationReview() {
     review.append(documents);
 }
 
+const reportIdError = (error, text) => {
+    error.textContent = text;
+    error.hidden = false;
+    error.focus();
+    return false;
+};
+
+const pendingIdErrors = new Map([
+    ['pending', 'Please wait while we check the ID.'],
+    ['mismatch', 'The ID does not match the selected ID type. Change your selection or upload a different ID.'],
+]);
+
+const validateIdStep = () => {
+    if (!testMode && !frontScanComplete) {
+        return reportIdError(document.querySelector('[data-id-type-error]'), 'Scan the front of your ID before continuing. If scanning fails, try a clearer image.');
+    }
+    const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+    const error = document.querySelector('[data-id-type-error]');
+    if (!error) return true;
+    const message = pendingIdErrors.get(check);
+    if (!testMode && message) return reportIdError(error, message);
+    error.hidden = true;
+    return true;
+};
+
+const validateContactStep = () => {
+    if (testMode) return true;
+    const error = validateContact();
+    validationMessage.hidden = !error;
+    validationMessage.textContent = error;
+    if (error) validationMessage.focus();
+    return !error;
+};
+
+const prepareReview = () => {
+    const photo = document.querySelector('[data-photo]');
+    if (!testMode && !photo?.files.length) {
+        documentError.textContent = 'Please upload your 2?2 ID photo.';
+        documentError.hidden = false;
+        photo?.focus();
+        return false;
+    }
+    documentError.hidden = true;
+    buildApplicationReview();
+    return true;
+};
+
+const nextStepChecks = new Map([[2, validateIdStep], [3, validateContactStep], [4, prepareReview]]);
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
     const target = Number(button.dataset.nextStep);
-    if (target === 2) {
-        if (!testMode && !frontScanComplete) {
-            const error = document.querySelector('[data-id-type-error]');
-            error.textContent = 'Scan the front of your ID before continuing. If scanning fails, try a clearer image.';
-            error.hidden = false;
-            error.focus();
-            return;
-        }
-        const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
-        const error = document.querySelector('[data-id-type-error]');
-        if (!testMode && error && (check === 'mismatch' || check === 'pending')) {
-            error.textContent = check === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Change your selection or upload a different ID.';
-            error.hidden = false;
-            error.focus();
-            return;
-        }
-        if (error) error.hidden = true;
-    }
-    if (target === 3 && !testMode) {
-        const error = validateContact();
-        validationMessage.hidden = !error;
-        validationMessage.textContent = error;
-        if (error) { validationMessage.focus(); return; }
-    }
-    // Build the review from the values and files currently selected.
-    if (target === 4) {
-        const photo = document.querySelector('[data-photo]');
-        if (!testMode && !photo?.files.length) {
-            documentError.textContent = 'Please upload your 2×2 ID photo.';
-            documentError.hidden = false;
-            photo?.focus();
-            return;
-        }
-        documentError.hidden = true;
-        buildApplicationReview();
-    }
-    showStep(target);
+    const check = nextStepChecks.get(target);
+    if (!check || check()) showStep(target);
 }));
 
 const nextStepsButton = document.querySelector('[data-application-next-open]');

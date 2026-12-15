@@ -3,7 +3,11 @@
 @section('title', 'Add barangay')
 
 @section('content')
-    <x-admin.page-header title="Add barangay" :back="route('admin.areas.index')" back-label="Back to Area Management" />
+    @php
+        $back = $selectedMunicipality ? route('admin.areas.show', $selectedMunicipality) : route('admin.areas.index');
+        $selectedMunicipalityId = old('municipality_id', $selectedMunicipality?->id);
+    @endphp
+    <x-admin.page-header title="Add barangay" :back="$back" :back-label="$selectedMunicipality ? 'Back to '.$selectedMunicipality->name : 'Back to Area Management'" />
 
     @if ($municipalities->isEmpty())
         <section class="workspace-card admin-record-panel">
@@ -20,7 +24,7 @@
                 <x-admin.project-field name="municipality_id" label="Municipality" type="select" required>
                     <option value="">Select a municipality</option>
                     @foreach ($municipalities as $municipality)
-                        <option value="{{ $municipality->id }}" @selected(old('municipality_id') == $municipality->id)>{{ $municipality->name }}</option>
+                        <option value="{{ $municipality->id }}" @selected(is_scalar($selectedMunicipalityId) && (string) $selectedMunicipalityId === (string) $municipality->id)>{{ $municipality->name }}</option>
                     @endforeach
                 </x-admin.project-field>
                 <x-admin.project-field name="name" label="Official barangay name" maxlength="255" required />
@@ -29,7 +33,7 @@
             </div>
             <div class="admin-record-actions admin-record-panel-actions">
                 <button type="submit" class="workspace-button">Add barangay</button>
-                <a href="{{ route('admin.areas.index') }}">Cancel</a>
+                <a href="{{ $back }}">Cancel</a>
             </div>
         </form>
     @endif

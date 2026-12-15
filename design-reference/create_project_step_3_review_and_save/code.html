@@ -1,0 +1,687 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Project — Step 3: Review and Save — AssocMap</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'status-active-bg': '#E8F3EC',
+        'status-active-text': '#1E4D31',
+        'status-delayed-bg': '#FEF3E2',
+        'status-delayed-text': '#8C4A08',
+        'status-planned-bg': '#E8F2FF',
+        'status-planned-text': '#0E4B75',
+        'status-hold-bg': '#FEECEB',
+        'status-hold-text': '#931A1A',
+        'light-primary': '#0E4B75',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEAF6',
+        'light-on-primary-container': '#093352',
+        'light-secondary': '#45664E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE9DF',
+        'light-on-secondary-container': '#243D2B',
+        'light-tertiary': '#8C4A08',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3E2',
+        'light-on-tertiary-container': '#5C2F04',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#E8E6DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3EE',
+        'light-surface-container': '#ECEBE5',
+        'light-surface-container-high': '#E4E3DC',
+        'light-surface-container-highest': '#DCDAD2',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E6E8E4',
+        'light-on-surface-variant': '#495057',
+        'light-outline': '#72787F',
+        'light-outline-variant': '#DDDBD3',
+        'light-inverse-surface': '#2E3134',
+        'light-inverse-on-surface': '#F4F3EE',
+        'light-inverse-primary': '#9BCBFC',
+        'light-sidebar-bg': '#0B3B5E',
+        'light-sidebar-surface-active': '#185582',
+        'light-on-sidebar': '#F0F5F9',
+        'light-on-sidebar-muted': '#B4CCE0',
+        'dark-primary': '#9BCBFC',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#0E4B75',
+        'dark-on-primary-container': '#CEE5FF',
+        'dark-secondary': '#ABCFB2',
+        'dark-on-secondary': '#173722',
+        'dark-secondary-container': '#2E4E37',
+        'dark-on-secondary-container': '#C7ECCE',
+        'dark-tertiary': '#FDB974',
+        'dark-on-tertiary': '#4A2800',
+        'dark-tertiary-container': '#6B3D00',
+        'dark-on-tertiary-container': '#FFDCBE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111416',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#111416',
+        'dark-surface-dim': '#111416',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#41474E',
+        'dark-on-surface-variant': '#C1C7CF',
+        'dark-outline': '#8B9199',
+        'dark-outline-variant': '#41474E',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2E3134',
+        'dark-inverse-primary': '#2E628D',
+        'dark-sidebar-bg': '#082840',
+        'dark-sidebar-surface-active': '#124266',
+        'dark-on-sidebar': '#F0F5F9',
+        'dark-on-sidebar-muted': '#9DBAD1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Grouped Sidebar -->
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header -->
+      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
+        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
+          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Field Officer workspace</span>
+        </div>
+      </div>
+
+      <!-- Grouped Navigation -->
+      <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <!-- OVERVIEW -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
+          <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+        </div>
+
+        <!-- AREAS & ASSOCIATIONS -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
+          <a href="../officer-association-overview/OfficerAssociationOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apartment</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Assigned Associations</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#member-applications" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+          </a>
+        </div>
+
+        <!-- PROJECTS & ACTIVITIES -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <a href="../projects/Projects.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">folder_open</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+          </a>
+          <a href="../officer-schedules/OfficerSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          </a>
+          <a href="../officer-timeline/OfficerTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+          </a>
+        </div>
+
+        <!-- MONITORING -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../site-readiness/SiteReadiness.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Monitoring</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#needs-attention" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">report_problem</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Issues</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Map</span>
+          </a>
+        </div>
+
+        <!-- INSIGHTS -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
+          <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports &amp; Analytics</span>
+          </a>
+        </div>
+
+        <!-- ACCOUNT -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Account</span>
+          <a href="../officer-dashboard/OfficerDashboard.html#profile" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">My Profile</span>
+          </a>
+          <a href="../officer-dashboard/OfficerDashboard.html#public-map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">public</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Public project map</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Sticky Header -->
+      <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <button id="sidebar-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle sidebar" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+          </button>
+
+          <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm">
+            <a href="../projects/Projects.html" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change ease-state-change" data-design-text-token="body-sm">Projects</a>
+            <span class="text-light-outline-variant" aria-hidden="true">/</span>
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Create Project</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary" aria-hidden="true"></span>
+          </button>
+
+          <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">MV</span>
+            </div>
+            <div class="hidden sm:flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface leading-tight" data-design-text-token="title-sm">M. Villanueva</span>
+              <span class="font-label text-label-md text-light-on-surface-variant leading-tight" data-design-text-token="label-md">Field Officer — Region VII</span>
+            </div>
+          </div>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign out</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="flex-1 p-page-margin flex flex-col gap-gutter-lg max-w-[1360px] w-full mx-auto">
+
+        <!-- Title & Back Link -->
+        <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <a href="../projects/Projects.html" class="inline-flex items-center gap-gutter-xs text-light-primary hover:underline w-fit">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+              <span class="font-label text-label-md" data-design-text-token="label-md">Back to Projects</span>
+            </a>
+            <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Create Project</h1>
+          </div>
+
+          <button id="toggle-extraction-btn" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_note</span>
+            <span id="toggle-extraction-label" class="font-label text-label-md" data-design-text-token="label-md">Switch to manual entry mode</span>
+          </button>
+        </section>
+
+        <!-- 3-Step Stepper -->
+        <nav aria-label="Create Project steps" class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+          <ol class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+            <!-- Step 1: Completed -->
+            <li>
+              <a href="../create-project-step1/CreateProjectStep1.html" class="flex items-center gap-gutter-md rounded p-gutter-xs -m-gutter-xs hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Select association</span>
+                  <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">Alcantara Association</span>
+                </div>
+              </a>
+            </li>
+
+            <!-- Step 2: Completed -->
+            <li>
+              <a href="../create-project-step2/CreateProjectStep2.html" class="flex items-center gap-gutter-md rounded p-gutter-xs -m-gutter-xs hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Upload approval PDF</span>
+                  <span class="font-body text-body-sm text-light-secondary" data-design-text-token="body-sm">BFAR-R7-Approval-Alcantara-Milkfish-2026.pdf</span>
+                </div>
+              </a>
+            </li>
+
+            <!-- Step 3: Active -->
+            <li class="flex items-center gap-gutter-md">
+              <div class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+                <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">3</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Review and save</span>
+                <span class="font-body text-body-sm text-light-primary" data-design-text-token="body-sm">Current step</span>
+              </div>
+            </li>
+          </ol>
+        </nav>
+
+        <!-- Duplicate Warning Banner with View existing project link -->
+        <div role="alert" class="rounded-md border border-light-outline-variant bg-status-delayed-bg text-status-delayed-text p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-start gap-gutter-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">warning</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-sm text-status-delayed-text" data-design-text-token="title-sm">Possible duplicate project detected</span>
+              <span class="font-body text-body-sm text-status-delayed-text" data-design-text-token="body-sm">
+                Alcantara Association already has a project named Milkfish Grow-Out in a Fish Cage. Confirm this is a separate cycle before saving.
+              </span>
+            </div>
+          </div>
+          <a href="../projects/Projects.html" class="inline-flex items-center gap-gutter-xs font-title text-title-sm text-status-delayed-text underline hover:opacity-80 shrink-0">
+            <span data-design-text-token="title-sm">View existing project</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+          </a>
+        </div>
+
+        <!-- Extraction Failed / Manual Entry Fallback Banner -->
+        <div id="manual-fallback-banner" class="hidden rounded-md border border-light-outline-variant bg-light-error-container text-light-on-error-container p-gutter-lg flex items-start gap-gutter-md">
+          <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">info</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-sm text-light-on-error-container" data-design-text-token="title-sm">PDF extraction failed — manual entry required</span>
+            <span class="font-body text-body-sm text-light-on-error-container" data-design-text-token="body-sm">
+              We could not extract fields automatically from this PDF. Use the private PDF preview on the left to enter the project details and inputs manually.
+            </span>
+          </div>
+        </div>
+
+        <!-- Two-Column Side-by-Side Review Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left Column: Private PDF Preview -->
+          <section class="lg:col-span-5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+            <div class="p-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-light-primary shrink-0" aria-hidden="true">picture_as_pdf</span>
+                <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Private PDF preview</span>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Private</span>
+              </span>
+            </div>
+
+            <div class="p-gutter-lg bg-light-surface-container-low flex flex-col gap-gutter-md">
+              <!-- Simulated Document Page -->
+              <div class="rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl flex flex-col gap-gutter-lg">
+                <div class="border-b border-light-outline-variant pb-gutter-md flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-primary uppercase tracking-wider" data-design-text-token="label-md">BFAR Region VII — Central Visayas</span>
+                  <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Livelihood Project Approval</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">DOC-R7-2026-0418</span>
+                </div>
+
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Association</span>
+                    <span class="font-title text-title-sm text-light-on-surface text-right" data-design-text-token="title-sm">Alcantara Association</span>
+                  </div>
+                  <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Project</span>
+                    <span class="font-title text-title-sm text-light-on-surface text-right" data-design-text-token="title-sm">Milkfish Grow-Out in a Fish Cage</span>
+                  </div>
+                  <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
+                    <span class="font-body text-body-sm text-light-on-surface text-right" data-design-text-token="body-sm">Milkfish</span>
+                  </div>
+                  <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">System</span>
+                    <span class="font-body text-body-sm text-light-on-surface text-right" data-design-text-token="body-sm">Fish Cage</span>
+                  </div>
+                  <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Delivery duration</span>
+                    <span class="font-body text-body-sm text-light-on-surface text-right tabular-nums" data-design-text-token="body-sm">10 working days</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Approved project inputs</span>
+                  <ul class="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface tabular-nums">
+                    <li data-design-text-token="body-sm">• 1 cage net set</li>
+                    <li data-design-text-token="body-sm">• 2,000 fingerlings</li>
+                    <li data-design-text-token="body-sm">• 20 feed bags</li>
+                  </ul>
+                </div>
+
+                <div class="pt-gutter-md border-t border-light-outline-variant flex items-center justify-between">
+                  <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Approved by: Regional Director, BFAR VII</span>
+                  <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Signed</span>
+                </div>
+              </div>
+
+              <span class="font-body text-body-sm text-light-on-surface-variant text-center" data-design-text-token="body-sm">Page 1 of 1 • BFAR-R7-Approval-Alcantara-Milkfish-2026.pdf</span>
+            </div>
+          </section>
+
+          <!-- Right Column: Editable Project Fields & Editable Inputs Table -->
+          <section class="lg:col-span-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+            <div class="p-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Review project details</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                  Verify extracted fields, enter the planned start date manually, and adjust input quantities if needed.
+                </p>
+              </div>
+            </div>
+
+            <div class="p-gutter-xl flex flex-col gap-gutter-xl">
+
+              <!-- Project Metadata Fields -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+                <!-- Selected Association (read-only context) -->
+                <div class="md:col-span-2 flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Association</span>
+                  <div class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Alcantara Association</span>
+                    <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Selected in Step 1</span>
+                  </div>
+                </div>
+
+                <!-- Project Name -->
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="md:col-span-2 flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Project name</span>
+                  <input id="field-project-name" type="text" value="Milkfish Grow-Out in a Fish Cage" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                </label>
+
+                <!-- Commodity -->
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Commodity</span>
+                  <input id="field-commodity" type="text" value="Milkfish" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                </label>
+
+                <!-- Production System -->
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Production system</span>
+                  <input id="field-production-system" type="text" value="Fish Cage" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                </label>
+
+                <!-- Planned Start Date (Manual Entry) -->
+                <div class="flex flex-col gap-gutter-xs">
+                  <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Planned start date</span>
+                    <input id="field-planned-start" type="text" value="December 14, 2026" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  </label>
+                  <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Entered manually by field officer</span>
+                </div>
+
+                <!-- Estimated Delivery Duration -->
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Estimated delivery duration</span>
+                  <input id="field-duration" type="text" value="10 working days" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                </label>
+              </div>
+
+              <!-- Editable Inputs Table (Item, Quantity, Unit — NO prices) -->
+              <div class="flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Project inputs</h3>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Specify items, quantities, and units for delivery tracking.</span>
+                  </div>
+                  <button id="add-input-row-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                    <span class="font-label text-label-md" data-design-text-token="label-md">Add item</span>
+                  </button>
+                </div>
+
+                <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+                  <table class="w-full border-collapse text-left">
+                    <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                      <tr>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">
+                          <span data-design-text-token="label-md">Item</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant w-32">
+                          <span data-design-text-token="label-md">Quantity</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant w-36">
+                          <span data-design-text-token="label-md">Unit</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant w-12">
+                          <span class="sr-only" data-design-text-token="label-md">Remove</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody id="inputs-tbody" class="divide-y divide-light-outline-variant">
+                      <tr>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="Cage net" aria-label="Input item" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="1" aria-label="Quantity" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="set" aria-label="Unit" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm text-right">
+                          <button type="button" class="remove-row-btn inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-error transition-colors duration-state-change ease-state-change" aria-label="Remove row">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_outline</span>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="Milkfish fingerlings" aria-label="Input item" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="2,000" aria-label="Quantity" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="fingerlings" aria-label="Unit" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm text-right">
+                          <button type="button" class="remove-row-btn inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-error transition-colors duration-state-change ease-state-change" aria-label="Remove row">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_outline</span>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="Fish feed" aria-label="Input item" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="20" aria-label="Quantity" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm">
+                          <input type="text" value="feed bags" aria-label="Unit" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm text-right">
+                          <button type="button" class="remove-row-btn inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-error transition-colors duration-state-change ease-state-change" aria-label="Remove row">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_outline</span>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Card Footer Actions -->
+            <div class="px-gutter-xl py-gutter-lg bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <a href="../create-project-step2/CreateProjectStep2.html" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Back</span>
+              </a>
+
+              <!-- COMPONENT: button-with-icon -->
+              <a href="../project-inputs-secretary/ProjectInputsSecretary.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Save Project</span>
+              </a>
+            </div>
+          </section>
+
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('sidebar');
+      const toggleBtn = document.getElementById('sidebar-toggle-btn');
+      const sidebarLabels = document.querySelectorAll('.sidebar-label');
+      let collapsed = false;
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', function () {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('w-64', !collapsed);
+          sidebar.classList.toggle('w-[68px]', collapsed);
+          sidebarLabels.forEach(function (el) { el.classList.toggle('hidden', collapsed); });
+        });
+      }
+
+      const toggleExtractionBtn = document.getElementById('toggle-extraction-btn');
+      const toggleExtractionLabel = document.getElementById('toggle-extraction-label');
+      const fallbackBanner = document.getElementById('manual-fallback-banner');
+      const fields = [
+        document.getElementById('field-project-name'),
+        document.getElementById('field-commodity'),
+        document.getElementById('field-production-system'),
+        document.getElementById('field-duration')
+      ];
+      const defaults = ['Milkfish Grow-Out in a Fish Cage', 'Milkfish', 'Fish Cage', '10 working days'];
+      let manualMode = false;
+
+      if (toggleExtractionBtn) {
+        toggleExtractionBtn.addEventListener('click', function () {
+          manualMode = !manualMode;
+          fallbackBanner.classList.toggle('hidden', !manualMode);
+          toggleExtractionLabel.textContent = manualMode ? 'Restore extracted values' : 'Switch to manual entry mode';
+          fields.forEach(function (input, idx) {
+            if (input) {
+              input.value = manualMode ? '' : defaults[idx];
+              input.placeholder = manualMode ? 'Enter manually from PDF...' : '';
+            }
+          });
+        });
+      }
+
+      const tbody = document.getElementById('inputs-tbody');
+      const addRowBtn = document.getElementById('add-input-row-btn');
+      if (tbody && addRowBtn) {
+        addRowBtn.addEventListener('click', function () {
+          const tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="px-gutter-md py-gutter-sm"><input type="text" placeholder="Item name" aria-label="Input item" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"></td>' +
+            '<td class="px-gutter-md py-gutter-sm"><input type="text" placeholder="0" aria-label="Quantity" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary"></td>' +
+            '<td class="px-gutter-md py-gutter-sm"><input type="text" placeholder="unit" aria-label="Unit" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"></td>' +
+            '<td class="px-gutter-md py-gutter-sm text-right"><button type="button" class="remove-row-btn inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-error transition-colors duration-state-change ease-state-change" aria-label="Remove row"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_outline</span></button></td>';
+          tbody.appendChild(tr);
+        });
+
+        tbody.addEventListener('click', function (e) {
+          const btn = e.target.closest('.remove-row-btn');
+          if (btn) {
+            const row = btn.closest('tr');
+            if (row && tbody.children.length > 1) row.remove();
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

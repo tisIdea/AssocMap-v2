@@ -9,6 +9,20 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $this->backfillActualStart();
+        $this->addSiteReadiness();
+        $this->addDeliverySite();
+        $this->createReceiptSubmissions();
+        $this->addPostgresConstraints();
+    }
+
+    public function down(): void
+    {
+        throw new LogicException('Restore the pre-upgrade backup to preserve installation, readiness, and receipt submission records.');
+    }
+
+    private function backfillActualStart(): void
+    {
         Schema::table('projects', function (Blueprint $table) {
             $table->date('actual_start_date')->nullable();
         });
@@ -18,7 +32,10 @@ return new class extends Migration
         })->update(['actual_start_date' => DB::table('project_deliveries')->selectRaw('min(delivered_on)')
             ->whereColumn('project_id', 'projects.id')->where('status', 'completed')
             ->where('is_input_plan', false)->whereNotNull('stock_type')]);
+    }
 
+    private function addSiteReadiness(): void
+    {
         if (DB::getDriverName() === 'sqlite') {
             Schema::create('project_sites', function (Blueprint $table) {
                 $table->id();
@@ -45,7 +62,10 @@ return new class extends Migration
             $table->timestampTz('readiness_reviewed_at')->nullable();
             $table->text('readiness_reason')->nullable();
         });
+    }
 
+    private function addDeliverySite(): void
+    {
         Schema::table('project_deliveries', function (Blueprint $table) {
             $table->foreignId('site_id')->nullable();
             $table->foreign(['project_id', 'site_id'])->references(['project_id', 'id'])->on('project_sites')->restrictOnDelete();
@@ -53,7 +73,10 @@ return new class extends Migration
             $table->text('deferred_reason')->nullable();
             $table->unique(['project_id', 'planned_delivery_id', 'id'], 'project_delivery_batch_identity');
         });
+    }
 
+    private function createReceiptSubmissions(): void
+    {
         Schema::create('project_receipt_submissions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('project_id');
@@ -81,7 +104,10 @@ return new class extends Migration
             $table->unique(['submission_id', 'position'], 'receipt_submission_photo_position_unique');
             $table->unique(['submission_id', 'sha256'], 'receipt_submission_photo_hash_unique');
         });
+    }
 
+    private function addPostgresConstraints(): void
+    {
         if (DB::getDriverName() === 'pgsql') {
             DB::unprepared(<<<'SQL'
                 ALTER TABLE assocmap.project_sites
@@ -116,10 +142,5 @@ return new class extends Migration
                     ENABLE ROW LEVEL SECURITY;
                 SQL);
         }
-    }
-
-    public function down(): void
-    {
-        throw new LogicException('Restore the pre-upgrade backup to preserve installation, readiness, and receipt submission records.');
     }
 };

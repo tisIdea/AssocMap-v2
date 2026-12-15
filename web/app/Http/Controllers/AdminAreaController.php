@@ -41,16 +41,22 @@ class AdminAreaController extends Controller
     public function show(string $municipality): View
     {
         $municipality = Municipality::query()->inCebu()->withAssociationActivity()->findOrFail($municipality);
-        $barangays = $municipality->barangays()->orderBy('name')->orderBy('id')->paginate(25);
+        $barangays = $municipality->barangays()
+            ->withCount(['registeredAssociations as associations_count'])
+            ->orderBy('name')->orderBy('id')->paginate(25);
 
         return view('admin.areas.show', compact('municipality', 'barangays'));
     }
 
-    public function createBarangay(): View
+    public function createBarangay(Request $request): View
     {
         $municipalities = Municipality::query()->inCebu()->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $municipalityId = $request->query('municipality_id');
+        $selectedMunicipality = is_string($municipalityId)
+            ? $municipalities->first(fn (Municipality $municipality) => (string) $municipality->id === $municipalityId)
+            : null;
 
-        return view('admin.areas.create-barangay', compact('municipalities'));
+        return view('admin.areas.create-barangay', compact('municipalities', 'selectedMunicipality'));
     }
 
     public function storeBarangay(StoreBarangayRequest $request): RedirectResponse

@@ -29,9 +29,20 @@
         return submitApplication();
     });
     let associationRequest = 0;
+    function canSubmit() {
+        return !testMode && ready && !sending && !submitted;
+    }
+
+    function buttonLabel() {
+        if (testMode) return 'Submission unavailable';
+        if (sending) return 'Submitting?';
+        if (submitted) return 'Application submitted';
+        return 'Submit application';
+    }
+
     function updateButton(valid = window.AssocMapApplicationValidation.validate()) {
-        button.disabled = testMode || !ready || sending || submitted || !valid;
-        button.textContent = testMode ? 'Submission unavailable' : sending ? 'Submitting…' : submitted ? 'Application submitted' : 'Submit application';
+        button.disabled = !canSubmit() || !valid;
+        button.textContent = buttonLabel();
         if (testMode) status.textContent = '';
         else if (!ready) status.textContent = 'Associations could not be loaded. Please reload the page and try again.';
         else if (!sending && !submitted) status.textContent = '';
@@ -67,7 +78,7 @@
     updateButton();
 
     button.addEventListener('click', () => {
-        if (!testMode && ready && !sending && !submitted && window.AssocMapApplicationValidation.validate(true)) confirmDialog.showModal();
+        if (canSubmit() && window.AssocMapApplicationValidation.validate(true)) confirmDialog.showModal();
     });
     const get = selector => document.querySelector(selector)?.value.trim() || '';
     const personal = name => get(`[data-ocr-field="${name}"]`);
@@ -92,30 +103,51 @@
         }
         return body;
     }
-    async function submitApplication() {
-        if (testMode || !ready || sending || submitted) return;
-        if (!window.AssocMapApplicationValidation.validate(true)) return;
+    const idErrors = new Map([
+        ['pending', 'Please wait while we check the ID.'],
+        ['mismatch', 'The ID does not match the selected ID type. Return to Step 1 to update it.'],
+    ]);
+
+    function submissionError() {
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
-        if (idCheck === 'mismatch' || idCheck === 'pending') {
-            status.textContent = idCheck === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Return to Step 1 to update it.';
-            return;
-        }
+        const idError = idErrors.get(idCheck);
+        if (idError) return idError;
+
         const accepted = document.querySelector('[data-privacy-check]')?.checked;
-        if (!association.value || !get('[data-id-type]') || !personal('first_name') || !personal('last_name') || !personal('birth_date') || !personal('sex')) {
-            status.textContent = 'Select an association and ID type, and complete the required personal details before submitting.';
+        const hasSelection = association.value && get('[data-id-type]');
+        if (!hasSelection || !['first_name', 'last_name', 'birth_date', 'sex'].every(personal)) {
+            return 'Select an association and ID type, and complete the required personal details before submitting.';
+        }
+        return accepted ? '' : 'Please read and accept the Privacy Notice and Terms of Use before submitting.';
+    }
+
+    function responseError(status, result) {
+        if (status === 422) return Object.values(result.errors || {}).flat()[0] || result.message;
+        return 'Submission could not be completed. Please try again.';
+    }
+
+    async function sendApplication(body) {
+        const response = await fetch(button.dataset.submissionUrl, {
+            method: 'POST', body,
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': get('input[name="_token"]') },
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(responseError(response.status, result));
+        return result;
+    }
+
+    async function submitApplication() {
+        if (!canSubmit() || !window.AssocMapApplicationValidation.validate(true)) return;
+        const error = submissionError();
+        if (error) {
+            status.textContent = error;
             return;
         }
-        if (!accepted) { status.textContent = 'Please read and accept the Privacy Notice and Terms of Use before submitting.'; return; }
         const body = applicationFormData();
         sending = true;
         updateButton();
         try {
-            const response = await fetch(button.dataset.submissionUrl, {
-                method: 'POST', body,
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': get('input[name="_token"]') },
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(response.status === 422 ? (Object.values(result.errors || {}).flat()[0] || result.message) : 'Submission could not be completed. Please try again.');
+            const result = await sendApplication(body);
             submitted = true;
             status.textContent = 'Application submitted for review.';
             window.AssocMapApplicationReceipt.populate('', result);

@@ -7,8 +7,8 @@ function matchedIdTypes(text = '') {
         /\bPHILIPPINE\s+IDENTIFICATION\s+CARD\b/u.test(words)) matches.push('national');
     if (/\bLAND\s+TRANSPORTATION\s+OFFICE\b/u.test(words) ||
         /\bDRIVER\s*S?\s+LICEN[CS]E\b/u.test(words)) matches.push('license');
-    if (/\bCOMMISSION\s+ON\s+ELECTIONS\b/u.test(words) ||
-        /\bCOMELEC\b/u.test(words) || /\bVOTER\s*S?\s+(?:IDENTIFICATION|ID)\b/u.test(words)) matches.push('voter');
+    const voterHeadings = [/\bCOMMISSION\s+ON\s+ELECTIONS\b/u, /\bCOMELEC\b/u, /\bVOTER\s*S?\s+(?:IDENTIFICATION|ID)\b/u];
+    if (voterHeadings.some(pattern => pattern.test(words))) matches.push('voter');
     return matches;
 }
 

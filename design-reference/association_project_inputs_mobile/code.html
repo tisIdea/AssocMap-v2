@@ -1,0 +1,246 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Association Project Inputs (Mobile) — AssocMap</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'status-active-bg': '#E8F3EC',
+        'status-active-text': '#1E4D31',
+        'status-delayed-bg': '#FEF3E2',
+        'status-delayed-text': '#8C4A08',
+        'status-planned-bg': '#E8F2FF',
+        'status-planned-text': '#0E4B75',
+        'status-hold-bg': '#FEECEB',
+        'status-hold-text': '#931A1A',
+        'light-primary': '#0E4B75',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEAF6',
+        'light-on-primary-container': '#093352',
+        'light-secondary': '#45664E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE9DF',
+        'light-on-secondary-container': '#243D2B',
+        'light-tertiary': '#8C4A08',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3E2',
+        'light-on-tertiary-container': '#5C2F04',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#E8E6DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3EE',
+        'light-surface-container': '#ECEBE5',
+        'light-surface-container-high': '#E4E3DC',
+        'light-surface-container-highest': '#DCDAD2',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E6E8E4',
+        'light-on-surface-variant': '#495057',
+        'light-outline': '#72787F',
+        'light-outline-variant': '#DDDBD3',
+        'light-inverse-surface': '#2E3134',
+        'light-inverse-on-surface': '#F4F3EE',
+        'light-inverse-primary': '#9BCBFC',
+        'light-sidebar-bg': '#0B3B5E',
+        'light-sidebar-surface-active': '#185582',
+        'light-on-sidebar': '#F0F5F9',
+        'light-on-sidebar-muted': '#B4CCE0',
+        'dark-primary': '#9BCBFC',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#0E4B75',
+        'dark-on-primary-container': '#CEE5FF',
+        'dark-secondary': '#ABCFB2',
+        'dark-on-secondary': '#173722',
+        'dark-secondary-container': '#2E4E37',
+        'dark-on-secondary-container': '#C7ECCE',
+        'dark-tertiary': '#FDB974',
+        'dark-on-tertiary': '#4A2800',
+        'dark-tertiary-container': '#6B3D00',
+        'dark-on-tertiary-container': '#FFDCBE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111416',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#111416',
+        'dark-surface-dim': '#111416',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#41474E',
+        'dark-on-surface-variant': '#C1C7CF',
+        'dark-outline': '#8B9199',
+        'dark-outline-variant': '#41474E',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2E3134',
+        'dark-inverse-primary': '#2E628D',
+        'dark-sidebar-bg': '#082840',
+        'dark-sidebar-surface-active': '#124266',
+        'dark-on-sidebar': '#F0F5F9',
+        'dark-on-sidebar-muted': '#9DBAD1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col bg-light-background text-light-on-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="sticky top-0 z-30 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-sm shrink-0">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <a href="../association-projects-mobile/AssociationProjectsMobile.html" aria-label="Back to Projects" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col min-w-0">
+          <span class="font-headline text-title-sm text-light-on-surface leading-tight truncate" data-design-text-token="title-sm">Milkfish Grow-Out</span>
+          <span class="font-label text-label-md text-light-on-surface-variant leading-tight" data-design-text-token="label-md">Alcantara Association</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Role Switcher -->
+      <div role="tablist" aria-label="Association role view" class="grid grid-cols-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-xs gap-gutter-xs">
+        <button id="m-sec-btn" type="button" role="tab" aria-selected="true" class="py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md">
+          <span data-design-text-token="label-md">Secretary</span>
+        </button>
+        <button id="m-mem-btn" type="button" role="tab" aria-selected="false" class="py-gutter-sm rounded text-light-on-surface-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Member (Read-Only)</span>
+        </button>
+      </div>
+
+      <!-- Scheduled Batch Card -->
+      <section class="rounded-md border-2 border-light-primary bg-light-primary-container p-gutter-lg flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-title text-title-sm text-light-on-primary-container tabular-nums" data-design-text-token="title-sm">Dec 17, 2026 • Fish feed</span>
+          <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Awaiting confirmation</span>
+        </div>
+        <span class="font-body text-body-sm text-light-on-primary-container tabular-nums" data-design-text-token="body-sm">Scheduled: 20 bags • Confirmed: 12 bags • Remaining: 8 bags</span>
+      </section>
+
+      <!-- Read-Only Member Notice -->
+      <div id="m-member-note" class="hidden rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          Read-only member view. Receipt proof photos are restricted to authorized Secretary and Field Officer review.
+        </span>
+      </div>
+
+      <!-- Secretary Record Delivery Receipt (Hidden in Member View) -->
+      <section id="m-secretary-form" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Record Delivery Receipt</h2>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Receiver&#39;s name</span>
+          <input type="text" value="Elena Reyes" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+        </label>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Proof photos (2 of 5)</span>
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAXwgHYksrqdokTF5jxOBuMPOP_Lury6qCXLBuNeOpBiUQ_aA4-ts-6y1cN2SilShiAgfWdfylkz-aHP4G_pEJfSd_bbI4IF3P3YK9FxYz-FNH-M8AoXBk_oHcCqM5zxToLUGs0-MwihV8WBpiGIXi-lY6RCfOvcnOk9osYY8p8-Y4TklJb1a42y9udD6DzLKcSNMbi1ssqqohfzVkmZ7gigNwLtFy0WmqU66kJ3VcU1qJZxcK7mT7ZklR2bX0" alt="Feed bags on pier" class="w-full h-24 object-cover rounded border border-light-outline-variant">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBqONmVPsC5YIXrnrDEgN98_vyvCUxPXuf32JYGVpktoUe7l2lwk8ycNu4_ZxlyLwd-oqBG6Dm44wjQKxK33FdTogjP5ONUKy-Zp16cq-woPw6jx_2HFint9uSQa_hVuLp0ZvqES81Y6lD4_9B2vRvipUod-n1S6WycOicczxI3l1nxxXfwmSMLatSfEHd5TQ6M2cKt6ttjILywQqDBS8GniR8s2XW5DVQ9bxfrsZeT0nXiJNKqvaj48_A3I9CizA" alt="Receiver checking feed" class="w-full h-24 object-cover rounded border border-light-outline-variant">
+          </div>
+        </div>
+
+        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Submit Delivery Receipt</span>
+        </button>
+      </section>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const secBtn = document.getElementById('m-sec-btn');
+      const memBtn = document.getElementById('m-mem-btn');
+      const form = document.getElementById('m-secretary-form');
+      const note = document.getElementById('m-member-note');
+      function setRole(isSec) {
+        secBtn.className = isSec ? 'py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md' : 'py-gutter-sm rounded text-light-on-surface-variant font-label text-label-md';
+        memBtn.className = !isSec ? 'py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md' : 'py-gutter-sm rounded text-light-on-surface-variant font-label text-label-md';
+        form.classList.toggle('hidden', !isSec);
+        note.classList.toggle('hidden', isSec);
+      }
+      if (secBtn) secBtn.addEventListener('click', function () { setRole(true); });
+      if (memBtn) memBtn.addEventListener('click', function () { setRole(false); });
+    })();
+  </script>
+
+
+</body></html>

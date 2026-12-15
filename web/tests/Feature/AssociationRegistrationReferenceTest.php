@@ -24,7 +24,7 @@ class AssociationRegistrationReferenceTest extends AssociationEstablishmentTestC
             'draft' => $preview['token'],
             'selection' => $this->selectionPayload($preview['approved'], [], null),
             'registration_attachment' => $this->registrationPdf(),
-        ])->assertRedirect('/admin')->assertSessionHasNoErrors();
+        ])->assertRedirectContains('/admin/associations/')->assertSessionHasNoErrors();
 
         $association = Association::query()->sole();
         $reference = $association->registrationReference()->sole();

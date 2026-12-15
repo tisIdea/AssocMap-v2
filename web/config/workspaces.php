@@ -34,7 +34,7 @@ return [
             ['Dashboard', 'layout-dashboard', 'field-officer.index'],
         ],
         'Areas & Associations' => [
-            ['Assigned Associations', 'building', 'field-officer.associations.index', ['field-officer.associations.index', 'field-officer.workspace.association-officers', 'field-officer.workspace.members']],
+            ['Assigned Associations', 'building', 'field-officer.associations.index', ['field-officer.associations.*', 'field-officer.workspace.association-officers', 'field-officer.workspace.members']],
             ['Member Applications', 'users', 'field-officer.workspace.member-applications', ['field-officer.workspace.member-applications', 'membership-applications.index']],
         ],
         'Projects & Activities' => [

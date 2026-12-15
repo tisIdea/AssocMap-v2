@@ -186,7 +186,11 @@ Expect zero pending and zero failed jobs after processing. In Resend's email das
 
 Use **Add barangay** to select any Cebu municipality and enter the official name and 10-digit PSGC code. The new barangay becomes available in the association establishment form.
 
-When establishing an association, select its municipality, home barangay, and eligible Field Officer. Enter the issuing agency and registration number under **Registration Reference**. Attach supporting evidence, if available, when approving the roster. The reference is recorded manually. Open **Association Details** to add a reference to an existing association, correct it, or replace its file. See the [browser test log](docs/association-registration-test-log.md).
+When establishing an association, select its Cebu municipality, home barangay, and an eligible Field Officer. Enter the issuing agency and registration number under **Registration Reference**. Choose **Import during setup** to preview and approve the CSV as part of establishment, or **Assign import to Field Officer** to save the association with **Roster pending**. Either path opens **Association Details**. The optional supporting file can be attached during the selected setup path.
+
+The assigned Field Officer opens **Assigned Associations**, selects the association, and uses **Import initial roster** to upload and review a CSV. A successful import requires 15 distinct, valid, reviewed members. On completion, staff can open the roster and edit member details. Current association members and officers can view their association's roster of names and current officer positions.
+
+The Administrator and currently assigned Field Officer can add or correct the reference, download private supporting evidence, or upload, replace, or remove the PDF, JPG, JPEG, or PNG file (up to 5 MB). Removing the file keeps the recorded agency and number. The reference is entered manually. See the [registration reference browser test log](docs/association-registration-test-log.md) for prior Admin workflow coverage.
 
 Use **Projects and monitoring** to review a project's delivery, production, gross sales, and activity records. The closure review shows the qualifying final visit and whether issues remain open.
 

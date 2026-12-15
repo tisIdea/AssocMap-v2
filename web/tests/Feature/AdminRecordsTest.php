@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -48,7 +49,7 @@ class AdminRecordsTest extends TestCase
 
         $this->actingAs($this->admin, 'web')->get('/admin/areas')->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertSee('With barangays')->assertSee('All municipalities')->assertSee('Add barangay')
+            ->assertSee('With Barangays')->assertSee('All Municipalities')->assertSee('Add Barangay')
             ->assertViewHas('municipalities', fn ($records) => $records->pluck('name')->all() === ['Alcantara', 'Badian', 'Malabuyoc', 'Ronda']);
         $this->get('/admin/areas?municipalities=all')->assertOk()
             ->assertViewHas('municipalities', fn ($records) => $records->total() === 44)
@@ -58,6 +59,15 @@ class AdminRecordsTest extends TestCase
             ->assertViewHas('municipalities', fn ($records) => $records->total() === 1 && $records->first()->name === 'Alcoy');
         $this->get('/admin/areas?q=cabadiangan')->assertOk()
             ->assertViewHas('municipalities', fn ($records) => $records->total() === 1 && $records->first()->name === 'Alcantara');
+
+        $filtered = $this->get('/admin/areas?q=A&municipalities=all&coverage=no-association')->assertOk();
+        $records = $filtered->viewData('municipalities');
+        $this->assertGreaterThan(15, $records->total());
+        $this->get($records->nextPageUrl())->assertOk()
+            ->assertViewHas('search', 'A')
+            ->assertViewHas('coverage', 'no-association')
+            ->assertViewHas('showAll', true)
+            ->assertViewHas('municipalities', fn ($page) => $page->currentPage() === 2 && $page->total() === $records->total());
     }
 
     public function test_area_activity_uses_open_projects_and_counts_each_unarchived_association_once(): void
@@ -92,7 +102,7 @@ class AdminRecordsTest extends TestCase
 
         $this->assertCount(1, $activityQueries);
         $response->assertOk()->assertSee('>Active</span>', false)->assertSee('>Inactive</span>', false)
-            ->assertSee('>No association</span>', false)->assertSee('<dt>Associations</dt><dd>2</dd>', false);
+            ->assertSee('>No Association</span>', false)->assertSee('class="admin-area-metric">2<span>associations</span>', false);
         $records = $response->viewData('municipalities')->getCollection()->keyBy('name');
         foreach ([
             'Alcantara' => ['active', 2], 'Badian' => ['inactive', 1],
@@ -118,8 +128,47 @@ class AdminRecordsTest extends TestCase
         $this->get($detail)->assertOk()->assertSee('Cabadiangan')->assertSee('>Active</span>', false);
         DB::table('projects')->where('project_code', 'A-2')->update(['implementation_status' => 'Suspended']);
         $this->get($detail)->assertOk()->assertSee('>Active</span>', false);
-        DB::table('projects')->where('project_code', 'A-2')->update(['implementation_status' => 'Cancelled']);
+        DB::table('projects')->where('project_code', 'A-2')->update(['implementation_status' => 'Completed']);
         $this->get($detail)->assertOk()->assertSee('>Inactive</span>', false);
+    }
+
+    public function test_area_detail_counts_current_associations_across_barangay_pages(): void
+    {
+        $this->seed(CebuGeographySeeder::class);
+        $municipality = DB::table('municipalities')->where('name', 'Alcoy')->value('id');
+        $firstBarangay = null;
+        foreach (range(1, 26) as $number) {
+            $barangay = DB::table('barangays')->insertGetId([
+                'municipality_id' => $municipality,
+                'name' => sprintf('Test barangay %02d', $number),
+                'psgc_code' => sprintf('070229%04d', $number),
+            ]);
+            $firstBarangay ??= $barangay;
+        }
+
+        $this->createAssociation('First page association', $firstBarangay);
+        $this->createAssociation('Archived first page association', $firstBarangay, archived: true);
+        $this->createAssociation('Second page association', $barangay);
+        $detail = route('admin.areas.show', $municipality);
+
+        DB::enableQueryLog();
+        try {
+            $firstPage = $this->actingAs($this->admin, 'web')->get($detail);
+            $associationQueries = collect(DB::getQueryLog())->filter(
+                fn (array $query) => str_contains($query['query'], '"associations"'),
+            );
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(2, $associationQueries);
+        $firstPage->assertOk()->assertSee('2 associations')
+            ->assertViewHas('barangays', fn ($page) => $page->total() === 26
+                && $page->first()->associations_count === 1 && $page->last()->associations_count === 0);
+        $this->get($detail.'?page=2')->assertOk()->assertSee('2 associations')
+            ->assertViewHas('barangays', fn ($page) => $page->sole()->name === 'Test barangay 26'
+                && $page->sole()->associations_count === 1);
     }
 
     public function test_add_barangay_validates_municipality_and_psgc_and_rejects_duplicate_codes(): void
@@ -132,22 +181,31 @@ class AdminRecordsTest extends TestCase
         $outsideCebu = DB::table('municipalities')->insertGetId([
             'province_id' => $province, 'name' => 'Other Municipality', 'psgc_code' => '0702301000',
         ]);
-        $form = '/admin/areas/barangays/create';
+        $form = route('admin.areas.barangays.create', ['municipality_id' => $alcoy]);
         $store = '/admin/areas/barangays';
+        $detail = route('admin.areas.show', $alcoy);
         $fields = ['municipality_id' => $alcoy, 'name' => 'Synthetic Barangay', 'psgc_code' => '0702202001'];
         $countBefore = DB::table('barangays')->count();
 
-        $this->actingAs($this->admin, 'web')->get($form)->assertOk()
+        $this->actingAs($this->admin, 'web')->get($detail)->assertOk()
+            ->assertSee('No barangays are recorded for this municipality.')->assertSee($form);
+        $this->get(route('admin.areas.show', $outsideCebu))->assertNotFound();
+        $this->get(route('admin.areas.show', 999999))->assertNotFound();
+        $this->get(route('admin.areas.barangays.create', ['municipality_id' => $outsideCebu]))
+            ->assertOk()->assertViewHas('selectedMunicipality', fn ($selected) => $selected === null);
+        $this->get($form)->assertOk()
             ->assertSee('name="_token"', false)->assertSee('Alcoy')->assertDontSee('Other Municipality')
+            ->assertSee('value="'.$alcoy.'" selected', false)
             ->assertViewHas('municipalities', fn ($records) => $records->count() === 44);
         $this->from($form)->post($store)->assertRedirect($form)->assertSessionHasErrors(array_keys($fields));
         $this->from($form)->post($store, array_replace($fields, ['municipality_id' => 999999, 'psgc_code' => '702202001']))
             ->assertRedirect($form)->assertSessionHasErrors(['municipality_id', 'psgc_code']);
         $this->from($form)->post($store, array_replace($fields, ['municipality_id' => $outsideCebu, 'psgc_code' => 1234567890]))
             ->assertRedirect($form)->assertSessionHasErrors(['municipality_id', 'psgc_code']);
+        $this->from($form)->post($store, array_replace($fields, ['name' => str_repeat('a', 256)]))
+            ->assertRedirect($form)->assertSessionHasErrors('name');
         $this->assertDatabaseCount('barangays', $countBefore);
 
-        $detail = route('admin.areas.show', $alcoy);
         $this->from($form)->post($store, $fields)->assertRedirect($detail)->assertSessionHasNoErrors();
         $this->get($detail)->assertOk()->assertSee('Barangay added.')->assertSee('>No association</span>', false)
             ->assertSee($fields['psgc_code']);
@@ -164,18 +222,46 @@ class AdminRecordsTest extends TestCase
 
     public function test_only_active_system_administrators_can_add_barangays(): void
     {
+        $this->seed(CebuGeographySeeder::class);
+        $municipality = DB::table('municipalities')->where('name', 'Alcoy')->value('id');
+        $fields = ['municipality_id' => $municipality, 'name' => 'Synthetic Barangay', 'psgc_code' => '0702202001'];
         $form = '/admin/areas/barangays/create';
         $store = '/admin/areas/barangays';
-        $this->get($form)->assertRedirect('/login');
-        $this->post($store)->assertRedirect('/login');
+        $protectedPages = ['/admin/areas', route('admin.areas.show', $municipality), $form];
+        foreach ($protectedPages as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+        $this->post($store, $fields)->assertRedirect('/login');
         foreach ([
             User::factory()->create(['staff_role' => 'field_officer']),
             User::factory()->create(),
             User::factory()->create(['staff_role' => 'system_admin', 'is_active' => false]),
         ] as $user) {
-            $this->actingAs($user, 'web')->get($form)->assertForbidden();
-            $this->actingAs($user, 'web')->post($store)->assertForbidden();
+            foreach ($protectedPages as $url) {
+                $this->actingAs($user, 'web')->get($url)->assertForbidden();
+            }
+            $this->actingAs($user, 'web')->post($store, $fields)->assertForbidden();
         }
+        $this->assertDatabaseCount('barangays', 0);
+    }
+
+    public function test_barangay_submission_requires_a_csrf_token(): void
+    {
+        $this->seed(CebuGeographySeeder::class);
+        $municipality = DB::table('municipalities')->where('name', 'Alcoy')->value('id');
+        $this->app->bind(ValidateCsrfToken::class, function ($app) {
+            return new class($app, $app['encrypter']) extends ValidateCsrfToken
+            {
+                protected function runningUnitTests()
+                {
+                    return false;
+                }
+            };
+        });
+
+        $this->actingAs($this->admin, 'web')->post('/admin/areas/barangays', [
+            'municipality_id' => $municipality, 'name' => 'Synthetic Barangay', 'psgc_code' => '0702202001',
+        ])->assertStatus(419);
         $this->assertDatabaseCount('barangays', 0);
     }
 

@@ -52,9 +52,15 @@
         (hasImage ? previewActions : emptyActions).append(actions);
         cameraLabel.textContent = hasImage ? 'Retake with camera' : 'Use camera';
         fileLabel.textContent = hasImage ? 'Choose another image' : 'Choose image';
-        const label = side === 'back' ? profile?.back : profile?.front;
+        updateSideLabels();
+    }
+    function updateSideLabels() {
+        const label = sideLabel(side);
         prompt.textContent = label ? `Add ${label.charAt(0).toLowerCase() + label.slice(1)}` : 'Add your ID image';
         previewLabel.textContent = label ? `${label} preview` : 'ID preview';
+    }
+    function sideLabel(target) {
+        return target === 'back' ? profile?.back : profile?.front;
     }
     function stopCamera() {
         window.dispatchEvent(new Event('id-camera-stop'));
@@ -99,7 +105,7 @@
         input.value = '';
         if (images[target]) { preview.src = images[target]; preview.hidden = false; remove.hidden = false; }
         else { preview.removeAttribute('src'); preview.hidden = true; remove.hidden = true; }
-        const label = target === 'back' ? profile?.back : profile?.front;
+        const label = sideLabel(target);
         status.textContent = images[target] ? `${label || 'ID image'} selected.` : '';
         status.hidden = !images[target];
         renderVisual();
@@ -150,7 +156,8 @@
         } finally { open.disabled = false; }
     });
     snapshot.addEventListener('click', () => {
-        if (!stream || !video.videoWidth || !video.videoHeight) { status.textContent = 'The camera is still starting. Please try again.'; return; }
+        const hasDimensions = video.videoWidth && video.videoHeight;
+        if (!stream || !hasDimensions) { status.textContent = 'The camera is still starting. Please try again.'; return; }
         const request = cameraRequest;
         const canvas = document.createElement('canvas');
         const scale = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
@@ -171,7 +178,8 @@
     input.addEventListener('change', () => {
         const file = input.files[0];
         if (!file) return;
-        if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024 || file.size === 0) { clearSide(side); status.hidden = false; status.textContent = 'Choose a JPG or PNG image up to 5 MB.'; return; }
+        const validSize = file.size <= 5 * 1024 * 1024 && file.size !== 0;
+        if (!['image/jpeg', 'image/png'].includes(file.type) || !validSize) { clearSide(side); status.hidden = false; status.textContent = 'Choose a JPG or PNG image up to 5 MB.'; return; }
         showImage(file);
     });
     remove.addEventListener('click', () => { stopCamera(); clearSide(side); status.hidden = false; status.textContent = `${side === 'front' ? 'Front' : 'Back'} image removed.`; });

@@ -1,14 +1,15 @@
-@extends('layouts.admin')
+@extends($fieldOfficer ? 'layouts.field-officer' : 'layouts.admin')
 
 @section('title', 'Member details')
 
 @section('content')
+    @php($associationRoutes = $fieldOfficer ? 'field-officer.associations' : 'admin.associations')
     <x-admin.page-header title="Member details"
         :description="implode(' ', array_filter([$membership->first_name, $membership->middle_name, $membership->last_name])).' · Member #'.$membership->id.' · '.$association->name"
-        :back="route('admin.associations.members.index', $association)" back-label="Back to roster" />
+        :back="route($associationRoutes.'.members.index', $association)" back-label="Back to roster" />
     <x-admin.feedback :validation="false" />
 
-    <form class="workspace-card admin-record-panel" method="POST" action="{{ route('admin.associations.members.update', [$association, $membership]) }}">
+    <form class="workspace-card admin-record-panel" method="POST" action="{{ route($associationRoutes.'.members.update', [$association, $membership]) }}">
         @csrf
         @method('PATCH')
         <fieldset class="admin-form-section">

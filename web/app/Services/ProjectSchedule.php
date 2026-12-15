@@ -30,6 +30,7 @@ class ProjectSchedule
             }
 
             $this->access->requireOpenProject($project);
+            $this->requirePlannedCompletion($previous, $change);
             $this->preserveInputPlan($project, $previous, $change);
             $this->preserveCompletion($previous, $change);
             $this->validateDeliverySite($project, $previous, $change);
@@ -46,6 +47,14 @@ class ProjectSchedule
         }, 3);
     }
 
+    private function requirePlannedCompletion(?stdClass $previous, ProjectScheduleChange $change): void
+    {
+        $isNewDelivery = $previous === null && $change->type === ProjectActivityType::Delivery;
+        if ($isNewDelivery && $change->status() === 'completed') {
+            throw ValidationException::withMessages(['status' => 'Schedule the input, then confirm the Secretary’s receipt from Project Inputs.']);
+        }
+    }
+
     public function changeDeferral(User $actor, Project $project, string $id, array $data): void
     {
         DB::transaction(function () use ($actor, $project, $id, $data): void {
@@ -55,7 +64,7 @@ class ProjectSchedule
             $this->access->requireOpenProject($project);
             $row = $this->rows($project, ProjectActivityType::Delivery)->whereNull('planned_delivery_id')->where('id', $id);
             $input = (clone $row)->firstOrFail();
-            if ($input->status !== 'scheduled' || ($data['action'] === 'resume' && $input->deferred_reason === null)) {
+            if (! $this->canChangeDeferral($input, $data)) {
                 throw ValidationException::withMessages(['action' => 'Only scheduled inputs can be deferred and only deferred inputs can be resumed.']);
             }
             if ($data['action'] === 'defer') {
@@ -64,16 +73,33 @@ class ProjectSchedule
                 return;
             }
 
-            $site = $data['site_id'] ?? $input->site_id;
-            if ($input->stock_type !== null) {
-                if ((string) $site !== (string) $input->site_id
-                    && ($this->rowsForReceipts($input)->exists() || ProjectReceiptSubmissions::forPlan($project, $id)->exists())) {
-                    throw ValidationException::withMessages(['site_id' => 'Keep the receiving site once a receipt has been submitted.']);
-                }
-                ProjectSiteReadiness::requireReady($project, $site);
-            }
-            $row->update(['deferred_reason' => null, 'scheduled_on' => $data['scheduled_on'], 'site_id' => $input->stock_type === null ? null : $site]);
+            $site = $this->siteForResumption($project, $input, $data);
+            $row->update(['deferred_reason' => null, 'scheduled_on' => $data['scheduled_on'], 'site_id' => $site]);
         }, 3);
+    }
+
+    private function canChangeDeferral(stdClass $input, array $data): bool
+    {
+        if ($input->status !== 'scheduled') {
+            return false;
+        }
+
+        return $data['action'] !== 'resume' || $input->deferred_reason !== null;
+    }
+
+    private function siteForResumption(Project $project, stdClass $input, array $data): int|string|null
+    {
+        if ($input->stock_type === null) {
+            return null;
+        }
+
+        $site = $data['site_id'] ?? $input->site_id;
+        if ((string) $site !== (string) $input->site_id && $this->hasReceipts($project, $input)) {
+            throw ValidationException::withMessages(['site_id' => 'Keep the receiving site once a receipt has been submitted.']);
+        }
+        ProjectSiteReadiness::requireReady($project, $site);
+
+        return $site;
     }
 
     private function validateDeliverySite(Project $project, ?stdClass $previous, ProjectScheduleChange $change): void
@@ -81,18 +107,24 @@ class ProjectSchedule
         if ($change->type !== ProjectActivityType::Delivery) {
             return;
         }
-        if ($change->status() === 'completed' && $previous === null) {
-            throw ValidationException::withMessages(['status' => 'Schedule the input, then confirm the Secretary’s receipt from Project Inputs.']);
-        }
         $values = $change->values($previous);
-        $site = array_key_exists('site_id', $values) ? $values['site_id'] : $previous?->site_id;
-        $stock = array_key_exists('stock_type', $values) ? $values['stock_type'] : $previous?->stock_type;
-        if ($site !== null && $stock === null) {
-            throw ValidationException::withMessages(['site_id' => 'Choose a receiving site only for live inputs.']);
+        $site = $this->deliveryValue('site_id', $values, $previous);
+        $stock = $this->deliveryValue('stock_type', $values, $previous);
+        if ($stock === null) {
+            if ($site !== null) {
+                throw ValidationException::withMessages(['site_id' => 'Choose a receiving site only for live inputs.']);
+            }
+
+            return;
         }
-        if ($change->status() !== 'cancelled' && $stock !== null) {
+        if ($change->status() !== 'cancelled') {
             ProjectSiteReadiness::requireReady($project, $site);
         }
+    }
+
+    private function deliveryValue(string $field, array $values, ?stdClass $previous): mixed
+    {
+        return array_key_exists($field, $values) ? $values[$field] : $previous?->{$field};
     }
 
     private function preserveInputPlan(Project $project, ?stdClass $previous, ProjectScheduleChange $change): void
@@ -103,15 +135,34 @@ class ProjectSchedule
 
         abort_if($previous->planned_delivery_id !== null, 404);
         $completesPlanDirectly = $previous->status !== 'completed' && $change->status() === 'completed';
-        if ($completesPlanDirectly || $this->rowsForReceipts($previous)->exists()
-            || ProjectReceiptSubmissions::forPlan($project, $previous->id)->exists()) {
+        if ($completesPlanDirectly || $this->hasReceipts($project, $previous)) {
             throw ValidationException::withMessages(['status' => 'Record or update receipts from Project Inputs. The original plan is preserved.']);
         }
-        if ($previous->from_approval && ($previous->item !== $change->data['item'] || $previous->unit !== $change->data['unit']
-            || ! BigDecimal::of($previous->quantity)->isEqualTo($change->data['quantity'])
-            || StockingMaterial::formValue($previous->stock_type) !== ($change->data['stock_type'] ?? null))) {
+        $this->preserveApprovedInput($previous, $change);
+    }
+
+    private function preserveApprovedInput(stdClass $previous, ProjectScheduleChange $change): void
+    {
+        if (! $previous->from_approval) {
+            return;
+        }
+
+        if (! $this->keepsApprovedInput($previous, $change)) {
             throw ValidationException::withMessages(['quantity' => 'Keep the confirmed approval input details when scheduling.']);
         }
+    }
+
+    private function keepsApprovedInput(stdClass $previous, ProjectScheduleChange $change): bool
+    {
+        $fieldsMatch = $previous->item === $change->data['item'] && $previous->unit === $change->data['unit'];
+
+        return $fieldsMatch && BigDecimal::of($previous->quantity)->isEqualTo($change->data['quantity'])
+            && StockingMaterial::formValue($previous->stock_type) === ($change->data['stock_type'] ?? null);
+    }
+
+    private function hasReceipts(Project $project, stdClass $plan): bool
+    {
+        return $this->rowsForReceipts($plan)->exists() || ProjectReceiptSubmissions::forPlan($project, $plan->id)->exists();
     }
 
     private function rowsForReceipts(stdClass $plan): Builder
@@ -121,20 +172,15 @@ class ProjectSchedule
 
     private function repeatDelivery(Project $project, Builder $rows, ProjectScheduleChange $change): ?int
     {
-        if ($change->type !== ProjectActivityType::Delivery || $change->id !== null) {
-            return null;
-        }
         $receiptKey = $change->data['receipt_key'] ?? null;
-        if ($receiptKey === null) {
+        $isNewDelivery = $change->type === ProjectActivityType::Delivery && $change->id === null;
+        if (! $isNewDelivery || $receiptKey === null) {
             return null;
         }
 
         $retry = (clone $rows)->where('receipt_key', $receiptKey)->first();
         if ($retry === null) {
-            if (DB::table('project_receipt_submissions')->where('project_id', $project->id)
-                ->where('receipt_key', $receiptKey)->exists()) {
-                throw ValidationException::withMessages(['receipt_key' => 'This key belongs to an existing receipt submission.']);
-            }
+            $this->requireUnusedSubmissionKey($project, $receiptKey);
 
             return null;
         }
@@ -144,6 +190,13 @@ class ProjectSchedule
         $this->cycles->preserveDeliveryCycle($retry, $change->data['cycle_selection'] ?? null);
 
         return $retry->id;
+    }
+
+    private function requireUnusedSubmissionKey(Project $project, mixed $key): void
+    {
+        if (DB::table('project_receipt_submissions')->where('project_id', $project->id)->where('receipt_key', $key)->exists()) {
+            throw ValidationException::withMessages(['receipt_key' => 'This key belongs to an existing receipt submission.']);
+        }
     }
 
     private function preserveCompletion(?stdClass $previous, ProjectScheduleChange $change): void

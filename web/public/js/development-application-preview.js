@@ -5,15 +5,7 @@
     const value = selector => document.querySelector(selector)?.value?.trim() || '';
     const personal = name => value(`[data-ocr-field="${name}"]`);
     const randomHex = bytes => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
-    function create() {
-        const now = new Date();
-        const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map(part => [part.type, part.value]));
-        const initials = [personal('first_name'), personal('last_name')].map(name => name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 1).toUpperCase() || 'X').join('');
-        // The TEST prefix prevents a simulated number being mistaken for a real submission.
-        const day = `${dateParts.year}${dateParts.month}${dateParts.day}`;
-        const previous = JSON.parse(sessionStorage.getItem(sequenceKey) || 'null');
-        const number = previous?.day === day ? previous.number + 1 : 1;
-        const tracking = `TEST-${initials}-${day}-${String(number).padStart(6, '0')}-${randomHex(16)}`;
+    function applicationDetails(now) {
         const details = {
             id_type: value('[data-id-type]'), first_name: personal('first_name'), middle_name: personal('middle_name'),
             last_name: personal('last_name'), suffix: personal('suffix'), birth_date: personal('birth_date'), sex: personal('sex'),
@@ -23,6 +15,22 @@
             fishing_activity_other: value('[name="fishing_activity_other"]'), livelihood: value('[data-livelihood]'), reason: value('[data-reason]'),
         };
         if (document.querySelector('[data-privacy-check]')?.checked) details.privacy_accepted_at = now.toISOString();
+        return details;
+    }
+    function allocateTrackingNumber(now) {
+        const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map(part => [part.type, part.value]));
+        const initials = [personal('first_name'), personal('last_name')].map(name => name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 1).toUpperCase() || 'X').join('');
+        // The TEST prefix prevents a simulated number being mistaken for a real submission.
+        const day = `${dateParts.year}${dateParts.month}${dateParts.day}`;
+        const previous = JSON.parse(sessionStorage.getItem(sequenceKey) || 'null');
+        const number = previous?.day === day ? previous.number + 1 : 1;
+        const tracking = `TEST-${initials}-${day}-${String(number).padStart(6, '0')}-${randomHex(16)}`;
+        return { day, number, tracking };
+    }
+    function create() {
+        const now = new Date();
+        const { day, number, tracking } = allocateTrackingNumber(now);
+        const details = applicationDetails(now);
         const selected = document.querySelector('[data-association]');
         const documents = [...document.querySelectorAll('[data-document]')].filter(input => input.files?.length)
             .map(input => ({ type: input.dataset.documentName, name: input.files[0].name }));

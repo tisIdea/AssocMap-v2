@@ -9,6 +9,7 @@
         contact: [['mobile', 'Mobile number'], ['email', 'Email'], ['municipality', 'Municipality'], ['barangay', 'Barangay'], ['address', 'Sitio or street address']],
         livelihood: [['fishr', 'FishR number'], ['rsbsa', 'RSBSA number'], ['fishing_activity', 'Fishing activity'], ['fishing_activity_other', 'Other fishing activity'], ['livelihood', 'Livelihood background'], ['reason', 'Reason for applying']],
     };
+    const finalEvents = new Map([['approved', 'Application approved'], ['declined', 'Application declined']]);
     const statusLabels = { submitted: 'Submitted', verified: 'Verified', approved: 'Approved', declined: 'Declined' };
     const date = value => {
         if (!value) return 'Not available';
@@ -30,17 +31,13 @@
             }
         }
     }
-    function display(application) {
-        const heading = document.querySelector('[data-tracking-association]');
-        heading.textContent = application.association;
-        document.querySelector('[data-tracking-number]').textContent = application.tracking_number;
-        document.querySelector('[data-tracking-status]').textContent = `Current status: ${statusLabels[application.status] || 'Unavailable'}`;
-        document.querySelector('[data-tracking-submitted]').textContent = date(application.submitted_at);
+    function renderTimeline(application) {
         const timeline = document.querySelector('[data-tracking-timeline]');
         timeline.replaceChildren();
         const events = [['Application submitted', application.submitted_at]];
         if (application.verified_at) events.push(['Application verified', application.verified_at]);
-        if (application.decided_at && ['approved', 'declined'].includes(application.status)) events.push([application.status === 'approved' ? 'Application approved' : 'Application declined', application.decided_at]);
+        const decision = finalEvents.get(application.status);
+        if (application.decided_at && decision) events.push([decision, application.decided_at]);
         for (const [title, timestamp] of events) {
             const item = document.createElement('li'); item.className = 'flex items-start gap-3';
             const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 font-bold text-emerald-700'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = '✓';
@@ -49,11 +46,19 @@
             const time = document.createElement('p'); time.className = 'mt-1 text-xs leading-5 text-slate-600'; time.textContent = date(timestamp);
             content.append(text, time); item.append(marker, content); timeline.append(item);
         }
-        if (!['approved', 'declined'].includes(application.status)) {
+        if (!decision) {
             const next = document.createElement('li'); next.className = 'flex items-start gap-3 text-sm text-slate-600';
             const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = '…';
             const text = document.createElement('span'); text.className = 'pt-1'; text.textContent = 'Awaiting the next recorded update'; next.append(marker, text); timeline.append(next);
         }
+    }
+    function display(application) {
+        const heading = document.querySelector('[data-tracking-association]');
+        heading.textContent = application.association;
+        document.querySelector('[data-tracking-number]').textContent = application.tracking_number;
+        document.querySelector('[data-tracking-status]').textContent = `Current status: ${statusLabels[application.status] || 'Unavailable'}`;
+        document.querySelector('[data-tracking-submitted]').textContent = date(application.submitted_at);
+        renderTimeline(application);
         renderFields(application.details);
         const documents = document.querySelector('[data-tracking-documents]'); documents.replaceChildren();
         for (const doc of application.documents.length ? application.documents : [{type:'No supporting documents provided.'}]) {
@@ -69,21 +74,27 @@
         form.reset(); message.textContent = '';
     }
     document.querySelector('[data-tracking-reset]').addEventListener('click', () => { reset(); form.querySelector('[name="tracking_number"]').focus(); });
+    function findPreview() {
+        const data = new FormData(form);
+        const preview = window.AssocMapDevelopmentApplicationPreview.lookup(data.get('tracking_number'));
+        if (!preview) throw new Error('The tracking number is incorrect.');
+        return preview;
+    }
+
+    async function fetchApplication() {
+        const response = await fetch(form.dataset.url, {method:'POST', body:new FormData(form), cache:'no-store', headers:{Accept:'application/json'}});
+        if (response.status === 429) throw new Error('Too many attempts. Please wait a moment and try again.');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || 'Unable to find your application.');
+        return payload;
+    }
     form.addEventListener('submit', async event => {
         event.preventDefault(); result.hidden = true; message.textContent = 'Finding your application…';
         const button = form.querySelector('[type="submit"]'); button.disabled = true;
         try {
-            if (document.querySelector('[data-development-test-mode]') && window.AssocMapDevelopmentTesting?.enabled()) {
-                const data = new FormData(form);
-                const preview = window.AssocMapDevelopmentApplicationPreview.lookup(data.get('tracking_number'));
-                if (!preview) throw new Error('The tracking number is incorrect.');
-                display(preview); message.textContent = ''; return;
-            }
-            const response = await fetch(form.dataset.url, {method:'POST', body:new FormData(form), cache:'no-store', headers:{Accept:'application/json'}});
-            if (response.status === 429) throw new Error('Too many attempts. Please wait a moment and try again.');
-            const payload = await response.json();
-            if (!response.ok) throw new Error(payload.message || 'Unable to find your application.');
-            display(payload); message.textContent = '';
+            const previewControl = document.querySelector('[data-development-test-mode]');
+            const previewEnabled = previewControl && window.AssocMapDevelopmentTesting?.enabled();
+            display(previewEnabled ? findPreview() : await fetchApplication()); message.textContent = '';
         } catch (error) { message.textContent = error.message || 'Unable to connect. Please try again.'; }
         finally { button.disabled = false; }
     });

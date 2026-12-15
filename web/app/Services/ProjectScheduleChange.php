@@ -66,11 +66,13 @@ final readonly class ProjectScheduleChange
             + ['is_required' => $previous?->is_required ?? true];
         $values['status'] = $this->status();
         $values[$this->type->completionDateColumn()] = $this->completionDate();
-        if ($this->type === ProjectActivityType::Delivery && isset($this->data['input_plan'])) {
-            $values['is_input_plan'] = (bool) $this->data['input_plan'] || ($previous?->is_input_plan ?? false);
-        }
-        if ($this->type === ProjectActivityType::Delivery && $this->status() === 'cancelled') {
-            $values['deferred_reason'] = null;
+        if ($this->type === ProjectActivityType::Delivery) {
+            if (isset($this->data['input_plan'])) {
+                $values['is_input_plan'] = (bool) $this->data['input_plan'] || ($previous?->is_input_plan ?? false);
+            }
+            if ($this->status() === 'cancelled') {
+                $values['deferred_reason'] = null;
+            }
         }
         if ($this->status() === 'completed' && $previous?->scheduled_on !== null) {
             $values['scheduled_on'] = $previous->scheduled_on;

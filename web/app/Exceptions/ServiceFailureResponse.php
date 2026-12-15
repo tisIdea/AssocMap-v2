@@ -18,7 +18,7 @@ class ServiceFailureResponse
     public static function render(Throwable $exception, Request $request): ?Response
     {
         // Preserve Laravel's normal authentication, validation, and client errors.
-        if ($exception instanceof AuthenticationException || $exception instanceof ValidationException || $exception instanceof HttpResponseException) {
+        if (self::handledByLaravel($exception)) {
             return null;
         }
 
@@ -44,6 +44,16 @@ class ServiceFailureResponse
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    private static function handledByLaravel(Throwable $exception): bool
+    {
+        return match (true) {
+            $exception instanceof AuthenticationException,
+            $exception instanceof ValidationException,
+            $exception instanceof HttpResponseException => true,
+            default => false,
+        };
     }
 
     private static function isConnectionFailure(Throwable $exception): bool

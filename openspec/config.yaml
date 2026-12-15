@@ -1,0 +1,22 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  AssocMap tracks approved BFAR Region VII SAAD aquaculture projects.
+  Laravel lives in web/ and uses PostgreSQL/PostGIS. Follow AGENTS.md.
+  Use Stitch for UI reference and verify existing behavior in the current branch.
+  Prioritize small, release-critical changes that work end to end.
+  Use isolated test data. KD runs migrations.
+
+rules:
+  proposal:
+    - "State the outcome, affected capability, scope, and any blocking decision."
+  specs:
+    - "Write observable SHALL requirements with WHEN/THEN scenarios."
+    - "Cover role and record scope, validations, state changes, and relevant failure paths."
+  design:
+    - "Reference existing code. Record only decisions about access, data, state, or integrations."
+    - "If schema changes are needed, describe compatibility and the migration plan."
+  tasks:
+    - "Use ordered checkboxes for implementation and focused verification."
+    - "Keep pending checks open and identify any manual migration step."

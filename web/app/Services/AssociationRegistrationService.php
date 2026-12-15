@@ -17,6 +17,7 @@ class AssociationRegistrationService
     public function __construct(
         private AssociationRosterService $roster,
         private AssociationRegistrationReferences $references,
+        private AssociationWorkflowAccess $access,
     ) {}
 
     /**
@@ -35,6 +36,33 @@ class AssociationRegistrationService
             $selection['president_row'] ?? null,
         );
 
+        return $this->persistRegistration($actor, $data, $approval);
+    }
+
+    public function registerPending(User $actor, array $data): Association
+    {
+        return $this->persistRegistration($actor, $data, null);
+    }
+
+    public function importPending(User $actor, int $associationId, array $rows, array $selection): void
+    {
+        DB::transaction(function () use ($actor, $associationId, $rows, $selection): void {
+            $current = $this->access->lockActor($actor, 'field_officer');
+            $association = $this->access->lockAssociation($associationId, exclusive: true);
+            $this->access->lockStaffAssignment($current, $associationId);
+            abort_unless($association->initial_roster_pending, 409, 'The initial roster has already been imported.');
+
+            $this->serializeRosterImports();
+            $today = now('Asia/Manila')->toDateString();
+            $members = $this->roster->approvedMembers($rows, $selection['approved_rows'], $selection['reviewed_rows'] ?? [], $today);
+            $this->saveApprovedRoster($association, $members, null, $today);
+            $association->initial_roster_pending = false;
+            $association->save();
+        }, 3);
+    }
+
+    private function persistRegistration(User $actor, array $data, ?AssociationRosterApproval $approval): Association
+    {
         return $this->references->withAttachment(
             $data['registration_attachment'] ?? null,
             fn (?string $path) => DB::transaction(
@@ -44,28 +72,28 @@ class AssociationRegistrationService
         );
     }
 
-    private function saveRegistration(User $actor, array $data, AssociationRosterApproval $approval, ?string $attachmentPath): Association
+    private function saveRegistration(User $actor, array $data, ?AssociationRosterApproval $approval, ?string $attachmentPath): Association
     {
         [$currentActor, $officer] = $this->lockRegistrationUsers($actor, $data['field_officer_id']);
         $this->requireMatchingBarangay($data);
-        $this->serializeRosterImports();
-
         $today = now('Asia/Manila')->toDateString();
-        $members = $this->roster->approvedMembers(
-            $approval->previewRows,
-            $approval->approvedRows,
-            $approval->reviewedRows,
-            $today,
-        );
-        $presidentRow = $approval->presidentRow;
-        $this->requireApprovedPresident($members, $presidentRow);
-        $slot = $this->availableOfficerSlot($officer, $today);
+        $members = [];
+        $presidentRow = $approval?->presidentRow;
+        if ($approval !== null) {
+            $this->serializeRosterImports();
+            $members = $this->roster->approvedMembers($approval->previewRows, $approval->approvedRows, $approval->reviewedRows, $today);
+            $this->requireApprovedPresident($members, $presidentRow);
+        }
 
-        $association = $this->createAssociation($data, $currentActor, $today);
+        $slot = $this->availableOfficerSlot($officer, $today);
+        $association = $this->createAssociation($data, $currentActor, $today, $approval === null);
         $this->references->save($association, $data, $attachmentPath);
         $this->createFirstAssignment($association, $officer, $slot, $today);
-        $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
-        $this->appointInitialPresident($association, $president, $currentActor, $today);
+
+        if ($approval !== null) {
+            $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
+            $this->appointInitialPresident($association, $president, $currentActor, $today);
+        }
 
         return $association;
     }
@@ -150,7 +178,7 @@ class AssociationRegistrationService
         return $availableSlots[0];
     }
 
-    private function createAssociation(array $data, User $actor, string $today): Association
+    private function createAssociation(array $data, User $actor, string $today, bool $pending): Association
     {
         $association = new Association;
         $association->name = trim($data['name']);
@@ -159,6 +187,9 @@ class AssociationRegistrationService
         $association->established_on = $data['established_on'] ?? null;
         $association->setAttribute('coverage_from', $today);
         $association->created_by = $actor->id;
+        if ($pending) {
+            $association->initial_roster_pending = true;
+        }
         $association->save();
 
         return $association;

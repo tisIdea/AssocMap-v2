@@ -10,7 +10,9 @@ class AssociationReferenceRequest extends FormRequest
 {
     public function rules(): array
     {
-        return self::referenceRules() + self::attachmentRules();
+        return self::referenceRules() + self::attachmentRules() + [
+            'remove_attachment' => ['sometimes', 'accepted', 'prohibits:registration_attachment'],
+        ];
     }
 
     public static function referenceRules(): array

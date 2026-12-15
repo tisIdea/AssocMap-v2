@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\AssociationEstablishmentController;
+use App\Http\Controllers\AssociationMembershipController;
+use App\Http\Controllers\FieldOfficerAssociationController;
 use App\Http\Controllers\FieldOfficerWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProjectActivityController;
@@ -30,6 +33,20 @@ Route::middleware('auth:web')->prefix('/field-officer/projects/{project}')->name
 Route::middleware('auth:web')->group(function () {
     Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.index');
     Route::get('/field-officer/associations', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.associations.index');
+    Route::prefix('/field-officer/associations/{association}')->name('field-officer.associations.')
+        ->where(['association' => '[0-9]+', 'membership' => '[0-9]+'])->group(function () {
+            Route::get('/', [FieldOfficerAssociationController::class, 'show'])->name('show');
+            Route::get('/members', [AssociationMembershipController::class, 'index'])->name('members.index');
+            Route::get('/members/{membership}', [AssociationMembershipController::class, 'edit'])->name('members.edit');
+            Route::patch('/members/{membership}', [AssociationMembershipController::class, 'update'])->name('members.update');
+            Route::get('/initial-roster', [FieldOfficerAssociationController::class, 'createRoster'])->name('roster.create');
+            Route::get('/initial-roster/template', [AssociationEstablishmentController::class, 'template'])->name('roster.template');
+            Route::post('/initial-roster/preview', [AssociationEstablishmentController::class, 'previewPending'])->name('roster.preview')->block(10, 10);
+            Route::post('/initial-roster/correct', [AssociationEstablishmentController::class, 'correctDemographics'])->name('roster.correct')->block(10, 10);
+            Route::post('/initial-roster', [AssociationEstablishmentController::class, 'store'])->name('roster.store')->block(10, 10);
+            Route::patch('/registration-reference', [FieldOfficerAssociationController::class, 'updateReference'])->name('registration-reference.update');
+            Route::get('/registration-reference/attachment', [FieldOfficerAssociationController::class, 'downloadReference'])->name('registration-reference.download');
+        });
     Route::get('/field-officer/projects/create', [ProjectIntakeController::class, 'create'])->name('field-officer.projects.create');
     Route::post('/field-officer/projects', [ProjectIntakeController::class, 'store'])->name('field-officer.projects.store');
     Route::post('/field-officer/projects/approval-preview', [ProjectIntakeController::class, 'preview'])

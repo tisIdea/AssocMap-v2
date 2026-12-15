@@ -12,11 +12,14 @@ export function createIdFieldState(getField, names) {
     function clearAutomaticValue(name) {
         const field = getField(name);
         const previousValue = automatic.get(name);
-        if (field && automatic.has(name) && field.value === previousValue) field.value = '';
+        const wasFilledAutomatically = automatic.has(name);
+        const stillHasAutomaticValue = wasFilledAutomatically && field?.value === previousValue;
+        if (field && stillHasAutomaticValue) field.value = '';
         automatic.delete(name);
     }
     function canApply(name, field, value, previous) {
-        if (!value || !field || !previous) return false;
+        if (!value || !field) return false;
+        if (!previous) return false;
         if (field.value !== previous.value || revisions.get(name) !== previous.revision) return false;
         return !field.value || automatic.get(name) === field.value;
     }

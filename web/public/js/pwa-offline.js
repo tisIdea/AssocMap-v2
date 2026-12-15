@@ -43,7 +43,8 @@
                 redirect: 'error',
                 signal: controller.signal,
             });
-            if (!response.ok || response.redirected || response.type === 'opaque') throw new Error('Unavailable');
+            const canReadResponse = !response.redirected && response.type !== 'opaque';
+            if (!response.ok || !canReadResponse) throw new Error('Unavailable');
             const result = await response.json();
             if (result.available !== true) throw new Error('Unavailable');
 

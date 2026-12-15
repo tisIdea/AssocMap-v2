@@ -74,21 +74,30 @@
     window.AssocMapDevelopmentTesting = { enabled: () => active };
     const url = document.querySelector('meta[name="development-testing-url"]')?.content;
     const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    function rememberMode(enabled) {
+        try { sessionStorage.setItem(modeStorageKey, enabled ? 'on' : 'off'); } catch { /* Storage may be unavailable. */ }
+    }
+
+    function clearPreview() {
+        try { window.AssocMapDevelopmentApplicationPreview?.clear(); } catch { /* Storage may be unavailable. */ }
+    }
+
     async function setActive(enabled) {
-        if (!button || !url || !token) return;
+        if (!button) return;
+        if (!url || !token) return;
         button.disabled = true;
         try {
             const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify({enabled}) });
             if (!response.ok) throw new Error('Development testing is available only on this computer.');
             active = enabled;
-            try { sessionStorage.setItem(modeStorageKey, active ? 'on' : 'off'); } catch (_) { /* Keep it active for this page. */ }
+            rememberMode(active);
             if (!active) {
-                try { window.AssocMapDevelopmentApplicationPreview?.clear(); } catch (_) { /* Storage may be unavailable. */ }
+                clearPreview();
             }
             button.title = '';
         } catch (_) {
             active = false;
-            try { sessionStorage.setItem(modeStorageKey, 'off'); } catch (_) { /* Storage may be unavailable. */ }
+            rememberMode(false);
             button.title = 'Development testing could not be enabled. Open the application on this computer and try again.';
         } finally {
             button.disabled = false;

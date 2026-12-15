@@ -1,65 +1,84 @@
 import { parseNationalId } from './id-parser.js';
 import { readPhilSysRegions } from './id-spatial.js';
+import { combineReadings, mergeIdReadings } from './id-readings.js';
 
-// Disagreeing OCR readings are left empty rather than guessed.
-export function mergeIdReadings(first, second) {
-    const values = {};
-    const conflicts = [];
-    const normalize = value => value.trim().replace(/\s+/g, ' ').toLocaleUpperCase();
-    for (const name of new Set([...Object.keys(first), ...Object.keys(second)])) {
-        const a = first[name];
-        const b = second[name];
-        if (a && b && normalize(a) !== normalize(b)) conflicts.push(name);
-        else if (a || b) values[name] = a || b;
+export { mergeIdReadings };
+
+function firstRectangle(image, { side, type, outlineFound }) {
+    if (!outlineFound) return {};
+    if (side === 'back' && type === 'PhilSys ID') {
+        return { rectangle: { left: 0, top: 0, width: Math.floor(image.width * .68), height: image.height } };
     }
-    return { values, conflicts };
+    if (side === 'front' && type === "Voter's ID") {
+        // Focus on the text area in the supplied layout; the retry uses the entire image.
+        return { rectangle: { left: Math.floor(image.width * .34), top: Math.floor(image.height * .28), width: Math.floor(image.width * .43), height: Math.floor(image.height * .45) } };
+    }
+    return {};
+}
+
+function regionOptions(image, { side, type, outlineFound, allowSpatial }) {
+    const ratio = image.width / image.height;
+    const isDigitalCrop = type === 'ePhilID' && !outlineFound;
+    const framedDigital = isDigitalCrop && ratio >= 1.45 && ratio <= 1.85;
+    const supportedFront = side === 'front' && ['PhilSys ID', 'ePhilID'].includes(type);
+    const hasKnownLayout = outlineFound || framedDigital;
+    const useRegions = supportedFront && hasKnownLayout && allowSpatial;
+    return { framedDigital, useRegions };
+}
+
+function readPositions(reading, image, { useRegions, framedDigital }, anchorValue) {
+    if (!useRegions) return {};
+    const positions = readPhilSysRegions(reading.data.tsv, image.width, image.height);
+    if (!framedDigital) return positions;
+    // An already cropped digital card needs independent text evidence for the layout.
+    const agrees = Object.keys(positions).some(name => {
+        const anchor = anchorValue(name);
+        return anchor && anchor.trim().toLocaleUpperCase() === positions[name].trim().toLocaleUpperCase();
+    });
+    return agrees ? positions : {};
 }
 
 // Retry sparse text on the original frame only when the first reading missed key fields.
 export async function readNationalId(worker, primary, original, options = {}) {
-    const { side, outlineFound, type = 'PhilSys ID', firstReading, allowSpatial = false, isCurrent = () => true } = options;
-    let firstOptions = {};
-    if (side === 'back' && type === 'PhilSys ID' && outlineFound) {
-        firstOptions = { rectangle: { left: 0, top: 0, width: Math.floor(primary.width * .68), height: primary.height } };
-    } else if (side === 'front' && type === "Voter's ID" && outlineFound) {
-        // Focus on the text area in the supplied layout; the retry uses the entire image.
-        firstOptions = { rectangle: { left: Math.floor(primary.width * .34), top: Math.floor(primary.height * .28), width: Math.floor(primary.width * .43), height: Math.floor(primary.height * .45) } };
-    }
-    const ratio = primary.width / primary.height;
-    const framedDigital = type === 'ePhilID' && !outlineFound && ratio >= 1.45 && ratio <= 1.85;
-    const useRegions = ['PhilSys ID', 'ePhilID'].includes(type) && side === 'front' && (outlineFound || framedDigital) && allowSpatial;
+    const {
+        side, outlineFound, type = 'PhilSys ID', firstReading, allowSpatial = false, isCurrent = () => true,
+    } = options;
+    const firstOptions = firstRectangle(primary, { side, type, outlineFound });
+    const regions = regionOptions(primary, { side, type, outlineFound, allowSpatial });
     if (side === 'front') await worker.setParameters({ tessedit_pageseg_mode: '3' });
-    const output = useRegions ? { tsv: true, text: true } : undefined;
-    const reading = firstReading && !firstOptions.rectangle ? firstReading : await worker.recognize(primary, firstOptions, output);
-    const textValues = parseNationalId(reading.data.text, type);
-    let positional = useRegions ? readPhilSysRegions(reading.data.tsv, primary.width, primary.height) : {};
-    // For an already cropped digital image, require a label-based reading to
-    // agree with its position before trusting this optional layout fallback.
-    if (framedDigital && !Object.keys(positional).some(name => textValues[name] && textValues[name].trim().toLocaleUpperCase() === positional[name].trim().toLocaleUpperCase())) positional = {};
-    const initial = mergeIdReadings(textValues, positional);
-    const first = initial.values;
+    const { initial, textValues } = await readInitial(worker, primary, {
+        firstOptions, firstReading, regions, type,
+    });
     const required = side === 'back' ? ['sex'] : ['first_name', 'last_name', 'birth_date'];
-    if (!isCurrent() || required.every(name => first[name])) return initial;
+    if (!isCurrent() || required.every(name => initial.values[name])) return initial;
+
     try {
-        await worker.setParameters({ tessedit_pageseg_mode: '11' });
-        if (!isCurrent()) return { values: {}, conflicts: [] };
-        const secondImage = original || primary;
-        const useRetryRegions = useRegions && secondImage === primary;
-        const retryReading = await worker.recognize(secondImage, {}, useRetryRegions ? { text: true, tsv: true } : undefined);
-        const second = parseNationalId(retryReading.data.text, type);
-        let retryPositions = useRetryRegions ? readPhilSysRegions(retryReading.data.tsv, primary.width, primary.height) : {};
-        if (framedDigital && !Object.keys(retryPositions).some(name => {
-            const anchor = second[name] || textValues[name];
-            return anchor && anchor.trim().toLocaleUpperCase() === retryPositions[name].trim().toLocaleUpperCase();
-        })) retryPositions = {};
-        if (!isCurrent()) return { values: {}, conflicts: [] };
-        const retry = mergeIdReadings(second, retryPositions);
-        const combined = mergeIdReadings(first, retry.values);
-        const conflicts = [...new Set([...initial.conflicts, ...retry.conflicts, ...combined.conflicts])];
-        for (const name of conflicts) delete combined.values[name];
-        return { values: combined.values, conflicts };
-    } catch (_) {
+        return await retryReading(worker, { primary, secondImage: original || primary }, {
+            type, regions, isCurrent, textValues, initial,
+        });
+    } catch {
         // A failed optional retry must not discard a successful first reading.
         return initial;
     }
+}
+
+async function readInitial(worker, primary, { firstOptions, firstReading, regions, type }) {
+    const output = regions.useRegions ? { tsv: true, text: true } : undefined;
+    const reading = firstReading && !firstOptions.rectangle ? firstReading : await worker.recognize(primary, firstOptions, output);
+    const textValues = parseNationalId(reading.data.text, type);
+    const positions = readPositions(reading, primary, regions, name => textValues[name]);
+    const initial = mergeIdReadings(textValues, positions);
+    return { initial, textValues };
+}
+
+async function retryReading(worker, { primary, secondImage }, { type, regions, isCurrent, textValues, initial }) {
+    await worker.setParameters({ tessedit_pageseg_mode: '11' });
+    if (!isCurrent()) return { values: {}, conflicts: [] };
+    const useRetryRegions = regions.useRegions && secondImage === primary;
+    const retryOutput = useRetryRegions ? { text: true, tsv: true } : undefined;
+    const reading = await worker.recognize(secondImage, {}, retryOutput);
+    const second = parseNationalId(reading.data.text, type);
+    const retryPositions = readPositions(reading, primary, { ...regions, useRegions: useRetryRegions }, name => second[name] || textValues[name]);
+    if (!isCurrent()) return { values: {}, conflicts: [] };
+    return combineReadings(initial, mergeIdReadings(second, retryPositions));
 }

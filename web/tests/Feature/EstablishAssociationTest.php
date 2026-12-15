@@ -31,9 +31,11 @@ class EstablishAssociationTest extends AssociationEstablishmentTestCase
         $this->assertDatabaseCount('memberships', 0);
         $draft = $preview['token'];
 
-        $this->submitRoster($draft, $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $saved = $this->submitRoster($draft, $preview['approved'], presidentRow: 2);
 
         $association = Association::query()->firstOrFail();
+        $saved->assertRedirect(route('admin.associations.show', $association));
+        $this->assertFalse($association->initial_roster_pending);
         $coverageFrom = $association->getAttribute('coverage_from');
         $this->assertInstanceOf(CarbonInterface::class, $coverageFrom);
         $this->assertSame('2026-11-28', $coverageFrom->toDateString());
@@ -71,7 +73,7 @@ class EstablishAssociationTest extends AssociationEstablishmentTestCase
         $this->get('/admin/associations/create')->assertOk()->assertSee('First Barangay');
 
         $preview = $this->preview($this->roster());
-        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
         $this->assertDatabaseHas('associations', ['barangay_id' => $this->barangayId]);
         $this->get($detail)->assertOk()->assertSee('>Inactive</span>', false)
             ->assertViewHas('municipality', fn ($record) => $record->associations_count === 1);
@@ -94,7 +96,7 @@ class EstablishAssociationTest extends AssociationEstablishmentTestCase
     public function test_president_handover_uses_membership_and_preserves_previous_term(): void
     {
         $preview = $this->preview($this->roster());
-        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect('/admin');
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
         $association = Association::query()->firstOrFail();
         $oldTerm = OfficerTerm::query()->firstOrFail();
         $nextMember = $association->memberships()->where('first_name', 'Member2')->firstOrFail();

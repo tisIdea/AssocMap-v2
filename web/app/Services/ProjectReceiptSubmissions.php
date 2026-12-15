@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 class ProjectReceiptSubmissions
 {
@@ -29,22 +30,14 @@ class ProjectReceiptSubmissions
                 $existing = DB::table('project_receipt_submissions')->where('project_id', $project->id)
                     ->where('receipt_key', $data['receipt_key'])->first();
                 if ($existing !== null) {
-                    $hashes = self::photos($existing->id)->pluck('sha256')->all();
-                    if ((string) $existing->planned_delivery_id !== $planId || $existing->receiver_name !== $data['receiver_name']
-                        || array_diff($hashes, array_keys($photos)) !== [] || array_diff(array_keys($photos), $hashes) !== []) {
+                    if (! $this->matchesRetry($existing, $planId, $data, $photos)) {
                         throw ValidationException::withMessages(['receipt_key' => 'This submission key belongs to a different receipt.']);
                     }
 
                     return $existing->id;
                 }
 
-                $this->access->requireOpenProject($project);
-                if (DB::table('project_deliveries')->where('project_id', $project->id)->where('receipt_key', $data['receipt_key'])->exists()) {
-                    throw ValidationException::withMessages(['receipt_key' => 'This submission key is already in use. Reload the form and try again.']);
-                }
-                if (! ProjectInputs::canReceive($plan)) {
-                    throw ValidationException::withMessages(['receipt' => 'This input is unavailable for receipt submissions.']);
-                }
+                $this->requireNewSubmission($project, $plan, $data['receipt_key']);
 
                 $id = self::forPlan($project, $planId)->insertGetId([
                     'project_id' => $project->id, 'planned_delivery_id' => $planId, 'submitted_by' => $secretary->id,
@@ -58,6 +51,29 @@ class ProjectReceiptSubmissions
                 return $id;
             }, 3);
         });
+    }
+
+    private function requireNewSubmission(Project $project, stdClass $plan, mixed $key): void
+    {
+        $this->access->requireOpenProject($project);
+        if (DB::table('project_deliveries')->where('project_id', $project->id)->where('receipt_key', $key)->exists()) {
+            throw ValidationException::withMessages(['receipt_key' => 'This submission key is already in use. Reload the form and try again.']);
+        }
+        if (! ProjectInputs::canReceive($plan)) {
+            throw ValidationException::withMessages(['receipt' => 'This input is unavailable for receipt submissions.']);
+        }
+    }
+
+    private function matchesRetry(stdClass $existing, string $planId, array $data, array $photos): bool
+    {
+        $hashes = self::photos($existing->id)->pluck('sha256')->all();
+        if ((string) $existing->planned_delivery_id !== $planId || $existing->receiver_name !== $data['receiver_name']) {
+            return false;
+        }
+
+        $uploadedHashes = array_keys($photos);
+
+        return array_diff($hashes, $uploadedHashes) === [] && array_diff($uploadedHashes, $hashes) === [];
     }
 
     private function authorize(User $actor, Project $project): array

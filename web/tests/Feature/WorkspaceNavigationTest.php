@@ -59,7 +59,11 @@ class WorkspaceNavigationTest extends AssociationTestCase
         $this->actingAs($this->officer)->get('/field-officer/members')->assertOk()
             ->assertSee('Visible Member')->assertDontSee('Outside Roster');
         $this->get('/field-officer/associations')->assertOk()
-            ->assertSee(route('field-officer.workspace.members', ['association' => $assigned->id]));
+            ->assertSee(route('field-officer.associations.show', $assigned))
+            ->assertSee(route('field-officer.associations.members.index', $assigned));
+        $this->get(route('field-officer.associations.members.index', $assigned))->assertOk()
+            ->assertSee('Visible Member')->assertDontSee('Outside Roster');
+        $this->get(route('field-officer.associations.members.index', $other))->assertNotFound();
         $this->get('/field-officer/members?association='.$assigned->id)->assertOk()->assertSee('Visible Member');
         $this->get('/field-officer/members?association='.$other->id)->assertNotFound();
 

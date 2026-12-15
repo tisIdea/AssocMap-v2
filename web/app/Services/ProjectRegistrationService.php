@@ -44,15 +44,22 @@ class ProjectRegistrationService
             if ($storageKey !== null) {
                 $this->discardUpload($storageKey);
             }
-            if ($exception instanceof UniqueConstraintViolationException && str_contains($exception->getMessage(), 'projects_identity_unique')) {
-                DB::transaction(function () use ($actor, $data): void {
-                    $this->lockRegistration($actor, $data['association_id']);
-                    $this->rejectDuplicate($data);
-                }, 3);
-            }
+            $this->checkForDuplicateAfterFailure($exception, $actor, $data);
 
             throw $exception;
         }
+    }
+
+    private function checkForDuplicateAfterFailure(Throwable $exception, User $actor, array $data): void
+    {
+        if (! $exception instanceof UniqueConstraintViolationException || ! str_contains($exception->getMessage(), 'projects_identity_unique')) {
+            return;
+        }
+
+        DB::transaction(function () use ($actor, $data): void {
+            $this->lockRegistration($actor, $data['association_id']);
+            $this->rejectDuplicate($data);
+        }, 3);
     }
 
     public function authorizeUpload(User $actor, int|string $associationId): void
