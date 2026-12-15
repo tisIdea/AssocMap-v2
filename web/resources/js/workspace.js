@@ -1,3 +1,5 @@
+import './project-intake';
+
 const sidebarPreferenceKey = 'assocmap.workspace.sidebar';
 
 function prefersCollapsedSidebar() {
@@ -147,19 +149,3 @@ function initWorkspaceNavigation() {
 }
 
 initWorkspaceNavigation();
-
-const deliveryCycle = document.querySelector('[data-delivery-cycle]');
-if (deliveryCycle) {
-    const { status, stock_type: stockType, cycle_selection: selection } = deliveryCycle.closest('form').elements;
-
-    function updateDeliveryCycle() {
-        const applies = status.value === 'completed' && stockType.value !== '';
-        deliveryCycle.hidden = !applies;
-        selection.disabled = !applies;
-        selection.required = applies;
-    }
-
-    status.addEventListener('change', updateDeliveryCycle);
-    stockType.addEventListener('change', updateDeliveryCycle);
-    updateDeliveryCycle();
-}

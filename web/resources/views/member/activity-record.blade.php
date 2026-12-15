@@ -1,0 +1,55 @@
+@extends('layouts.member')
+
+@section('title', 'Activity record')
+@section('workspace-current-route', 'member.workspace.schedules')
+
+@section('content')
+    <p><a href="{{ route('member.workspace.schedules') }}">Back to Schedules</a></p>
+    @isset($project)
+        <h1>{{ $project->project_name }}</h1>
+    @endisset
+    <x-admin.feedback />
+    <section class="workspace-card admin-record-panel">
+        @isset($input)
+            <h2>{{ App\Services\StockingMaterial::deliveryLabel($input->item) }}</h2>
+            @include('projects.input-progress', ['record' => $input])
+            @include('projects.input-receipts', ['canEditReceipts' => false])
+            @if ($pendingReceiptCount > 0)
+                <p>{{ $pendingReceiptCount }} {{ Str::plural('submission', $pendingReceiptCount) }} awaiting Field Officer confirmation.</p>
+            @endif
+            @if ($canSubmitReceipt)
+                <form method="POST" action="{{ route('member.projects.receipts.submit', [$project, $input->id]) }}" enctype="multipart/form-data" class="admin-project-form">
+                    @csrf
+                    <input type="hidden" name="receipt_key" value="{{ old('receipt_key', (string) Str::uuid()) }}">
+                    <x-admin.project-field name="receiver_name" label="Receiver’s name" maxlength="150" required />
+                    <label for="receipt-photos">Proof photos (optional)</label>
+                    <input id="receipt-photos" name="photos[]" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="receipt-photo-limit">
+                    <p id="receipt-photo-limit">Up to five photos, 5 MB each.</p>
+                    <button class="workspace-button">Submit for confirmation</button>
+                </form>
+            @endif
+        @endisset
+        @isset($training)
+            <h2>{{ $training->title }}</h2>
+            <dl class="admin-record-facts">
+                <div><dt>Scheduled training date</dt><dd>{{ $training->scheduled_on ?? '—' }}</dd></div>
+                <div><dt>Actual training date</dt><dd>{{ $training->held_on ?? '—' }}</dd></div>
+                <div><dt>Status</dt><dd>{{ ucfirst($training->status) }}</dd></div>
+                @if ($training->location)<div><dt>Location</dt><dd>{{ $training->location }}</dd></div>@endif
+            </dl>
+            @if ($canRecordAttendance)
+                <a href="{{ route('member.training-attendance', ['project' => $project, 'training' => $training->id]) }}">Training attendance</a>
+            @endif
+        @endisset
+        @isset($meeting)
+            <h1>{{ $meeting->title }}</h1>
+            <p>{{ $association->name }}</p>
+            <p>{{ Illuminate\Support\Carbon::parse($meeting->starts_at, 'UTC')->tz('Asia/Manila')->format('M j, Y, g:i A') }}</p>
+            <p>{{ ucfirst($meeting->status) }}</p>
+            @if ($meeting->location)<p>{{ $meeting->location }}</p>@endif
+            @if ($canManageMeeting)
+                <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage meeting</a>
+            @endif
+        @endisset
+    </section>
+@endsection

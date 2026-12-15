@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -41,20 +42,88 @@ abstract class AssociationTestCase extends TestCase
         ]);
     }
 
-    protected function existingAssociation(int $slot): Association
+    protected function existingAssociation(int $slot, ?User $assignee = null): Association
     {
-        return DB::transaction(function () use ($slot) {
+        return DB::transaction(function () use ($slot, $assignee) {
             $id = DB::table('associations')->insertGetId([
                 'name' => 'Existing Association '.$slot, 'barangay_id' => $this->barangayId,
                 'coverage_from' => '2026-11-27', 'created_by' => $this->admin->id,
             ]);
             DB::table('field_assignments')->insert([
-                'association_id' => $id, 'field_officer_id' => $this->officer->id,
+                'association_id' => $id, 'field_officer_id' => ($assignee ?? $this->officer)->id,
                 'capacity_slot' => $slot, 'starts_on' => '2026-11-27',
             ]);
 
             return Association::query()->findOrFail($id);
         });
+    }
+
+    protected function receivingSite(int $project): int
+    {
+        return DB::table('project_sites')->insertGetId([
+            'project_id' => $project, 'barangay_id' => $this->barangayId,
+            'name' => 'Receiving site', 'longitude' => 123.9, 'latitude' => 10.3,
+        ]);
+    }
+
+    protected function readyReceivingSite(int $project): int
+    {
+        $existing = DB::table('project_sites')->where('project_id', $project)->where('readiness', 'ready')->value('id');
+        if ($existing !== null) {
+            return $existing;
+        }
+        $site = $this->receivingSite($project);
+        $this->actingAs($this->officer)->patchJson("/projects/$project/sites/$site/readiness", ['readiness' => 'ready'])->assertNoContent();
+
+        return $site;
+    }
+
+    protected function projectSecretary(int $project): User
+    {
+        $association = DB::table('projects')->where('id', $project)->value('association_id');
+        $existing = DB::table('officer_terms')->join('memberships', 'memberships.id', '=', 'officer_terms.membership_id')
+            ->where('officer_terms.association_id', $association)->where('position', 'secretary')->value('memberships.user_id');
+        if ($existing !== null) {
+            return User::query()->findOrFail($existing);
+        }
+        $secretary = User::factory()->create(['staff_role' => null]);
+        $membership = DB::table('memberships')->insertGetId([
+            'association_id' => $association, 'user_id' => $secretary->id,
+            'first_name' => 'Project', 'last_name' => 'Secretary', 'joined_on' => '2026-11-27',
+        ]);
+        DB::table('officer_terms')->insert([
+            'association_id' => $association, 'membership_id' => $membership,
+            'position' => 'secretary', 'starts_on' => '2026-11-27', 'appointed_by' => $this->admin->id,
+        ]);
+
+        return $secretary;
+    }
+
+    protected function scheduleTestInput(int $project, array $input): int
+    {
+        if (isset($input['stock_type']) && ! isset($input['site_id'])) {
+            $input['site_id'] = $this->readyReceivingSite($project);
+        }
+
+        return $this->actingAs($this->officer)->postJson("/field-officer/projects/$project/deliveries", $input + [
+            'status' => 'scheduled', 'input_plan' => true,
+        ])->assertCreated()->json('id');
+    }
+
+    protected function submitTestProof(int $project, int $plan, array $proof = []): int
+    {
+        $response = $this->actingAs($this->projectSecretary($project))
+            ->postJson("/member/projects/$project/deliveries/$plan/receipts", $proof + [
+                'receiver_name' => 'Recorded Receiver', 'receipt_key' => (string) Str::uuid(),
+            ])->assertCreated();
+        $this->actingAs($this->officer);
+
+        return $response->json('id');
+    }
+
+    protected function confirmTestReceipt(int $project, int $plan, array $receipt): TestResponse
+    {
+        return $this->actingAs($this->officer)->postJson("/field-officer/projects/$project/deliveries/$plan/receipts", $receipt);
     }
 
     protected function assertPrivateFailure(TestResponse $response, string $route): void

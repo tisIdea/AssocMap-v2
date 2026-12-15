@@ -102,8 +102,8 @@ class ProjectActivityService
     private function deliveryComparison(Project $project): array
     {
         $unit = $project->unit_label;
-        $actual = $unit === null ? null : $this->decimal(DB::table('project_deliveries')
-            ->where('project_id', $project->id)->where('status', 'completed')->where('unit', $unit)->sum('quantity'));
+        $actual = $unit === null ? null : $this->decimal(ProjectInputs::confirmed(DB::table('project_deliveries'))
+            ->where('project_id', $project->id)->where('unit', $unit)->sum('quantity'));
 
         return ['expected' => $project->target_units, 'unit' => $unit, 'actual' => $actual];
     }

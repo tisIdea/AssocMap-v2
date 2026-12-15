@@ -6,6 +6,8 @@ use App\Models\Association;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -19,8 +21,15 @@ use Throwable;
 
 class ProjectRegistrationService
 {
+    public function __construct(private AssociationWorkflowAccess $access) {}
+
     public function register(User $actor, array $data): Project
     {
+        $data['project_name'] = $this->cleanName($data['project_name']);
+        if ($data['project_name'] === '') {
+            throw ValidationException::withMessages(['project_name' => 'Enter the project name.']);
+        }
+        $this->authorizeUpload($actor, $data['association_id']);
         $pdf = $data['approval_pdf'] ?? null;
         $storageKey = null;
 
@@ -35,9 +44,28 @@ class ProjectRegistrationService
             if ($storageKey !== null) {
                 $this->discardUpload($storageKey);
             }
+            if ($exception instanceof UniqueConstraintViolationException && str_contains($exception->getMessage(), 'projects_identity_unique')) {
+                DB::transaction(function () use ($actor, $data): void {
+                    $this->lockRegistration($actor, $data['association_id']);
+                    $this->rejectDuplicate($data);
+                }, 3);
+            }
 
             throw $exception;
         }
+    }
+
+    public function authorizeUpload(User $actor, int|string $associationId): void
+    {
+        DB::transaction(fn () => $this->lockRegistration($actor, $associationId), 3);
+    }
+
+    public function associations(User $actor): Builder
+    {
+        $actor = $this->access->lockActor($actor, 'system_admin', 'field_officer');
+
+        return Association::query()->whereNull('archived_at')->when($actor->staff_role === 'field_officer',
+            fn (Builder $query) => $query->whereIn('id', $this->access->currentAssignments($actor)->select('association_id')));
     }
 
     private function storeUpload(UploadedFile $pdf, string $storageKey): void
@@ -49,21 +77,17 @@ class ProjectRegistrationService
 
     private function saveProject(User $actor, array $data, ?string $storageKey): Project
     {
-        $admin = User::query()->lockForUpdate()->find($actor->getKey());
-        abort_unless($admin?->is_active && $admin->staff_role === 'system_admin', 403);
-
-        $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($data['association_id']);
-        if ($association === null) {
-            throw ValidationException::withMessages(['association_id' => 'Select an existing, unarchived association.']);
-        }
+        [$recorder, $association] = $this->lockRegistration($actor, $data['association_id']);
+        abort_if($storageKey === null && $recorder->staff_role !== 'system_admin', 403);
+        $this->rejectDuplicate($data);
 
         $document = $storageKey === null
             ? $this->existingApprovalDocument($data['approval_document_id'] ?? null)
-            : $this->saveApprovalDocument($admin, $data, $storageKey);
+            : $this->saveApprovalDocument($recorder, $data, $storageKey);
 
         $project = new Project;
         $project->forceFill(Arr::only($data, [
-            'commodity_id', 'project_name', 'project_description', 'production_system', 'start_date',
+            'commodity_id', 'project_name', 'project_description', 'production_system', 'start_date', 'estimated_delivery_duration',
         ]));
         $project->project_code = 'AQ-'.Str::ulid();
         $project->association()->associate($association);
@@ -71,10 +95,51 @@ class ProjectRegistrationService
         $project->project_type = 'Aquaculture';
         $project->implementation_type = 'Collective';
         $project->implementation_status = 'Not Started';
-        $project->created_by = $admin->id;
+        $project->created_by = $recorder->id;
         throw_unless($project->save(), RuntimeException::class, 'The project could not be saved.');
+        $this->savePlannedInputs($project, $recorder, $data['planned_inputs'] ?? []);
 
         return $project;
+    }
+
+    private function lockRegistration(User $user, int|string $associationId): array
+    {
+        $actor = $this->access->lockActor($user, 'system_admin', 'field_officer');
+        $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($associationId);
+        if ($association === null) {
+            throw ValidationException::withMessages(['association_id' => 'Select an existing, unarchived association.']);
+        }
+        $this->access->requireStaffScope($actor, $association->id);
+
+        return [$actor, $association];
+    }
+
+    private function rejectDuplicate(array $data): void
+    {
+        $query = Project::query()->where('association_id', $data['association_id'])
+            ->where('commodity_id', $data['commodity_id'] ?? null);
+        $existing = DB::getDriverName() === 'pgsql'
+            ? $query->whereRaw('assocmap.normalize_project_name(project_name) = assocmap.normalize_project_name(?)', [$data['project_name']])->first()
+            : $query->get()->first(fn (Project $project) => strtolower($this->cleanName($project->project_name)) === strtolower($data['project_name']));
+        if ($existing !== null) {
+            throw new DuplicateProject($existing);
+        }
+    }
+
+    private function cleanName(string $name): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+    }
+
+    private function savePlannedInputs(Project $project, User $actor, array $inputs): void
+    {
+        foreach ($inputs as $input) {
+            DB::table('project_deliveries')->insert(Arr::only($input, ['item', 'quantity', 'unit']) + [
+                'project_id' => $project->id, 'recorded_by' => $actor->id,
+                'is_input_plan' => true, 'from_approval' => true, 'status' => 'scheduled',
+                'stock_type' => empty($input['stock_type']) ? null : StockingMaterial::from($input['stock_type'])->storageValue(),
+            ]);
+        }
     }
 
     private function existingApprovalDocument(int|string|null $id): ProjectApprovalDocument

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Membership;
 use App\Models\Project;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -25,23 +24,102 @@ class ProjectSchedule
 
             $rows = $this->rows($project, $change->type);
             $previous = $change->id === null ? null : (clone $rows)->where('id', $change->id)->firstOrFail();
-            $retry = $this->repeatDelivery($rows, $change);
+            $retry = $this->repeatDelivery($project, $rows, $change);
             if ($retry !== null) {
                 return $retry;
             }
 
             $this->access->requireOpenProject($project);
+            $this->preserveInputPlan($project, $previous, $change);
             $this->preserveCompletion($previous, $change);
+            $this->validateDeliverySite($project, $previous, $change);
             $id = $this->persist($project, $recorder, $previous, $change);
             if ($change->type === ProjectActivityType::Delivery && $change->status() === 'completed') {
-                $this->cycles->linkDelivery($project, $rows->where('id', $id)->firstOrFail(), $change->data['cycle_selection'] ?? null);
+                $receipt = $rows->where('id', $id)->firstOrFail();
+                $this->cycles->linkDelivery($project, $receipt, $change->data['cycle_selection'] ?? null);
+                if ($receipt->stock_type !== null && $receipt->site_id !== null) {
+                    $project->recordImplementationStart($receipt->delivered_on, stocking: true);
+                }
             }
 
             return $id;
         }, 3);
     }
 
-    private function repeatDelivery(Builder $rows, ProjectScheduleChange $change): ?int
+    public function changeDeferral(User $actor, Project $project, string $id, array $data): void
+    {
+        DB::transaction(function () use ($actor, $project, $id, $data): void {
+            $officer = $this->access->lockActor($actor, 'field_officer');
+            $project = $this->access->lockProject($project, exclusive: true);
+            $this->access->requireStaffScope($officer, $project->association_id);
+            $this->access->requireOpenProject($project);
+            $row = $this->rows($project, ProjectActivityType::Delivery)->whereNull('planned_delivery_id')->where('id', $id);
+            $input = (clone $row)->firstOrFail();
+            if ($input->status !== 'scheduled' || ($data['action'] === 'resume' && $input->deferred_reason === null)) {
+                throw ValidationException::withMessages(['action' => 'Only scheduled inputs can be deferred and only deferred inputs can be resumed.']);
+            }
+            if ($data['action'] === 'defer') {
+                $row->update(['deferred_reason' => $data['deferred_reason']]);
+
+                return;
+            }
+
+            $site = $data['site_id'] ?? $input->site_id;
+            if ($input->stock_type !== null) {
+                if ((string) $site !== (string) $input->site_id
+                    && ($this->rowsForReceipts($input)->exists() || ProjectReceiptSubmissions::forPlan($project, $id)->exists())) {
+                    throw ValidationException::withMessages(['site_id' => 'Keep the receiving site once a receipt has been submitted.']);
+                }
+                ProjectSiteReadiness::requireReady($project, $site);
+            }
+            $row->update(['deferred_reason' => null, 'scheduled_on' => $data['scheduled_on'], 'site_id' => $input->stock_type === null ? null : $site]);
+        }, 3);
+    }
+
+    private function validateDeliverySite(Project $project, ?stdClass $previous, ProjectScheduleChange $change): void
+    {
+        if ($change->type !== ProjectActivityType::Delivery) {
+            return;
+        }
+        if ($change->status() === 'completed' && $previous === null) {
+            throw ValidationException::withMessages(['status' => 'Schedule the input, then confirm the Secretary’s receipt from Project Inputs.']);
+        }
+        $values = $change->values($previous);
+        $site = array_key_exists('site_id', $values) ? $values['site_id'] : $previous?->site_id;
+        $stock = array_key_exists('stock_type', $values) ? $values['stock_type'] : $previous?->stock_type;
+        if ($site !== null && $stock === null) {
+            throw ValidationException::withMessages(['site_id' => 'Choose a receiving site only for live inputs.']);
+        }
+        if ($change->status() !== 'cancelled' && $stock !== null) {
+            ProjectSiteReadiness::requireReady($project, $site);
+        }
+    }
+
+    private function preserveInputPlan(Project $project, ?stdClass $previous, ProjectScheduleChange $change): void
+    {
+        if ($previous === null || $change->type !== ProjectActivityType::Delivery) {
+            return;
+        }
+
+        abort_if($previous->planned_delivery_id !== null, 404);
+        $completesPlanDirectly = $previous->status !== 'completed' && $change->status() === 'completed';
+        if ($completesPlanDirectly || $this->rowsForReceipts($previous)->exists()
+            || ProjectReceiptSubmissions::forPlan($project, $previous->id)->exists()) {
+            throw ValidationException::withMessages(['status' => 'Record or update receipts from Project Inputs. The original plan is preserved.']);
+        }
+        if ($previous->from_approval && ($previous->item !== $change->data['item'] || $previous->unit !== $change->data['unit']
+            || ! BigDecimal::of($previous->quantity)->isEqualTo($change->data['quantity'])
+            || StockingMaterial::formValue($previous->stock_type) !== ($change->data['stock_type'] ?? null))) {
+            throw ValidationException::withMessages(['quantity' => 'Keep the confirmed approval input details when scheduling.']);
+        }
+    }
+
+    private function rowsForReceipts(stdClass $plan): Builder
+    {
+        return DB::table('project_deliveries')->where('project_id', $plan->project_id)->where('planned_delivery_id', $plan->id);
+    }
+
+    private function repeatDelivery(Project $project, Builder $rows, ProjectScheduleChange $change): ?int
     {
         if ($change->type !== ProjectActivityType::Delivery || $change->id !== null) {
             return null;
@@ -53,9 +131,14 @@ class ProjectSchedule
 
         $retry = (clone $rows)->where('receipt_key', $receiptKey)->first();
         if ($retry === null) {
+            if (DB::table('project_receipt_submissions')->where('project_id', $project->id)
+                ->where('receipt_key', $receiptKey)->exists()) {
+                throw ValidationException::withMessages(['receipt_key' => 'This key belongs to an existing receipt submission.']);
+            }
+
             return null;
         }
-        if (! $this->matchesReceipt($retry, $change->status(), $change->data)) {
+        if (! $change->matchesDeliveryRetry($retry)) {
             throw ValidationException::withMessages(['receipt_key' => 'This receipt key is already used for a different delivery.']);
         }
         $this->cycles->preserveDeliveryCycle($retry, $change->data['cycle_selection'] ?? null);
@@ -69,35 +152,16 @@ class ProjectSchedule
             return;
         }
 
-        $completionDate = $change->type->completionDateColumn();
-        $keepsCompletion = $change->status() === $previous->status
-            && $previous->{$completionDate} === $change->completionDate();
-        if (! $keepsCompletion || ! $this->keepsStockingType($previous, $change)) {
+        if (! $change->preservesCompletion($previous)) {
             throw ValidationException::withMessages(['status' => 'The recorded completion date and stocking type are preserved.']);
         }
     }
 
-    private function keepsStockingType(stdClass $previous, ProjectScheduleChange $change): bool
-    {
-        if ($change->type !== ProjectActivityType::Delivery || $previous->stock_type === null) {
-            return true;
-        }
-
-        return ! array_key_exists('stock_type', $change->data)
-            || StockingMaterial::formValue($previous->stock_type) === $change->data['stock_type'];
-    }
-
     private function persist(Project $project, User $recorder, ?stdClass $previous, ProjectScheduleChange $change): int
     {
-        $data = $change->data;
-        $values = Arr::except($data, ['receipt_key', 'cycle_selection']) + ['is_required' => $previous?->is_required ?? true];
-        if (isset($values['stock_type'])) {
-            $values['stock_type'] = StockingMaterial::from($values['stock_type'])->storageValue();
-        }
-        $values['status'] = $change->status();
-        $values[$change->type->completionDateColumn()] = $change->completionDate();
+        $values = $change->values($previous);
         if ($previous === null) {
-            return DB::table($change->type->value)->insertGetId($values + Arr::only($data, ['receipt_key']) + [
+            return DB::table($change->type->value)->insertGetId($values + Arr::only($change->data, ['receipt_key']) + [
                 'project_id' => $project->id, 'recorded_by' => $recorder->id,
             ]);
         }
@@ -105,52 +169,6 @@ class ProjectSchedule
         $this->rows($project, $change->type)->where('id', $previous->id)->update($values);
 
         return $previous->id;
-    }
-
-    private function matchesReceipt(stdClass $receipt, string $status, array $data): bool
-    {
-        $fields = ['item', 'unit', 'delivered_on', 'scheduled_on', 'location'];
-
-        return $receipt->status === $status
-            && (bool) $receipt->is_required === (bool) ($data['is_required'] ?? true)
-            && BigDecimal::of($receipt->quantity)->isEqualTo($data['quantity'])
-            && StockingMaterial::formValue($receipt->stock_type) === ($data['stock_type'] ?? null)
-            && array_all($fields, fn ($field) => $receipt->{$field} === ($data[$field] ?? null));
-    }
-
-    public function recordAttendance(User $actor, Project $project, string $trainingId, array $membershipIds): void
-    {
-        DB::transaction(function () use ($actor, $project, $trainingId, $membershipIds): void {
-            $recorder = $this->access->lockActor($actor, 'field_officer', null);
-            $project = $this->access->lockProject($project);
-            $this->access->requireOpenProject($project);
-            $training = DB::table('project_trainings')->where('project_id', $project->id)
-                ->where('id', $trainingId)->lockForUpdate()->firstOrFail();
-            $this->authorizeAttendance($recorder, $project, $training);
-            $members = Membership::query()->where('association_id', $project->association_id)
-                ->currentOn($training->held_on)->whereIn('id', $membershipIds)->sharedLock()->pluck('id');
-
-            if ($members->count() !== count($membershipIds)) {
-                throw ValidationException::withMessages(['membership_ids' => 'All attendees must belong to this association on the training date.']);
-            }
-
-            DB::table('training_attendance')->insertOrIgnore($members->map(fn ($id) => [
-                'training_id' => $training->id, 'membership_id' => $id, 'recorded_by' => $recorder->id,
-            ])->all());
-        }, 3);
-    }
-
-    private function authorizeAttendance(User $recorder, Project $project, stdClass $training): void
-    {
-        if ($recorder->staff_role === null) {
-            $this->access->requireOfficer($recorder, $project->association_id, 'secretary');
-        } else {
-            $this->access->requireStaffScope($recorder, $project->association_id, $training->held_on);
-        }
-
-        if ($training->status !== 'completed' || $training->held_on > now('Asia/Manila')->toDateString()) {
-            throw ValidationException::withMessages(['training' => 'Attendance is available after the training has been completed.']);
-        }
     }
 
     private function rows(Project $project, ProjectActivityType $type): Builder

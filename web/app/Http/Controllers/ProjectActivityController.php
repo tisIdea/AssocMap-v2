@@ -11,6 +11,7 @@ use App\Services\ProjectActivityType;
 use App\Services\ProjectIssues;
 use App\Services\ProjectSchedule;
 use App\Services\ProjectScheduleChange;
+use App\Services\ProjectTrainingAttendance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,11 @@ class ProjectActivityController extends Controller
     {
         $id = $schedule->save($request->user('web'), $project, new ProjectScheduleChange(ProjectActivityType::Delivery, $request->validated()));
 
+        if (! $request->expectsJson() && $request->boolean('input_plan')) {
+            return redirect()->route('field-officer.projects.schedule', ['project' => $project, 'activity' => $id], 303)
+                ->with('status', 'Project input added.');
+        }
+
         return $this->result($request, ['id' => $id], 201, 'Delivery saved.');
     }
 
@@ -32,6 +38,19 @@ class ProjectActivityController extends Controller
         $id = $schedule->save($request->user('web'), $project, new ProjectScheduleChange(ProjectActivityType::Delivery, $request->validated(), $delivery));
 
         return $this->result($request, ['id' => $id], 200, 'Delivery updated.');
+    }
+
+    public function deliveryDeferral(Request $request, Project $project, string $delivery, ProjectSchedule $schedule): JsonResponse|RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:defer,resume'],
+            'deferred_reason' => ['required_if:action,defer', 'nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
+            'scheduled_on' => ['required_if:action,resume', 'nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'],
+            'site_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $schedule->changeDeferral($request->user('web'), $project, $delivery, $data);
+
+        return $this->result($request, [], 200, 'Delivery schedule updated.');
     }
 
     public function storeTraining(ProjectActivityRequest $request, Project $project, ProjectSchedule $schedule): JsonResponse|RedirectResponse
@@ -69,9 +88,9 @@ class ProjectActivityController extends Controller
         return view('member.training-attendance', $data);
     }
 
-    public function storeAttendance(ProjectActivityRequest $request, Project $project, string $training, ProjectSchedule $schedule): Response|RedirectResponse
+    public function storeAttendance(ProjectActivityRequest $request, Project $project, string $training, ProjectTrainingAttendance $attendance): Response|RedirectResponse
     {
-        $schedule->recordAttendance($request->user('web'), $project, $training, $request->validated('membership_ids'));
+        $attendance->record($request->user('web'), $project, $training, $request->validated('membership_ids'));
 
         return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Training attendance saved.');
     }

@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\AssociationMeetingController;
+use App\Http\Controllers\MemberActivityRecordController;
+use App\Http\Controllers\MemberMeetingRecordController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\MemberWorkspaceController;
 use App\Http\Controllers\ProjectActivityController;
+use App\Http\Controllers\ProjectInputReceiptController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:web')->group(function () {
@@ -19,6 +22,12 @@ Route::middleware('auth:web')->group(function () {
     });
     Route::get('/member/projects/{project}/training-attendance', [ProjectActivityController::class, 'trainingAttendance'])
         ->whereNumber('project')->name('member.training-attendance');
+    Route::get('/member/projects/{project}/activities/{kind}/{activity}', [MemberActivityRecordController::class, 'project'])
+        ->whereNumber(['project', 'activity'])->whereIn('kind', ['deliveries', 'trainings'])->name('member.project-activity');
+    Route::post('/member/projects/{project}/deliveries/{delivery}/receipts', [ProjectInputReceiptController::class, 'submit'])
+        ->whereNumber(['project', 'delivery'])->name('member.projects.receipts.submit');
+    Route::get('/member/associations/{association}/meetings/{meeting}', MemberMeetingRecordController::class)
+        ->whereNumber(['association', 'meeting'])->name('member.meeting-record');
     Route::put('/member/projects/{project}/trainings/{training}/attendance', [ProjectActivityController::class, 'storeAttendance'])
         ->whereNumber(['project', 'training'])->name('member.training-attendance.store');
     Route::post('/member/projects/{project}/official-issues', [ProjectActivityController::class, 'logIssue'])

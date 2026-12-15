@@ -38,8 +38,8 @@ return [
             ['Member Applications', 'users', 'field-officer.workspace.member-applications', ['field-officer.workspace.member-applications', 'membership-applications.index']],
         ],
         'Projects & Activities' => [
-            ['Projects', 'folder-kanban', 'field-officer.workspace.projects', ['field-officer.workspace.projects', 'field-officer.projects.show', 'field-officer.workspace.trainings', 'field-officer.workspace.program-activities', 'gis.*']],
-            ['Schedules', 'calendar', 'field-officer.workspace.schedules', ['field-officer.workspace.schedules', 'field-officer.projects.schedule']],
+            ['Projects', 'folder-kanban', 'field-officer.workspace.projects', ['field-officer.workspace.projects', 'field-officer.projects.show', 'field-officer.projects.schedule', 'field-officer.workspace.trainings', 'field-officer.workspace.program-activities', 'gis.*']],
+            ['Schedules', 'calendar', 'field-officer.workspace.schedules'],
             ['Timeline', 'layers', 'field-officer.workspace.timeline'],
         ],
         'Monitoring' => [

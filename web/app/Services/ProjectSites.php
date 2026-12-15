@@ -48,7 +48,11 @@ class ProjectSites
             $this->requireMappingEligibility($project);
             $site = $this->lockSite($project, $siteId);
             // Coordinate or label changes require a fresh publication decision.
-            $this->sites($project)->where('id', $site->id)->update($data + $this->unpublishedFields());
+            $moved = (float) $data['longitude'] !== (float) $site->longitude
+                || (float) $data['latitude'] !== (float) $site->latitude
+                || (int) $data['barangay_id'] !== (int) $site->barangay_id;
+            $this->sites($project)->where('id', $site->id)->update($data + $this->unpublishedFields()
+                + ($moved ? ProjectSiteReadiness::reviewReset() : []));
         });
     }
 
@@ -74,6 +78,10 @@ class ProjectSites
     {
         $this->forStaff($actor, $project, function (Project $project) use ($siteId): void {
             $site = $this->lockSite($project, $siteId);
+            if (DB::table('project_deliveries')->where('project_id', $project->id)->where('site_id', $site->id)
+                ->whereNull('planned_delivery_id')->where('status', 'scheduled')->exists()) {
+                throw ValidationException::withMessages(['site' => 'Resolve the outstanding deliveries for this receiving site before archiving it.']);
+            }
             $this->sites($project)->where('id', $site->id)->update($this->unpublishedFields() + ['archived_at' => now()]);
         });
     }

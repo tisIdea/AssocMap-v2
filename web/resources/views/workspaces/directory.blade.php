@@ -10,6 +10,9 @@
     @else
         <h1>{{ $title }}</h1>
     @endif
+    @if ($page === 'projects' && $workspace === 'field-officer')
+        <p><a class="workspace-button" href="{{ route('field-officer.projects.create') }}">New project</a></p>
+    @endif
 
     @if ($rows?->isNotEmpty())
         @if ($page === 'projects')

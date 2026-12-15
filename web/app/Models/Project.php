@@ -17,6 +17,7 @@ class Project extends Model
         return [
             'income_generating' => 'boolean',
             'start_date' => 'date',
+            'actual_start_date' => 'date',
             'expected_end_date' => 'date',
             'actual_end_date' => 'date',
             'target_units' => 'decimal:2',
@@ -67,6 +68,27 @@ class Project extends Model
     public function acceptsMonitoring(): bool
     {
         return ! in_array($this->implementation_status, self::ENDED_STATUSES, true);
+    }
+
+    public function recordImplementationStart(string $date, bool $stocking = false): void
+    {
+        if ($this->actual_start_date === null || $date < $this->actual_start_date->toDateString()) {
+            $this->actual_start_date = $date;
+        }
+
+        if ($stocking && $this->implementation_status === 'Not Started') {
+            $this->implementation_status = 'Ongoing';
+        }
+
+        if ($this->isDirty()) {
+            $this->save();
+        }
+    }
+
+    public function hasDelayedStart(): bool
+    {
+        return $this->acceptsMonitoring() && $this->actual_start_date === null
+            && $this->start_date !== null && $this->start_date->toDateString() < now('Asia/Manila')->toDateString();
     }
 
     public function scopeActiveForMonitoring(Builder $query): void

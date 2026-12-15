@@ -36,6 +36,8 @@ class ProjectActivityRequest extends FormRequest
                 'quantity' => ['bail', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
                 'unit' => [...$text, 'max:50'],
                 'stock_type' => ['nullable', Rule::enum(StockingMaterial::class)],
+                'site_id' => ['nullable', 'integer', 'min:1'],
+                'input_plan' => ['sometimes', 'boolean', Rule::prohibitedIf($completed)],
                 'cycle_selection' => [
                     'nullable',
                     Rule::prohibitedIf(! $completed || ! $this->filled('stock_type')),

@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Services\AssociationWorkflowAccess;
 use App\Services\WorkspaceDirectory;
+use App\Services\WorkspaceProjectEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class WorkspaceDirectoryController extends Controller
 {
-    public function __invoke(Request $request, AssociationWorkflowAccess $access, WorkspaceDirectory $directory): View
+    public function __invoke(Request $request, AssociationWorkflowAccess $access, WorkspaceDirectory $directory, WorkspaceProjectEvents $events): View
     {
         $workspace = $request->route('workspace');
         $page = $request->route('page');
@@ -22,14 +23,26 @@ class WorkspaceDirectoryController extends Controller
         };
         $associationId = $this->selectedAssociation($request, $role, $page);
 
-        $rows = DB::transaction(function () use ($request, $access, $directory, $role, $page, $associationId) {
+        $data = DB::transaction(function () use ($request, $access, $directory, $events, $role, $page, $associationId): array {
             $actor = $access->lockActor($request->user('web'), $role);
             abort_if($role === null && ! $actor->email_verified_at, 403);
 
-            return $directory->records($actor, $page, $associationId);
+            return match ($page) {
+                'schedules' => $events->schedule($actor, $directory->associationIds($actor), $request->query('view'), $request->query('date')),
+                'timeline' => ['rows' => $events->timeline(
+                    $directory->associationIds($actor),
+                    $directory->productionAssociations($actor, $directory->associationIds($actor)),
+                )],
+                default => ['rows' => $directory->records($actor, $page, $associationId)],
+            };
         }, 3);
 
-        return view('workspaces.directory', compact('workspace', 'page', 'title', 'rows'));
+        $template = match ($page) {
+            'schedules', 'timeline' => $page,
+            default => 'directory',
+        };
+
+        return view('workspaces.'.$template, compact('workspace', 'page', 'title') + $data);
     }
 
     private function selectedAssociation(Request $request, ?string $role, string $page): ?int

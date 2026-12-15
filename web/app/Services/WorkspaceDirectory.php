@@ -26,7 +26,7 @@ class WorkspaceDirectory
         }
 
         $records = match ($page) {
-            'reports', 'audit-log', 'gis', 'schedules', 'timeline' => null,
+            'reports', 'audit-log', 'gis' => null,
             'users' => $this->users(),
             'members' => $this->members($associations, $actor->staff_role === 'system_admin'),
             'association-officers' => $this->officers($associations),
@@ -42,7 +42,7 @@ class WorkspaceDirectory
         return $records;
     }
 
-    private function associationIds(User $actor): Builder
+    public function associationIds(User $actor): Builder
     {
         $query = Association::query()->whereNull('archived_at')->select('id');
 
@@ -51,6 +51,12 @@ class WorkspaceDirectory
             'field_officer' => $query->whereIn('id', $this->staff->currentAssignments($actor)->select('association_id')),
             default => $query->whereIn('id', $this->accounts->memberships($actor)->select('association_id')),
         };
+    }
+
+    public function productionAssociations(User $actor, Builder $associations): Builder
+    {
+        return $actor->staff_role === null
+            ? $associations->whereIn('id', $this->officerAssociations($actor, ['treasurer'])) : $associations;
     }
 
     private function users(): LengthAwarePaginator
@@ -112,8 +118,8 @@ class WorkspaceDirectory
 
     private function projects(User $actor, Builder $associations, string $page): LengthAwarePaginator
     {
-        if ($page === 'monitoring' && $actor->staff_role === null) {
-            $associations->whereIn('id', $this->officerAssociations($actor, ['treasurer']));
+        if ($page === 'monitoring') {
+            $this->productionAssociations($actor, $associations);
         }
         $route = match ($page) {
             'monitoring' => 'projects.production',
@@ -153,7 +159,7 @@ class WorkspaceDirectory
 
         return DB::query()->fromSub($activities, 'activities')->orderByDesc('activity_date')->orderBy('kind')->orderByDesc('id')
             ->paginate(25)->through(fn (object $activity) => [
-                'title' => $activity->title,
+                'title' => $activity->kind === 'deliveries' ? StockingMaterial::deliveryLabel($activity->title) : $activity->title,
                 'detail' => $activity->association_name.' · '.$this->activityDate($activity),
                 'status' => ucfirst($activity->status),
                 'url' => $this->activityUrl($actor, $activity),
@@ -169,6 +175,8 @@ class WorkspaceDirectory
         return DB::table($type->value.' as activity')->join('projects', 'projects.id', '=', 'activity.project_id')
             ->join('associations', 'associations.id', '=', 'projects.association_id')
             ->whereIn('projects.association_id', clone $associations)->whereNull('projects.archived_at')
+            ->when(! $training, fn (QueryBuilder $rows) => $rows->whereNull('activity.planned_delivery_id')->whereNull('activity.deferred_reason')
+                ->where(fn (QueryBuilder $dated) => $dated->whereNotNull('activity.scheduled_on')->orWhereNotNull('activity.delivered_on')))
             ->select('activity.id', 'activity.project_id', 'projects.association_id', 'associations.name as association_name', 'activity.status', $title.' as title')
             ->selectRaw("cast(coalesce(activity.{$date}, activity.scheduled_on) as text) as activity_date")
             ->selectRaw('cast(? as text) as kind', [$training ? 'trainings' : 'deliveries']);

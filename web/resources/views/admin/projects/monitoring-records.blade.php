@@ -3,7 +3,7 @@
 <section class="workspace-card admin-record-panel" id="monitoring-records" aria-labelledby="monitoring-records-heading">
     <div class="admin-record-panel-heading"><h2 id="monitoring-records-heading">Monitoring records</h2></div>
     <nav class="admin-record-tabs" aria-label="Monitoring records">
-        @foreach (['visits' => 'Visits', 'deliveries' => 'Deliveries', 'trainings' => 'Training', 'harvests' => 'Harvests', 'sales' => 'Sales', 'issues' => 'Issues'] as $key => $label)
+        @foreach (['visits' => 'Visits', 'deliveries' => 'Project Inputs', 'trainings' => 'Training', 'harvests' => 'Harvests', 'sales' => 'Sales', 'issues' => 'Issues'] as $key => $label)
             <a href="{{ route('admin.projects.show', ['project' => $project, 'records' => $key]) }}#monitoring-records"
                 @if ($section === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
@@ -26,12 +26,23 @@
                         </dl>
                         @break
                     @case('deliveries')
-                        <div><strong>{{ StockingMaterial::deliveryLabel($record->item) }}</strong><p class="admin-record-note">{{ $record->delivered_on ?? $record->scheduled_on }} &middot; {{ ucfirst($record->status) }}</p></div>
-                        <div>{{ $record->quantity }} {{ $record->unit }}</div>
+                        <div>
+                            <strong>{{ StockingMaterial::deliveryLabel($record->item) }}</strong>
+                            @include('projects.input-progress')
+                            @if ($selected !== null)
+                                @include('projects.input-receipts', ['showProof' => true, 'canEditReceipts' => false])
+                            @else
+                                <a href="{{ route('admin.projects.show', ['project' => $project, 'records' => 'deliveries', 'activity' => $record->id]) }}#monitoring-records">View receipts</a>
+                            @endif
+                        </div>
                         @break
                     @case('trainings')
-                        <div><strong>{{ $record->title }}</strong><p class="admin-record-note">{{ $record->held_on ?? $record->scheduled_on }} &middot; {{ ucfirst($record->status) }}</p></div>
-                        <div>{{ $record->attendee_count }} {{ Str::plural('attendee', $record->attendee_count) }}</div>
+                        <div><strong>{{ $record->title }}</strong><p class="admin-record-note">{{ ucfirst($record->status) }}</p></div>
+                        <dl class="admin-record-facts admin-monitoring-facts">
+                            <div><dt>Scheduled training date</dt><dd>{{ $record->scheduled_on ?? '—' }}</dd></div>
+                            <div><dt>Actual training date</dt><dd>{{ $record->held_on ?? '—' }}</dd></div>
+                            <div><dt>Roster attendance</dt><dd>{{ $record->attendee_count }}</dd></div>
+                        </dl>
                         @break
                     @case('harvests')
                         <div><strong>{{ $record->quantity }} {{ $record->unit }}</strong><p class="admin-record-note">{{ $record->harvest_date->format('M j, Y') }}</p></div>
@@ -60,7 +71,7 @@
                 @endswitch
             </li>
         @empty
-            <li class="admin-record-empty">There are no {{ $section === 'trainings' ? 'training' : $section }} records for this project.</li>
+            <li class="admin-record-empty">There are no {{ match ($section) { 'deliveries' => 'project input', 'trainings' => 'training', default => $section } }} records for this project.</li>
         @endforelse
     </ul>
     <x-admin.record-pagination :records="$records" label="Monitoring record pages" />

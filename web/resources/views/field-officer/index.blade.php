@@ -18,6 +18,7 @@
                     <h2>{{ $association->name }}</h2>
                     <p>{{ $association->barangay->name }}, {{ $association->barangay->municipality->name }}</p>
                     <nav class="flex flex-wrap gap-4" aria-label="{{ $association->name }} records">
+                        <a href="{{ route('field-officer.projects.create', ['association' => $association->id]) }}">New project</a>
                         <a href="{{ route('field-officer.workspace.association-officers', ['association' => $association->id]) }}">Association Officers</a>
                         <a href="{{ route('field-officer.workspace.members', ['association' => $association->id]) }}">Member roster</a>
                         <a href="{{ route('membership-applications.index', $association) }}">Review membership applications</a>

@@ -14,7 +14,12 @@ class AssociationActivities
         $meetings = DB::table('association_meetings')->where('association_id', $association)
             ->selectRaw("id, title, 'Meeting' AS activity_type, cast(starts_at as text) as activity_date, location, status");
         $deliveries = $this->projectActivities('project_deliveries', $association)
+            ->where(fn (Builder $query) => $query->whereNotNull('activity.scheduled_on')->orWhereNotNull('activity.delivered_on'))
+            ->whereNull('activity.deferred_reason')
             ->selectRaw("activity.id, activity.item as title, 'Delivery' as activity_type, cast(coalesce(activity.delivered_on, activity.scheduled_on) as text) as activity_date, activity.location, activity.status");
+        if ($tab !== 'upcoming') {
+            $deliveries->where(fn (Builder $query) => $query->where('activity.is_input_plan', false)->orWhere('activity.status', 'cancelled'));
+        }
         $trainings = $this->projectActivities('project_trainings', $association)
             ->selectRaw("activity.id, activity.title, 'Training' as activity_type, cast(coalesce(activity.held_on, activity.scheduled_on) as text) as activity_date, activity.location, activity.status");
         $visits = $this->projectActivities('project_monitoring_visits', $association)

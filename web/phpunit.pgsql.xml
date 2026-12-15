@@ -13,6 +13,7 @@
             <file>tests/Feature/AssociationOperationsTest.php</file>
             <file>tests/Feature/AdminRecordsTest.php</file>
             <file>tests/Feature/ProjectMonitoringTest.php</file>
+            <file>tests/Feature/ProjectWorkflowTest.php</file>
             <file>tests/Feature/FieldOfficerAccountTest.php</file>
             <file>tests/Feature/MembershipAccountTest.php</file>
             <file>tests/Feature/AccountSecurityTest.php</file>

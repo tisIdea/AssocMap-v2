@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ProjectSiteReadiness
+{
+    public function __construct(private AssociationWorkflowAccess $access) {}
+
+    public static function sites(Project $project): Builder
+    {
+        return DB::table('project_sites')->where('project_id', $project->id)->whereNull('archived_at');
+    }
+
+    public static function requireReady(Project $project, int|string|null $site): void
+    {
+        if ($site === null || self::sites($project)->where('readiness', 'ready')->where('id', $site)->lockForUpdate()->first() === null) {
+            throw ValidationException::withMessages(['site_id' => 'Choose a Ready site on this project for live inputs.']);
+        }
+    }
+
+    public function install(User $actor, Project $project, string $siteId, array $dates): void
+    {
+        DB::transaction(function () use ($actor, $project, $siteId, $dates): void {
+            $secretary = $this->access->lockActor($actor, null);
+            $project = $this->access->lockProject($project, exclusive: true);
+            $this->access->requireOfficer($secretary, $project->association_id, 'secretary');
+            $this->access->requireOpenProject($project);
+            $site = self::sites($project)->where('id', $siteId);
+            $previous = (clone $site)->lockForUpdate()->firstOrFail();
+            $start = $dates['installation_started_on'];
+            $completion = $dates['installation_completed_on'] ?? null;
+            if ($previous->installation_started_on === $start && $previous->installation_completed_on === $completion) {
+                return;
+            }
+            if ($previous->installation_started_on !== null && $previous->installation_started_on !== $start) {
+                throw ValidationException::withMessages(['installation_started_on' => 'The recorded installation start date is preserved.']);
+            }
+            if ($previous->readiness === 'ready' && $previous->installation_completed_on !== null) {
+                throw ValidationException::withMessages(['installation_completed_on' => 'Ask the Field Officer to return the site before changing its verified installation.']);
+            }
+
+            $site->update(self::reviewReset('pending') + [
+                'installation_started_on' => $start,
+                'installation_completed_on' => $completion,
+                'installation_recorded_by' => $secretary->id,
+                'updated_at' => now(),
+            ]);
+            $project->recordImplementationStart($start);
+        }, 3);
+    }
+
+    public function review(User $actor, Project $project, string $siteId, array $decision): void
+    {
+        DB::transaction(function () use ($actor, $project, $siteId, $decision): void {
+            $officer = $this->access->lockActor($actor, 'field_officer');
+            $project = $this->access->lockProject($project, exclusive: true);
+            $this->access->requireStaffScope($officer, $project->association_id);
+            $this->access->requireOpenProject($project);
+            $site = self::sites($project)->where('id', $siteId);
+            $existing = (clone $site)->lockForUpdate()->firstOrFail();
+
+            if ($decision['readiness'] === 'ready' && $existing->installation_started_on !== null && $existing->installation_completed_on === null) {
+                throw ValidationException::withMessages(['readiness' => 'The Secretary must record completion for an installation that has started.']);
+            }
+
+            $site->update([
+                'readiness' => $decision['readiness'],
+                'readiness_reviewed_by' => $officer->id,
+                'readiness_reviewed_at' => now(),
+                'readiness_reason' => $decision['readiness'] === 'returned' ? $decision['readiness_reason'] : null,
+                'updated_at' => now(),
+            ]);
+        }, 3);
+    }
+
+    public static function reviewReset(string $state = 'unverified'): array
+    {
+        return [
+            'readiness' => $state, 'readiness_reviewed_by' => null,
+            'readiness_reviewed_at' => null, 'readiness_reason' => null,
+        ];
+    }
+}

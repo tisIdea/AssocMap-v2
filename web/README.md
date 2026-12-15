@@ -9,11 +9,15 @@
 
 ## Project approval PDFs
 
-The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=12M` or higher to allow the file and the rest of the form. If your web server also limits request bodies, allow at least 12 MB there.
+The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates up to five 5 MB delivery proof photos. Use the same request limit at your web server or proxy.
 
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
 
+The System Admin or the currently assigned Field Officer can register a project. The Field Officer uploads a PDF for the selected association. The System Admin may also reuse an existing approval document. Staff can preview suggestions from a new PDF before saving and edit each field. The web PHP process needs Poppler's `pdftotext` on its PATH for previews. On Windows, verify availability with `Get-Command pdftotext.exe` before starting Laravel. The preview reads text from the first 20 pages. Enter missing values manually, including for scans without a text layer. Enter the planned start yourself and confirm the input names, quantities, units, and any live-input types. Prices stay in the PDF.
+
 Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Keep `storage/app/private/association-registration-references` on persistent storage and include it in the database backup plan.
+
+Project Input receipt photos accept JPEG, PNG, and WebP up to 5 MB each. Keep `storage/app/private/project-delivery-photos` on persistent storage and back it up with the database. The app serves photos through an authorized staff route. Each receipt can retain up to five photos.
 
 ## Authenticated workspaces
 
@@ -23,7 +27,7 @@ Select your name or avatar to open **My Profile** and change your sign-in email 
 
 Staff can browse project pins in the read-only Project Map. Map Locations is available from eligible project details and opens the existing pin tools. System Users links to Field Officer Invitations. To review a roster, open the relevant association.
 
-Schedules, Timeline, Reports & Analytics, administrator Member Applications and Audit Log, and member Project Map keep their navigation and page titles while their content is pending. Existing project schedules, training records and association activities remain available from their project or association pages.
+Schedules opens to the current month in Asia/Manila and offers Month and Week views. It links planned dates to their source records. Timeline shows actual dates for recorded receipts, completed training, and production milestones visible to the signed-in role. Reports & Analytics, administrator Member Applications and Audit Log, and member Project Map keep their navigation while their content is pending.
 
 ## Core backend smoke tests
 
@@ -33,14 +37,16 @@ From `C:\AssocMap v2\web`, run this in PowerShell:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
 ```
 
-Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql`, Composer dependencies installed with `composer install`, and a free loopback port 55433. The runner starts a fresh PostGIS container and stops it on exit. The suite covers registration, scoped project work, membership decisions, production cycles, and the member activity feed. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration.
+Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql` and `gd`, Composer dependencies installed with `composer install`, and a free loopback port 55433. The runner starts a fresh PostGIS container and stops it on exit. The suite covers registration, scoped project work, membership decisions, production cycles, and the member activity feed. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration.
 
 Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted database queue processing, and account security with fake mail. The runner creates the application database from PostgreSQL's pristine `template0` and applies the full migration chain.
 
 ### Backend workflows
 
 - A current President opens applications for their association. Guests submit a new membership application. The assigned Field Officer verifies the application and records any available FishR or RSBSA number. A current President or Vice President can decide a pending application. Manual approval requires verification and attendance at three consecutive qualifying meetings, the same rule used for automatic acceptance. The Secretary records and finalizes attendance. Approval creates one roster entry and the existing roster claim links an account.
-- The administrator appoints officers from the current roster and can configure commodity harvest windows in Projects. When confirming a delivery of fingerlings or seaweed propagules, the assigned Field Officer can start a cycle on the actual delivery date or add the batch to a cycle for the same project and commodity. Production monitoring shows stocking totals by unit. Field Officers and current Treasurers maintain cycle targets, harvests, sales, and stock uses there. A configured duration supplies the initial harvest window. When no duration is configured, enter the dates in Production monitoring. Recorded harvests are Early, On Time (including both boundary dates), or Late once a window is available.
+- Reviewed approval inputs start unscheduled. The assigned Field Officer schedules them from Project Inputs. For a scheduled delivery, the current Secretary opens the delivery from Schedules and submits the receiver name and up to five photos. The Field Officer opens the pending submission from Project Inputs and confirms the actual date and quantity. The remaining quantity changes on confirmation. Successive receipts can complete the plan.
+- In Site readiness, the Secretary records installation dates and the assigned Field Officer marks the site Ready or returns it with a reason. The Field Officer may verify an existing usable site directly. Select a Ready receiving site for fingerlings or seaweed propagules. The app checks readiness again on confirmation. Use deferral and resume when the site or delivery needs more time. Actual project start records the earliest installation start or stocking date. Confirming stocking moves a Not Started project to Ongoing. Delayed Start appears after the planned date while actual start is blank.
+- Completing training preserves its scheduled date, and the Secretary records attendance from the association roster. When confirming stocked inputs, the Field Officer can start a cycle on the actual delivery date or add the batch to a cycle for the same project and commodity. Production monitoring shows stocking totals by unit. Field Officers and current Treasurers maintain cycle targets, harvests, sales, and stock uses there. A configured duration supplies the initial harvest window. When no duration is configured, enter the dates in Production monitoring. Recorded harvests are Early, On Time (including both boundary dates), or Late once a window is available.
 - Current members can see Association Activities and report issues for their own projects. The Secretary records training attendance, reviews member reports and logs official issues. The assigned Field Officer investigates and resolves official issues. Administrator closure requires a final visit, completed required deliveries and trainings, reviewed member reports, resolved official issues, and an approved income stability rule. The closure screen shows every outstanding condition.
 - Older project codes, targets and harvests remain available. Historical stocking deliveries can be classified from the project schedule when the Field Officer can verify the source. The upgrade leaves historical harvests with their existing project because their source cycle is unknown.
 - Admins and assigned Field Officers manage sites. Editing a site unpublishes it until it is reviewed again. `GET /map/project-sites.geojson` exposes published pins on approved, unarchived, non-cancelled projects of unarchived associations. Municipality comes from each site’s barangay.
@@ -58,6 +64,8 @@ php artisan migrate:status
 ```
 
 The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The delivery-to-cycle migration links each existing cycle to its original delivery and records its project commodity where available. Use the pre-upgrade backup for rollback because the earlier schema cannot represent additional batches on a cycle.
+
+The intake migration checks existing projects for duplicate association, normalized name, and commodity combinations. If it reports project IDs, review the records and their linked history before deciding how to resolve each group. The migration leaves duplicate records intact and can be retried after the duplicates have been resolved.
 
 PostgreSQL deployments require `btree_gist` and PostGIS. Use a development migration role authorized to install the extensions or enable them first in the intended development database. If PostGIS is absent, the site migration installs it in the `extensions` schema. Review grants and use the existing Laravel database connection for public map delivery.
 

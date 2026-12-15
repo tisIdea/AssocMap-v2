@@ -2,22 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreProjectRequest;
-use App\Models\Association;
-use App\Models\Commodity;
 use App\Models\Project;
-use App\Models\ProjectApprovalDocument;
 use App\Services\ProjectActivityService;
-use App\Services\ProjectRegistrationService;
+use App\Services\ProjectInputs;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\HeaderUtils;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminProjectController extends Controller
 {
@@ -39,26 +31,7 @@ class AdminProjectController extends Controller
         return view('admin.projects.index', compact('projects', 'search', 'openIssues'));
     }
 
-    public function create(Request $request): View
-    {
-        $associations = Association::query()->whereNull('archived_at')->with('barangay.municipality')
-            ->orderBy('name')->orderBy('id')->get();
-        $commodities = Commodity::query()->orderBy('name')->get();
-        $approvalDocuments = ProjectApprovalDocument::query()->orderByDesc('id')->get(['id', 'original_filename', 'reference_number']);
-
-        return view('admin.projects.create', compact('associations', 'commodities', 'approvalDocuments') + [
-            'selectedAssociation' => $request->query('association'),
-        ]);
-    }
-
-    public function store(StoreProjectRequest $request, ProjectRegistrationService $registration): RedirectResponse
-    {
-        $project = $registration->register($request->user('web'), $request->validated());
-
-        return redirect()->route('admin.projects.show', $project)->with('status', 'Project created.');
-    }
-
-    public function show(Request $request, string $project, ProjectActivityService $activity): View
+    public function show(Request $request, string $project, ProjectActivityService $activity, ProjectInputs $inputs): View
     {
         $project = Project::query()->with(['association.barangay.municipality', 'commodity', 'approvalDocument', 'closingAdministrator'])
             ->findOrFail($project);
@@ -72,18 +45,27 @@ class AdminProjectController extends Controller
         $saleFor = $section === 'sales' && $request->filled('harvest')
             ? $project->harvests()->findOrFail($request->integer('harvest'))
             : null;
-        $records = $this->monitoringRecords($project, $section);
+        $selected = in_array($section, ['deliveries', 'trainings'], true)
+            ? $request->validate(['activity' => ['nullable', 'integer', 'min:1']])['activity'] ?? null : null;
+        $records = $this->monitoringRecords($project, $section, $inputs, $selected);
+        $receipts = collect();
+        if ($section === 'deliveries') {
+            $records->through($inputs->progress(...));
+            if ($selected !== null) {
+                $receipts = $inputs->receipts($project, $records->first(), withPhotos: true);
+            }
+        }
         $sitesAvailable = $activeRecord && DB::getDriverName() === 'pgsql';
         $canRecord = $activeRecord && $project->acceptsMonitoring();
 
-        return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'saleFor', 'canRecord'));
+        return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'saleFor', 'canRecord', 'selected', 'receipts'));
     }
 
-    private function monitoringRecords(Project $project, string $section): LengthAwarePaginator
+    private function monitoringRecords(Project $project, string $section, ProjectInputs $inputs, ?int $selected): LengthAwarePaginator
     {
         $records = match ($section) {
             'visits' => $project->monitoringVisits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),
-            'deliveries' => DB::table('project_deliveries')->where('project_id', $project->id)->orderByDesc('delivered_on'),
+            'deliveries' => $inputs->records($project),
             'trainings' => DB::table('project_trainings')->where('project_id', $project->id)->orderByDesc('held_on')
                 ->select('project_trainings.*')->selectSub(fn ($attendance) => $attendance->from('training_attendance')
                 ->whereColumn('training_id', 'project_trainings.id')->selectRaw('COUNT(*)'), 'attendee_count'),
@@ -92,35 +74,11 @@ class AdminProjectController extends Controller
             'issues' => DB::table('project_issues')->where('project_id', $project->id),
         };
 
-        return $records->orderByDesc($section === 'sales' ? 'project_harvest_sales.id' : 'id')->paginate(10)->withQueryString()
+        if ($selected !== null) {
+            $records->where('id', $selected)->firstOrFail();
+        }
+
+        return $records->orderByDesc($section === 'sales' ? 'project_harvest_sales.id' : 'id')->paginate(10, page: $selected === null ? null : 1)->withQueryString()
             ->fragment('monitoring-records');
-    }
-
-    public function downloadApproval(string $project): StreamedResponse
-    {
-        $document = Project::query()->findOrFail($project)->approvalDocument;
-        abort_if($document === null, 404);
-
-        $disk = Storage::disk('local');
-        $key = $document->storage_key;
-        abort_unless($disk->exists($key) && is_file($disk->path($key)), 404);
-
-        $filename = preg_replace('/[\x00-\x1f\x7f]/', '', str_replace(['/', '\\'], '_', $document->original_filename));
-        $fallback = preg_match('/\A[\x20-\x7e]+\z/', $filename) ? str_replace('%', '_', $filename) : 'project-approval.pdf';
-        $stream = $disk->readStream($key);
-        abort_unless(is_resource($stream), 404);
-
-        return response()->streamDownload(static function () use ($stream): void {
-            try {
-                fpassthru($stream);
-            } finally {
-                fclose($stream);
-            }
-        }, headers: [
-            'Content-Type' => 'application/pdf',
-            'Content-Length' => $disk->size($key),
-            'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $filename ?: $fallback, $fallback),
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
     }
 }

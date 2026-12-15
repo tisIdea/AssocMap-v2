@@ -22,6 +22,7 @@
             @endif
             @if ($sitesAvailable)
                 <a class="workspace-button" href="{{ route('admin.projects.sites', $project) }}">Map Locations</a>
+                <a class="workspace-button" href="{{ route('projects.site-readiness', $project) }}">Site readiness</a>
             @endif
         </div>
     </header>
@@ -67,8 +68,9 @@
 
         <section class="workspace-card admin-record-panel" aria-labelledby="project-schedule-heading">
             <div class="admin-record-panel-heading"><h2 id="project-schedule-heading">Schedule</h2></div>
+            @include('projects.start-status')
             <dl class="admin-record-facts">
-                <div><dt>Start date</dt><dd>{{ $project->start_date?->format('M j, Y') ?? '—' }}</dd></div>
+                <div><dt>Estimated delivery duration</dt><dd>{{ $project->estimated_delivery_duration ?? '—' }}</dd></div>
                 <div><dt>Expected end date</dt><dd>{{ $project->expected_end_date?->format('M j, Y') ?? '—' }}</dd></div>
                 @if ($project->actual_end_date)
                     <div><dt>Actual end date</dt><dd>{{ $project->actual_end_date->format('M j, Y') }}</dd></div>

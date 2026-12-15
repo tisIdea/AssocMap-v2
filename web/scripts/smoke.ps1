@@ -20,8 +20,8 @@ try {
         throw 'Install the locked PHP dependencies with composer install from web/ first.'
     }
     $modules = & $php -m
-    if ($LASTEXITCODE -ne 0 -or $modules -notcontains 'pdo_pgsql') {
-        throw 'Enable pdo_pgsql in the PHP CLI configuration.'
+    if ($LASTEXITCODE -ne 0 -or $modules -notcontains 'pdo_pgsql' -or $modules -notcontains 'gd') {
+        throw 'Enable pdo_pgsql and gd in the PHP CLI configuration.'
     }
 
     $context = & $docker context show
@@ -57,7 +57,8 @@ try {
     & $docker exec $container psql -X -v ON_ERROR_STOP=1 -U assocmap_roster_test -d postgres -c 'CREATE DATABASE assocmap_roster_test TEMPLATE template0'
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the empty test database.' }
 
-    $tests = @('tests/Feature/CoreBackendSmokeTest.php', 'tests/Feature/AssociationOperationsTest.php')
+    $tests = @('tests/Feature/CoreBackendSmokeTest.php', 'tests/Feature/AssociationOperationsTest.php',
+        'tests/Feature/ProjectWorkflowTest.php', 'tests/Feature/ProjectManagementTest.php')
     if ($IncludeAccountTests) {
         $tests += @('tests/Feature/FieldOfficerAccountTest.php', 'tests/Feature/AccountSecurityTest.php')
     }

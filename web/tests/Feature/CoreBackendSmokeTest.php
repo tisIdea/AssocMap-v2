@@ -174,7 +174,12 @@ class CoreBackendSmokeTest extends AssociationTestCase
             'quantity' => '80', 'unit' => 'pieces', 'receipt_key' => (string) Str::uuid(),
         ];
         $this->actingAs($otherOfficer)->postJson("$base/deliveries", $delivery)->assertNotFound();
-        $this->actingAs($this->officer)->postJson("$base/deliveries", $delivery)->assertCreated();
+        $plan = $this->scheduleTestInput($project->id, [
+            'item' => 'Fingerlings', 'stock_type' => 'fingerlings', 'quantity' => '100', 'unit' => 'pieces', 'scheduled_on' => self::DAY,
+        ]);
+        $this->confirmTestReceipt($project->id, $plan, [
+            'submission_id' => $this->submitTestProof($project->id, $plan), 'delivered_on' => self::DAY, 'quantity' => '80',
+        ])->assertCreated();
         $training = $this->postJson("$base/trainings", ['held_on' => self::DAY, 'title' => 'Aquaculture basics'])->assertCreated()->json('id');
         $url = "$base/trainings/$training/attendance";
         $attendance = ['membership_ids' => [$member]];
@@ -196,7 +201,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
             ->assertJsonPath('delivery.expected', '100.00')->assertJsonPath('delivery.actual', '80.00')
             ->assertJsonPath('production.expected', '50.00')->assertJsonPath('production.actual', '40.00')
             ->assertJsonPath('income.expected', '4000.00')->assertJsonPath('income.actual', '3000.00')
-            ->assertJsonPath('income_generating', true)->assertJsonPath('status', 'Not Started');
+            ->assertJsonPath('income_generating', true)->assertJsonPath('status', 'Ongoing');
     }
 
     public function test_pending_reports_and_official_issues_are_independent_closure_blockers(): void
@@ -243,7 +248,10 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->getJson($summary)->assertJsonFragment(['Resolve all open official issues.']);
         $this->postJson("$fieldProject/issues/$issue/resolve", ['resolution' => 'Net repaired.'])->assertOk();
         $this->postJson("$fieldProject/visits", $this->visit('Final'))->assertCreated();
-        $this->postJson("$fieldProject/deliveries", ['item' => 'Nets', 'quantity' => '2', 'unit' => 'pieces', 'delivered_on' => self::DAY])->assertCreated();
+        $plan = $this->scheduleTestInput($project->id, ['item' => 'Nets', 'quantity' => '2', 'unit' => 'pieces', 'scheduled_on' => self::DAY]);
+        $this->confirmTestReceipt($project->id, $plan, [
+            'submission_id' => $this->submitTestProof($project->id, $plan), 'delivered_on' => self::DAY, 'quantity' => '2',
+        ])->assertCreated();
         $this->postJson("$fieldProject/trainings", ['title' => 'Net maintenance', 'held_on' => self::DAY])->assertCreated();
         $this->getJson($summary)->assertJsonPath('closure.blockers', ['An approved income stability rule is required.']);
         $this->postJson($close)->assertForbidden();

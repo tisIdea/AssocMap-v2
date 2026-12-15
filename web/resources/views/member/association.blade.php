@@ -44,6 +44,7 @@
                         <li><a href="{{ route('projects.production', $project) }}">Production monitoring</a></li>
                     @endif
                     @if (in_array('secretary', $positions, true))
+                        <li><a href="{{ route('projects.site-readiness', $project) }}">Site readiness and installation</a></li>
                         <li><a href="{{ route('member.training-attendance', $project) }}">Training attendance</a></li>
                     @endif
                 </ul>

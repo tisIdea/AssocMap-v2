@@ -4,8 +4,14 @@
     <p><a href="{{ route('field-officer.workspace.projects') }}">Back to projects</a></p>
     <h1>{{ $project->project_name }}</h1>
     <p>{{ $project->association->name }} &middot; {{ $project->implementation_status }}</p>
+    @include('projects.start-status')
+    @if ($project->approval_document_id)
+        <p><a href="{{ route('field-officer.projects.approval.download', $project) }}">Download approval PDF</a></p>
+    @endif
     <nav class="flex flex-wrap gap-4" aria-label="Project workspace">
-        <a href="{{ route('field-officer.projects.schedule', $project) }}">Deliveries and trainings</a>
+        <a href="{{ route('field-officer.projects.schedule', $project) }}">Project Inputs</a>
+        <a href="{{ route('projects.site-readiness', $project) }}">Site readiness</a>
+        <a href="{{ route('field-officer.projects.schedule', ['project' => $project, 'type' => 'trainings']) }}">Training</a>
         <a href="{{ route('projects.production', $project) }}">Production monitoring</a>
         <a href="{{ route('projects.issues.index', $project) }}">Official issues</a>
     </nav>

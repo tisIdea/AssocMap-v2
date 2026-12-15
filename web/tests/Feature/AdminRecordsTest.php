@@ -293,7 +293,8 @@ class AdminRecordsTest extends TestCase
         $project = Project::query()->sole();
         $this->assertNull($project->commodity_id);
         $this->assertNotSame($fields['project_code'], $project->project_code);
-        $this->post('/admin/projects', $fields)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post('/admin/projects', array_replace($fields, ['project_name' => 'Second cage project']))
+            ->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseCount('projects', 2);
         $this->assertCount(2, Project::query()->distinct()->pluck('project_code'));
         $this->expectException(QueryException::class);
@@ -361,7 +362,7 @@ class AdminRecordsTest extends TestCase
             $this->assertSame(Storage::disk('local')->get($document->storage_key), $download->streamedContent());
         }
 
-        $legacyId = DB::table('projects')->insertGetId(array_replace($fields, ['project_code' => 'AQ-003']) + ['created_by' => $this->admin->id]);
+        $legacyId = DB::table('projects')->insertGetId(array_replace($fields, ['project_code' => 'AQ-003', 'project_name' => 'Legacy project']) + ['created_by' => $this->admin->id]);
         $this->get(route('admin.projects.show', $legacyId))->assertOk()->assertSee('No approval PDF is attached');
         $this->get(route('admin.projects.approval.download', $legacyId))->assertNotFound();
 
@@ -376,7 +377,7 @@ class AdminRecordsTest extends TestCase
         $this->actingAs($this->admin, 'web')->get($url)->assertNotFound();
         Storage::disk('local')->makeDirectory($document->storage_key);
         $this->get($url)->assertNotFound();
-        $this->from('/admin/projects/create')->post('/admin/projects', array_replace($fields, ['project_code' => 'AQ-004']) + [
+        $this->from('/admin/projects/create')->post('/admin/projects', array_replace($fields, ['project_code' => 'AQ-004', 'project_name' => 'PDF unavailable']) + [
             'approval_document_id' => $document->id,
         ])->assertSessionHasErrors('approval_document_id');
         $this->assertDatabaseCount('projects', 3);

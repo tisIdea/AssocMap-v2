@@ -10,6 +10,7 @@ use App\Http\Controllers\FieldOfficerInvitationController;
 use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
+use App\Http\Controllers\ProjectIntakeController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
 use Illuminate\Support\Facades\Route;
@@ -55,12 +56,14 @@ Route::middleware(['auth:web', 'system-admin'])->group(function () {
     Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->whereNumber('association')->name('admin.associations.show');
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');
-    Route::get('/admin/projects/create', [AdminProjectController::class, 'create'])->name('admin.projects.create');
-    Route::post('/admin/projects', [AdminProjectController::class, 'store'])->name('admin.projects.store');
+    Route::get('/admin/projects/create', [ProjectIntakeController::class, 'create'])->name('admin.projects.create');
+    Route::post('/admin/projects', [ProjectIntakeController::class, 'store'])->name('admin.projects.store');
+    Route::post('/admin/projects/approval-preview', [ProjectIntakeController::class, 'preview'])
+        ->middleware('throttle:10,1')->name('admin.projects.approval.preview');
     Route::get('/admin/projects/{project}', [AdminProjectController::class, 'show'])->whereNumber('project')->name('admin.projects.show');
     Route::get('/admin/projects/{project}/sites', [ProjectSiteController::class, 'manage'])
         ->whereNumber('project')->name('admin.projects.sites');
-    Route::get('/admin/projects/{project}/approval-document', [AdminProjectController::class, 'downloadApproval'])
+    Route::get('/admin/projects/{project}/approval-document', [ProjectIntakeController::class, 'download'])
         ->whereNumber('project')->name('admin.projects.approval.download');
     Route::post('/admin/projects/{project}/harvests', [ProjectMonitoringController::class, 'storeHarvest'])
         ->whereNumber('project')->name('admin.projects.harvests.store');

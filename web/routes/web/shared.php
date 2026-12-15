@@ -4,8 +4,10 @@ use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
+use App\Http\Controllers\ProjectInputReceiptController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
+use App\Http\Controllers\ProjectSiteReadinessController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:web')->prefix('/projects/{project}')
@@ -24,6 +26,13 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
         Route::put('/production/harvests/{harvest}/uses/{use}', [ProjectMonitoringController::class, 'storeUse'])
             ->whereNumber(['harvest', 'use'])->name('projects.production.uses.update');
         Route::get('/monitoring-summary', [ProjectActivityController::class, 'summary'])->name('projects.monitoring-summary');
+        Route::get('/delivery-photos/{photo}', [ProjectInputReceiptController::class, 'photo'])
+            ->whereNumber('photo')->name('projects.delivery-photos.show');
+        Route::get('/receipt-submission-photos/{photo}', [ProjectInputReceiptController::class, 'submissionPhoto'])
+            ->whereNumber('photo')->name('projects.receipt-submission-photos.show');
+        Route::get('/site-readiness', [ProjectSiteReadinessController::class, 'index'])->name('projects.site-readiness');
+        Route::put('/sites/{site}/installation', [ProjectSiteReadinessController::class, 'install'])->name('projects.sites.installation');
+        Route::patch('/sites/{site}/readiness', [ProjectSiteReadinessController::class, 'review'])->name('projects.sites.readiness');
         Route::get('/issues', [ProjectActivityController::class, 'issues'])->name('projects.issues.index');
         Route::get('/sites', [ProjectSiteController::class, 'index'])->name('projects.sites.index');
         Route::post('/sites', [ProjectSiteController::class, 'store'])->name('projects.sites.store');
