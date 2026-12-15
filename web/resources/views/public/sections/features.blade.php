@@ -1,3 +1,4 @@
+{{-- Introduces the main system features. --}}
 <section id="features" class="public-section public-features" aria-labelledby="public-features-title">
     <div class="public-container">
         <div class="public-section-label" data-public-reveal><span>02 / The capabilities</span><span>Connected by design</span></div>

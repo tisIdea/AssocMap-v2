@@ -288,7 +288,7 @@ hr {
     transition: color 180ms;
 }
 
-.public-page .public-navigation a:not(.public-nav-access)::after {
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)::after {
     position: absolute;
     bottom: 4px;
     left: 0;
@@ -305,7 +305,9 @@ hr {
     color: var(--public-primary);
 }
 
-.public-page .public-navigation a:hover::after, .public-page .public-navigation a[aria-current]::after {
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply):hover::after,
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply):focus-visible::after,
+.public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)[aria-current]::after {
     transform: scaleX(1);
 }
 
@@ -324,6 +326,33 @@ hr {
 
 .public-page .public-nav-access:hover {
     background: #edf4fa;
+}
+
+.public-page .public-navigation .public-nav-apply {
+    justify-content: center;
+    padding: 10px 18px;
+    border-radius: 6px;
+    background: #0b4c8c;
+    color: #fff;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.public-page .public-navigation .public-nav-apply:hover,
+.public-page .public-navigation .public-nav-apply[aria-current] {
+    background: #083a6b;
+    color: #fff;
+}
+
+.public-page .public-navigation .public-nav-apply:focus-visible {
+    outline: 3px solid #0b4c8c;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .public-page .public-navigation .public-nav-apply {
+        transition: background-color 200ms ease, color 200ms ease;
+    }
 }
 
 .public-page .public-menu-toggle {
@@ -1972,10 +2001,14 @@ hr {
         font-size: 14px;
     }
 
-    .public-page .public-navigation a:not(.public-nav-access)::after {
+    .public-page .public-navigation a:not(.public-nav-access):not(.public-nav-apply)::after {
         width: 24px;
         bottom: 5px;
         left: 12px;
+    }
+
+    .public-page .public-navigation .public-nav-apply {
+        margin-top: 8px;
     }
 
     .public-page .public-navigation .public-nav-access {

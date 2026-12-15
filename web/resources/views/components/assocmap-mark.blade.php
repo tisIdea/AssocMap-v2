@@ -1,1 +1,2 @@
+{{-- Renders the shared assocmap mark component. --}}
 <img {{ $attributes->class(['assocmap-mark']) }} src="{{ asset('images/brand/assocmap-symbol-64.png') }}" srcset="{{ asset('images/brand/assocmap-symbol-64.png') }} 1x, {{ asset('images/brand/assocmap-symbol-128.png') }} 2x" width="64" height="64" alt="" aria-hidden="true" decoding="async" draggable="false">

@@ -1,5 +1,7 @@
 <?php
 
+// Checks establish association behavior.
+
 namespace Tests\Feature;
 
 use App\Models\Association;

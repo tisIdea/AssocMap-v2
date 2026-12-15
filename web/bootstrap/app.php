@@ -1,6 +1,11 @@
 <?php
 
 use App\Exceptions\AssociationQueryFailure;
+use App\Exceptions\ServiceFailureResponse;
+use App\Http\Controllers\ConnectionStatusController;
+use App\Http\Middleware\DevelopmentPreview;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Support\Facades\Route;
 use App\Http\Middleware\EnsureSystemAdministrator;
 use App\Http\Middleware\PreventPrivateResponseCaching;
 use Illuminate\Foundation\Application;
@@ -13,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void { Route::get('/connection-status', ConnectionStatusController::class); },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: [PreventPrivateResponseCaching::class]);
@@ -24,9 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'field_officer' => 'field-officer.index',
             default => 'member.index',
         }));
-        $middleware->alias(['system-admin' => EnsureSystemAdministrator::class]);
+        $middleware->alias(['system-admin' => EnsureSystemAdministrator::class, 'development-preview' => DevelopmentPreview::class]);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, DevelopmentPreview::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->report(AssociationQueryFailure::report(...));
         $exceptions->render(AssociationQueryFailure::render(...));
+        $exceptions->render(ServiceFailureResponse::render(...));
     })->create();

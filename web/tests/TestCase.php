@@ -1,5 +1,7 @@
 <?php
 
+// Provides shared setup for application tests.
+
 namespace Tests;
 
 use Illuminate\Contracts\Console\Kernel;

@@ -1,6 +1,6 @@
 # AssocMap PWA foundation
 
-AssocMap remains an online application. The service worker stores only the static offline notice, its stylesheet, the manifest, and a public icon. It does not cache pages, API responses, application forms, ID images, or uploaded documents.
+AssocMap remains an online application. The service worker stores only the static offline notice, its public styles, script and illustrations, the manifest, and a public icon. It does not cache pages, API responses, application forms, ID images, or uploaded documents.
 
 ## Local development
 
@@ -8,7 +8,7 @@ AssocMap remains an online application. The service worker stores only the stati
 2. Run `php artisan serve` and open the localhost URL. Service workers work on localhost as a secure context.
 3. In Chrome or Edge DevTools, check Application > Manifest and Application > Service Workers.
 4. Load a page once, reload so the service worker controls it, then use DevTools Offline and navigate to another route. The offline notice should appear. Reconnect and retry.
-5. Check Application > Cache Storage. Only the `assocmap-public-*` cache and its four allowlisted public files should be present from this worker.
+5. Check Application > Cache Storage. Only the `assocmap-public-*` cache and its allowlisted public fallback files should be present from this worker.
 
 ## Updates and deployment
 

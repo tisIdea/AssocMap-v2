@@ -1,5 +1,7 @@
 <?php
 
+// Defines the application command-line tasks.
+
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Inspiring;

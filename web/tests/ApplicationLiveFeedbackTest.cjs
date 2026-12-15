@@ -1,0 +1,21 @@
+// Checks application live feedback behavior.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const production = path.join(__dirname, '../public/js/public-application.js');
+const file = fs.existsSync(production) ? production : path.join(__dirname, 'public-application.js');
+const source = fs.readFileSync(file, 'utf8');
+const definition = source.match(/function fieldFeedback\(field, requireValue\) \{[\s\S]*?\n\}/)[0];
+const ctx = { wordCount: value => value.trim() ? value.trim().split(/\s+/u).length : 0 };
+vm.createContext(ctx);
+vm.runInContext(`${definition}; this.validate = fieldFeedback`, ctx);
+const field = (name, value, extra = {}) => ({ name, value, dataset: {}, validity: {}, matches: () => false, ...extra });
+assert.match(ctx.validate(field('mobile', ''), true), /required/);
+assert.match(ctx.validate(field('mobile', '123'), true), /Philippine mobile/);
+assert.equal(ctx.validate(field('mobile', '09123456789'), true), '');
+assert.equal(ctx.validate(field('email', ''), false), '');
+assert.match(ctx.validate(field('email', 'bad', {validity: {typeMismatch: true}}), false), /email/);
+assert.equal(ctx.validate(field('email', 'valid@example.com', {validity: {typeMismatch: false}}), false), '');
+assert.match(ctx.validate(field('reason', Array(301).fill('word').join(' '), {matches: () => true}), false), /300/);
+console.log('Live feedback checks passed.');

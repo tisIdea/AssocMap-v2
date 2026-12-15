@@ -1,3 +1,4 @@
+{{-- Renders the shared assocmap wordmark component. --}}
 
 <span class="assocmap-wordmark" aria-hidden="true">
     <span class="assocmap-wordmark__initial">A</span>

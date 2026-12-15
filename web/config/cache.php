@@ -1,5 +1,7 @@
 <?php
 
+// Contains cache settings for the application.
+
 use Illuminate\Support\Str;
 
 return [

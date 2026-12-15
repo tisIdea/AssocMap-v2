@@ -97,6 +97,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'assocmap',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => extension_loaded('pdo_pgsql') ? [PDO::ATTR_TIMEOUT => max(2, (int) env('DB_CONNECT_TIMEOUT', 3))] : [],
             'sslrootcert' => env('PGSSLROOTCERT'),
         ],
 

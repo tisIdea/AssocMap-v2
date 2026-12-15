@@ -1,0 +1,12 @@
+/* Keep application controls and dialog content within narrow phone screens. */
+@media (max-width: 40rem) {
+    .public-page [data-application-step] { min-width: 0; }
+    .public-page [data-application-step] fieldset { min-width: 0; }
+    .public-page [data-application-step] input,
+    .public-page [data-application-step] select,
+    .public-page [data-application-step] textarea { min-width: 0; max-width: 100%; }
+    .public-page [data-application-step] > div:last-child { flex-wrap: wrap; }
+    .public-page [data-document-row] { min-width: 0; overflow-wrap: anywhere; }
+    .public-page .application-notice { max-width: calc(100vw - 1rem); max-height: 90dvh; overflow-y: auto; }
+    .public-page .application-notice-content { overflow-wrap: anywhere; }
+}

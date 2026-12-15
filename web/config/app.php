@@ -1,5 +1,7 @@
 <?php
 
+// Contains general application settings.
+
 return [
 
     /*

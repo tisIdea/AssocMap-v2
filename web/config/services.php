@@ -1,5 +1,7 @@
 <?php
 
+// Contains services settings for the application.
+
 return [
 
     /*

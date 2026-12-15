@@ -1,5 +1,7 @@
 <?php
 
+// Creates sample user records for tests.
+
 namespace Database\Factories;
 
 use App\Models\User;

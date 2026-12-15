@@ -1,5 +1,7 @@
 <?php
 
+// Restricts protected pages to active system administrators.
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -13,6 +15,10 @@ class EnsureSystemAdministrator
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user('web');
+        if ($user !== null && $user === $request->attributes->get(DevelopmentPreview::class)) {
+            return $next($request);
+        }
+
         $currentUser = $user?->newQuery()->useWritePdo()->find($user->getAuthIdentifier());
 
         if (! $this->isActiveSystemAdministrator($currentUser)) {

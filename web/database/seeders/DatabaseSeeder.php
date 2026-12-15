@@ -1,5 +1,7 @@
 <?php
 
+// Runs the initial data seeders.
+
 namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;

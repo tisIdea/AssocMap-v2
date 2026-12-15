@@ -1,3 +1,4 @@
+{{-- Introduces the public landing page. --}}
 @php
     $heroImage = collect(['webp', 'jpg', 'avif'])
         ->map(fn ($extension) => 'images/public/landing-hero.'.$extension)

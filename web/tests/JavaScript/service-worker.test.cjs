@@ -8,7 +8,7 @@ const publicPath = path.resolve(__dirname, '../../public');
 const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
 const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
 const appUrl = 'https://assocmap.test/subapp/';
-const cacheName = 'assocmap-public-v5';
+const cacheName = 'assocmap-public-v6';
 
 const requestUrl = (request) => typeof request === 'string' ? request : request.url;
 
@@ -120,7 +120,7 @@ test('installation caches only listed public assets and uses anonymous fetches',
     await worker.lifecycle('install');
     const stored = [...worker.stores.get(cacheName).keys()];
     assert.deepEqual(stored.sort(), [
-        'css/pwa-offline.css', 'icons/icon-192.png', 'manifest.webmanifest', 'offline.html',
+        'css/pwa-offline.css', 'css/pwa-ui.css', 'icons/icon-192.png', 'images/offline/admin-fixing.png', 'images/offline/settings-icon.png', 'js/pwa-offline.js', 'manifest.webmanifest', 'offline.html',
     ].map((asset) => appUrl + asset));
     assert.ok(stored.every((url) => !url.startsWith(appUrl + 'admin')));
     assert.ok(worker.requests.every(({ options }) => options.credentials === 'omit' && options.redirect === 'error'));
@@ -155,7 +155,7 @@ test('offline navigation shows only the generic page with paths anchored to the 
     const html = await response.text();
     assert.equal(response.status, 503);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    assert.ok(html.includes('You’re offline. Reconnect to continue.'));
+    assert.ok(html.includes('Service temporarily unavailable.'));
     assert.ok(html.includes('<base href="' + appUrl + '">'));
     assert.ok(!html.includes('PRIVATE MEMBER DATA'));
     const api = await worker.request('api/members', 'GET', 'cors');
@@ -178,7 +178,7 @@ test('write requests use the network once and are never cached or queued', async
     worker.goOffline();
     const response = await worker.request('admin/projects', 'POST');
     assert.equal(response.status, 503);
-    assert.ok((await response.text()).includes('You’re offline. Reconnect to continue.'));
+    assert.ok((await response.text()).includes('Service temporarily unavailable.'));
     assert.equal(worker.stores.get(cacheName).size, before);
 });
 

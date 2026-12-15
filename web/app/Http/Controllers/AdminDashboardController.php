@@ -1,7 +1,10 @@
 <?php
 
+// Loads the administrator dashboard.
+
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Models\Membership;
 use App\Models\Municipality;
@@ -10,14 +13,24 @@ use App\Models\User;
 use App\Services\FieldOfficerInvitations;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
 {
-    public function index(FieldOfficerInvitations $invitations): Response
+    public function index(Request $request, FieldOfficerInvitations $invitations): Response
     {
         $updatedAt = now('Asia/Manila');
+        if ($request->attributes->has(DevelopmentPreview::class)) {
+            return response()->view('admin.index', [
+                'updatedAt' => $updatedAt,
+                'counts' => [],
+                'coverage' => collect(),
+                'attention' => [],
+            ])->header('Cache-Control', 'no-store, private');
+        }
+
         $today = $updatedAt->toDateString();
         $counts = $this->overviewCounts($today);
         $associations = $this->recentAssociations($today);

@@ -71,7 +71,7 @@
     color: #1b2b36;
 }
 
-.public-map-page .public-map-main {
+.public-page .public-map-main {
     width: min(70rem, calc(100% - 2rem));
     margin: 1rem auto;
     padding: clamp(1rem, 3vw, 2rem);
@@ -106,7 +106,7 @@
 }
 
 @media (display-mode: standalone) {
-    .public-map-page .public-map-main {
+    .public-page .public-map-main {
         padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
         margin-top: max(1rem, env(safe-area-inset-top));
         margin-bottom: max(1rem, env(safe-area-inset-bottom));

@@ -1,0 +1,7 @@
+/* Keep the existing staff-page base styles while introducing Tailwind utilities. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@source '../views/admin/**/*.blade.php';
+@source '../views/layouts/app.blade.php';

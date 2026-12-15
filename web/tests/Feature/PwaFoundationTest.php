@@ -12,7 +12,7 @@ class PwaFoundationTest extends TestCase
 
     public function test_public_sign_in_and_staff_pages_share_the_install_metadata(): void
     {
-        foreach (['/', '/login', '/account/sign-in'] as $path) {
+        foreach (['/', '/login', '/account/sign-in', '/application', '/privacy-notice', '/terms-of-use'] as $path) {
             $this->get($path)->assertOk()
                 ->assertSee('rel="manifest"', false)
                 ->assertSee('manifest.webmanifest', false)
@@ -23,6 +23,14 @@ class PwaFoundationTest extends TestCase
         $this->actingAs($admin, 'web')->get('/admin')->assertOk()
             ->assertSee('rel="manifest"', false)
             ->assertSee('data-service-worker-url=', false);
+    }
+
+    public function test_application_guidance_and_policy_links_are_available(): void
+    {
+        $this->get('/application')->assertOk()->assertSee('Before applying')->assertSee(route('public.application.store'));
+        foreach (['/', '/application', '/privacy-notice', '/terms-of-use'] as $path) {
+            $this->get($path)->assertOk()->assertSee(route('public.privacy'))->assertSee(route('public.terms'));
+        }
     }
 
     public function test_manifest_icons_have_the_sizes_advertised_to_installing_browsers(): void

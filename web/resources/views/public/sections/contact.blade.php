@@ -1,3 +1,4 @@
+{{-- Shows contact information and the contact section. --}}
 <section id="contact" class="public-section public-contact-section" aria-labelledby="public-contact-title">
     <div class="public-container">
         <div class="public-section-label" data-public-reveal>

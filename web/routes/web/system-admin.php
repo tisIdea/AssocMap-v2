@@ -15,7 +15,7 @@ use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:web', 'system-admin'])->group(function () {
+Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(function () {
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
 
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');

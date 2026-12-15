@@ -1,3 +1,4 @@
+{{-- Renders the shared icon component. --}}
 @props(['name' => 'grid'])
 @php
     $library = require resource_path('ui/icons.php');

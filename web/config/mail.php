@@ -1,5 +1,7 @@
 <?php
 
+// Contains mail settings for the application.
+
 return [
 
     /*
