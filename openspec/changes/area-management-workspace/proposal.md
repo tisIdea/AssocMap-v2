@@ -15,9 +15,7 @@ The Admin Area screens already use saved Cebu geography and project data. This f
 
 ### Project activity decision
 
-Reuse `Municipality::withAssociationActivity()` and `Project::activeForMonitoring()`. **Active** means at least one unarchived project open for monitoring belongs to an unarchived association linked through a municipality's barangay. **Inactive** means there is a current association but no qualifying project, including no projects or only completed or archived projects. **No Association** means zero unarchived associations. Multiple projects leave the association count at one per association. The municipality's stored `is_active` flag is independent of this label.
-
-AssocMap registers approved projects, so cancellation is outside the approved project lifecycle. The current project model and PostgreSQL constraint still recognize `Cancelled`, and the Area activity query already excludes any record with that value. Removing the value from Project Management and handling any stored records are outside this Area change.
+Reuse `Municipality::withAssociationActivity()` and `Project::activeForMonitoring()`. **Active** means at least one unarchived project open for monitoring belongs to an unarchived association linked through a municipality's barangay. **Inactive** means there is a current association but no qualifying project, including no projects or only completed, cancelled, or archived projects. **No Association** means zero unarchived associations. Multiple projects leave the association count at one per association. The municipality's stored `is_active` flag is independent of this label.
 
 The integration plan leaves some non-active project cases open. Current code and tests treat **Not Started** and **Suspended** as open for monitoring. **Deferred** is absent from the PostgreSQL status constraint. Preserve the current behavior for this slice. KD should confirm any intended change to those classifications before the project-activity rule is changed.
 
