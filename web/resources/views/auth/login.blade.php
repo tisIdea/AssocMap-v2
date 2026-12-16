@@ -75,8 +75,11 @@
                     </div>
 
                     <!-- Password -->
-                    <div class="staff-login-field">
-                        <label for="staff-password">Password</label>
+                    <div class="staff-login-field staff-password-field">
+                        <div class="staff-field-heading">
+                            <label for="staff-password">Password</label>
+                            <a class="staff-forgot-password" href="{{ route('account.password.forgot') }}">Forgot password?</a>
+                        </div>
 
                         <div class="staff-input-wrap staff-password-control">
                             <svg class="staff-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -110,6 +113,7 @@
                         @error('password')
                             <div id="staff-password-error" class="login-error" role="alert">{{ $message }}</div>
                         @enderror
+
                     </div>
 
                     <!-- Sign In -->
@@ -117,16 +121,25 @@
                         type="submit"
                         class="public-button public-button-primary staff-sign-in"
                     >
-                        <span>Sign In to Workspace</span>
+                        <span>Sign in to workspace</span>
                         <x-icon name="arrow" />
                     </button>
 
                 </form>
 
                 <nav class="staff-login-links" aria-label="Account help">
-                    <a href="{{ route('account.password.forgot') }}">Forgot your password?</a>
-                    <a href="{{ route('account.signup') }}">Claim an association membership</a>
-                    <a href="{{ route('public.map') }}">View public project map</a>
+                    <div class="staff-portal-section">
+                        <p>Other portals</p>
+                        <a class="staff-portal-button" href="{{ route('account.signup') }}">
+                            <x-icon name="users" /> <span>Claim membership</span> <x-icon name="arrow" />
+                        </a>
+                    </div>
+                    <div class="staff-public-map">
+                        <span>Looking for public data?</span>
+                        <a class="staff-map-button" href="{{ route('public.map') }}">
+                            <x-icon name="map" /> <span>Public project map</span> <x-icon name="arrow" />
+                        </a>
+                    </div>
                 </nav>
             </section>
         </div>

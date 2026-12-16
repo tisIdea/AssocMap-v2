@@ -14,6 +14,15 @@
                 @if ($association->established_on)<p>Established {{ $association->established_on->format('M j, Y') }}</p>@endif
             </div>
             @include('admin.associations.register-details')
+            <form method="POST" action="{{ route('admin.associations.description.update', $association) }}" class="mt-6">
+                @csrf
+                @method('PATCH')
+                <label for="association-description" class="block text-sm font-semibold">Public association description</label>
+                <p class="mt-1 text-sm">This description will be visible to prospective applicants.</p>
+                <textarea id="association-description" name="description" maxlength="2000" rows="4" class="mt-2 block w-full rounded-lg border border-slate-300 p-3" @error('description') aria-invalid="true" aria-describedby="association-description-error" @enderror>{{ old('description', $association->description) }}</textarea>
+                @error('description')<p id="association-description-error" role="alert">{{ $message }}</p>@enderror
+                <button type="submit" class="workspace-button mt-3">Save description</button>
+            </form>
             <div class="admin-record-actions admin-record-panel-actions">
                 <a class="workspace-button" href="{{ route('admin.associations.members.index', $association) }}"><x-workspace-icon name="members" /> View roster and edit members</a>
                 <a href="{{ route('admin.associations.president.edit', $association) }}">Appoint an officer</a>

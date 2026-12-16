@@ -4,6 +4,7 @@
     <p><a href="{{ route('member.associations.show', $association) }}">Back to {{ $association->name }}</a></p>
     <h1>Association meetings</h1>
     <x-admin.feedback />
+    @if ($canSchedule)
     <form method="POST" action="{{ route('member.meetings.schedule', $association) }}" class="workspace-card admin-record-panel admin-project-form">
         @csrf
         <h2>Schedule a meeting</h2>
@@ -16,6 +17,7 @@
         </x-admin.project-field>
         <button class="workspace-button">Schedule meeting</button>
     </form>
+    @endif
 
     @if ($selected && $selected->status === 'scheduled')
         <section class="workspace-card admin-record-panel">
@@ -68,7 +70,7 @@
                 <li>
                     {{ \Illuminate\Support\Carbon::parse($meeting->starts_at)->tz('Asia/Manila')->format('M j, Y, g:i A') }}
                     &middot; {{ $meeting->title }} &middot; {{ ucfirst($meeting->status) }}
-                    @if ($meeting->status === 'scheduled')
+                    @if ($canRecordAttendance && $meeting->status === 'scheduled')
                         <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage {{ $meeting->title }}</a>
                     @endif
                 </li>

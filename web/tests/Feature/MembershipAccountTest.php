@@ -33,14 +33,41 @@ class MembershipAccountTest extends TestCase
         $this->today = now('Asia/Manila')->toDateString();
     }
 
+    public function test_single_matching_roster_email_receives_one_time_claim_link_without_admin_review(): void
+    {
+        [$association, $member] = $this->roster('Matching association', 1, 'jane@example.test');
+        $this->submit($association);
+        Mail::assertSent(AccountMessage::class);
+        $link = Mail::sent(AccountMessage::class)->last()->link;
+        $this->get($link)->assertOk();
+        $this->post($link, ['password' => 'local-password-123', 'password_confirmation' => 'local-password-123'])
+            ->assertRedirect(route('account.login'));
+        $this->get($link)->assertNotFound()->assertSee('Request a new verification link');
+        $this->assertNotNull(DB::table('memberships')->where('id', $member)->value('user_id'));
+    }
+
+    public function test_requesting_another_link_invalidates_the_previous_one_and_rechecks_roster_email(): void
+    {
+        [$association, $member] = $this->roster('Matching association', 1, 'jane@example.test');
+        $this->submit($association);
+        $firstLink = Mail::sent(AccountMessage::class)->last()->link;
+        $this->submit($association);
+        $secondLink = Mail::sent(AccountMessage::class)->last()->link;
+        $this->assertNotSame($firstLink, $secondLink);
+        $this->get($firstLink)->assertNotFound();
+        DB::table('memberships')->where('id', $member)->update(['contact_email' => 'changed@example.test']);
+        $this->from($secondLink)->post($secondLink, ['password' => 'local-password-123', 'password_confirmation' => 'local-password-123'])
+            ->assertSessionHasErrors('claim');
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => null]);
+    }
+
     public function test_approved_mailbox_claim_reuses_one_account_and_permissions_stay_with_the_association(): void
     {
         [$first, $firstMember] = $this->roster('First association', 1, 'jane@example.test');
-        [$second, $secondMember] = $this->roster('Second association', 2, null);
+        [$second, $secondMember] = $this->roster('Second association', 2, 'jane@example.test');
         $this->get(route('account.signup'))->assertOk();
         $this->submit($first);
-        Mail::assertNothingSent();
-        $firstLink = $this->approve($first, $firstMember);
+        $firstLink = Mail::sent(AccountMessage::class)->last()->link;
         $this->post('/logout');
         $this->get($firstLink)->assertOk();
         $this->post($firstLink, [
@@ -53,7 +80,7 @@ class MembershipAccountTest extends TestCase
         $this->get(route('member.associations.show', $second))->assertNotFound();
 
         $this->submit($second);
-        $secondLink = $this->approve($second, $secondMember);
+        $secondLink = Mail::sent(AccountMessage::class)->last()->link;
         $this->post('/logout');
         $this->get($secondLink)->assertOk()->assertSee('Sign in to your existing account');
         $this->actingAs($owner)->post($secondLink)->assertRedirect(route('member.index'));
@@ -78,17 +105,20 @@ class MembershipAccountTest extends TestCase
     public function test_generic_responses_and_expired_claims_do_not_link_memberships(): void
     {
         [$first, $member] = $this->roster('First association', 1, 'different@example.test');
-        [$second] = $this->roster('Second association', 2, null);
+        [$second] = $this->roster('Second association', 2, 'jane@example.test');
         $this->submit($first, 'Unknown Applicant');
         $generic = session('status');
         $this->assertDatabaseCount('membership_claims', 0);
         $this->submit($first);
         $this->assertSame($generic, session('status'));
-        $this->assertDatabaseHas('membership_claims', ['association_id' => $first, 'review_reason' => 'Roster email differs']);
+        $this->assertDatabaseCount('membership_claims', 0);
         DB::table('memberships')->insert(['association_id' => $second, 'first_name' => 'Jane', 'last_name' => 'Roe', 'joined_on' => $this->today]);
         $this->submit($second);
-        $this->assertDatabaseHas('membership_claims', ['association_id' => $second, 'review_reason' => 'Ambiguous roster name']);
-        $link = $this->approve($first, $member);
+        $this->assertDatabaseCount('membership_claims', 0);
+        Mail::assertNothingSent();
+        DB::table('memberships')->where('id', $member)->update(['contact_email' => 'jane@example.test']);
+        $this->submit($first);
+        $link = Mail::sent(AccountMessage::class)->last()->link;
         $this->travel(25)->hours();
         $this->get($link)->assertNotFound();
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => null]);

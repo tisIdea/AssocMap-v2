@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -74,9 +75,10 @@ class AdminProjectController extends Controller
             : null;
         $records = $this->monitoringRecords($project, $section);
         $sitesAvailable = $activeRecord && DB::getDriverName() === 'pgsql';
+        $photosAvailable = Schema::hasTable('project_photos');
         $canRecord = $activeRecord && $project->acceptsMonitoring();
 
-        return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'saleFor', 'canRecord'));
+        return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'photosAvailable', 'saleFor', 'canRecord'));
     }
 
     private function monitoringRecords(Project $project, string $section): LengthAwarePaginator

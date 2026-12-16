@@ -4,9 +4,10 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\AssociationTestCase;
 
-class PublicPolicyPagesTest extends TestCase
+class PublicPolicyPagesTest extends AssociationTestCase
 {
     public function test_public_pages_display_their_matching_policy_and_footer_links(): void
     {
@@ -14,7 +15,7 @@ class PublicPolicyPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Privacy Notice')
             ->assertSee('Pahibalo sa Pagkapribado')
-            ->assertSee('The ID image is not included in the application submission.')
+            ->assertSee('Your selected ID image is included with the application')
             ->assertDontSee('OCR and identity verification are not connected to the application.')
             ->assertSee(route('public.terms'));
 
@@ -27,7 +28,12 @@ class PublicPolicyPagesTest extends TestCase
 
     public function test_application_keeps_its_privacy_dialog(): void
     {
-        $this->get(route('public.application'))
+        $association = $this->existingAssociation(1);
+        $association->forceFill(['membership_applications_open' => true])->save();
+        $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $this->post(route('public.application.start', [$municipality, $association]))->assertRedirect(route('public.application.form'));
+        $this->get(route('public.application.form'))
             ->assertOk()
             ->assertSee('application-privacy-dialog', false)
             ->assertSee('Pahibalo sa Pagkapribado');

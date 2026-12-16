@@ -22,6 +22,8 @@
             const list = document.querySelector(`[data-tracking-group="${group}"]`);
             list.replaceChildren();
             for (const [key, label] of fields) {
+                // Earlier applications may still include registration details.
+                if ((key === 'fishr' || key === 'rsbsa') && !details[key]) continue;
                 const item = document.createElement('div');
                 item.className = ['address', 'livelihood', 'reason'].includes(key) ? 'min-w-0 sm:col-span-2' : 'min-w-0';
                 const name = document.createElement('dt'); name.className = 'text-xs font-semibold text-slate-600'; name.textContent = label;
@@ -54,6 +56,12 @@
             const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = '…';
             const text = document.createElement('span'); text.className = 'pt-1'; text.textContent = 'Awaiting the next recorded update'; next.append(marker, text); timeline.append(next);
         }
+        const claim = document.querySelector('[data-tracking-claim]');
+        claim.hidden = application.status !== 'approved';
+        document.querySelector('[data-tracking-claim-status]').textContent = application.account_linked
+            ? 'Your membership is linked to an account.'
+            : 'Your membership is approved. Claim your account using your roster email.';
+        document.querySelector('[data-tracking-claim-link]').hidden = !!application.account_linked;
         renderFields(application.details);
         const documents = document.querySelector('[data-tracking-documents]'); documents.replaceChildren();
         for (const doc of application.documents.length ? application.documents : [{type:'No supporting documents provided.'}]) {

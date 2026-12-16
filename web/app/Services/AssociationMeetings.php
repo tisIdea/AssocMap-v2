@@ -18,7 +18,9 @@ class AssociationMeetings
     public function schedule(User $actor, string $association, array $data): int
     {
         return DB::transaction(function () use ($actor, $association, $data): int {
-            $secretary = $this->lockSecretary($actor, $association);
+            $president = $this->access->lockActor($actor, null);
+            $record = $this->access->lockAssociation($association, exclusive: true);
+            $this->access->requirePresident($president, $record->id);
 
             return DB::table('association_meetings')->insertGetId([
                 'association_id' => $association,
@@ -26,7 +28,7 @@ class AssociationMeetings
                 'starts_at' => self::databaseInstant(CarbonImmutable::parse($data['starts_at'], 'Asia/Manila')),
                 'location' => $data['location'] ?? null,
                 'qualifies_for_membership' => $data['qualifies_for_membership'],
-                'recorded_by' => $secretary->id,
+                'recorded_by' => $president->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }, 3);

@@ -7,7 +7,7 @@
         '[data-association]', '[data-id-type]', '[data-ocr-field="first_name"]', '[data-ocr-field="last_name"]',
         '[data-ocr-field="birth_date"]', '[data-ocr-field="sex"]', '[name="mobile"]', '[name="email"]',
         '[data-label="Municipality *"]', '[data-label="Barangay *"]', '[data-label="Sitio or street address *"]',
-        '[data-livelihood]', '[data-photo]', '[data-privacy-check]', '[name="fishr"]', '[name="rsbsa"]', '[name="fishing_activity_other"]', '[data-reason]',
+        '[data-livelihood]', '[data-photo]', '[data-residency]', '[data-privacy-check]', '[name="fishing_activity_other"]', '[data-reason]',
     ];
     const fields = selectors.map(selector => document.querySelector(selector)).filter(Boolean);
     let attempted = false;
@@ -16,13 +16,12 @@
     function errorFor(field) {
         if (field.matches('[data-privacy-check]')) return field.checked ? '' : 'please accept the privacy notice and terms.';
         if (field.matches('[data-photo]')) return field.files.length ? '' : 'please add your 2×2 photo.';
+        if (field.matches('[data-residency]')) return field.files.length ? '' : 'please add your residency certificate or barangay clearance.';
         const value = field.value.trim();
         if (!value && field.required) return 'this field is required.';
         if (field.name === 'fishing_activity_other' && document.querySelector('[name="fishing_activity"]')?.value === 'Other' && !value) return 'please specify your activity.';
         if (!value) return '';
         if (field.name === 'mobile' && !/^09\d{9}$/.test(value)) return 'enter a valid philippine mobile number.';
-        if (field.name === 'fishr' && !/^[A-Z]{3}-\d{2}-[A-Z0-9]-\d{4}-\d{6}$/.test(value)) return 'enter a valid fishr number.';
-        if (field.name === 'rsbsa' && !/^(?:\d{15}|\d{2}-\d{2}-\d{2}-\d{3}-\d{6})$/.test(value)) return 'enter a valid rsbsa number.';
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';
         if (field.validity && !field.validity.valid) return 'please check this field.';
         return '';

@@ -27,7 +27,7 @@ class PwaFoundationTest extends TestCase
 
     public function test_application_guidance_and_policy_links_are_available(): void
     {
-        $this->get('/application')->assertOk()->assertSee('Before applying')->assertSee(route('public.application.store'));
+        $this->get('/application')->assertOk()->assertSee('Select your municipality')->assertSee(route('public.application.tracking'));
         foreach (['/', '/application', '/privacy-notice', '/terms-of-use'] as $path) {
             $this->get($path)->assertOk()->assertSee(route('public.privacy'))->assertSee(route('public.terms'));
         }

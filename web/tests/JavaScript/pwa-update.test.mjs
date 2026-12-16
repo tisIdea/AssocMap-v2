@@ -11,6 +11,7 @@ async function loadRegistration({ hasController }) {
     const registrationListeners = new Map();
     const postedMessages = [];
     const appendedElements = [];
+    const timers = new Map();
     let reloadCount = 0;
 
     const waitingWorker = { postMessage: message => postedMessages.push(message) };
@@ -51,6 +52,8 @@ async function loadRegistration({ hasController }) {
         window,
         document,
         navigator: { serviceWorker },
+        setTimeout: callback => { const id = timers.size + 1; timers.set(id, callback); return id; },
+        clearTimeout: id => timers.delete(id),
         console,
         URL,
     }, { filename: 'pwa.js' });
@@ -63,6 +66,9 @@ async function loadRegistration({ hasController }) {
         registrationListeners,
         appendedElements,
         postedMessages,
+        registration,
+        serviceWorker,
+        timers,
         get reloadCount() { return reloadCount; },
     };
 }
@@ -90,4 +96,36 @@ test('first installation does not prompt or reload', async () => {
 
     assert.equal(page.appendedElements.length, 0);
     assert.equal(page.reloadCount, 0);
+});
+
+test('reload uses the latest waiting worker if another update replaced it', async () => {
+    const page = await loadRegistration({ hasController: true });
+    const messages = [];
+    page.registration.waiting = { postMessage: message => messages.push(message) };
+
+    page.appendedElements[0].children[1].listeners.get('click')();
+    assert.equal(page.postedMessages.length, 0);
+    assert.equal(messages[0].type, 'SKIP_WAITING');
+});
+
+test('reload works when another tab has already activated the update', async () => {
+    const page = await loadRegistration({ hasController: true });
+    page.registration.waiting = null;
+
+    page.appendedElements[0].children[1].listeners.get('click')();
+    assert.equal(page.reloadCount, 1);
+});
+
+test('an activation timeout lets the user retry', async () => {
+    const page = await loadRegistration({ hasController: true });
+    const notice = page.appendedElements[0];
+    const reload = notice.children[1];
+
+    reload.listeners.get('click')();
+    assert.equal(reload.disabled, true);
+    [...page.timers.values()][0]();
+    assert.equal(reload.disabled, false);
+    assert.match(notice.children[0].textContent, /try again/i);
+    reload.listeners.get('click')();
+    assert.equal(page.postedMessages.length, 2);
 });

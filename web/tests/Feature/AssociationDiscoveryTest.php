@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Feature;
+
+use Database\Seeders\TestAssociationSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\AssociationTestCase;
+
+class AssociationDiscoveryTest extends AssociationTestCase
+{
+    public function test_test_seed_can_be_repeated_without_changing_existing_associations(): void
+    {
+        $association = $this->existingAssociation(1);
+        $this->seed(TestAssociationSeeder::class);
+        $this->seed(TestAssociationSeeder::class);
+
+        $this->assertDatabaseCount('associations', 2);
+        $this->assertFalse((bool) $association->fresh()->membership_applications_open);
+        $this->assertDatabaseHas('associations', ['name' => 'TEST Aquaculture Association', 'membership_applications_open' => true]);
+        $this->get('/application')->assertOk()->assertSee('TEST Municipality');
+    }
+
+    public function test_only_admin_approved_project_photos_are_public(): void
+    {
+        Storage::fake('local');
+        $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $association = $this->existingAssociation(1);
+        $project = $association->projects()->forceCreate([
+            'project_code' => 'TEST-PHOTO', 'project_name' => 'Test project', 'created_by' => $this->admin->id,
+        ]);
+        $adminPhotos = route('admin.projects.photos.index', $project);
+        $image = UploadedFile::fake()->createWithContent('test.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='));
+        $this->actingAs($this->officer)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertForbidden();
+        $this->actingAs($this->admin)->from($adminPhotos)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertRedirect($adminPhotos);
+        $photo = DB::table('project_photos')->sole();
+        $publicPhoto = route('public.application.photo', $photo->id);
+        $profile = route('public.application.profile', [$municipality, $association]);
+
+        $this->get($publicPhoto)->assertNotFound();
+        $this->get($profile)->assertOk()->assertDontSee('Test project picture');
+        $this->patch($adminPhotos.'/'.$photo->id, ['published' => '1'])->assertRedirect();
+        $this->get($publicPhoto)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($profile)->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
+        $this->get(route('public.application.associations', $municipality))->assertOk()->assertSee($publicPhoto);
+        $this->patch($adminPhotos.'/'.$photo->id, ['published' => '0'])->assertRedirect();
+        $this->get($publicPhoto)->assertNotFound();
+    }
+
+    public function test_applicant_selects_a_municipality_then_reviews_an_association_before_applying(): void
+    {
+        $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $association = $this->existingAssociation(1);
+        $association->forceFill(['description' => 'TEST aquaculture association'])->save();
+        $closed = $this->existingAssociation(2);
+        $archived = $this->existingAssociation(3);
+        $archived->forceFill(['archived_at' => now()])->save();
+        $province = DB::table('municipalities')->where('id', $municipality)->value('province_id');
+        $otherMunicipality = DB::table('municipalities')->insertGetId([
+            'province_id' => $province, 'name' => 'Another Municipality', 'psgc_code' => '0702202000', 'is_active' => true,
+        ]);
+        $outsideBarangay = DB::table('barangays')->insertGetId([
+            'municipality_id' => $otherMunicipality, 'name' => 'Another Barangay', 'psgc_code' => '0702202001',
+        ]);
+        $outside = $this->existingAssociation(4);
+        $outside->forceFill(['barangay_id' => $outsideBarangay])->save();
+        $browse = "/application/municipalities/{$municipality}";
+        $profile = $browse."/associations/{$association->id}";
+
+        $this->get('/application')->assertOk()->assertSee('Select your municipality')->assertSee('Test Municipality')
+            ->assertDontSee('Before you begin')
+            ->assertDontSee('ID and personal information');
+        $this->get('/application/municipalities?municipality='.$municipality)->assertRedirect($browse);
+        $this->get($browse)->assertOk()->assertSee($association->name)->assertSee($closed->name)
+            ->assertDontSee($archived->name)->assertDontSee($outside->name);
+        $this->get($browse."/associations/{$outside->id}")->assertNotFound();
+        $this->get($profile)->assertOk()->assertSee('TEST aquaculture association')->assertSee('Assigned Officer')
+            ->assertSee('Not accepting applications');
+        $this->post($profile.'/apply')->assertForbidden();
+        $this->get('/application/form')->assertRedirect('/application');
+        $association->forceFill(['membership_applications_open' => true])->save();
+        $this->post($profile.'/apply')->assertRedirect('/application/form');
+        $this->get('/application/form')->assertOk()->assertSee('You are applying to')->assertSee($association->name)
+            ->assertSee('Step 4 of 7')->assertSee('Test Barangay')->assertSee('Change association')
+            ->assertSee('Before you begin')->assertSee('Physical National ID (PhilSys)')
+            ->assertDontSee('FishR registration proof')->assertDontSee('RSBSA reference number');
+
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => false]);
+        $this->get($browse)->assertNotFound();
+        $this->get('/application/form')->assertRedirect('/application');
+    }
+}

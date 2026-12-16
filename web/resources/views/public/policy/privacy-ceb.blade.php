@@ -5,11 +5,11 @@
             <h4>1. Balaod ug mga prinsipyo</h4>
             <p>Ang Republic Act No. 10173 o Data Privacy Act of 2012, ang mga lagda sa pagpatuman niini, ug ang angay nga mga giya sa National Privacy Commission (NPC) nagtakda sa pagproseso sa personal nga datos. Kinahanglan tin-aw ang pagproseso, lehitimo ang katuyoan, ug dili sobra ang impormasyong kolektahon.</p>
             <h4>2. Impormasyong pangayoon</h4>
-            <p>Ang porma mangayo og detalye sa identidad ug kontak, adres, kasinatian sa pagpangisda o panginabuhi, ug angay nga impormasyon sa FishR o RSBSA. Mahimong pangayoon ang may kalabotang mga dokumento. Gipakita sa porma ang mga gikinahanglan nga detalye; mahimong magkalahi ang dokumentong pangayoon sa matag asosasyon.</p>
+            <p>Ang porma mangayo og detalye sa identidad ug kontak, adres, ug kasinatian sa pagpangisda o panginabuhi. Gikinahanglan ang hulagway sa valid ID, 2×2 nga litrato, ug sertipiko sa pinuy-anan o barangay clearance. Mahimo nimong iapil ang ubang may kalabotang dokumento kon aduna kay kopya.</p>
             <h4>3. Katuyoan sa pagproseso</h4>
             <p>Ang impormasyon gituyo aron matabangan ang awtorisadong tigrepaso sa pag-ila ug pagkontak sa aplikante, pagsusi sa hangyo ug mga dokumento, ug pagdumala sa rekord sa aplikasyon. Ang pagsumite dili awtomatikong ebidensya sa pagkamiyembro, rehistrasyon, o kwalipikasyon sa tabang sa SAAD.</p>
             <h4>4. Hulagway sa ID ug awtomatikong pagbasa</h4>
-            <p>Ang pag-scan sa ID temporaryong moproseso sa gipiling hulagway sa imong device aron makatabang sa pagpuno sa porma. Dili apil ang hulagway sa ID sa ipadala nga aplikasyon. Ang pagbasa sa teksto lamang dili makapamatuod nga tinuod ang ID o nga kini iya sa nagpakita niini.</p>
+            <p>Ang pag-scan sa ID moproseso sa gipiling hulagway sa imong device aron makatabang sa pagpuno sa porma. Ang gipiling hulagway sa ID apil sa aplikasyon ug tipigan nga pribado ug encrypted. Ang pagbasa sa teksto lamang dili makapamatuod nga tinuod ang ID o nga kini iya sa nagpakita niini.</p>
             <h4>5. Access, mga service provider, ug seguridad</h4>
             <p>Ang access sa mga aplikasyon ug dokumento angay limitado sa mga awtorisadong tawo. Ang usa ka service provider mahimong moproseso sa datos ubos sa instruksyon sa responsableng organisasyon ug uban sa angay nga panalipod. Kinahanglan mailhan ang aktuwal nga makadawat, storage, provider, ug mga pamaagi sa seguridad sa dili pa modawat og aplikasyon.</p>
             <h4>6. Gidugayon sa pagtipig ug pagtangtang</h4>

@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AccountMessage;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\MembershipApplications;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
@@ -108,8 +112,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->postJson($submit, $payload)->assertUnprocessable();
         $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
         $this->app['auth']->guard()->logout();
-        $application = $this->postJson($submit, $payload)->assertCreated()->assertJsonPath('status', 'submitted')->json('id');
-        $this->postJson($submit, $payload)->assertUnprocessable();
+        $application = app(MembershipApplications::class)->submit((string) $association->id, $payload)['id'];
         $this->assertDatabaseCount('membership_claims', 0);
         $this->assertDatabaseCount('memberships', 1);
 
@@ -136,33 +139,78 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
         $this->app['auth']->guard()->logout();
 
-        $this->postJson('/application', [
+        $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $this->post(route('public.application.start', [$municipality, $association]))->assertRedirect(route('public.application.form'));
+        $receipt = $this->postJson('/application', [
             'association_id' => $association->id, 'id_type' => 'PhilSys ID',
             'first_name' => 'Public', 'last_name' => 'Applicant', 'birth_date' => '1990-01-20', 'sex' => 'Female',
-            'mobile' => '09123456789', 'email' => 'public-applicant@example.test', 'municipality' => 'Example',
-            'barangay' => 'Example', 'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
-            'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='))],
-            'document_types' => ['2x2 ID photo'],
+            'mobile' => '09123456789', 'email' => 'public-applicant@example.test', 'municipality_id' => $municipality,
+            'barangay_id' => $this->barangayId, 'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
+            'id_front' => UploadedFile::fake()->createWithContent('id.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
+            'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('clearance.pdf', '%PDF-1.4 example')],
+            'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ])->assertCreated();
 
         $application = DB::table('membership_applications')->where('contact_email', 'public-applicant@example.test')->first();
+        $review = "/field-officer/membership-applications/{$application->id}";
+        $this->actingAs($this->otherOfficer())->get($review)->assertNotFound();
+        $this->actingAs($this->officer)->get($review)->assertOk()->assertSee('Example Street')->assertSee('Valid ID: PhilSys ID');
+        $this->get("$review/documents/0")->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->actingAs($this->otherOfficer())->get("$review/documents/0")->assertNotFound();
         $this->actingAs($this->officer)->getJson("/associations/{$association->id}/membership-applications")
             ->assertOk()->assertJsonPath('data.0.status', 'submitted');
         $this->postJson("/field-officer/membership-applications/{$application->id}/verify", ['verified' => true])
             ->assertOk()->assertJsonPath('status', 'verified');
+
+        $secretary = User::factory()->create(['staff_role' => null]);
+        $secretaryMember = DB::table('memberships')->insertGetId([
+            'association_id' => $association->id, 'user_id' => $secretary->id,
+            'first_name' => 'Test', 'last_name' => 'Secretary', 'joined_on' => self::DAY,
+        ]);
+        DB::table('officer_terms')->insert([
+            'association_id' => $association->id, 'membership_id' => $secretaryMember,
+            'position' => 'secretary', 'starts_on' => self::DAY, 'appointed_by' => $this->admin->id,
+        ]);
+        $meetings = "/member/associations/{$association->id}/meetings";
+        foreach (['29', '30', '01'] as $index => $day) {
+            $month = $index === 2 ? '12' : '11';
+            $start = "2026-{$month}-{$day}T09:00";
+            $meeting = $this->actingAs($president)->postJson($meetings, [
+                'title' => 'Qualifying meeting', 'starts_at' => $start, 'qualifies_for_membership' => true,
+            ])->assertCreated()->json('id');
+            $this->travelTo(Carbon::parse($start, 'Asia/Manila')->addHour());
+            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", ['application_ids' => [$application->id]])->assertNoContent();
+            $this->patchJson("$meetings/$meeting", ['status' => 'finalized'])->assertNoContent();
+        }
+        $this->assertDatabaseHas('membership_applications', ['id' => $application->id, 'status' => 'approved', 'acceptance_method' => 'automatic']);
+        Mail::fake();
+        $this->post('/logout');
+        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
+            ->assertOk()->assertJsonPath('account_linked', false);
+        $this->post(route('account.signup.store'), [
+            'association_id' => $association->id, 'full_name' => 'Public Applicant', 'email' => 'public-applicant@example.test',
+        ])->assertRedirect(route('account.signup'));
+        Mail::assertSent(AccountMessage::class);
+        $link = Mail::sent(AccountMessage::class)->last()->link;
+        $this->post($link, ['password' => 'local-password-123', 'password_confirmation' => 'local-password-123'])
+            ->assertRedirect(route('account.login'));
+        $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
+            ->assertOk()->assertJsonPath('account_linked', true);
+        $this->post(route('account.login.store'), ['email' => 'public-applicant@example.test', 'password' => 'local-password-123'])
+            ->assertRedirect(route('member.index'));
     }
 
     public function test_declining_a_verified_application_keeps_the_decision_without_creating_a_member(): void
     {
         $association = $this->existingAssociation(1);
         [$president] = $this->president($association->id);
-        $submit = "/associations/{$association->id}/membership-applications";
         $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
         $this->app['auth']->guard()->logout();
-        $application = $this->postJson($submit, [
+        $application = app(MembershipApplications::class)->submit((string) $association->id, [
             'first_name' => 'Second', 'last_name' => 'Applicant', 'contact_email' => 'second@example.test',
             'birth_date' => '1993-03-01', 'consent' => true,
-        ])->assertCreated()->json('id');
+        ])['id'];
 
         $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/{$application}/verify", [
             'verified' => true,

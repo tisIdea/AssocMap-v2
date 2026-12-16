@@ -26,6 +26,10 @@
                 <section aria-labelledby="tracking-timeline-heading" class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm lg:col-span-5">
                     <div class="flex items-center gap-3 border-b border-slate-200 pb-4"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg><h2 id="tracking-timeline-heading" class="text-lg font-bold text-[#00274e]">Application timeline</h2></div>
                     <ol data-tracking-timeline class="mt-5 space-y-5"></ol>
+                    <div data-tracking-claim hidden class="mt-5 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-[#0f3d6e]">
+                        <p data-tracking-claim-status></p>
+                        <a data-tracking-claim-link href="{{ route('account.signup') }}" class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#125db2] underline">Claim your membership account</a>
+                    </div>
                     <div class="mt-5 flex items-start gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-[#0f3d6e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25 12 11v5.25m9-4.25a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg><span>Membership approval and SAAD assistance are subject to separate assessments.</span></div>
                 </section>
                 <div class="space-y-4 lg:col-span-7">

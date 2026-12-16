@@ -136,10 +136,12 @@ if (root) {
         clearFields(side);
         const allowed = fieldNames(side);
         const fieldSnapshot = fieldState.snapshot(allowed);
+        let imageLoaded = false;
         try {
             message(side, `Detecting the ${side} image corners…`);
             const image = await loadImage(event.detail.blob);
             if (current !== item.serial) return;
+            imageLoaded = true;
             const source = imageCanvas(image);
             let result = null;
             let scannerUnavailable = false;
@@ -203,8 +205,14 @@ if (root) {
             message(side, `${typeWarning}${outlineWarning}${conflictWarning}${count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Details could not be read. Try a clearer image and check the details.'}`);
         } catch (_) {
             if (current === item.serial) {
-                if (side === 'front') root.dataset.idTypeCheck = 'unknown';
-                message(side, `The ${side} of the ID could not be scanned. Try a clearer image and check the details.`);
+                if (side === 'front') {
+                    root.dataset.idTypeCheck = 'unknown';
+                    // A readable image is still required. OCR helps fill the form when available.
+                    if (imageLoaded) window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
+                }
+                message(side, side === 'front' && imageLoaded
+                    ? 'The scan could not read your ID. Check that the image is clear and enter your details yourself.'
+                    : `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`);
             }
         }
     });

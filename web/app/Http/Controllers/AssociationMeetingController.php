@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssociationMeetingRequest;
 use App\Models\Membership;
+use App\Services\AssociationAccountAccess;
 use App\Services\AssociationMeetingReference;
 use App\Services\AssociationMeetings;
 use App\Services\AssociationWorkflowAccess;
@@ -17,18 +18,20 @@ use Illuminate\View\View;
 
 class AssociationMeetingController extends Controller
 {
-    public function index(Request $request, string $association, AssociationWorkflowAccess $access): View
+    public function index(Request $request, string $association, AssociationWorkflowAccess $access, AssociationAccountAccess $accounts): View
     {
-        $data = DB::transaction(function () use ($request, $association, $access): array {
+        $data = DB::transaction(function () use ($request, $association, $access, $accounts): array {
             $actor = $access->lockActor($request->user('web'), null);
             $association = $access->lockAssociation($association);
-            $access->requireOfficer($actor, $association->id, 'secretary');
+            $access->requireOfficer($actor, $association->id, 'secretary', 'president');
+            $canSchedule = $accounts->canActAs($actor, $association->id, 'president');
+            $canRecordAttendance = $accounts->canActAs($actor, $association->id, 'secretary');
             $meetings = DB::table('association_meetings')->where('association_id', $association->id)
                 ->orderByDesc('starts_at')->orderByDesc('id')->paginate(15);
 
             $selected = null;
             $members = $applicants = $attendance = collect();
-            if ($request->filled('meeting')) {
+            if ($canRecordAttendance && $request->filled('meeting')) {
                 $id = $request->validate(['meeting' => ['integer', 'min:1']])['meeting'];
                 $selected = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $id)->firstOrFail();
                 $day = Carbon::parse($selected->starts_at)->tz('Asia/Manila')->toDateString();
@@ -40,7 +43,7 @@ class AssociationMeetingController extends Controller
                 $attendance = DB::table('meeting_attendance')->where('meeting_id', $selected->id)->get(['membership_id', 'application_id']);
             }
 
-            return compact('association', 'meetings', 'selected', 'members', 'applicants', 'attendance');
+            return compact('association', 'meetings', 'selected', 'members', 'applicants', 'attendance', 'canSchedule', 'canRecordAttendance');
         }, 3);
 
         return view('member.meetings', $data);

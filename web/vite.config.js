@@ -16,6 +16,7 @@ export default defineConfig({
                 'resources/js/gis-workspace.js',
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',
+                'resources/css/password-recovery.css',
                 'resources/css/public.css',
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/records.css',

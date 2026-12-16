@@ -1,5 +1,5 @@
 // Bump this version whenever a precached asset changes.
-const CACHE_NAME = 'assocmap-public-v6';
+const CACHE_NAME = 'assocmap-public-v9';
 const APP_URL = new URL('./', self.location.href);
 const OFFLINE_URL = new URL('offline.html', APP_URL).href;
 const PUBLIC_ASSETS = [

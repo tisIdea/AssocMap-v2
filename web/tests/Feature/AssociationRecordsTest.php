@@ -11,6 +11,20 @@ use Tests\Support\AssociationTestCase;
 
 class AssociationRecordsTest extends AssociationTestCase
 {
+    public function test_only_admin_can_save_a_valid_public_association_description(): void
+    {
+        $association = $this->existingAssociation(1);
+        $url = '/admin/associations/'.$association->id.'/description';
+
+        $this->patch($url, ['description' => 'Community aquaculture'])->assertRedirect('/login');
+        $this->actingAs($this->officer, 'web')->patch($url, ['description' => 'Community aquaculture'])->assertForbidden();
+        $this->actingAs($this->admin, 'web')->from('/admin/associations/'.$association->id)
+            ->patch($url, ['description' => str_repeat('a', 2001)])->assertSessionHasErrors('description');
+        $this->patch($url, ['description' => 'Community aquaculture'])->assertRedirect('/admin/associations/'.$association->id);
+        $this->assertDatabaseHas('associations', ['id' => $association->id, 'description' => 'Community aquaculture']);
+        $this->get('/admin/associations/'.$association->id)->assertSee('Community aquaculture');
+    }
+
     public function test_project_belongs_to_the_association(): void
     {
         $association = $this->existingAssociation(1);

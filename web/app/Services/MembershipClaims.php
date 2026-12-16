@@ -25,24 +25,40 @@ class MembershipClaims
 
         $associationId = (int) $details['association_id'];
         $name = $details['full_name'];
-        $members = $this->matchingMembers($associationId, $name)->limit(2)->get();
-        if ($members->isEmpty()) {
-            return;
-        }
+        DB::transaction(function () use ($associationId, $name, $email, $actor): void {
+            $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($associationId);
+            if (! $association) {
+                return;
+            }
 
-        $member = $members->first();
-        $reason = match (true) {
-            $members->count() > 1 => 'Ambiguous roster name',
-            ! $member->contact_email => 'Roster email missing',
-            Str::lower(trim($member->contact_email)) !== $email => 'Roster email differs',
-            default => 'Confirm roster email',
-        };
+            // Never automatically link ambiguous names, claimed memberships, or a different mailbox.
+            $members = $this->matchingMembers($associationId, $name)->lockForUpdate()->limit(2)->get();
+            $member = $members->first();
+            if ($members->count() !== 1 || $member->user_id !== null || ! $member->contact_email
+                || Str::lower(trim($member->contact_email)) !== $email) {
+                return;
+            }
 
-        DB::table('membership_claims')->insertOrIgnore([
-            'association_id' => $associationId, 'full_name' => $name, 'email' => $email,
-            'requested_by' => $actor?->id, 'review_reason' => $reason,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+            DB::table('membership_claims')->insertOrIgnore([
+                'association_id' => $associationId, 'full_name' => $name, 'email' => $email,
+                'requested_by' => $actor?->id, 'review_reason' => 'Automatic roster match',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $claim = DB::table('membership_claims')->where('association_id', $associationId)
+                ->where('email', $email)->lockForUpdate()->first();
+            if (! $claim || $claim->completed_at || ($claim->requested_by && (int) $claim->requested_by !== $actor?->id)) {
+                return;
+            }
+
+            $token = bin2hex(random_bytes(32));
+            DB::table('membership_claims')->where('id', $claim->id)->update([
+                'full_name' => $name, 'membership_id' => $member->id, 'requested_by' => $actor?->id,
+                'approved_by' => null, 'review_reason' => 'Automatic roster match',
+                'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
+            ]);
+            SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
+                SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
+        }, 3);
     }
 
     public function matchingMembers(int $associationId, string $name): Builder
@@ -85,7 +101,8 @@ class MembershipClaims
 
     public function valid(string $token): \Illuminate\Database\Query\Builder
     {
-        return DB::table('membership_claims')->whereNotNull('approved_by')->whereNull('completed_at')
+        return DB::table('membership_claims')->where(fn ($query) => $query->whereNotNull('approved_by')
+            ->orWhere('review_reason', 'Automatic roster match'))->whereNotNull('membership_id')->whereNull('completed_at')
             ->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now());
     }
 
@@ -96,6 +113,15 @@ class MembershipClaims
                 $owner = $actor ? User::query()->lockForUpdate()->find($actor->id) : null;
                 $claim = $this->valid($token)->lockForUpdate()->firstOrFail();
                 $this->authorizeCompletion($claim, $actor, $owner);
+
+                if ($claim->review_reason === 'Automatic roster match') {
+                    $matches = $this->matchingMembers($claim->association_id, $claim->full_name)->lockForUpdate()->limit(2)->get();
+                    $match = $matches->first();
+                    if ($matches->count() !== 1 || (int) $match->id !== (int) $claim->membership_id
+                        || ! $match->contact_email || Str::lower(trim($match->contact_email)) !== $claim->email) {
+                        throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Contact your association.']);
+                    }
+                }
 
                 $eligible = $this->unclaimedMatches($claim);
                 $this->lockRegistryMatches($eligible->findOrFail($claim->membership_id), $owner);
