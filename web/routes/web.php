@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
 use App\Http\Controllers\AdminSessionController;
+use App\Http\Controllers\AssociationDiscoveryController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMeetingController;
 use App\Http\Controllers\AssociationMembershipController;
@@ -13,21 +14,31 @@ use App\Http\Controllers\FieldOfficerInvitationController;
 use App\Http\Controllers\FieldOfficerWorkspaceController;
 use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
-use App\Http\Controllers\PublicMembershipApplicationController;
-use App\Http\Controllers\MembershipTrackingController;
-use App\Http\Middleware\DevelopmentPreview;
-use Illuminate\Http\Request;
 use App\Http\Controllers\MembershipClaimController;
+use App\Http\Controllers\MembershipTrackingController;
 use App\Http\Controllers\MemberWorkspaceController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectMonitoringController;
+use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
+use App\Http\Controllers\PublicMembershipApplicationController;
+use App\Http\Middleware\DevelopmentPreview;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'public.landing')->name('home');
-Route::view('/application', 'public.application')->name('public.application');
-Route::get('/application/associations', [PublicMembershipApplicationController::class, 'associations'])->name('public.application.associations');
+Route::get('/application', [AssociationDiscoveryController::class, 'municipalities'])->name('public.application');
+Route::get('/application/municipalities', [AssociationDiscoveryController::class, 'chooseMunicipality'])->name('public.application.municipality.choose');
+Route::get('/application/municipalities/{municipality}', [AssociationDiscoveryController::class, 'associations'])
+    ->whereNumber('municipality')->name('public.application.associations');
+Route::get('/application/municipalities/{municipality}/associations/{association}', [AssociationDiscoveryController::class, 'profile'])
+    ->whereNumber(['municipality', 'association'])->name('public.application.profile');
+Route::post('/application/municipalities/{municipality}/associations/{association}/apply', [AssociationDiscoveryController::class, 'start'])
+    ->whereNumber(['municipality', 'association'])->name('public.application.start');
+Route::get('/application/form', [AssociationDiscoveryController::class, 'form'])->name('public.application.form');
+Route::get('/application/project-photos/{photo}', [ProjectPhotoController::class, 'show'])->whereNumber('photo')->name('public.application.photo');
+Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
 Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
 Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');
 Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->middleware('throttle:5,1')->name('public.application.tracking.lookup');
@@ -37,12 +48,13 @@ Route::post('/_development/testing', function (Request $request) {
     abort_unless(DevelopmentPreview::available($request), 404);
     $data = $request->validate(['enabled' => ['required', 'boolean']]);
     $request->session()->put('development_preview', (bool) $data['enabled']);
+
     return response()->json(['enabled' => (bool) $data['enabled']])->header('Cache-Control', 'no-store');
 })->name('development.testing');
 
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
-Route::post('/associations/{association}/membership-applications', [MembershipApplicationController::class, 'store'])
+Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])
     ->whereNumber('association')->middleware('throttle:5,1,membership-application')->name('membership-applications.store');
 
 Route::middleware('guest:web')->group(function () {
@@ -111,12 +123,19 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
         });
     Route::get('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'editPresident'])->name('admin.associations.president.edit');
     Route::patch('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'updatePresident'])->name('admin.associations.president.update');
+    Route::patch('/admin/associations/{association}/description', [AdminAssociationController::class, 'updateDescription'])->whereNumber('association')->name('admin.associations.description.update');
     Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->whereNumber('association')->name('admin.associations.show');
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');
     Route::get('/admin/projects/create', [AdminProjectController::class, 'create'])->name('admin.projects.create');
     Route::post('/admin/projects', [AdminProjectController::class, 'store'])->name('admin.projects.store');
     Route::get('/admin/projects/{project}', [AdminProjectController::class, 'show'])->whereNumber('project')->name('admin.projects.show');
+    Route::prefix('/admin/projects/{project}/photos')->where(['project' => '[0-9]+', 'photo' => '[0-9]+'])->name('admin.projects.photos.')->group(function () {
+        Route::get('/', [ProjectPhotoController::class, 'index'])->name('index');
+        Route::post('/', [ProjectPhotoController::class, 'store'])->name('store');
+        Route::get('/{photo}', [ProjectPhotoController::class, 'preview'])->name('preview');
+        Route::patch('/{photo}', [ProjectPhotoController::class, 'visibility'])->name('visibility');
+    });
     Route::get('/admin/projects/{project}/sites', [ProjectSiteController::class, 'manage'])
         ->whereNumber('project')->name('admin.projects.sites');
     Route::get('/admin/projects/{project}/approval-document', [AdminProjectController::class, 'downloadApproval'])
@@ -207,6 +226,10 @@ Route::middleware('auth:web')->group(function () {
         ->whereNumber('association')->name('membership-applications.open');
     Route::post('/field-officer/membership-applications/{application}/verify', [MembershipApplicationController::class, 'verify'])
         ->whereNumber('application')->name('membership-applications.verify');
+    Route::get('/field-officer/membership-applications/{application}', [MembershipApplicationController::class, 'review'])
+        ->whereNumber('application')->name('membership-applications.review');
+    Route::get('/field-officer/membership-applications/{application}/documents/{document}', [MembershipApplicationController::class, 'document'])
+        ->whereNumber(['application', 'document'])->name('membership-applications.document');
     Route::post('/member/membership-applications/{application}/decision', [MembershipApplicationController::class, 'decide'])
         ->whereNumber('application')->name('membership-applications.decide');
     Route::post('/member/projects/{project}/issues', [ProjectActivityController::class, 'reportIssue'])

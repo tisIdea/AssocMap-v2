@@ -4,6 +4,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AssociationDiscoveryController;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,26 +24,94 @@ class MembershipApplicationSubmissionTest extends TestCase
         // Create real parent records instead of disabling foreign keys inside a transaction.
         $region = DB::table('regions')->insertGetId(['name' => 'Example Region', 'psgc_code' => '0700000000']);
         $province = DB::table('provinces')->insertGetId(['region_id' => $region, 'name' => 'Example Province', 'psgc_code' => '0722000000']);
-        $municipality = DB::table('municipalities')->insertGetId(['province_id' => $province, 'name' => 'Example Municipality', 'psgc_code' => '0722010000']);
+        $municipality = DB::table('municipalities')->insertGetId(['province_id' => $province, 'name' => 'Example Municipality', 'psgc_code' => '0722010000', 'is_active' => true]);
         $barangay = DB::table('barangays')->insertGetId(['municipality_id' => $municipality, 'name' => 'Example Barangay', 'psgc_code' => '0722010001']);
         $user = User::factory()->create();
 
-        return DB::table('associations')->insertGetId([
+        $association = DB::table('associations')->insertGetId([
             'name' => 'Example Association', 'barangay_id' => $barangay, 'created_by' => $user->id,
             'coverage_from' => '2020-01-01', 'membership_applications_open' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->post("/application/municipalities/{$municipality}/associations/{$association}/apply")->assertRedirect('/application/form');
+
+        return $association;
     }
 
     private function application(int $association): array
     {
+        $barangay = DB::table('associations')->where('id', $association)->value('barangay_id');
+        $municipality = DB::table('barangays')->where('id', $barangay)->value('municipality_id');
+
         return [
             'association_id' => $association, 'id_type' => 'PhilSys ID',
             'first_name' => 'Maria', 'last_name' => 'Sample', 'birth_date' => '1990-01-20', 'sex' => 'Female',
-            'mobile' => '09123456789', 'email' => 'maria@example.test', 'municipality' => 'Example', 'barangay' => 'Example',
+            'mobile' => '09123456789', 'email' => 'maria@example.test', 'municipality_id' => $municipality, 'barangay_id' => $barangay,
             'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
-            'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='))],
-            'document_types' => ['2x2 ID photo'],
+            'id_front' => UploadedFile::fake()->createWithContent('front.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
+            'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('residency.pdf', '%PDF-1.4 example')],
+            'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ];
+    }
+
+    public function test_id_and_residency_are_required_and_id_is_encrypted_with_a_server_chosen_name(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $withoutId = $payload;
+        unset($withoutId['id_front']);
+        $this->postJson('/application', $withoutId)->assertUnprocessable()->assertJsonValidationErrors('id_front');
+        $withoutResidency = $payload;
+        array_pop($withoutResidency['documents']);
+        array_pop($withoutResidency['document_types']);
+        $this->postJson('/application', $withoutResidency)->assertUnprocessable()->assertJsonValidationErrors('documents');
+        $invalidId = array_replace($payload, ['id_front' => UploadedFile::fake()->createWithContent('id.pdf', '%PDF-1.4 example')]);
+        $this->postJson('/application', $invalidId)->assertUnprocessable()->assertJsonValidationErrors('id_front');
+        $oldDocument = $payload;
+        $oldDocument['document_types'][1] = 'Other association-specific document';
+        $this->postJson('/application', $oldDocument)->assertUnprocessable()->assertJsonValidationErrors('document_types.1');
+        $payload['id_front'] = UploadedFile::fake()->createWithContent('private-name.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='));
+        $this->postJson('/application', $payload)->assertCreated();
+        $documents = json_decode(Crypt::decryptString(DB::table('membership_applications')->value('encrypted_documents')), true, 512, JSON_THROW_ON_ERROR);
+        $id = collect($documents)->firstWhere('type', 'Valid ID: PhilSys ID (front)');
+        $this->assertSame('valid-id-front.png', $id['name']);
+        $this->assertNotSame(file_get_contents($payload['id_front']->getRealPath()), Storage::disk('local')->get($id['path']));
+        $this->assertSame(file_get_contents($payload['id_front']->getRealPath()), Crypt::decryptString(Storage::disk('local')->get($id['path'])));
+    }
+
+    public function test_direct_submissions_and_mismatched_residency_are_rejected(): void
+    {
+        Storage::fake('local');
+        $association = $this->association();
+        $payload = $this->application($association);
+        $selection = session(AssociationDiscoveryController::SELECTION);
+        $this->withSession([AssociationDiscoveryController::SELECTION => null])->postJson('/application', $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('association_id');
+        $this->withSession([AssociationDiscoveryController::SELECTION => $selection]);
+        $this->postJson('/associations/999/membership-applications', $payload)->assertUnprocessable()->assertJsonValidationErrors('association_id');
+        $this->postJson('/application', array_replace($payload, ['municipality_id' => 999]))
+            ->assertUnprocessable()->assertJsonValidationErrors('municipality_id');
+
+        $province = DB::table('municipalities')->where('id', $payload['municipality_id'])->value('province_id');
+        $outside = DB::table('municipalities')->insertGetId(['province_id' => $province, 'name' => 'Outside', 'psgc_code' => '0722020000', 'is_active' => true]);
+        $barangay = DB::table('barangays')->insertGetId(['municipality_id' => $outside, 'name' => 'Outside Barangay', 'psgc_code' => '0722020001']);
+        $this->postJson('/application', array_replace($payload, ['barangay_id' => $barangay]))
+            ->assertUnprocessable()->assertJsonValidationErrors('barangay_id');
+        $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_applicants_can_reside_in_a_different_barangay_within_the_same_municipality(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $barangay = DB::table('barangays')->insertGetId([
+            'municipality_id' => $payload['municipality_id'], 'name' => 'Second Barangay', 'psgc_code' => '0722010002',
+        ]);
+
+        $this->postJson('/application', array_replace($payload, ['barangay_id' => $barangay]))->assertCreated();
+        $details = json_decode(Crypt::decryptString(DB::table('membership_applications')->value('encrypted_details')), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('Second Barangay', $details['barangay']);
+        $this->assertSame('Example Municipality', $details['municipality']);
     }
 
     public function test_submission_encrypts_details_and_supporting_document_for_later_review(): void
@@ -51,7 +120,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $association = $this->association();
         $payload = $this->application($association);
         $payload['documents'][] = UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example');
-        $payload['document_types'][] = 'FishR registration proof';
+        $payload['document_types'][] = 'Barangay Certificate of Fishing or Livelihood';
 
         $response = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $row = DB::table('membership_applications')->first();
@@ -64,8 +133,39 @@ class MembershipApplicationSubmissionTest extends TestCase
         Storage::disk('local')->assertExists($documents[0]['path']);
         $this->assertSame('2x2 ID photo', $documents[0]['type']);
         $this->assertNotNull($row->photo_uploaded_at);
-        $this->assertSame('%PDF-1.4 example', Crypt::decryptString(Storage::disk('local')->get($documents[1]['path'])));
-        $this->assertSame('FishR registration proof', $documents[1]['type']);
+        $this->assertSame('%PDF-1.4 example', Crypt::decryptString(Storage::disk('local')->get($documents[2]['path'])));
+        $this->assertSame('Barangay Certificate of Fishing or Livelihood', $documents[2]['type']);
+    }
+
+    public function test_registration_data_is_not_collected_by_the_public_application(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $legacy = ['fishr' => 'CEB-01-A-2005-000001', 'rsbsa' => '00-00-00-000-000000'];
+        $oldDocument = ['documents' => [$payload['documents'][0], UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example')],
+            'document_types' => ['2x2 ID photo', 'FishR registration proof']];
+        $this->postJson('/application', array_replace($payload, $oldDocument))->assertUnprocessable()->assertJsonValidationErrors('document_types.1');
+        $this->postJson('/application', $payload + $legacy)->assertCreated();
+        $row = DB::table('membership_applications')->sole();
+        $this->assertNull($row->fishr_number);
+        $this->assertNull($row->rsbsa_number);
+        $details = json_decode(Crypt::decryptString($row->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('fishr', $details);
+        $this->assertArrayNotHasKey('rsbsa', $details);
+    }
+
+    public function test_other_fishing_activity_requires_a_description_only_when_selected(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $this->postJson('/application', $payload + ['fishing_activity' => 'Other'])
+            ->assertUnprocessable()->assertJsonValidationErrors('fishing_activity_other');
+        $this->postJson('/application', $payload + ['fishing_activity' => 'Unsupported activity'])
+            ->assertUnprocessable()->assertJsonValidationErrors('fishing_activity');
+        $this->postJson('/application', $payload + ['fishing_activity_other' => 'Unselected activity'])->assertCreated();
+        $row = DB::table('membership_applications')->sole();
+        $details = json_decode(Crypt::decryptString($row->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('fishing_activity_other', $details);
     }
 
     public function test_rejects_an_unsupported_id_and_unmatched_document_metadata(): void
@@ -86,8 +186,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $association = $this->association();
         $payload = array_merge($this->application($association), [
             'id_type' => "Driver's license", 'middle_name' => 'Santos', 'suffix' => 'Jr',
-            'email' => 'maria@example.test', 'fishr' => 'CEB-01-A-2005-000001',
-            'rsbsa' => '00-00-00-000-000000', 'fishing_activity' => 'Other',
+            'email' => 'maria@example.test', 'fishing_activity' => 'Other',
             'fishing_activity_other' => 'Seaweed farming', 'reason' => 'To join the association',
         ]);
 
@@ -96,7 +195,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $row = DB::table('membership_applications')->first();
         $details = json_decode(Crypt::decryptString($row->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
         foreach ($payload as $field => $value) {
-            if (! in_array($field, ['privacy_accepted', 'documents', 'document_types'], true)) {
+            if (! in_array($field, ['privacy_accepted', 'documents', 'document_types', 'id_front', 'id_back'], true)) {
                 $this->assertSame($value, $details[$field], "Missing or changed field: {$field}");
             }
         }

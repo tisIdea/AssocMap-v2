@@ -12,7 +12,7 @@ const crypto = require('node:crypto').webcrypto;
         '[data-association]': { value: '0', selectedOptions: [{ textContent: 'Example Association' }] },
         '[data-development-test-mode]': {},
     };
-    const uploaded = { dataset: { documentName: 'FishR registration proof' }, files: [{ name: 'proof.pdf', content: 'not stored' }] };
+    const uploaded = { dataset: { documentName: 'Barangay Certificate of Residency' }, files: [{ name: 'proof.pdf', content: 'not stored' }] };
     const document = { querySelector: selector => fields[selector] ?? null, querySelectorAll: selector => selector === '[data-document]' ? [uploaded] : [] };
     const window = {};
     vm.runInNewContext(fs.readFileSync('public/js/development-application-preview.js', 'utf8'), { document, window, sessionStorage, crypto, Uint8Array, Intl, Date });
@@ -38,6 +38,7 @@ const crypto = require('node:crypto').webcrypto;
         '[data-tracking-documents]': makeElement(), '[data-tracking-entry]':{}, '[data-tracking-status]':{},
         '[data-tracking-submitted]':{}, '[data-tracking-privacy]':{}, '[data-tracking-toggle-code]':makeElement(),
         '[data-tracking-reset]':makeElement(),
+        '[data-tracking-claim]':{}, '[data-tracking-claim-status]':{}, '[data-tracking-claim-link]':{},
         '[data-tracking-group="personal"]':makeElement(), '[data-tracking-group="contact"]':makeElement(), '[data-tracking-group="livelihood"]':makeElement(),
     });
     fields['[data-tracking-association]'].focus = () => {};

@@ -31,7 +31,7 @@ class MembershipClaimController extends Controller
         ]);
         $claims->submit($request->user('web'), $data);
 
-        return redirect()->route('account.signup')->with('status', 'If your details match an eligible roster entry, an administrator will review the request before a verification link is sent.');
+        return redirect()->route('account.signup')->with('status', 'If your details match an eligible roster entry, a verification link will be sent to your email. If it does not arrive, contact your association.');
     }
 
     public function index(Request $request): View
@@ -39,6 +39,7 @@ class MembershipClaimController extends Controller
         $state = $request->query('state');
         $claims = DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
             ->whereNull('completed_at')->whereNull('associations.archived_at')
+            ->where('membership_claims.review_reason', '<>', 'Automatic roster match')
             ->when($state === 'needs-review', fn ($claims) => $claims->whereNull('approved_by'))
             ->when($state === 'awaiting-confirmation', fn ($claims) => $claims->whereNotNull('approved_by'))
             ->select('membership_claims.id', 'full_name', 'email', 'review_reason', 'approved_by', 'associations.name as association_name')
@@ -68,12 +69,16 @@ class MembershipClaimController extends Controller
 
     public function confirm(Request $request, string $token, MembershipClaims $claims): Response
     {
-        $claim = $claims->valid($token)->firstOrFail();
+        $claim = $claims->valid($token)->first();
+        if (! $claim) {
+            return response()->view('auth.claim-unavailable', status: 404)
+                ->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
+        }
         $signedIn = $request->user('web') !== null;
         $needsLogin = ! $signedIn && ($claim->requested_by || User::query()->whereRaw('LOWER(email) = ?', [$claim->email])->exists());
 
         return response()->view('auth.confirm-membership', compact('token', 'signedIn', 'needsLogin'))
-            ->header('Referrer-Policy', 'no-referrer');
+            ->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function complete(Request $request, string $token, MembershipClaims $claims): RedirectResponse

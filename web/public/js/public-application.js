@@ -19,56 +19,9 @@ fishingActivity?.addEventListener('change', () => {
     otherActivityLabel.hidden = fishingActivity.value !== 'Other';
     if (otherActivityLabel.hidden) otherActivity.value = '';
 });
-const fishrInput = document.querySelector('[name="fishr"]');
-const fishrError = document.querySelector('#fishr-error');
-// This project uses the segmented CFR example from the 2005 draft, not a registry lookup.
-function validateFishr() {
-    const value = fishrInput.value.trim();
-    const valid = value === '' || /^[A-Z]{3}-[0-9]{2}-[A-Z0-9]-[0-9]{4}-[0-9]{6}$/.test(value);
-    fishrError.hidden = valid;
-    fishrInput.setAttribute('aria-invalid', String(!valid));
-    return valid;
-}
-fishrInput?.addEventListener('blur', validateFishr);
-fishrInput?.addEventListener('input', () => {
-    fishrInput.value = fishrInput.value.toUpperCase();
-    validateFishr();
-});
-const rsbsa = document.querySelector('[name="rsbsa"]');
-const rsbsaError = document.querySelector('#rsbsa-error');
-function validateRsbsa() {
-    const value = rsbsa.value.trim();
-    const valid = value === '' || /^\d{15}$/.test(value) || /^\d{2}-\d{2}-\d{2}-\d{3}-\d{6}$/.test(value);
-    rsbsaError.hidden = valid;
-    rsbsa.setAttribute('aria-invalid', String(!valid));
-    return valid;
-}
-rsbsa?.addEventListener('blur', validateRsbsa);
-function formatRsbsa(value) {
-    const digits = value.replace(/[^0-9]/g, '').slice(0, 15);
-    const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 6), digits.slice(6, 9), digits.slice(9, 15)];
-    return parts.filter(Boolean).join('-');
-}
-rsbsa?.addEventListener('input', () => {
-    const selectionStart = rsbsa.selectionStart ?? rsbsa.value.length;
-    const digitsBeforeCursor = rsbsa.value.slice(0, selectionStart).replace(/[^0-9]/g, '').length;
-    rsbsa.value = formatRsbsa(rsbsa.value);
-    const cursor = formatRsbsa(rsbsa.value.replace(/[^0-9]/g, '').slice(0, digitsBeforeCursor)).length;
-    rsbsa.setSelectionRange(cursor, cursor);
-    validateRsbsa();
-});
-rsbsa?.addEventListener('keydown', event => {
-    const position = rsbsa.selectionStart;
-    if (event.key !== 'Backspace' || position !== rsbsa.selectionEnd || !position || rsbsa.value[position - 1] !== '-') return;
-    event.preventDefault();
-    rsbsa.value = rsbsa.value.slice(0, position - 2) + rsbsa.value.slice(position);
-    rsbsa.setSelectionRange(position - 2, position - 2);
-    rsbsa.dispatchEvent(new Event('input', { bubbles: true }));
-});
-
 email?.addEventListener('input', () => { email.value = email.value.toLowerCase(); });
 
-// Show immediate format feedback; successful formatting is not identity or registry verification.
+// Show immediate format feedback; an authorized officer verifies the submitted details.
 function fieldFeedback(field, requireValue) {
     const value = field.value.trim();
     if (!value && requireValue) return field.dataset.liveMessage || 'This field is required.';
@@ -107,15 +60,13 @@ liveFields.forEach((field, index) => {
 });
 function validateContact() {
     if (!/^09\d{9}$/.test(mobile.value.trim())) return 'Enter an 11-digit Philippine mobile number starting with 09.';
-    if (email.value && !email.validity.valid) return 'Enter a valid email address.';
+    if (!email.value.trim() || !email.validity.valid) return 'Enter a valid email address.';
     for (const input of document.querySelectorAll('[data-application-step="2"] [data-label]')) {
         if (!input.value.trim()) return `Please enter your ${input.dataset.label.replace(' *', '').toLowerCase()}.`;
     }
     if (!document.querySelector('[data-livelihood]').value.trim()) return 'Please enter your fishing or livelihood background.';
     if (fishingActivity.value === 'Other' && !otherActivity.value.trim()) return 'Please specify your fishing activity.';
     if (wordCount(reason.value) > 300) return 'Your reason must be 300 words or fewer.';
-    if (!validateFishr()) return 'Enter a complete CFR control number using the format shown.';
-    if (!validateRsbsa()) return 'Enter a valid RSBSA reference number.';
     return '';
 }
 
@@ -165,6 +116,33 @@ function showStep(number) {
 }
 document.querySelector('[data-progress="1"]')?.setAttribute('aria-current', 'step');
 window.AssocMapApplicationForm = { showStep };
+
+// Leaving the form discards information and files held only in this page.
+document.querySelectorAll('[data-change-association]').forEach(link => {
+    link.addEventListener('click', event => {
+        const entered = document.querySelectorAll('[data-application-step] input, [data-application-step] select, [data-application-step] textarea');
+        const hasChanges = [...entered].some(field => {
+            if (field.type === 'file') return field.files.length > 0;
+            if (field.type === 'checkbox' || field.type === 'radio') return field.checked;
+            return !field.readOnly && field.value.trim() !== '';
+        });
+        if (hasChanges && !window.confirm('Leave this form? Your entered details and selected files will be discarded.')) event.preventDefault();
+    });
+});
+
+const validId = document.querySelector('[data-id-type]');
+const idInstructions = document.querySelector('[data-valid-id-instructions]');
+function describeIdImage() {
+    const instructions = validId.selectedOptions[0]?.dataset.imageInstructions;
+    idInstructions.hidden = !instructions;
+    idInstructions.textContent = instructions ? `Add the ${instructions}. Use a clear JPG or PNG up to 5 MB, or take a photo with your camera.` : '';
+    const summary = document.querySelector('[data-id-document-summary]');
+    if (summary) summary.textContent = instructions
+        ? `${validId.selectedOptions[0].textContent} — front image required. The image from Step 4 will be included automatically. Return to Step 4 to replace it.`
+        : 'Your ID image from Step 4 will be included automatically. Return to Step 4 to replace it.';
+}
+validId.addEventListener('change', describeIdImage);
+describeIdImage();
 
 // Connect this page to the shared switch: read its initial value and listen for changes.
 // Only a rendered local control can enable development testing.
@@ -241,7 +219,7 @@ function buildApplicationReview() {
             row.className = 'mt-2 break-words';
             const key = document.createElement('strong');
             key.textContent = `${label.firstChild.textContent.trim()}: `;
-            row.append(key, document.createTextNode(field.value));
+            row.append(key, document.createTextNode(field.selectedOptions?.[0]?.textContent ?? field.value));
             section.append(row);
         }
         if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
@@ -253,6 +231,12 @@ function buildApplicationReview() {
     heading.className = 'font-bold text-[#00274e]';
     heading.textContent = 'Supporting documents';
     documents.append(heading);
+    const idImage = window.AssocMapIdCapture?.image('front');
+    if (idImage) {
+        const row = document.createElement('p');
+        row.textContent = `Valid ID: ${document.querySelector('[data-id-type]')?.selectedOptions?.[0]?.textContent} (front)`;
+        documents.append(row);
+    }
     const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
     if (!files.length) documents.append(document.createTextNode('No documents selected.'));
     for (const input of files) {
@@ -264,25 +248,33 @@ function buildApplicationReview() {
     review.append(documents);
 }
 
+function validateIdentity() {
+    if (!validId.value) return 'Select a valid ID before continuing.';
+    const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+    if (check === 'pending') return 'Please wait while we read your ID image.';
+    if (check === 'mismatch') return 'The image does not match the selected ID. Choose the matching ID type or add a different image.';
+    if (!frontScanComplete) return 'Add the required image of your valid ID before continuing.';
+    for (const field of idFields) {
+        if (field.required && !field.value.trim()) return 'Enter your first name, last name, birth date, and sex before continuing.';
+        if (!field.validity.valid) return 'Check your personal details. Your birth date cannot be in the future.';
+    }
+    return '';
+}
+
 document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => {
+    const current = Number(button.closest('[data-application-step]').dataset.applicationStep);
     const target = Number(button.dataset.nextStep);
-    if (target === 2) {
-        if (!testMode && !frontScanComplete) {
-            const error = document.querySelector('[data-id-type-error]');
-            error.textContent = 'Scan the front of your ID before continuing. If scanning fails, try a clearer image.';
-            error.hidden = false;
-            error.focus();
-            return;
-        }
-        const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
+    // Back always returns to the earlier step so the applicant can correct a field.
+    if (target < current) {
+        showStep(target);
+        return;
+    }
+    if (target === 2 && !testMode) {
+        const message = validateIdentity();
         const error = document.querySelector('[data-id-type-error]');
-        if (!testMode && error && (check === 'mismatch' || check === 'pending')) {
-            error.textContent = check === 'pending' ? 'Please wait while we check the ID.' : 'The ID does not match the selected ID type. Change your selection or upload a different ID.';
-            error.hidden = false;
-            error.focus();
-            return;
-        }
-        if (error) error.hidden = true;
+        error.textContent = message;
+        error.hidden = !message;
+        if (message) { error.focus(); return; }
     }
     if (target === 3 && !testMode) {
         const error = validateContact();
@@ -297,6 +289,13 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
             documentError.textContent = 'Please upload your 2×2 ID photo.';
             documentError.hidden = false;
             photo?.focus();
+            return;
+        }
+        const residency = document.querySelector('[data-residency]');
+        if (!testMode && !residency?.files.length) {
+            documentError.textContent = 'Please upload your residency certificate or barangay clearance.';
+            documentError.hidden = false;
+            residency?.focus();
             return;
         }
         documentError.hidden = true;

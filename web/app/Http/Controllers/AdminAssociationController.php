@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Association;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -38,6 +39,16 @@ class AdminAssociationController extends Controller
             ->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
 
         return view('admin.associations.show', compact('association', 'assignments', 'applications'));
+    }
+
+    public function updateDescription(Request $request, string $association): RedirectResponse
+    {
+        // Archived associations cannot have their public description changed.
+        $record = Association::query()->whereNull('archived_at')->findOrFail($association);
+        $validated = $request->validate(['description' => ['nullable', 'string', 'max:2000']]);
+        $record->forceFill(['description' => $validated['description'] ?? null])->save();
+
+        return redirect()->route('admin.associations.show', $record)->with('status', 'Association description saved.');
     }
 
     private function register(): Builder
