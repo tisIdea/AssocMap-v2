@@ -23,6 +23,34 @@
 
     animateGear();
 
+    const copyError = document.getElementById('offline-copy-error');
+    const errorText = document.getElementById('offline-error-text');
+    const copyStatus = document.getElementById('offline-copy-status');
+    if (copyError && errorText && copyStatus) {
+        copyError.hidden = false;
+        copyError.addEventListener('click', async () => {
+            copyStatus.textContent = '';
+            const text = ['h2', '.offline-debug-message', '.offline-debug-location', 'h3', 'pre']
+                .map(selector => errorText.querySelector(selector).textContent).join('\n\n');
+            try {
+                await navigator.clipboard.writeText(text);
+                copyStatus.textContent = 'Error details copied.';
+            } catch {
+                // Select the whole diagnostic so it can still be copied using the browser.
+                const selection = window.getSelection();
+                if (selection) {
+                    const range = document.createRange();
+                    range.selectNodeContents(errorText);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }
+                copyStatus.textContent = selection
+                    ? 'Clipboard unavailable. Error details selected for manual copying.'
+                    : 'Clipboard unavailable. Select and copy the error details manually.';
+            }
+        });
+    }
+
     const title = document.getElementById('offline-title');
     const description = document.getElementById('offline-description');
     const status = document.getElementById('offline-status');

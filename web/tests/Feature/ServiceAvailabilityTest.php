@@ -17,6 +17,28 @@ use Tests\TestCase;
 
 class ServiceAvailabilityTest extends TestCase
 {
+    public function test_error_details_are_available_only_for_local_debug_requests(): void
+    {
+        $this->app['config']->set('app.env', 'local');
+        $this->app['config']->set('app.debug', true);
+        $error = new RuntimeException('Diagnostic <detail>');
+        $local = Request::create('http://localhost/broken', 'GET', server: ['REMOTE_ADDR' => '127.0.0.1']);
+        $response = ServiceFailureResponse::render($error, $local);
+        $this->assertStringContainsString('Developer error details', $response->getContent());
+        $this->assertStringContainsString('<base href="/">', $response->getContent());
+        $this->assertStringContainsString('Stack trace', $response->getContent());
+        $this->assertStringContainsString('Diagnostic &lt;detail&gt;', $response->getContent());
+        $this->assertStringNotContainsString('Diagnostic <detail>', $response->getContent());
+
+        $remote = Request::create('http://localhost/broken', 'GET', server: ['REMOTE_ADDR' => '192.0.2.1']);
+        $this->assertStringNotContainsString('Diagnostic', ServiceFailureResponse::render($error, $remote)->getContent());
+        $local->headers->set('X-Forwarded-For', '192.0.2.1');
+        $this->assertStringNotContainsString('Diagnostic', ServiceFailureResponse::render($error, $local)->getContent());
+        $local->headers->remove('X-Forwarded-For');
+        $this->app['config']->set('app.debug', false);
+        $this->assertStringNotContainsString('Diagnostic', ServiceFailureResponse::render($error, $local)->getContent());
+    }
+
     public function test_postgresql_has_a_bounded_connection_timeout(): void
     {
         if (! extension_loaded('pdo_pgsql')) {

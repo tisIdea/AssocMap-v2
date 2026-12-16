@@ -6,22 +6,55 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const sourcePath = path.resolve(__dirname, '../../public/js/pwa-offline.js');
-function setup(fetch, animationEnvironment, failureType = 'connection') {
+function setup(fetch, animationEnvironment, failureType = 'connection', debug = {}) {
     const elements = Object.fromEntries(['offline-title', 'offline-description', 'offline-status', 'offline-retry', 'offline-continue'].map((id) => [id, {
         textContent: '', hidden: id === 'offline-continue', disabled: false,
         addEventListener(type, callback) { this[type] = callback; },
         focus() { this.focused = true; },
     }]));
+    Object.assign(elements, debug.elements);
     const document = {
         baseURI: 'https://assocmap.test/subapp/',
         body: { dataset: { failureType } },
         getElementById: (id) => elements[id],
         querySelector: (selector) => animationEnvironment?.elements[selector],
+        createRange: debug.createRange,
     };
-    const window = animationEnvironment ? { matchMedia: () => animationEnvironment.motion } : undefined;
-    vm.runInNewContext(fs.readFileSync(sourcePath, 'utf8'), { document, window, fetch, URL, AbortController, setTimeout, clearTimeout });
+    const window = animationEnvironment ? { matchMedia: () => animationEnvironment.motion } : debug.window;
+    vm.runInNewContext(fs.readFileSync(sourcePath, 'utf8'), { document, window, navigator: debug.navigator, fetch, URL, AbortController, setTimeout, clearTimeout });
     return elements;
 }
+
+test('the developer button copies every diagnostic section as plain text and lets users select it if copying fails', async () => {
+    const sections = {
+        h2: 'RuntimeException',
+        '.offline-debug-message': 'Diagnostic <detail>\nSecond line',
+        '.offline-debug-location': 'Example.php:42',
+        h3: 'Stack trace',
+        pre: '#0 First\n#1 Last',
+    };
+    const button = { hidden: true, addEventListener: (_, click) => { button.click = click; } };
+    const errorText = { querySelector: key => ({ textContent: sections[key] }) };
+    const status = { textContent: '' };
+    let copied, selected;
+    const clipboard = { async writeText(text) { copied = text; } };
+    const selection = { removeAllRanges() {}, addRange(range) { selected = range.contents; } };
+    setup(undefined, undefined, 'server', {
+        elements: { 'offline-copy-error': button, 'offline-error-text': errorText, 'offline-copy-status': status },
+        navigator: { clipboard },
+        window: { getSelection: () => selection },
+        createRange: () => ({ selectNodeContents(contents) { this.contents = contents; } }),
+    });
+    assert.equal(button.hidden, false);
+    await button.click();
+    assert.equal(copied, Object.values(sections).join('\n\n'));
+    assert.equal(status.textContent, 'Error details copied.');
+
+    clipboard.writeText = async () => { throw new Error('Permission denied'); };
+    await button.click();
+    assert.equal(selected, errorText);
+    assert.match(status.textContent, /selected for manual copying/);
+});
 
 test('retry shows a restored message only after the application responds', async () => {
     let request;
