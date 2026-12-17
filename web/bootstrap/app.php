@@ -21,6 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function (): void { Route::get('/connection-status', ConnectionStatusController::class); },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Render terminates public HTTPS before forwarding traffic to Apache.
+        // Trust only the original scheme, not client-supplied host or IP headers.
+        if (getenv('RENDER') === 'true') {
+            $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_PROTO);
+        }
+
         $middleware->web(prepend: [PreventPrivateResponseCaching::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => route(
             $request->is('field-officer', 'field-officer/*', 'member', 'member/*') ? 'account.login' : 'login'

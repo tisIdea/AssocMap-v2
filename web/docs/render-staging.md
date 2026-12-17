@@ -19,8 +19,11 @@ as a Render secret file named supabase-ca.crt and set PGSSLROOTCERT to
 /etc/secrets/supabase-ca.crt. Startup copies the public CA to a private
 runtime directory readable by Apache before caching Laravel configuration.
 Keep DB_SSLMODE=verify-full.
-Configure TRUSTED_PROXIES according to the existing README and verify HTTPS
-signed URLs. Do not commit credentials. Startup deliberately fails if the
+On Render, Laravel trusts the immediate proxy's X-Forwarded-Proto header
+only; forwarded host, port and client IP are not trusted by this setting.
+Keep APP_URL equal to the actual HTTPS origin and verify HTTPS assets,
+redirects, secure cookies and signed URLs. Other hosts retain their existing
+trusted proxy configuration. Do not commit credentials. Startup deliberately fails if the
 required DB credentials, key or CA are absent. No automatic migrations,
 seeders, or database resets run on Render.
 
