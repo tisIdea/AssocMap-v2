@@ -303,3 +303,23 @@ Target `c785cb4`, incoming `ae7e4e4`. The target had no tracked edits or untrack
 | From the repository root, ran `openspec.cmd validate --all --strict`, PHP syntax checks on changed non-Blade PHP files, staged conflict-marker searches, and `git diff --cached --check`. | Four OpenSpec changes passed strict validation. PHP syntax and staged diff checks passed. The index had zero unresolved entries and the scan found zero conflict markers. |
 
 Pending verification covers browser and camera behavior, a populated-database upgrade rehearsal, and live R2, email, and hosted Supabase. The two pre-existing test errors keep the integration verdict at **PARTIAL PASS**.
+
+
+## 2026-12-17 ? Pre-UUIDv7 development baseline
+
+Branch `feat/assocmap-updates`, starting at merge commit `10a9d39`. The changes give the synthetic Area projects distinct names and install the Flysystem S3 adapter. Laravel's PHP runtime was 8.4.27. Test suites used UTC, test-owned fixtures, array mail, and separate fake-storage directories for PostgreSQL and SQLite.
+
+| Check | Result |
+| --- | --- |
+| From `web/`, ran PHPUnit with `--filter 'test_area_activity_uses_open_projects\|PrivateR2StorageTest'` before editing. | Reproduced both errors in two tests: duplicate synthetic project identity and missing Flysystem S3 adapter. |
+| From `web/`, ran a minimal Composer require, scoped adapter update, and install from the final lockfile with scripts and plugins disabled. | The initial Windows command passed the version as an exact 3.0 constraint. Corrected the manifest to `^3.0` and resolved 3.35.3. The final lock adds only the adapter, AWS SDK 3.415.1, AWS CRT, JMESPath, and Symfony Filesystem. All existing package entries were unchanged, including Laravel 12.74.0 and Flysystem 3.36.0. |
+| From `web/`, ran `composer validate --no-check-publish --no-interaction`, `composer check-platform-reqs --no-interaction`, adapter version inspection, and `composer audit --locked --format=json`. | Manifest, lockfile, installed versions, and current platform checks passed. The advisory audit returned 38 advisories affecting nine previously locked packages. None affected the five new package entries. |
+| From the repository root, initialized a new native PostgreSQL cluster, started it on loopback port 55433, verified the data directory and UTC, and created the test database from `template0`. From `web/`, ran `php -d date.timezone=UTC vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result tests/Feature/CoreBackendSmokeTest.php`. | Eight PostgreSQL smoke tests passed with 304 assertions. The ordered database ledger matched all 39 migration files. Verified PostGIS 3.6.2 and btree_gist 1.8 under `extensions`, the project identity index, and zero invalid indexes or unvalidated constraints. |
+| From `web/`, ran targeted Area and R2 checks using the guarded SQLite configuration. | Area alone passed with 30 assertions. Combined run passed 2 tests with 42 assertions. R2 uploads, multipart initialization, reads, and deletion used a mocked AWS transport with synthetic credentials. Existing upload assertions for the configured endpoint, ACL omission, and checksum header omission passed. |
+| From `web/`, ran the full SQLite Unit and Feature suite with `php -d date.timezone=UTC vendor/bin/phpunit --do-not-cache-result`. | 200 tests, 2,878 assertions, 195 passed and five PostgreSQL-only skips. Zero failures or errors. |
+| From `web/`, ran the full PostgreSQL Unit and Feature suite with `php -d date.timezone=UTC vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result tests/Unit tests/Feature`. | First run had 200 tests and 3,029 assertions with one loopback connection timeout during Field Officer test setup. Rechecked cluster identity and UTC, then reran with a process-only 10-second connection timeout. The rerun passed all 200 tests with 3,053 assertions and zero skips. Stopped the verified disposable server with `pg_ctl -m fast -w stop` and confirmed port 55433 closed. |
+| From `web/`, ran all JavaScript tests with `node --test` and ran `npm.cmd run build`. | 27 JavaScript tests passed. Vite 7.3.8 built 123 modules. |
+| From `web/`, ran `php vendor/bin/pint --test tests/Feature/AdminRecordsTest.php tests/Feature/PrivateR2StorageTest.php`. From the repository root, ran `openspec.cmd validate --all --strict` and `git diff --check`. | Pint, four OpenSpec validations, and diff checks passed. |
+
+
+**Verdict: PASS for the local development baseline.** Live R2 staging operations and browser or camera acceptance were outside this run. Existing dependency advisories remain open for separate review. No changes were made to migrations or hosted data.

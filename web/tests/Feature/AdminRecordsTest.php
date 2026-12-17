@@ -89,7 +89,7 @@ class AdminRecordsTest extends TestCase
         ];
         DB::table('projects')->insert(array_map(fn (array $project) => [
             'project_code' => $project[0], 'association_id' => $project[1], 'implementation_status' => $project[2],
-            'archived_at' => $project[3], 'project_name' => 'Cage culture', 'created_by' => $this->admin->id,
+            'archived_at' => $project[3], 'project_name' => 'Cage culture '.$project[0], 'created_by' => $this->admin->id,
         ], $projects));
 
         DB::enableQueryLog();
