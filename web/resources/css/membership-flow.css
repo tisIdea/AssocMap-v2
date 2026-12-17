@@ -1,0 +1,176 @@
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@600;700&family=Red+Hat+Mono:wght@600&display=swap');
+
+/* Stitch typography and heading layout, scoped to the membership workflow. */
+.membership-hero, .membership-discovery, .membership-workspace, body.claim-page {
+    font-family: 'Lato', system-ui, sans-serif;
+}
+
+.membership-discovery h2, .membership-discovery h3,
+.membership-workspace h2, .claim-page h2 {
+    font-family: 'Poppins', system-ui, sans-serif;
+}
+.public-page .membership-discovery h2 { color: #00274e; font-size: 18px; line-height: 25px; font-weight: 600; }
+.public-page .membership-discovery h3 { color: #00274e; font-size: 16px; line-height: 22px; font-weight: 600; }
+
+.membership-workspace .font-mono {
+    font-family: 'Red Hat Mono', ui-monospace, monospace;
+}
+
+.membership-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #00274e;
+    color: #fff;
+}
+
+.membership-hero-waves {
+    position: absolute;
+    inset: auto 0 0 auto;
+    width: 420px;
+    max-width: none;
+    height: auto;
+    opacity: .25;
+    pointer-events: none;
+    z-index: -1;
+}
+
+.membership-hero-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 24px 16px;
+}
+
+.membership-hero-inner > div { min-width: 0; }
+.membership-hero-stacked .membership-hero-inner { display: grid; }
+.membership-hero-title { max-width: 672px; }
+.membership-hero-stacked .membership-hero-title { padding-bottom: 4px; }
+.membership-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.membership-hero-meta p { margin: 0; }
+.membership-brand-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.membership-hero .membership-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    text-decoration: none;
+}
+.membership-brand strong { display: block; font: 600 16px/1 'Poppins', system-ui, sans-serif; }
+.membership-brand small { display: block; color: #a5c8ff; font-size: 13px; line-height: 18px; }
+.membership-brand-label { color: #a5c8ff; font-size: 13px; line-height: 18px; }
+.membership-brand-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border: 1px solid rgb(165 200 255 / .3);
+    border-radius: 8px;
+    background: #0f3d6e;
+}
+.membership-brand-icon svg, .membership-brand-icon img { width: 32px; height: 32px; }
+
+.membership-hero .membership-eyebrow {
+    margin: 0;
+    color: #a5c8ff;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 16px;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+
+.membership-hero .membership-hero-inner h1 {
+    margin: 0;
+    color: #fff;
+    font: 700 28px/36px 'Poppins', system-ui, sans-serif;
+    letter-spacing: -.25px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.membership-hero .membership-hero-description {
+    max-width: 62ch;
+    margin: 4px 0 0;
+    color: #a5c8ff;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+.membership-hero-description:has(svg) { display: flex; align-items: center; gap: 4px; }
+
+.membership-hero .membership-hero-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid #c3c6d0;
+    border-radius: 8px;
+    background: #fff;
+    color: #00274e;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.membership-hero-actions svg { flex: none; width: 18px; height: 18px; color: #125db2; stroke-width: 1.5; }
+.membership-hero .membership-hero-actions a:hover { background: #ebf2fc; }
+
+.membership-discovery .membership-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: start;
+    max-width: none;
+    padding: 12px 12px 20px 16px;
+}
+.membership-discovery .membership-hero-actions { grid-row: 1; justify-self: end; }
+.membership-discovery .membership-hero .membership-hero-actions a {
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 16px;
+}
+.membership-discovery .membership-hero-actions svg { width: 14px; height: 14px; }
+.membership-discovery .membership-hero .membership-hero-inner h1 { font-size: clamp(22px, 3.5vw, 28px); line-height: 1.25; }
+.membership-discovery .membership-hero .membership-hero-description { max-width: 23rem; font-size: 11px; line-height: 16px; }
+@media (min-width: 640px) {
+    .membership-discovery .membership-hero-inner {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-inline: max(24px, calc((100% - 960px) / 2)) 16px;
+    }
+    .membership-discovery .membership-hero-title { padding-top: 8px; }
+    .membership-discovery .membership-hero-actions { grid-column: 2; }
+}
+.membership-discovery .application-step-layout > section,
+.membership-discovery .application-step-layout > [data-application-step] > section { padding: clamp(16px, 2.4vw, 20px); }
+
+@media (max-width: 639px) {
+    .membership-hero-stacked .membership-hero-title h1 { max-width: 340px; }
+}
+
+@media (min-width: 640px) {
+    .membership-hero-inner { padding-inline: 24px; }
+    .membership-hero .membership-hero-inner h1 { font-size: 40px; line-height: 48px; letter-spacing: -.5px; }
+}
+
+.membership-workspace { display: grid; gap: 24px; }
+.membership-workspace .membership-hero { border-radius: 12px; }
+.membership-workspace .membership-hero .membership-hero-inner h1 { font-size: 22px; line-height: 30px; font-weight: 600; }
+@media (min-width: 640px) {
+    .membership-workspace .membership-hero .membership-hero-inner h1 { font-size: 28px; line-height: 36px; }
+}
+.membership-workspace .membership-kicker {
+    color: #125db2;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}

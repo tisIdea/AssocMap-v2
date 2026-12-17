@@ -90,13 +90,14 @@ class ProjectSites
         });
     }
 
-    public function publicGeoJson(): array
+    public function publicGeoJson(?int $associationId = null): array
     {
         abort_unless(DB::getDriverName() === 'pgsql', 503);
         $features = $this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
             ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
             ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
             ->whereNotNull('project_sites.published_at')->whereNull('project_sites.archived_at')
+            ->when($associationId !== null, fn (Builder $query) => $query->where('projects.association_id', $associationId))
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
                 'projects.project_name', 'barangays.name as barangay', 'municipalities.name as municipality'])

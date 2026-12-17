@@ -78,6 +78,14 @@ class AssociationDiscoveryController extends Controller
         return $this->page('profile', compact('municipality', 'association', 'projects', 'locations', 'photos'));
     }
 
+    public function map(string $municipality, string $association): Response
+    {
+        $municipality = $this->activeMunicipality($municipality);
+        $association = $this->inMunicipality($municipality)->findOrFail($association);
+
+        return $this->page('association-map', compact('municipality', 'association'));
+    }
+
     public function start(Request $request, string $municipality, string $association): RedirectResponse
     {
         $municipality = $this->activeMunicipality($municipality);

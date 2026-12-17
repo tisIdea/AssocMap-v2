@@ -61,9 +61,11 @@ class ProjectSiteController extends Controller
         return response()->noContent();
     }
 
-    public function publicGeoJson(ProjectSites $sites): JsonResponse
+    public function publicGeoJson(Request $request, ProjectSites $sites): JsonResponse
     {
-        return response()->json($sites->publicGeoJson(), headers: [
+        $filters = $request->validate(['association' => ['sometimes', 'required', 'integer', 'min:1']]);
+
+        return response()->json($sites->publicGeoJson(isset($filters['association']) ? (int) $filters['association'] : null), headers: [
             'Content-Type' => 'application/geo+json',
             'Cache-Control' => 'no-store',
         ]);

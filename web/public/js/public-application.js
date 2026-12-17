@@ -110,6 +110,17 @@ function showStep(number) {
         badge.classList.toggle('bg-[#edf2fa]', !active);
         badge.classList.toggle('text-[#526679]', !active);
     });
+    const currentStep = number + 3;
+    document.querySelectorAll('[data-application-progress-segment]').forEach(segment => {
+        const reached = Number(segment.dataset.applicationProgressSegment) <= currentStep;
+        segment.classList.toggle('bg-[#125db2]', reached);
+        segment.classList.toggle('bg-[#dce3ef]', !reached);
+    });
+    document.querySelectorAll('[data-application-progress-connector]').forEach(connector => {
+        const complete = Number(connector.dataset.applicationProgressConnector) < currentStep;
+        connector.classList.toggle('bg-[#125db2]', complete);
+        connector.classList.toggle('bg-[#c3c6d0]', !complete);
+    });
     const heading = steps.find(section => Number(section.dataset.applicationStep) === number)?.querySelector('h2');
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

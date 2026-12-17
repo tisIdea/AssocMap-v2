@@ -1,5 +1,5 @@
 // Bump this version whenever a precached asset changes.
-const CACHE_NAME = 'assocmap-public-v9';
+const CACHE_NAME = 'assocmap-public-v10';
 const APP_URL = new URL('./', self.location.href);
 const OFFLINE_URL = new URL('offline.html', APP_URL).href;
 const PUBLIC_ASSETS = [
@@ -10,7 +10,7 @@ const PUBLIC_ASSETS = [
     'images/offline/admin-fixing.png',
     'images/offline/settings-icon.png',
     'manifest.webmanifest',
-    'icons/icon-192.png',
+    'pwa-icons/icon-192.png',
 ].map((path) => new URL(path, APP_URL).href);
 
 async function cachePublicAsset(cache, url) {

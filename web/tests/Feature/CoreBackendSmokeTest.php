@@ -76,6 +76,8 @@ class CoreBackendSmokeTest extends AssociationTestCase
 
         $this->app['auth']->guard()->logout();
         $this->get(route('public.map'))->assertOk()->assertSee(route('public.project-sites'));
+        $this->getJson(route('public.project-sites', ['association' => $project->association_id]))->assertJsonCount(1, 'features');
+        $this->getJson(route('public.project-sites', ['association' => $project->association_id + 1000]))->assertJsonCount(0, 'features');
         $this->getJson(route('public.project-sites'))->assertExactJson([
             'type' => 'FeatureCollection',
             'features' => [[

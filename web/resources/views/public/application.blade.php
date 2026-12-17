@@ -5,12 +5,12 @@
 @section('title', 'Apply for membership · AssocMap')
 
 @section('content')
-<div class="bg-[#f4f6fa] px-5 py-10 sm:px-8 sm:py-14">
-    <div class="mx-auto max-w-6xl">
-        @include('public.application-banner', ['applicationIntro' => 'Complete your details and prepare your supporting documents.'])
+@include('public.discovery-hero', ['heading' => 'Apply to join an association', 'intro' => 'Enter your details and upload your documents.', 'confirmLeavingForm' => true])
+<div class="membership-discovery min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
+    <div class="mx-auto max-w-[960px]">
         @include('public.application-progress', ['currentStep' => 4])
 
-        <section class="mt-6 rounded-xl border border-[#dce3ef] bg-white p-5" aria-labelledby="selected-association">
+        <section class="mt-4 rounded-xl border border-[#dce3ef] bg-white p-4" aria-labelledby="selected-association">
             @csrf
             <h2 id="selected-association" class="text-sm font-semibold">You are applying to</h2>
             <p class="mt-1 text-lg font-bold !text-[#00274e]">{{ $previewOnly ? 'TEST Association (simulated)' : $association->name }}</p>
@@ -25,11 +25,16 @@
             <input type="hidden" data-municipality-id value="{{ $previewOnly ? '' : $municipality->id }}">
         </section>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div class="application-step-layout mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
             <div data-application-step="1" class="space-y-6">
                 <section class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="personal-heading">
-                <div class="border-b border-slate-200 pb-4"><span class="block text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 7</span><h2 id="personal-heading" tabindex="-1" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
-                <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p></div>
+                <div class="border-b border-slate-200 pb-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <span class="shrink-0 text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 7</span>
+                        @include('public.application-required-note')
+                    </div>
+                    <h2 id="personal-heading" tabindex="-1" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
+                </div>
 
                 <fieldset class="mt-7 space-y-6">
                     <label class="block text-sm font-semibold text-[#00274e]">Valid ID <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
@@ -86,8 +91,11 @@
             </div>
 
             <section data-application-step="2" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="contact-heading">
-                <span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 5 of 7</span><h2 id="contact-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Contact and livelihood</h2>
-                <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p>
+                <div class="flex items-start justify-between gap-3">
+                    <span class="shrink-0 text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 5 of 7</span>
+                    @include('public.application-required-note')
+                </div>
+                <h2 id="contact-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Contact and livelihood</h2>
                 <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <label class="block text-sm font-semibold text-[#00274e]">Philippine mobile number <span class="font-bold text-red-700" aria-hidden="true">*</span><input name="mobile" type="tel" inputmode="numeric" placeholder="09123456789" maxlength="11" pattern="09[0-9]{9}" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span class="mt-1 block text-xs font-normal">11 digits, starting with 09.</span></label>
                     <label class="block text-sm font-semibold text-[#00274e]">Email <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
@@ -119,7 +127,12 @@
                 <div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="1" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 5 of 7</span></div><button type="button" data-next-step="3" class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white">Continue</button></div>
             </section>
             <section data-application-step="3" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="documents-heading">
-                <span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 6 of 7</span><h2 id="documents-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Supporting documents</h2><p class="mt-2 text-sm">Your valid ID is included automatically. Upload a recent 2x2 photo and a residency certificate or barangay clearance.</p>
+                <div class="flex items-start justify-between gap-3">
+                    <span class="shrink-0 text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 6 of 7</span>
+                    @include('public.application-required-note')
+                </div>
+                <h2 id="documents-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Supporting documents</h2>
+                <p class="mt-2 text-sm">Your valid ID is included automatically. Upload a recent 2x2 photo and a residency certificate or barangay clearance.</p>
                 <div class="mt-6 space-y-3">
                     <div class="rounded-xl border border-[#dce3ef] p-4"><strong class="text-[#00274e]">Valid ID (required)</strong><p class="mt-1 text-sm" data-id-document-summary>Your ID image from Step 4 will be included automatically. Return to Step 4 to replace it.</p></div>
                     <div class="flex flex-col gap-4 rounded-xl border border-[#dce3ef] p-4 sm:flex-row sm:items-center sm:justify-between" data-document-row>
@@ -146,7 +159,7 @@
             </section>
             <section data-application-step="4" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="review-heading"><span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 7 of 7</span><h2 id="review-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Review your application</h2><div data-review class="mt-5 space-y-2 text-sm"></div><div class="mt-6 flex flex-wrap items-center gap-2 text-sm"><input id="privacy-acknowledgement" type="checkbox" data-privacy-check><label for="privacy-acknowledgement">I have read the Privacy Notice and agree to the Terms of Use.</label><button type="button" data-privacy-open class="font-semibold text-[#125db2] underline">Read Privacy Notice and Terms</button></div><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="3" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 7 of 7</span></div><button type="button" data-normal-submit data-submission-url="{{ route('public.application.store') }}" disabled class="application-primary min-h-12 rounded-lg px-6 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Submit application</button>@if (config('app.env') === 'local')<button type="button" data-preview-submit hidden disabled class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white disabled:cursor-not-allowed disabled:opacity-50">Submit application</button>@endif</div><p data-required-submit-note class="mt-3 text-sm text-slate-600">Complete all required fields and accept the Privacy Notice and Terms to submit.</p><p data-normal-submit-message role="status" aria-live="polite" class="mt-3 text-sm text-slate-700">Loading submission options…</p></section>
 
-            <aside class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm lg:sticky lg:top-6" aria-labelledby="prepare-heading">
+            <aside class="rounded-xl border border-[#dce3ef] bg-white p-4 shadow-sm lg:sticky lg:top-6" aria-labelledby="prepare-heading">
                 <div class="flex items-center gap-3 border-b border-slate-200 pb-4"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5.25H6.75A2.25 2.25 0 0 0 4.5 7.5v12A2.25 2.25 0 0 0 6.75 21h10.5a2.25 2.25 0 0 0 2.25-1.5v-12a2.25 2.25 0 0 0-2.25-2.25H15M9 5.25A2.25 2.25 0 0 1 11.25 3h1.5A2.25 2.25 0 0 1 15 5.25M9 5.25v1.5h6v-1.5M8.25 12h7.5m-7.5 3h7.5"/></svg><h2 id="prepare-heading" class="text-lg font-bold text-[#00274e]">Before you begin</h2></div>
                 <ul class="mt-4 space-y-4 text-sm leading-6 text-slate-600">
                     <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372c1.038 0 2.041-.168 2.979-.478a3 3 0 0 0-5.603-1.172M15 19.128v-.003c0-.462-.105-.9-.292-1.29M15 19.128v.159A12.318 12.318 0 0 1 9.375 20.25c-1.86 0-3.625-.41-5.21-1.142v-.11a5.21 5.21 0 0 1 9.737-2.576M12.75 7.5a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM18.75 10.5a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg><span>Have a valid ID and your personal details ready. Use a clear JPG or PNG ID image up to 5 MB.</span></li>
