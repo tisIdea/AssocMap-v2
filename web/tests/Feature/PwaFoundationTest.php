@@ -42,6 +42,7 @@ class PwaFoundationTest extends TestCase
         $this->assertSame('standalone', $manifest['display']);
 
         foreach ($manifest['icons'] as $icon) {
+            $this->assertStringStartsWith('pwa-icons/', $icon['src']);
             [$width, $height] = getimagesize(public_path(ltrim($icon['src'], '/')));
             $this->assertSame($icon['sizes'], "{$width}x{$height}");
         }
