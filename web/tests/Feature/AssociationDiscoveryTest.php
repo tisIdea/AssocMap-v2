@@ -71,23 +71,40 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $profile = $browse."/associations/{$association->id}";
 
         $this->get('/application')->assertOk()->assertSee('Select your municipality')->assertSee('Test Municipality')
-            ->assertDontSee('Before you begin')
+            ->assertSee('Before you begin')->assertSee('aria-labelledby="prepare-heading"', false)
+            ->assertSee('Prepare front and back photos of a PhilSys card')
+            ->assertSee('11-digit Philippine mobile starting with 09')
+            ->assertSee('A 2×2 portrait (white background, taken within six months)')
+            ->assertDontSee('File limits.')->assertDontSee('If you have no current livelihood or fishing experience, say so.')
+            ->assertSee('data-application-next-open', false)->assertSee('id="application-next-dialog"', false)
             ->assertDontSee('data-application-step=', false);
         $this->get('/application/municipalities?municipality='.$municipality)->assertRedirect($browse);
-        $this->get($browse)->assertOk()->assertSee($association->name)->assertSee($closed->name)
+        $this->get($browse)->assertOk()->assertSee('Before you begin')->assertSee('Know the association’s name?')
+            ->assertSee('data-application-next-open', false)
+            ->assertSee($association->name)->assertSee($closed->name)
             ->assertDontSee($archived->name)->assertDontSee($outside->name);
         $this->get($browse."/associations/{$outside->id}")->assertNotFound();
-        $this->get($profile)->assertOk()->assertSee('TEST aquaculture association')->assertSee('Assigned Officer')
+        $this->get($profile)->assertOk()->assertSee('Before you begin')->assertSee('Applications are closed here.')
+            ->assertSee('data-application-next-open', false)
+            ->assertSee('TEST aquaculture association')->assertSee('Assigned Officer')
             ->assertSee('Not accepting applications');
         $this->get($profile.'/map')->assertOk()->assertSee(route('public.project-sites', ['association' => $association->id]));
         $this->get($browse."/associations/{$outside->id}/map")->assertNotFound();
         $this->post($profile.'/apply')->assertForbidden();
         $this->get('/application/form')->assertRedirect('/application');
         $association->forceFill(['membership_applications_open' => true])->save();
+        $this->get($profile)->assertOk()->assertSee('A PhilSys card, Philippine driver’s license, or voter’s ID needs both sides.');
         $this->post($profile.'/apply')->assertRedirect('/application/form');
         $this->get('/application/form')->assertOk()->assertSee('You are applying to')->assertSee($association->name)
             ->assertSee('Step 4 of 7')->assertSee('Test Barangay')->assertSee('Change association')
             ->assertSee('Before you begin')->assertSee('Physical National ID (PhilSys)')
+            ->assertSee('Check that your name, including any middle name or suffix, and your birth date and sex match your ID.')
+            ->assertSee('Use an 11-digit Philippine mobile number starting with')
+            ->assertSee('taken within the last six months against a white background.')
+            ->assertSee('Your ID images are already included.')->assertSee('Copy the full tracking number from your receipt')
+            ->assertDontSee('If you have no current livelihood or fishing experience, say so.')
+            ->assertSee('data-application-help-step="4"', false)->assertSee('data-application-help-step="7"  hidden', false)
+            ->assertSee('Application guide')->assertDontSee('SAAD assistance requires a separate assessment.')
             ->assertDontSee('FishR registration proof')->assertDontSee('RSBSA reference number');
 
         DB::table('municipalities')->where('id', $municipality)->update(['is_active' => false]);
