@@ -25,6 +25,10 @@ class PublicMembershipApplicationController extends Controller
         // Never allow a direct request to turn a preview into a real submission.
         abort_if(DevelopmentPreview::enabled($request), 403);
         $documentTypes = [PublicApplicationRequirements::REQUIRED_PHOTO, PublicApplicationRequirements::REQUIRED_RESIDENCY, ...PublicApplicationRequirements::OPTIONAL_DOCUMENTS];
+        $idType = $request->input('id_type');
+        $requiresBack = is_string($idType) && (PublicApplicationRequirements::VALID_IDS[$idType]['requires_back'] ?? false);
+        $minimumAge = PublicApplicationRequirements::MINIMUM_AGE;
+        $eligibleBirthDate = now('Asia/Manila')->subYearsNoOverflow($minimumAge)->toDateString();
         $data = $request->validate([
             'association_id' => ['required', 'integer', Rule::exists('associations', 'id')->whereNull('archived_at')],
             'id_type' => ['required', Rule::in(array_keys(PublicApplicationRequirements::VALID_IDS))],
@@ -32,8 +36,9 @@ class PublicMembershipApplicationController extends Controller
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'suffix' => ['nullable', 'string', 'max:30'],
-            'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-            'sex' => ['required', 'string', 'max:30'],
+            'suffix_other' => ['exclude_unless:suffix,other', 'required', 'string', 'max:30'],
+            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:'.$eligibleBirthDate],
+            'sex' => ['required', 'string', Rule::in(PublicApplicationRequirements::SEX_OPTIONS)],
             'mobile' => ['required', 'regex:/^09[0-9]{9}$/'],
             'email' => ['required', 'email', 'max:254'],
             'municipality_id' => ['required', 'integer', 'min:1'],
@@ -45,11 +50,15 @@ class PublicMembershipApplicationController extends Controller
             'reason' => ['nullable', 'string', 'max:2000'],
             'privacy_accepted' => ['accepted'],
             'id_front' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
-            'id_back' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'id_back' => [Rule::requiredIf($requiresBack), 'nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
             'documents' => ['required', 'array', 'max:'.count($documentTypes)],
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'document_types' => ['required', 'array', 'max:'.count($documentTypes)],
             'document_types.*' => ['required', 'string', 'distinct:strict', Rule::in($documentTypes)],
+        ], [
+            'birth_date.before_or_equal' => "Use your correct birth date. You must be at least {$minimumAge} to apply.",
+            'id_back.required' => 'Add a photo of the back of your ID.',
+            'suffix_other.required' => 'Enter your suffix.',
         ]);
 
         $selection = $request->session()->get(AssociationDiscoveryController::SELECTION, []);
@@ -61,6 +70,18 @@ class PublicMembershipApplicationController extends Controller
         if ((int) ($selection['municipality_id'] ?? 0) !== (int) $data['municipality_id']) {
             throw ValidationException::withMessages(['municipality_id' => 'Your municipality of residence must match the selected association.']);
         }
+
+        $suffixId = null;
+        $suffix = $data['suffix'] ?? null;
+        if ($suffix === 'other') {
+            $data['suffix'] = $data['suffix_other'];
+        } elseif ($suffix !== null) {
+            $suffixId = DB::table('name_suffixes')->where('label', $suffix)->value('id');
+            if ($suffixId === null) {
+                throw ValidationException::withMessages(['suffix' => 'Choose a suffix from the list or select Other.']);
+            }
+        }
+        unset($data['suffix_other']);
 
         $files = $request->file('documents', []);
         $types = $data['document_types'] ?? [];
@@ -105,7 +126,7 @@ class PublicMembershipApplicationController extends Controller
             }
             unset($data['documents'], $data['document_types'], $data['privacy_accepted'], $data['id_front'], $data['id_back']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
-            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash, $trackingSecret): array {
+            $receipt = DB::transaction(function () use ($data, $reference, $stored, $accessHash, $trackingSecret, $suffixId): array {
                 // The shared workflow uses the same association lock for opening and submission.
                 $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
                 if (! $association || $association->archived_at !== null || ! $association->membership_applications_open) {
@@ -137,6 +158,7 @@ class PublicMembershipApplicationController extends Controller
                     'submitted_at' => $submittedAt, 'reference' => $reference,
                     'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
                     'photo_uploaded_at' => $submittedAt,
+                    'name_suffix_id' => $suffixId,
                     'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
                     'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
                 ]);

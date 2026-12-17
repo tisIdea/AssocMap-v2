@@ -16,7 +16,8 @@
         const tracking = `TEST-${initials}-${day}-${String(number).padStart(6, '0')}-${randomHex(16)}`;
         const details = {
             id_type: value('[data-id-type]'), first_name: personal('first_name'), middle_name: personal('middle_name'),
-            last_name: personal('last_name'), suffix: personal('suffix'), birth_date: personal('birth_date'), sex: personal('sex'),
+            last_name: personal('last_name'), suffix: personal('suffix') === 'other' ? value('[name="suffix_other"]') : personal('suffix'),
+            birth_date: personal('birth_date'), sex: personal('sex'),
             mobile: value('[name="mobile"]'), email: value('[name="email"]'), municipality: value('[data-label="Municipality *"]'),
             barangay: document.querySelector('[data-label="Barangay *"]')?.selectedOptions?.[0]?.textContent ?? '',
             address: value('[data-label="Sitio or street address *"]'),

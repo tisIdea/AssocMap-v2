@@ -95,11 +95,11 @@
 }
 
 .membership-hero .membership-hero-description {
-    max-width: 62ch;
+    max-width: 30rem;
     margin: 4px 0 0;
     color: #a5c8ff;
-    font-size: 1rem;
-    line-height: 1.5;
+    font-size: 11px;
+    line-height: 16px;
 }
 .membership-hero-description:has(svg) { display: flex; align-items: center; gap: 4px; }
 
@@ -139,7 +139,7 @@
     line-height: 16px;
 }
 .membership-discovery .membership-hero-actions svg { width: 14px; height: 14px; }
-.membership-discovery .membership-hero .membership-hero-inner h1 { font-size: clamp(22px, 3.5vw, 28px); line-height: 1.25; }
+.membership-discovery .membership-hero .membership-hero-inner h1 { font-size: clamp(24px, 3.5vw, 28px); line-height: 1.25; }
 .membership-discovery .membership-hero .membership-hero-description { max-width: 23rem; font-size: 11px; line-height: 16px; }
 @media (min-width: 640px) {
     .membership-discovery .membership-hero-inner {
