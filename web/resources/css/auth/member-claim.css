@@ -1,0 +1,17 @@
+/* Account claim cards use the Stitch control heights and spacing. */
+body.claim-page { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 32px; background: #f4f6fa; color: #1a1c1f; }
+body.claim-page main { width: min(100% - 2rem, 600px); margin: auto; padding: 24px; border: 1px solid #c3c6d0; border-radius: 12px; background: #fff; }
+body.claim-page .membership-hero { margin-bottom: 32px; }
+.claim-page form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.claim-page form label { margin: 12px 0 0; font-size: 13px; font-weight: 700; line-height: 18px; }
+.claim-page form label:first-of-type { margin-top: 0; }
+.claim-required { color: #ba1a1a; }
+.claim-page p { line-height: 1.6; }
+.claim-page input, .claim-page select { width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid #c3c6d0; border-radius: 8px; background: #fff; color: #1a1c1f; font: inherit; }
+.claim-page input[readonly] { background: #edf2fa; }
+.claim-verified { padding: 16px; border: 1px solid #a8d3bb; border-radius: 8px; background: #e8f5ee; color: #0b462b; }
+.claim-verified label { margin: 0 0 4px; }
+.claim-page main button { width: 100%; min-height: 48px; margin-top: 12px; border-radius: 8px; background: #125db2; font-size: 15px; font-weight: 700; }
+.claim-page main button:hover { background: #00274e; }
+.claim-page main a { color: #125db2; font-weight: 600; }
+@media (min-width: 640px) { body.claim-page main { padding: 32px; } }

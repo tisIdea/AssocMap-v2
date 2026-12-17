@@ -1,3 +1,3 @@
-<p class="mt-3 text-sm font-semibold {{ $association->membership_applications_open ? '!text-green-800' : '!text-slate-700' }}">
+<p class="my-3 inline-flex w-fit rounded-full px-3 py-1 text-xs font-bold {{ $association->membership_applications_open ? 'bg-[#e8f5ee] !text-[#0b462b]' : 'bg-[#fff4e5] !text-[#5c3600]' }}">
     {{ $association->membership_applications_open ? 'Accepting applications' : 'Not accepting applications' }}
 </p>

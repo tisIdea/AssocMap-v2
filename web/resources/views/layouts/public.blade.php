@@ -9,6 +9,7 @@
     <meta name="description" content="AssocMap supports community livelihood association management, project monitoring, and GIS mapping.">
     <title>@yield('title', 'AssocMap · Community Livelihood Monitoring')</title>
     @vite('resources/css/public.css')
+    @stack('styles')
     @include('partials.development-test-assets')
     <script src="{{ asset('js/public-navigation.js') }}" defer></script>
 </head>

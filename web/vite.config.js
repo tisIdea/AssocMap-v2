@@ -17,6 +17,8 @@ export default defineConfig({
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',
                 'resources/css/password-recovery.css',
+                'resources/css/auth/member-claim.css',
+                'resources/css/membership-flow.css',
                 'resources/css/public.css',
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/records.css',

@@ -72,13 +72,15 @@ class AssociationDiscoveryTest extends AssociationTestCase
 
         $this->get('/application')->assertOk()->assertSee('Select your municipality')->assertSee('Test Municipality')
             ->assertDontSee('Before you begin')
-            ->assertDontSee('ID and personal information');
+            ->assertDontSee('data-application-step=', false);
         $this->get('/application/municipalities?municipality='.$municipality)->assertRedirect($browse);
         $this->get($browse)->assertOk()->assertSee($association->name)->assertSee($closed->name)
             ->assertDontSee($archived->name)->assertDontSee($outside->name);
         $this->get($browse."/associations/{$outside->id}")->assertNotFound();
         $this->get($profile)->assertOk()->assertSee('TEST aquaculture association')->assertSee('Assigned Officer')
             ->assertSee('Not accepting applications');
+        $this->get($profile.'/map')->assertOk()->assertSee(route('public.project-sites', ['association' => $association->id]));
+        $this->get($browse."/associations/{$outside->id}/map")->assertNotFound();
         $this->post($profile.'/apply')->assertForbidden();
         $this->get('/application/form')->assertRedirect('/application');
         $association->forceFill(['membership_applications_open' => true])->save();
