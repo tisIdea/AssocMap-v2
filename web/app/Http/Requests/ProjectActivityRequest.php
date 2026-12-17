@@ -36,12 +36,12 @@ class ProjectActivityRequest extends FormRequest
                 'quantity' => ['bail', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
                 'unit' => [...$text, 'max:50'],
                 'stock_type' => ['nullable', Rule::enum(StockingMaterial::class)],
-                'site_id' => ['nullable', 'integer', 'min:1'],
+                'site_id' => ['nullable', 'uuid'],
                 'input_plan' => ['sometimes', 'boolean', Rule::prohibitedIf($completed)],
                 'cycle_selection' => [
                     'nullable',
                     Rule::prohibitedIf(! $completed || ! $this->filled('stock_type')),
-                    Rule::when($this->input('cycle_selection') !== 'new', ['integer', 'min:1']),
+                    Rule::when($this->input('cycle_selection') !== 'new', ['uuid']),
                 ],
                 'receipt_key' => [
                     $this->route()->getActionMethod() === 'storeDelivery' && $completed ? 'required_with:stock_type' : 'nullable',
@@ -51,12 +51,12 @@ class ProjectActivityRequest extends FormRequest
             'storeTraining', 'updateTraining' => $schedule + ['held_on' => $actual, 'title' => [...$text, 'max:150']],
             'storeAttendance' => [
                 'membership_ids' => ['required', 'array', 'list', 'max:1000'],
-                'membership_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct'],
+                'membership_ids.*' => ['bail', 'required', 'uuid', 'distinct'],
             ],
             'reportIssue', 'logIssue' => ['title' => [...$text, 'max:150'], 'description' => ['required', ...$note]],
             'reviewIssue' => [
                 'status' => ['required', 'in:logged,duplicate,dismissed'],
-                'issue_id' => ['required_if:status,duplicate', 'exclude_unless:status,duplicate', 'integer', 'min:1'],
+                'issue_id' => ['required_if:status,duplicate', 'exclude_unless:status,duplicate', 'uuid'],
                 'review_reason' => ['required_if:status,dismissed', 'nullable', ...$note],
             ],
             'investigateIssue' => ['corrective_action' => ['required', ...$note]],

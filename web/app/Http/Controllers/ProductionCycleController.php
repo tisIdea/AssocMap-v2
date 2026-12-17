@@ -33,10 +33,10 @@ class ProductionCycleController extends Controller
     {
         $data = $request->validate([
             'stocking_key' => ['required', 'uuid'],
-            'delivery_id' => ['required', 'integer', 'min:1'],
+            'delivery_id' => ['required', 'uuid'],
             'stocked_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
-            'cycle_selection' => ['required', Rule::when($request->input('cycle_selection') !== 'new', ['integer', 'min:1'])],
+            'cycle_selection' => ['required', Rule::when($request->input('cycle_selection') !== 'new', ['uuid'])],
         ]);
         $id = $stocking->record($request->user('web'), $project, $data);
 

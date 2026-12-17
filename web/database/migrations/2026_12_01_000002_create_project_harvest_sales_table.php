@@ -9,13 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('project_harvest_sales', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('harvest_id')->constrained('project_harvests')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('harvest_id')->constrained('project_harvests')->restrictOnDelete();
             $table->date('sale_date');
             $table->decimal('quantity_sold', 14, 2);
             $table->decimal('unit_price', 14, 2);
             $table->decimal('gross_revenue', 26, 2)->storedAs('round(quantity_sold * unit_price, 2)');
-            $table->foreignId('recorded_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('created_at')->useCurrent();
             $table->timestampTz('updated_at')->useCurrent();
             $table->index(['harvest_id', 'sale_date']);

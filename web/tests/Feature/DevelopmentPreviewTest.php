@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class DevelopmentPreviewTest extends TestCase
@@ -22,7 +23,8 @@ class DevelopmentPreviewTest extends TestCase
         }
         $this->withSession(['development_preview' => true])->get('/admin')->assertOk()->assertSee('Admin overview');
         $this->get('/admin/associations')->assertRedirect('/login');
-        $this->get('/admin/associations/1/registration-reference/attachment')->assertRedirect('/login');
+        $missing = (string) Str::uuid7();
+        $this->get("/admin/associations/$missing/registration-reference/attachment")->assertRedirect('/login');
         $this->withSession(['development_preview' => true])->post('/admin/associations')
             ->assertRedirect('/admin')->assertSessionHas('status', 'Test action completed. No changes were saved.');
         $this->assertSame(0, DB::table('associations')->count());

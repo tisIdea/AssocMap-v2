@@ -6,6 +6,7 @@ use App\Models\Association;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class AdminDashboardTest extends AssociationTestCase
 {
@@ -15,7 +16,7 @@ class AdminDashboardTest extends AssociationTestCase
         $next = User::factory()->create(['staff_role' => 'field_officer', 'first_name' => 'Next', 'last_name' => 'Officer']);
         DB::transaction(function () use ($association, $next) {
             DB::table('field_assignments')->where('association_id', $association->id)->update(['ends_on' => '2026-11-28']);
-            DB::table('field_assignments')->insert([
+            UuidFixtures::insert(DB::table('field_assignments'), [
                 'association_id' => $association->id, 'field_officer_id' => $next->id, 'capacity_slot' => 1, 'starts_on' => '2026-11-28',
             ]);
         });
@@ -81,6 +82,6 @@ class AdminDashboardTest extends AssociationTestCase
             ['association_id' => $archived->id],
             ['association_id' => $latest->id],
         ];
-        DB::table('memberships')->insert(array_map(fn (array $row) => array_merge($defaults, $row), $memberships));
+        UuidFixtures::insert(DB::table('memberships'), array_map(fn (array $row) => array_merge($defaults, $row), $memberships));
     }
 }

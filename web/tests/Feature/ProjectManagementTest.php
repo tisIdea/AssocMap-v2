@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\ProjectApprovalExtraction;
+use App\Support\UuidRecord;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class ProjectManagementTest extends AssociationTestCase
 {
@@ -82,7 +84,7 @@ class ProjectManagementTest extends AssociationTestCase
         $this->assertCount(1, Storage::disk('local')->allFiles());
 
         $this->expectException(UniqueConstraintViolationException::class);
-        DB::transaction(fn () => DB::table('projects')->insert($duplicate + [
+        DB::transaction(fn () => UuidFixtures::insert(DB::table('projects'), $duplicate + [
             'project_code' => 'DB-IDENTITY-TEST', 'created_by' => $this->admin->id,
         ]));
     }
@@ -258,12 +260,12 @@ class ProjectManagementTest extends AssociationTestCase
             'previous_date' => '2026-11-28', 'new_date' => '2026-11-27', 'reason' => 'Verified installation log']);
     }
 
-    private function project(): int
+    private function project(): string
     {
         $association = DB::table('associations')->orderBy('id')->value('id') ?? $this->existingAssociation(1)->id;
         $code = (string) Str::ulid();
 
-        return DB::table('projects')->insertGetId([
+        return UuidRecord::insert(DB::table('projects'), [
             'association_id' => $association, 'project_name' => 'Test project '.$code, 'start_date' => '2026-11-27',
             'project_code' => $code, 'created_by' => $this->admin->id,
         ]);

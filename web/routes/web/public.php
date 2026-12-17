@@ -15,11 +15,11 @@ Route::get('/application/municipalities', [AssociationDiscoveryController::class
 Route::get('/application/municipalities/{municipality}', [AssociationDiscoveryController::class, 'associations'])
     ->whereNumber('municipality')->name('public.application.associations');
 Route::get('/application/municipalities/{municipality}/associations/{association}', [AssociationDiscoveryController::class, 'profile'])
-    ->whereNumber(['municipality', 'association'])->name('public.application.profile');
+    ->whereNumber('municipality')->name('public.application.profile');
 Route::post('/application/municipalities/{municipality}/associations/{association}/apply', [AssociationDiscoveryController::class, 'start'])
-    ->whereNumber(['municipality', 'association'])->name('public.application.start');
+    ->whereNumber('municipality')->name('public.application.start');
 Route::get('/application/form', [AssociationDiscoveryController::class, 'form'])->name('public.application.form');
-Route::get('/application/project-photos/{photo}', [ProjectPhotoController::class, 'show'])->whereNumber('photo')->name('public.application.photo');
+Route::get('/application/project-photos/{photo}', [ProjectPhotoController::class, 'show'])->name('public.application.photo');
 Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
 Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
 Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');
@@ -37,4 +37,4 @@ Route::post('/_development/testing', function (Request $request) {
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])
-    ->whereNumber('association')->middleware('throttle:5,1,membership-application')->name('membership-applications.store');
+    ->middleware('throttle:5,1,membership-application')->name('membership-applications.store');

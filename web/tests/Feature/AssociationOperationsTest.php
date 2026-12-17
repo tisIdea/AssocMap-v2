@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\MembershipApplications;
 use App\Services\ProductionCycles;
+use App\Support\UuidRecord;
 use Database\Seeders\CommoditySeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationOperationsTest extends AssociationTestCase
 {
@@ -371,23 +373,23 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->actingAs($this->admin)->get("/projects/$project/issues")->assertOk()->assertSee('Private reporter entry');
     }
 
-    private function project(int $association, array $additional = []): int
+    private function project(string $association, array $additional = []): string
     {
-        return DB::table('projects')->insertGetId($additional + [
+        return UuidRecord::insert(DB::table('projects'), $additional + [
             'association_id' => $association, 'project_code' => 'T-'.Str::ulid(),
             'project_name' => 'Aquaculture trial', 'created_by' => $this->admin->id,
         ]);
     }
 
-    private function member(int $association, ?string $position = null): array
+    private function member(string $association, ?string $position = null): array
     {
         $user = User::factory()->create(['staff_role' => null]);
-        $id = DB::table('memberships')->insertGetId([
+        $id = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association, 'user_id' => $user->id, 'first_name' => 'Test',
             'last_name' => ucfirst($position ?? 'Member'), 'joined_on' => self::DAY,
         ]);
         if ($position !== null) {
-            DB::table('officer_terms')->insert([
+            UuidFixtures::insert(DB::table('officer_terms'), [
                 'association_id' => $association, 'membership_id' => $id, 'position' => $position,
                 'starts_on' => self::DAY, 'appointed_by' => $this->admin->id,
             ]);
@@ -396,7 +398,7 @@ class AssociationOperationsTest extends AssociationTestCase
         return [$user, $id];
     }
 
-    private function startCycle(int $project): int
+    private function startCycle(string $project): string
     {
         $plan = $this->scheduleTestInput($project, [
             'item' => 'Fingerlings', 'stock_type' => 'fingerlings', 'quantity' => '100', 'unit' => 'pieces',

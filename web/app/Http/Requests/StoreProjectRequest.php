@@ -34,7 +34,7 @@ class StoreProjectRequest extends FormRequest
         $admin = $this->user('web')?->staff_role === 'system_admin';
 
         return [
-            'association_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists(Association::class, 'id')->whereNull('archived_at')],
+            'association_id' => ['bail', 'required', 'uuid', Rule::exists(Association::class, 'id')->whereNull('archived_at')],
             'commodity_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists(Commodity::class, 'id')->whereIn('name', ProjectApprovalExtraction::COMMODITIES)],
             'project_name' => ['required', 'string', 'max:255'],
             'project_acronym' => ['nullable', 'string', 'max:50'],
@@ -43,7 +43,7 @@ class StoreProjectRequest extends FormRequest
                 'bail', 'required_without:approval_document_id', 'nullable', ...self::pdfRules(), 'prohibits:approval_document_id',
             ],
             'approval_document_id' => $this->user('web')?->staff_role === 'system_admin'
-                ? ['bail', 'required_without:approval_pdf', 'nullable', 'integer', 'min:1', Rule::exists(ProjectApprovalDocument::class, 'id')]
+                ? ['bail', 'required_without:approval_pdf', 'nullable', 'uuid', Rule::exists(ProjectApprovalDocument::class, 'id')]
                 : ['prohibited'],
             'approval_reference_number' => ['exclude_without:approval_pdf', 'nullable', 'string', 'max:100'],
             'approval_issue_date' => ['exclude_without:approval_pdf', ...$optionalDate],

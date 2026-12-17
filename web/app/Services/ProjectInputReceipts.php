@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Query\Builder;
@@ -19,15 +20,15 @@ class ProjectInputReceipts
         private ProjectReceiptPhotos $photos,
     ) {}
 
-    public function save(User $user, Project $project, ProjectInputReceiptChange $change): int
+    public function save(User $user, Project $project, ProjectInputReceiptChange $change): string
     {
         $uploads = $change->data['photos'] ?? [];
         if ($uploads !== []) {
             $this->authorizeUploads($user, $project, $change);
         }
 
-        return $this->photos->withUploads($uploads, fn (array $photos): int => DB::transaction(
-            fn (): int => $this->record($user, $project, $change, $photos),
+        return $this->photos->withUploads($uploads, fn (array $photos): string => DB::transaction(
+            fn (): string => $this->record($user, $project, $change, $photos),
             3,
         ));
     }
@@ -40,7 +41,7 @@ class ProjectInputReceipts
         }, 3);
     }
 
-    private function record(User $user, Project $project, ProjectInputReceiptChange $change, array $photos): int
+    private function record(User $user, Project $project, ProjectInputReceiptChange $change, array $photos): string
     {
         $data = $change->data;
         [$actor, $project] = $this->authorize($user, $project, $data['delivered_on'], exclusive: true);
@@ -129,7 +130,7 @@ class ProjectInputReceipts
         return $plan;
     }
 
-    private function deliveries(int|string $projectId): Builder
+    private function deliveries(string $projectId): Builder
     {
         return DB::table('project_deliveries')->where('project_id', $projectId);
     }
@@ -217,7 +218,7 @@ class ProjectInputReceipts
             return $receipt;
         }
 
-        $id = $deliveries->insertGetId([
+        $id = UuidRecord::insert($deliveries, [
             'project_id' => $plan->project_id, 'planned_delivery_id' => $plan->id,
             'recorded_by' => $actor->id, 'status' => 'completed', 'is_required' => false,
             'item' => $plan->item, 'unit' => $plan->unit, 'stock_type' => $plan->stock_type, 'location' => $plan->location,

@@ -6,7 +6,8 @@ const vm = require('node:vm');
 (async () => {
     const listeners = {};
     const button = {dataset:{submissionUrl:'/application'}, addEventListener:(event, callback) => { listeners[event] = callback; }};
-    const association = {dataset:{associationsUrl:'/application/associations'}, value:'4', replaceChildren(){}, add(){}};
+    const associationId = '01944c2f-4f00-7a02-8b89-93ac905f9c4c';
+    const association = {value: associationId};
     const status = {textContent:''}, associationStatus = {textContent:''};
     const confirmDialog = {showModal(){}, close(){}};
     const receiptDialog = {showModal(){}, close(){}};
@@ -31,7 +32,6 @@ const vm = require('node:vm');
     window.AssocMapIdCapture = {image: side => side === 'front' ? frontImage : null};
     let posted;
     const fetch = async (url, options) => {
-        if (url.endsWith('/associations')) return {ok:true, json:async()=>[{id:4,name:'Association'}]};
         posted = options;
         return {ok:true, json:async()=>({tracking_number:'AM-MS-20261207-000001-0123456789ABCDEF0123456789ABCDEF',status:'submitted',association:'Example Association',submitted_at:'2026-11-19T18:00:00Z'})};
     };
@@ -61,7 +61,7 @@ const vm = require('node:vm');
     frontImage = new Blob(['synthetic JPEG'], {type: 'image/jpeg'});
     await listeners.click();
     await listeners.confirm();
-    assert.equal(posted.body.get('association_id'), '4');
+    assert.equal(posted.body.get('association_id'), associationId);
     assert.equal(posted.body.get('id_front').name, 'valid-id-front.jpg');
     assert.equal(posted.body.get('first_name'), 'Maria');
     assert.equal(posted.body.has('id_image'), false);

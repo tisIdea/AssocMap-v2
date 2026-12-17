@@ -15,7 +15,7 @@ use stdClass;
 
 class MembershipClaims
 {
-    /** @param array{association_id: int|numeric-string, full_name: string, email: string} $details */
+    /** @param array{association_id: string, full_name: string, email: string} $details */
     public function submit(?User $actor, array $details): void
     {
         $email = Str::lower(trim($details['email']));
@@ -23,7 +23,7 @@ class MembershipClaims
             return;
         }
 
-        $associationId = (int) $details['association_id'];
+        $associationId = $details['association_id'];
         $name = $details['full_name'];
         DB::transaction(function () use ($associationId, $name, $email, $actor): void {
             $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($associationId);
@@ -40,13 +40,14 @@ class MembershipClaims
             }
 
             DB::table('membership_claims')->insertOrIgnore([
+                'id' => (string) Str::uuid7(),
                 'association_id' => $associationId, 'full_name' => $name, 'email' => $email,
                 'requested_by' => $actor?->id, 'review_reason' => 'Automatic roster match',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             $claim = DB::table('membership_claims')->where('association_id', $associationId)
                 ->where('email', $email)->lockForUpdate()->first();
-            if (! $claim || $claim->completed_at || ($claim->requested_by && (int) $claim->requested_by !== $actor?->id)) {
+            if (! $claim || $claim->completed_at || ($claim->requested_by && $claim->requested_by !== $actor?->id)) {
                 return;
             }
 
@@ -61,7 +62,7 @@ class MembershipClaims
         }, 3);
     }
 
-    public function matchingMembers(int $associationId, string $name): Builder
+    public function matchingMembers(string $associationId, string $name): Builder
     {
         $normalized = Str::lower(Str::squish($name));
 
@@ -73,7 +74,7 @@ class MembershipClaims
             });
     }
 
-    /** @param array{membership_id: int|numeric-string, email: string} $approval */
+    /** @param array{membership_id: string, email: string} $approval */
     public function approve(User $actor, string $id, array $approval): void
     {
         $email = Str::lower(trim($approval['email']));
@@ -84,7 +85,7 @@ class MembershipClaims
             if ($claim->email !== $email) {
                 throw ValidationException::withMessages(['email' => 'Confirm the mailbox submitted on this request.']);
             }
-            $member = $this->unclaimedMatches($claim)->lockForUpdate()->find((int) $approval['membership_id']);
+            $member = $this->unclaimedMatches($claim)->lockForUpdate()->find($approval['membership_id']);
             if (! $member) {
                 throw ValidationException::withMessages(['membership_id' => 'Select a current, unclaimed matching roster entry.']);
             }
@@ -117,7 +118,7 @@ class MembershipClaims
                 if ($claim->review_reason === 'Automatic roster match') {
                     $matches = $this->matchingMembers($claim->association_id, $claim->full_name)->lockForUpdate()->limit(2)->get();
                     $match = $matches->first();
-                    if ($matches->count() !== 1 || (int) $match->id !== (int) $claim->membership_id
+                    if ($matches->count() !== 1 || $match->id !== $claim->membership_id
                         || ! $match->contact_email || Str::lower(trim($match->contact_email)) !== $claim->email) {
                         throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Contact your association.']);
                     }
@@ -152,7 +153,7 @@ class MembershipClaims
             return;
         }
 
-        $matchesRequester = ! $claim->requested_by || (int) $claim->requested_by === $owner?->id;
+        $matchesRequester = ! $claim->requested_by || $claim->requested_by === $owner?->id;
         abort_unless($matchesRequester && $this->ownsActiveMailbox($owner, $claim->email), 403);
     }
 
@@ -182,7 +183,7 @@ class MembershipClaims
             }
         })->orderBy('id')->lockForUpdate()->pluck('user_id');
 
-        if ($owners->contains(fn ($id) => $id !== null && (int) $id !== $owner?->id)) {
+        if ($owners->contains(fn ($id) => $id !== null && $id !== $owner?->id)) {
             throw ValidationException::withMessages(['claim' => 'This roster identity is linked to an existing account. Contact the administrator to claim it with that account.']);
         }
     }

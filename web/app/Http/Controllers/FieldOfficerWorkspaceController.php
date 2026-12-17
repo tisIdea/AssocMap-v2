@@ -55,8 +55,8 @@ class FieldOfficerWorkspaceController extends Controller
         $project = Project::query()->whereNull('archived_at')
             ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
         $activity = $request->validate([
-            'activity' => ['nullable', 'integer', 'min:1'], 'receipt' => ['nullable', 'integer', 'min:1'],
-            'submission' => ['nullable', 'integer', 'min:1'],
+            'activity' => ['nullable', 'uuid'], 'receipt' => ['nullable', 'uuid'],
+            'submission' => ['nullable', 'uuid'],
         ]);
         if ($request->query('type') !== 'trainings') {
             return $this->inputs($project, $activity, $inputs);

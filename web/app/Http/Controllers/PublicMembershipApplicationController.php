@@ -29,8 +29,8 @@ class PublicMembershipApplicationController extends Controller
         $data = $request->validate($this->applicationRules());
 
         $selection = $request->session()->get(AssociationDiscoveryController::SELECTION, []);
-        if ((int) ($request->route('association') ?? $data['association_id']) !== (int) $data['association_id']
-            || (int) ($selection['association_id'] ?? 0) !== (int) $data['association_id']) {
+        if ((string) ($request->route('association') ?? $data['association_id']) !== $data['association_id']
+            || (string) ($selection['association_id'] ?? '') !== $data['association_id']) {
             throw ValidationException::withMessages(['association_id' => 'Review and select your association again before applying.']);
         }
         if ((int) ($selection['municipality_id'] ?? 0) !== (int) $data['municipality_id']) {
@@ -85,7 +85,7 @@ class PublicMembershipApplicationController extends Controller
         ];
 
         return [
-            'association_id' => ['required', 'integer', Rule::exists('associations', 'id')->whereNull('archived_at')],
+            'association_id' => ['required', 'uuid', Rule::exists('associations', 'id')->whereNull('archived_at')],
             'id_type' => ['required', Rule::in(array_keys(PublicApplicationRequirements::VALID_IDS))],
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],

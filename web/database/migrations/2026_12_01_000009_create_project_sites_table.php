@@ -21,13 +21,13 @@ return new class extends Migration
         $schema = DB::connection()->getQueryGrammar()->wrap($extension->nspname);
 
         Schema::create('project_sites', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->index()->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
             $table->foreignId('barangay_id')->index()->constrained()->restrictOnDelete();
             $table->string('name', 150);
             $table->double('longitude');
             $table->double('latitude');
-            $table->foreignId('published_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('published_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('published_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
             $table->timestampTz('created_at')->useCurrent();

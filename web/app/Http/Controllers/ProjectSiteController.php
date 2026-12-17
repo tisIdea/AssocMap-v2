@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProjectSiteController extends Controller
@@ -20,7 +21,7 @@ class ProjectSiteController extends Controller
         $actor = $request->user('web');
         $records = $sites->page($actor, $project);
         $edit = $request->query('edit');
-        $site = is_string($edit) && ctype_digit($edit) ? $sites->get($actor, $project, $edit) : null;
+        $site = is_string($edit) && Str::isUuid($edit) ? $sites->get($actor, $project, $edit) : null;
         $barangays = Barangay::query()->with('municipality:id,name')->orderBy('name')->get(['id', 'name', 'municipality_id'])
             ->groupBy(fn (Barangay $barangay) => $barangay->municipality->name)->sortKeys();
 
@@ -69,7 +70,7 @@ class ProjectSiteController extends Controller
         ]);
     }
 
-    private function formRedirect(Request $request, Project $project, int|string $site, string $status): ?RedirectResponse
+    private function formRedirect(Request $request, Project $project, string $site, string $status): ?RedirectResponse
     {
         if ($request->prefers(['application/json', 'text/html']) !== 'text/html') {
             return null;

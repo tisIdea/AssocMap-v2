@@ -5,11 +5,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property Carbon|null $joined_on
@@ -17,6 +18,8 @@ use Illuminate\Support\Carbon;
  */
 class Membership extends Model
 {
+    use HasUuids;
+
     public $timestamps = false;
 
     protected $dateFormat = 'Y-m-d';

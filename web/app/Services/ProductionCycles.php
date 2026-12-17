@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class ProductionCycles
 {
     public function __construct(private AssociationWorkflowAccess $access) {}
 
-    public function forStocking(Project $project, stdClass $delivery, string $date, int|string $selection): int
+    public function forStocking(Project $project, stdClass $delivery, string $date, string $selection): string
     {
         $commodity = $project->commodity()->sharedLock()->first();
         StockingMaterial::requireCommodityMatch($commodity?->name, $delivery->stock_type);
@@ -31,7 +32,7 @@ class ProductionCycles
         return $cycle->id;
     }
 
-    public function preserveDeliveryCycle(stdClass $delivery, int|string|null $selection): void
+    public function preserveDeliveryCycle(stdClass $delivery, ?string $selection): void
     {
         if ($selection === null) {
             return;
@@ -45,11 +46,11 @@ class ProductionCycles
         }
     }
 
-    private function startCycle(Project $project, string $date, ?Commodity $commodity): int
+    private function startCycle(Project $project, string $date, ?Commodity $commodity): string
     {
         $started = CarbonImmutable::parse($date, 'Asia/Manila');
 
-        return DB::table('project_production_cycles')->insertGetId([
+        return UuidRecord::insert(DB::table('project_production_cycles'), [
             'project_id' => $project->id,
             'commodity_id' => $commodity?->id,
             'started_on' => $date,
@@ -69,7 +70,7 @@ class ProductionCycles
             ->get(['id', 'started_on']);
     }
 
-    private function matchingCycle(Project $project, int|string $cycleId): stdClass
+    private function matchingCycle(Project $project, string $cycleId): stdClass
     {
         $cycle = $this->find($project, $cycleId);
         if ($cycle->commodity_id === null || (int) $cycle->commodity_id !== (int) $project->commodity_id) {
@@ -133,7 +134,7 @@ class ProductionCycles
             && DB::table('project_harvests')->where('cycle_id', $cycle->id)->exists();
     }
 
-    public function find(Project $project, string|int $cycle): stdClass
+    public function find(Project $project, string $cycle): stdClass
     {
         return DB::table('project_production_cycles')->where('project_id', $project->id)->where('id', $cycle)->firstOrFail();
     }

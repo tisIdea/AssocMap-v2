@@ -90,7 +90,7 @@ class ProjectInputReceiptController extends Controller
         ]);
     }
 
-    private function result(ProjectInputReceiptRequest $request, int $id, int $status): JsonResponse|RedirectResponse
+    private function result(ProjectInputReceiptRequest $request, string $id, int $status): JsonResponse|RedirectResponse
     {
         if ($request->expectsJson()) {
             return response()->json(['id' => $id], $status);

@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 
@@ -23,7 +25,7 @@ class ProjectInputBatches
         }
     }
 
-    public function workspace(User $user, Project $project, ?int $batchId): array
+    public function workspace(User $user, Project $project, ?string $batchId): array
     {
         return DB::transaction(function () use ($user, $project, $batchId): array {
             [$actor, $project] = $this->authorize($user, $project, write: false, admin: true);
@@ -47,9 +49,9 @@ class ProjectInputBatches
         }, 3);
     }
 
-    public function schedule(User $user, Project $project, array $data): int
+    public function schedule(User $user, Project $project, array $data): string
     {
-        return DB::transaction(function () use ($user, $project, $data): int {
+        return DB::transaction(function () use ($user, $project, $data): string {
             [$actor, $project] = $this->authorize($user, $project, officerOnly: true);
             $existing = self::batches($project)->where('batch_key', $data['batch_key'])->first();
             if ($existing !== null) {
@@ -75,7 +77,7 @@ class ProjectInputBatches
             } else {
                 $this->require($site === null, 'site_id', 'Choose a receiving site only for live inputs.');
             }
-            $id = self::batches($project)->insertGetId([
+            $id = UuidRecord::insert(self::batches($project), [
                 'project_id' => $project->id, 'site_id' => $site, 'scheduled_by' => $actor->id,
                 'batch_key' => $data['batch_key'], 'scheduled_on' => $data['scheduled_on'],
             ]);
@@ -85,6 +87,7 @@ class ProjectInputBatches
                     && $this->decimal($input->allocated_quantity)->plus($quantity)->isLessThanOrEqualTo($input->quantity),
                     'quantities.'.$input->id, 'The scheduled quantity exceeds the remaining approved quantity.');
                 DB::table('project_deliveries')->insert([
+                    'id' => (string) Str::uuid7(),
                     'project_id' => $project->id, 'input_batch_id' => $id, 'approval_input_id' => $input->id,
                     'recorded_by' => $actor->id, 'site_id' => $site, 'scheduled_on' => $data['scheduled_on'],
                     'item' => $input->item, 'unit' => $input->unit, 'stock_type' => $input->stock_type,
@@ -96,20 +99,20 @@ class ProjectInputBatches
         }, 3);
     }
 
-    public function record(User $user, Project $project, int $batchId, array $data, ProjectReceiptPhotos $storage): int
+    public function record(User $user, Project $project, string $batchId, array $data, ProjectReceiptPhotos $storage): string
     {
         DB::transaction(function () use ($user, $project, $batchId): void {
             [, $project] = $this->authorize($user, $project);
             self::batches($project)->where('id', $batchId)->firstOrFail();
         }, 3);
 
-        return $storage->withUploads($data['photos'] ?? [], fn (array $photos): int => DB::transaction(
-            fn (): int => $this->saveReceipt($user, $project, $batchId, $data, $photos),
+        return $storage->withUploads($data['photos'] ?? [], fn (array $photos): string => DB::transaction(
+            fn (): string => $this->saveReceipt($user, $project, $batchId, $data, $photos),
             3,
         ));
     }
 
-    private function saveReceipt(User $user, Project $project, int $batchId, array $data, array $photos): int
+    private function saveReceipt(User $user, Project $project, string $batchId, array $data, array $photos): string
     {
         [$actor, $project] = $this->authorize($user, $project);
         $batch = self::batches($project)->where('id', $batchId)->firstOrFail();
@@ -128,7 +131,7 @@ class ProjectInputBatches
         $this->require($batch->deferred_reason === null, 'receipt', 'Resume this batch before recording another receipt.');
         $this->validateBalances($batch, $data['lines']);
 
-        $id = self::receipts($batch)->insertGetId([
+        $id = UuidRecord::insert(self::receipts($batch), [
             'batch_id' => $batch->id, 'recorded_by' => $actor->id, 'receipt_key' => $data['receipt_key'],
             'receiver_name' => $data['receiver_name'], 'delivered_on' => $data['delivered_on'],
         ]);
@@ -146,7 +149,7 @@ class ProjectInputBatches
         return $id;
     }
 
-    public function confirm(User $user, Project $project, int $batchId, int $receiptId): bool
+    public function confirm(User $user, Project $project, string $batchId, string $receiptId): bool
     {
         return DB::transaction(function () use ($user, $project, $batchId, $receiptId): bool {
             [$actor, $project] = $this->authorize($user, $project);
@@ -174,7 +177,7 @@ class ProjectInputBatches
         }, 3);
     }
 
-    public function resume(User $user, Project $project, int $batchId, string $scheduledOn): void
+    public function resume(User $user, Project $project, string $batchId, string $scheduledOn): void
     {
         DB::transaction(function () use ($user, $project, $batchId, $scheduledOn): void {
             [, $project] = $this->authorize($user, $project, officerOnly: true);
@@ -218,6 +221,7 @@ class ProjectInputBatches
             return;
         }
         DB::table('project_deliveries')->insert([
+            'id' => (string) Str::uuid7(),
             'project_id' => $project->id, 'planned_delivery_id' => $delivery->id, 'recorded_by' => $actor->id,
             'site_id' => $delivery->site_id, 'delivered_on' => $receipt->delivered_on, 'item' => $delivery->item,
             'unit' => $delivery->unit, 'stock_type' => $delivery->stock_type, 'quantity' => (string) $quantity,
@@ -250,7 +254,7 @@ class ProjectInputBatches
         return [$actor, $project];
     }
 
-    public function photo(User $user, Project $project, int $batch, int $receipt, int $position): stdClass
+    public function photo(User $user, Project $project, string $batch, string $receipt, int $position): stdClass
     {
         return DB::transaction(function () use ($user, $project, $batch, $receipt, $position): stdClass {
             [, $project] = $this->authorize($user, $project, write: false, admin: true);

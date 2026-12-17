@@ -10,12 +10,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('membership_claims', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->constrained()->restrictOnDelete();
-            $table->foreignId('membership_id')->nullable()->index();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('membership_id')->nullable()->index();
             $table->foreign(['association_id', 'membership_id'])->references(['association_id', 'id'])->on('memberships')->restrictOnDelete();
-            $table->foreignId('requested_by')->nullable()->index()->constrained('users')->restrictOnDelete();
-            $table->foreignId('approved_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('requested_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('approved_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->string('full_name');
             $table->string('email');
             $table->string('review_reason', 40);

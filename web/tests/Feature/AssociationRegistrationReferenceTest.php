@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Tests\Support\AssociationEstablishmentTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationRegistrationReferenceTest extends AssociationEstablishmentTestCase
 {
@@ -75,7 +76,7 @@ class AssociationRegistrationReferenceTest extends AssociationEstablishmentTestC
 
         $this->assertDatabaseCount('association_registration_references', 1);
         try {
-            DB::transaction(fn () => DB::table('association_registration_references')->insert($fields + ['association_id' => $another->id]));
+            DB::transaction(fn () => UuidFixtures::insert(DB::table('association_registration_references'), $fields + ['association_id' => $another->id]));
             $this->fail('The database accepted a duplicate agency and registration number.');
         } catch (UniqueConstraintViolationException) {
             $this->assertDatabaseCount('association_registration_references', 1);

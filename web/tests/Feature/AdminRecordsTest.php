@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
 use Illuminate\Database\QueryException;
@@ -13,8 +14,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\RefreshAssocMapDatabase;
+use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 class AdminRecordsTest extends TestCase
@@ -34,7 +37,8 @@ class AdminRecordsTest extends TestCase
     public function test_admin_record_routes_require_an_active_administrator(): void
     {
         $officer = User::factory()->create(['staff_role' => 'field_officer']);
-        foreach (['/admin/areas', '/admin/areas/1', '/admin/associations', '/admin/associations/1', '/admin/projects', '/admin/projects/create', '/admin/projects/1'] as $url) {
+        $missing = (string) Str::uuid7();
+        foreach (['/admin/areas', '/admin/areas/1', '/admin/associations', "/admin/associations/$missing", '/admin/projects', '/admin/projects/create', "/admin/projects/$missing"] as $url) {
             $this->get($url)->assertRedirect('/login')->assertHeader('Cache-Control', 'no-store, private');
             $this->actingAs($officer, 'web')->get($url)->assertForbidden();
         }
@@ -87,7 +91,7 @@ class AdminRecordsTest extends TestCase
             ['B-3', $ended, 'Ongoing', now()],
             ['R-1', $archived, 'Ongoing', null],
         ];
-        DB::table('projects')->insert(array_map(fn (array $project) => [
+        UuidFixtures::insert(DB::table('projects'), array_map(fn (array $project) => [
             'project_code' => $project[0], 'association_id' => $project[1], 'implementation_status' => $project[2],
             'archived_at' => $project[3], 'project_name' => 'Cage culture '.$project[0], 'created_by' => $this->admin->id,
         ], $projects));
@@ -273,9 +277,9 @@ class AdminRecordsTest extends TestCase
         $today = now('Asia/Manila')->toDateString();
         $yesterday = now('Asia/Manila')->subDay()->toDateString();
         $members = ['association_id' => $association, 'first_name' => 'Current', 'last_name' => 'President'];
-        $president = DB::table('memberships')->insertGetId($members + ['joined_on' => $today]);
-        DB::table('memberships')->insert(array_replace($members, ['first_name' => 'Former', 'joined_on' => $yesterday, 'ended_on' => $today]));
-        DB::table('officer_terms')->insert([
+        $president = UuidRecord::insert(DB::table('memberships'), $members + ['joined_on' => $today]);
+        UuidFixtures::insert(DB::table('memberships'), array_replace($members, ['first_name' => 'Former', 'joined_on' => $yesterday, 'ended_on' => $today]));
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association, 'membership_id' => $president, 'position' => 'president',
             'starts_on' => $today, 'appointed_by' => $this->admin->id,
         ]);
@@ -304,21 +308,21 @@ class AdminRecordsTest extends TestCase
         $association = $this->createAssociation('Overview Association', $this->barangayIn('Alcantara'));
         $other = $this->createAssociation('Other Association', $this->barangayIn('Alcantara'));
         $today = now('Asia/Manila')->toDateString();
-        $secretary = DB::table('memberships')->insertGetId([
+        $secretary = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association, 'first_name' => 'Sample', 'last_name' => 'Member', 'joined_on' => $today,
         ]);
-        DB::table('memberships')->insert([
+        UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $other, 'first_name' => 'Outside', 'last_name' => 'Secretary', 'joined_on' => $today,
         ]);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association, 'membership_id' => $secretary, 'position' => 'secretary',
             'starts_on' => $today, 'appointed_by' => $this->admin->id,
         ]);
         $project = ['created_by' => $this->admin->id, 'commodity_id' => $this->milkfish()];
-        $active = DB::table('projects')->insertGetId($project + [
+        $active = UuidRecord::insert(DB::table('projects'), $project + [
             'association_id' => $association, 'project_code' => 'ACTIVE-OVERVIEW', 'project_name' => 'Active project', 'implementation_status' => 'Ongoing',
         ]);
-        DB::table('projects')->insert([
+        UuidFixtures::insert(DB::table('projects'), [
             $project + ['association_id' => $association, 'project_code' => 'ENDED-OVERVIEW', 'project_name' => 'Ended project', 'implementation_status' => 'Completed'],
             $project + ['association_id' => $other, 'project_code' => 'OUTSIDE-OVERVIEW', 'project_name' => 'Outside project', 'implementation_status' => 'Ongoing'],
         ]);
@@ -486,7 +490,7 @@ class AdminRecordsTest extends TestCase
             $this->assertSame(Storage::disk('local')->get($document->storage_key), $download->streamedContent());
         }
 
-        $legacyId = DB::table('projects')->insertGetId(array_replace($fields, ['project_code' => 'AQ-003', 'project_name' => 'Legacy project']) + ['created_by' => $this->admin->id]);
+        $legacyId = UuidRecord::insert(DB::table('projects'), array_replace($fields, ['project_code' => 'AQ-003', 'project_name' => 'Legacy project']) + ['created_by' => $this->admin->id]);
         $this->get(route('admin.projects.show', $legacyId))->assertOk()->assertSee('No approval PDF is attached');
         $this->get(route('admin.projects.approval.download', $legacyId))->assertNotFound();
 
@@ -535,15 +539,15 @@ class AdminRecordsTest extends TestCase
             ->select('id')->where('name', $municipality))->orderBy('id')->value('id');
     }
 
-    private function createAssociation(string $name, int $barangay, bool $archived = false): int
+    private function createAssociation(string $name, int $barangay, bool $archived = false): string
     {
         $start = now('Asia/Manila')->subDay()->toDateString();
-        $id = DB::table('associations')->insertGetId([
+        $id = UuidRecord::insert(DB::table('associations'), [
             'name' => $name, 'barangay_id' => $barangay, 'created_by' => $this->admin->id,
             'coverage_from' => $start, 'archived_at' => $archived ? now() : null,
         ]);
         $officer = User::factory()->create(['staff_role' => 'field_officer', 'first_name' => 'Assigned', 'last_name' => 'Officer']);
-        DB::table('field_assignments')->insert([
+        UuidFixtures::insert(DB::table('field_assignments'), [
             'association_id' => $id, 'field_officer_id' => $officer->id, 'capacity_slot' => 1, 'starts_on' => $start,
             'ends_on' => $archived ? now('Asia/Manila')->toDateString() : null,
         ]);
@@ -551,7 +555,7 @@ class AdminRecordsTest extends TestCase
         return $id;
     }
 
-    private function projectFields(int $association): array
+    private function projectFields(string $association): array
     {
         return [
             'association_id' => $association, 'project_code' => 'AQ-001', 'project_name' => 'Cage culture', 'production_system' => 'Floating cages',

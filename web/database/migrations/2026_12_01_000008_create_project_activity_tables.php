@@ -10,50 +10,50 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('project_deliveries', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
             $table->date('delivered_on');
             $table->string('item', 150);
             $table->decimal('quantity', 14, 2);
             $table->string('unit', 50);
-            $table->foreignId('recorded_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('created_at')->useCurrent();
             $table->index(['project_id', 'unit']);
         });
 
         Schema::create('project_trainings', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->index()->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
             $table->date('held_on');
             $table->string('title', 150);
-            $table->foreignId('recorded_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('created_at')->useCurrent();
         });
 
         Schema::create('training_attendance', function (Blueprint $table) {
-            $table->foreignId('training_id')->constrained('project_trainings')->restrictOnDelete();
-            $table->foreignId('membership_id')->index()->constrained()->restrictOnDelete();
-            $table->foreignId('recorded_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('training_id')->constrained('project_trainings')->restrictOnDelete();
+            $table->foreignUuid('membership_id')->index()->constrained()->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('created_at')->useCurrent();
             $table->primary(['training_id', 'membership_id']);
         });
 
         Schema::create('project_issues', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('reported_by')->index()->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('reported_by')->index()->constrained('users')->restrictOnDelete();
             $table->text('description');
             $table->timestampTz('created_at')->useCurrent();
             $table->text('resolution')->nullable();
-            $table->foreignId('resolved_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('resolved_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('resolved_at')->nullable();
             $table->index(['project_id', 'resolved_at']);
         });
 
         Schema::table('projects', function (Blueprint $table) {
-            $table->foreignId('closed_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('closed_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('closed_at')->nullable();
-            $table->foreignId('final_visit_id')->nullable()->index()->constrained('project_monitoring_visits')->restrictOnDelete();
+            $table->foreignUuid('final_visit_id')->nullable()->index()->constrained('project_monitoring_visits')->restrictOnDelete();
         });
 
         if (DB::getDriverName() === 'pgsql') {

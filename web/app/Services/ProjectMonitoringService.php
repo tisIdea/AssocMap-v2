@@ -51,7 +51,7 @@ class ProjectMonitoringService
         }
     }
 
-    private function validateHarvestCycle(Project $project, User $actor, ProjectHarvest $harvest, array $data): int|string|null
+    private function validateHarvestCycle(Project $project, User $actor, ProjectHarvest $harvest, array $data): ?string
     {
         $cycleId = $data['cycle_id'] ?? $harvest->cycle_id;
         if ($cycleId === null) {
@@ -76,7 +76,7 @@ class ProjectMonitoringService
         }
     }
 
-    private function requireOriginalCycle(ProjectHarvest $harvest, int|string $cycleId): void
+    private function requireOriginalCycle(ProjectHarvest $harvest, string $cycleId): void
     {
         if ($harvest->exists && (string) $cycleId !== (string) $harvest->cycle_id) {
             throw ValidationException::withMessages(['cycle_id' => 'The harvest stays with its recorded cycle.']);

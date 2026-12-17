@@ -10,8 +10,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('account_email_changes', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->unique()->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->unique()->constrained()->restrictOnDelete();
             $table->string('old_email');
             $table->string('new_email');
             $table->string('old_token_hash', 64)->nullable()->unique();

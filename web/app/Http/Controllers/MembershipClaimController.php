@@ -25,7 +25,7 @@ class MembershipClaimController extends Controller
     public function store(Request $request, MembershipClaims $claims): RedirectResponse
     {
         $data = $request->validate([
-            'association_id' => ['required', 'integer', 'min:1'],
+            'association_id' => ['required', 'uuid'],
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255'],
         ]);
@@ -59,7 +59,7 @@ class MembershipClaimController extends Controller
     public function approve(Request $request, string $claim, MembershipClaims $claims): RedirectResponse
     {
         $data = $request->validate([
-            'membership_id' => ['required', 'integer', 'min:1'],
+            'membership_id' => ['required', 'uuid'],
             'email' => ['required', 'string', 'email:rfc', 'max:255'],
         ]);
         $claims->approve($request->user('web'), $claim, $data);

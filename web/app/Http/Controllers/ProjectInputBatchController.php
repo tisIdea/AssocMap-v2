@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -19,7 +20,7 @@ class ProjectInputBatchController extends Controller
 
     public function index(Request $request, Project $project): View
     {
-        $data = $request->validate(['batch' => ['nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['batch' => ['nullable', 'uuid']]);
 
         return view('projects.input-batches', $this->batches->workspace($request->user('web'), $project, $data['batch'] ?? null));
     }
@@ -29,7 +30,7 @@ class ProjectInputBatchController extends Controller
         $data = $request->validate([
             'batch_key' => ['required', 'uuid'],
             'scheduled_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'],
-            'site_id' => ['nullable', 'integer', 'min:1'],
+            'site_id' => ['nullable', 'uuid'],
             'quantities' => ['required', 'array', 'max:50'],
             'quantities.*' => ['nullable', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
         ]);
@@ -41,7 +42,7 @@ class ProjectInputBatchController extends Controller
             : $this->returnToBatch($project, $batch, 'Delivery batch scheduled.');
     }
 
-    public function record(Request $request, Project $project, int $batch, ProjectReceiptPhotos $photos): JsonResponse|RedirectResponse
+    public function record(Request $request, Project $project, string $batch, ProjectReceiptPhotos $photos): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
             'receipt_key' => ['required', 'uuid'],
@@ -67,7 +68,7 @@ class ProjectInputBatchController extends Controller
             : $this->returnToBatch($project, $batch, 'Receipt recorded for confirmation.');
     }
 
-    public function confirm(Request $request, Project $project, int $batch, int $receipt): JsonResponse|RedirectResponse
+    public function confirm(Request $request, Project $project, string $batch, string $receipt): JsonResponse|RedirectResponse
     {
         $confirmed = $this->batches->confirm($request->user('web'), $project, $batch, $receipt);
         $status = $confirmed ? 'Receipt confirmed.' : 'Batch deferred because the receiving site is no longer Ready.';
@@ -76,7 +77,7 @@ class ProjectInputBatchController extends Controller
             : $this->returnToBatch($project, $batch, $status);
     }
 
-    public function resume(Request $request, Project $project, int $batch): JsonResponse|RedirectResponse
+    public function resume(Request $request, Project $project, string $batch): JsonResponse|RedirectResponse
     {
         $data = $request->validate(['scheduled_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31']]);
         $this->batches->resume($request->user('web'), $project, $batch, $data['scheduled_on']);
@@ -85,7 +86,7 @@ class ProjectInputBatchController extends Controller
             : $this->returnToBatch($project, $batch, 'Delivery batch resumed.');
     }
 
-    public function photo(Request $request, Project $project, int $batch, int $receipt, int $position): StreamedResponse
+    public function photo(Request $request, Project $project, string $batch, string $receipt, int $position): StreamedResponse
     {
         $photo = $this->batches->photo($request->user('web'), $project, $batch, $receipt, $position);
         $disk = Storage::disk(config('filesystems.private_uploads'));
@@ -98,12 +99,12 @@ class ProjectInputBatchController extends Controller
 
     private function validateLineKeys(array $lines, string $field): void
     {
-        if ($lines === [] || ! array_all(array_keys($lines), fn ($id) => is_int($id) && $id > 0)) {
+        if ($lines === [] || ! array_all(array_keys($lines), fn ($id) => is_string($id) && Str::isUuid($id))) {
             throw ValidationException::withMessages([$field => 'Enter quantities for at least one available item.']);
         }
     }
 
-    private function returnToBatch(Project $project, int $batch, string $status): RedirectResponse
+    private function returnToBatch(Project $project, string $batch, string $status): RedirectResponse
     {
         return redirect()->route('projects.inputs', ['project' => $project, 'batch' => $batch], 303)->with('status', $status);
     }

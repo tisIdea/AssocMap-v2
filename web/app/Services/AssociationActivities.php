@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class AssociationActivities
 {
-    public function feed(int $association, string $tab): Paginator
+    public function feed(string $association, string $tab): Paginator
     {
         $meetings = DB::table('association_meetings')->where('association_id', $association)
             ->selectRaw("id, title, 'Meeting' AS activity_type, cast(starts_at as text) as activity_date, location, status");
@@ -53,7 +53,7 @@ class AssociationActivities
         });
     }
 
-    private function projectActivities(string $table, int $association): Builder
+    private function projectActivities(string $table, string $association): Builder
     {
         return DB::table("$table as activity")->join('projects as project', 'project.id', '=', 'activity.project_id')
             ->where('project.association_id', $association)->whereNull('project.archived_at');

@@ -6,6 +6,7 @@ use App\Models\Association;
 use App\Models\Membership;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AssociationEstablishmentTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationRosterImportTest extends AssociationEstablishmentTestCase
 {
@@ -146,7 +147,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
     public function test_cross_association_identifier_match_requires_confirmation_but_is_allowed(): void
     {
         $other = $this->existingAssociation(1);
-        DB::table('memberships')->insert([
+        UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $other->id, 'first_name' => 'Existing', 'last_name' => 'Person',
             'rsbsa_number' => '0000000001', 'joined_on' => '2026-11-27',
         ]);

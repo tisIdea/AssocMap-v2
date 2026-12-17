@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 
@@ -15,14 +17,14 @@ class AssociationMeetings
 {
     public function __construct(private AssociationWorkflowAccess $access, private MembershipApplications $applications) {}
 
-    public function schedule(User $actor, string $association, array $data): int
+    public function schedule(User $actor, string $association, array $data): string
     {
-        return DB::transaction(function () use ($actor, $association, $data): int {
+        return DB::transaction(function () use ($actor, $association, $data): string {
             $president = $this->access->lockActor($actor, null);
             $record = $this->access->lockAssociation($association, exclusive: true);
             $this->access->requirePresident($president, $record->id);
 
-            return DB::table('association_meetings')->insertGetId([
+            return UuidRecord::insert(DB::table('association_meetings'), [
                 'association_id' => $association,
                 'title' => $data['title'],
                 'starts_at' => self::databaseInstant(CarbonImmutable::parse($data['starts_at'], 'Asia/Manila')),
@@ -61,7 +63,7 @@ class AssociationMeetings
                 ...array_map(fn ($id) => $defaults + ['membership_id' => null, 'application_id' => $id], $applicants),
             ];
             foreach (array_chunk($rows, 200) as $batch) {
-                DB::table('meeting_attendance')->insert($batch);
+                DB::table('meeting_attendance')->insert(array_map(fn (array $row) => ['id' => (string) Str::uuid7()] + $row, $batch));
             }
         }, 3);
     }
@@ -88,7 +90,7 @@ class AssociationMeetings
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
             ]);
 
-            $this->applications->recheckVerified((int) $association, $secretary);
+            $this->applications->recheckVerified($association, $secretary);
         }, 3);
     }
 

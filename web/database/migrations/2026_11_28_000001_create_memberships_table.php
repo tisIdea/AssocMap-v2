@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('memberships', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->constrained('associations')->restrictOnDelete();
-            $table->foreignId('user_id')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->constrained('associations')->restrictOnDelete();
+            $table->foreignUuid('user_id')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->string('first_name');
             $table->string('middle_name')->nullable();
             $table->string('last_name');

@@ -14,7 +14,7 @@ return new class extends Migration
         });
 
         Schema::table('project_deliveries', function (Blueprint $table) {
-            $table->foreignId('cycle_id')->nullable();
+            $table->foreignUuid('cycle_id')->nullable();
             $table->foreign(['project_id', 'cycle_id'])->references(['project_id', 'id'])
                 ->on('project_production_cycles')->restrictOnDelete();
             $table->index(['project_id', 'cycle_id']);

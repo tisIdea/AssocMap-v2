@@ -23,8 +23,8 @@ class ProjectInputReceiptRequest extends FormRequest
         return [
             'quantity' => ['bail', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
             'delivered_on' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-            'submission_id' => [$this->isMethod('POST') ? 'required' : 'prohibited', 'integer', 'min:1'],
-            'cycle_selection' => ['nullable', Rule::when($this->input('cycle_selection') !== 'new', ['integer', 'min:1'])],
+            'submission_id' => [$this->isMethod('POST') ? 'required' : 'prohibited', 'uuid'],
+            'cycle_selection' => ['nullable', Rule::when($this->input('cycle_selection') !== 'new', ['uuid'])],
         ] + ($this->isMethod('POST') ? ['photos' => ['prohibited']] : $proof);
     }
 

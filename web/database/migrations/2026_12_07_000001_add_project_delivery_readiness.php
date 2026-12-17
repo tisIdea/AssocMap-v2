@@ -38,13 +38,13 @@ return new class extends Migration
     {
         if (DB::getDriverName() === 'sqlite') {
             Schema::create('project_sites', function (Blueprint $table) {
-                $table->id();
-                $table->foreignId('project_id')->index()->constrained()->restrictOnDelete();
+                $table->uuid('id')->primary();
+                $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
                 $table->foreignId('barangay_id')->constrained()->restrictOnDelete();
                 $table->string('name', 150);
                 $table->double('longitude');
                 $table->double('latitude');
-                $table->foreignId('published_by')->nullable()->constrained('users')->restrictOnDelete();
+                $table->foreignUuid('published_by')->nullable()->constrained('users')->restrictOnDelete();
                 $table->timestampTz('published_at')->nullable();
                 $table->timestampTz('archived_at')->nullable();
                 $table->timestampTz('created_at')->useCurrent();
@@ -56,9 +56,9 @@ return new class extends Migration
             $table->unique(['project_id', 'id']);
             $table->date('installation_started_on')->nullable();
             $table->date('installation_completed_on')->nullable();
-            $table->foreignId('installation_recorded_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('installation_recorded_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->enum('readiness', ['unverified', 'pending', 'ready', 'returned'])->default('unverified');
-            $table->foreignId('readiness_reviewed_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('readiness_reviewed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('readiness_reviewed_at')->nullable();
             $table->text('readiness_reason')->nullable();
         });
@@ -67,7 +67,7 @@ return new class extends Migration
     private function addDeliverySite(): void
     {
         Schema::table('project_deliveries', function (Blueprint $table) {
-            $table->foreignId('site_id')->nullable();
+            $table->foreignUuid('site_id')->nullable();
             $table->foreign(['project_id', 'site_id'])->references(['project_id', 'id'])->on('project_sites')->restrictOnDelete();
             $table->index(['project_id', 'site_id']);
             $table->text('deferred_reason')->nullable();
@@ -78,15 +78,15 @@ return new class extends Migration
     private function createReceiptSubmissions(): void
     {
         Schema::create('project_receipt_submissions', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id');
-            $table->foreignId('planned_delivery_id');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id');
+            $table->foreignUuid('planned_delivery_id');
             $table->foreign(['project_id', 'planned_delivery_id'], 'receipt_submission_plan_fk')
                 ->references(['project_id', 'id'])->on('project_deliveries')->restrictOnDelete();
-            $table->foreignId('confirmed_delivery_id')->nullable()->unique();
+            $table->foreignUuid('confirmed_delivery_id')->nullable()->unique();
             $table->foreign(['project_id', 'planned_delivery_id', 'confirmed_delivery_id'], 'receipt_submission_confirmed_fk')
                 ->references(['project_id', 'planned_delivery_id', 'id'])->on('project_deliveries')->restrictOnDelete();
-            $table->foreignId('submitted_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('submitted_by')->constrained('users')->restrictOnDelete();
             $table->uuid('receipt_key');
             $table->string('receiver_name', 150);
             $table->timestampTz('submitted_at')->useCurrent();
@@ -95,8 +95,8 @@ return new class extends Migration
         });
 
         Schema::create('project_receipt_submission_photos', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('submission_id')->constrained('project_receipt_submissions')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('submission_id')->constrained('project_receipt_submissions')->restrictOnDelete();
             $table->unsignedSmallInteger('position');
             $table->string('storage_key')->unique();
             $table->string('mime_type', 30);

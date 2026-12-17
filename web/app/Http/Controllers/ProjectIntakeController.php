@@ -41,7 +41,7 @@ class ProjectIntakeController extends Controller
     public function preview(Request $request, ProjectRegistrationService $registration, ProjectApprovalExtraction $extraction): JsonResponse
     {
         $data = $request->validate([
-            'association_id' => ['required', 'integer', 'min:1'],
+            'association_id' => ['required', 'uuid'],
             'approval_pdf' => ['bail', 'required', ...StoreProjectRequest::pdfRules()],
         ]);
         $registration->authorizeUpload($request->user('web'), $data['association_id']);

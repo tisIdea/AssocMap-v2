@@ -10,7 +10,7 @@ class ProjectSiteDirectory
 {
     public function __construct(private AssociationWorkflowAccess $access, private ProjectSites $sites) {}
 
-    public function browse(User $actor, array $filters, ?int $site): array
+    public function browse(User $actor, array $filters, ?string $site): array
     {
         abort_unless(DB::getDriverName() === 'pgsql', 503);
 

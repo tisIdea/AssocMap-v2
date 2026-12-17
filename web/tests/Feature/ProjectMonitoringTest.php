@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Project;
 use App\Models\ProjectHarvest;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RefreshAssocMapDatabase;
+use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 class ProjectMonitoringTest extends TestCase
@@ -20,13 +22,13 @@ class ProjectMonitoringTest extends TestCase
 
     private User $officer;
 
-    private int $projectId;
+    private string $projectId;
 
-    private int $associationId;
+    private string $associationId;
 
-    private int $assignmentId;
+    private string $assignmentId;
 
-    private int $cycleId;
+    private string $cycleId;
 
     private string $today;
 
@@ -41,22 +43,22 @@ class ProjectMonitoringTest extends TestCase
         $this->officer = User::factory()->create(['staff_role' => 'field_officer']);
         $this->today = now('Asia/Manila')->toDateString();
         $this->yesterday = now('Asia/Manila')->subDay()->toDateString();
-        $this->associationId = DB::table('associations')->insertGetId([
+        $this->associationId = UuidRecord::insert(DB::table('associations'), [
             'name' => 'Coastal Growers', 'barangay_id' => DB::table('barangays')->orderBy('id')->value('id'),
             'coverage_from' => $this->yesterday, 'created_by' => $this->admin->id,
         ]);
         $this->assignmentId = $this->assign($this->officer, $this->yesterday);
         $commodity = DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
-        $this->projectId = DB::table('projects')->insertGetId([
+        $this->projectId = UuidRecord::insert(DB::table('projects'), [
             'association_id' => $this->associationId, 'project_code' => 'AQ-001', 'project_name' => 'Cage culture',
             'commodity_id' => $commodity, 'expected_production' => '15.00', 'production_unit' => 'kg',
             'expected_income' => '20.00', 'created_by' => $this->admin->id,
         ]);
-        $delivery = DB::table('project_deliveries')->insertGetId([
+        $delivery = UuidRecord::insert(DB::table('project_deliveries'), [
             'project_id' => $this->projectId, 'recorded_by' => $this->officer->id, 'delivered_on' => $this->yesterday,
             'item' => 'Fingerlings', 'stock_type' => 'fingerlings', 'quantity' => '100', 'unit' => 'pieces',
         ]);
-        $this->cycleId = DB::table('project_production_cycles')->insertGetId([
+        $this->cycleId = UuidRecord::insert(DB::table('project_production_cycles'), [
             'project_id' => $this->projectId, 'delivery_id' => $delivery, 'started_on' => $this->yesterday,
         ]);
     }
@@ -96,7 +98,7 @@ class ProjectMonitoringTest extends TestCase
         $this->postJson($saleUrl, array_replace($this->sale('1', '2'), ['sale_date' => $this->yesterday]))
             ->assertUnprocessable()->assertJsonValidationErrors('sale_date');
 
-        $otherProject = DB::table('projects')->insertGetId([
+        $otherProject = UuidRecord::insert(DB::table('projects'), [
             'association_id' => $this->associationId, 'project_code' => 'AQ-002', 'project_name' => 'Other project',
             'created_by' => $this->admin->id,
         ]);
@@ -144,11 +146,11 @@ class ProjectMonitoringTest extends TestCase
         $this->actingAs($this->admin, 'web');
         $harvest = $this->recordHarvest();
         $this->assertPostgresCheck(fn () => DB::table('project_harvests')->where('id', $harvest)->update(['quantity' => '0']), 'project_harvests_quantity_check');
-        $this->assertPostgresCheck(fn () => DB::table('project_harvest_sales')->insert([
+        $this->assertPostgresCheck(fn () => UuidFixtures::insert(DB::table('project_harvest_sales'), [
             'harvest_id' => $harvest, 'recorded_by' => $this->admin->id,
             'sale_date' => $this->today, 'quantity_sold' => '1', 'unit_price' => 'NaN',
         ]), 'project_harvest_sales_unit_price_check');
-        $this->assertPostgresCheck(fn () => DB::table('project_monitoring_visits')->insert([
+        $this->assertPostgresCheck(fn () => UuidFixtures::insert(DB::table('project_monitoring_visits'), [
             'project_id' => $this->projectId, 'field_officer_id' => $this->officer->id,
             'visit_date' => $this->today, 'visit_type' => 'Regular', 'follow_up_date' => $this->yesterday,
             'observations' => 'Checked the harvest.', 'recommendations' => 'Review the next cycle.',
@@ -165,15 +167,15 @@ class ProjectMonitoringTest extends TestCase
             SQL));
     }
 
-    private function assign(User $officer, string $startsOn): int
+    private function assign(User $officer, string $startsOn): string
     {
-        return DB::table('field_assignments')->insertGetId([
+        return UuidRecord::insert(DB::table('field_assignments'), [
             'association_id' => $this->associationId, 'field_officer_id' => $officer->id,
             'capacity_slot' => 1, 'starts_on' => $startsOn,
         ]);
     }
 
-    private function recordHarvest(): int
+    private function recordHarvest(): string
     {
         return $this->postJson(route('admin.projects.harvests.store', $this->projectId), [
             'cycle_id' => $this->cycleId, 'harvest_date' => $this->today, 'quantity' => '10.00', 'unit' => 'kg', 'recorded_by' => $this->officer->id,

@@ -9,22 +9,22 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('project_approval_documents', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('storage_key')->unique();
             $table->text('original_filename');
             $table->unsignedInteger('size_bytes');
-            $table->foreignId('uploaded_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('uploaded_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('uploaded_at')->useCurrent();
             $table->string('reference_number', 100)->nullable();
             $table->date('issue_date')->nullable();
         });
 
         Schema::create('projects', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('project_code', 50)->unique();
             $table->text('project_name');
             $table->text('project_description')->nullable();
-            $table->foreignId('association_id')->index()->constrained()->restrictOnDelete();
+            $table->foreignUuid('association_id')->index()->constrained()->restrictOnDelete();
             $table->string('project_type', 50)->default('Aquaculture');
             $table->foreignId('commodity_id')->nullable()->index()->constrained()->restrictOnDelete();
             $table->string('production_system', 100)->nullable();
@@ -41,9 +41,9 @@ return new class extends Migration
             $table->decimal('expected_income', 14, 2)->nullable();
             $table->boolean('requires_fishr')->default(false);
             $table->boolean('requires_rsbsa')->default(false);
-            $table->foreignId('approval_document_id')->nullable()->index()->constrained('project_approval_documents')->restrictOnDelete();
-            $table->foreignId('created_by')->index()->constrained('users')->restrictOnDelete();
-            $table->foreignId('updated_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('approval_document_id')->nullable()->index()->constrained('project_approval_documents')->restrictOnDelete();
+            $table->foreignUuid('created_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('updated_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('archived_at')->nullable();
             $table->timestampTz('created_at')->useCurrent();
             $table->timestampTz('updated_at')->useCurrent();

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\UuidRecord;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,7 +28,7 @@ class TestAssociationSeeder extends Seeder
             // Reserve synthetic codes and avoid changing the coverage or availability of real records.
             $municipality = DB::table('municipalities')->where('psgc_code', '9999999990')->first(['id', 'name', 'province_id']);
             $barangay = DB::table('barangays')->where('psgc_code', '9999999991')->first(['id', 'name', 'municipality_id']);
-            if (($municipality && ($municipality->name !== 'TEST Municipality' || (int) $municipality->province_id !== (int) $province->id))
+            if (($municipality && ($municipality->name !== 'TEST Municipality' || (int) $municipality->province_id !== $province->id))
                 || ($barangay && ($barangay->name !== 'TEST Barangay' || (int) $barangay->municipality_id !== (int) $municipality?->id))) {
                 throw new RuntimeException('A reserved TEST geography code is already in use.');
             }
@@ -48,7 +49,7 @@ class TestAssociationSeeder extends Seeder
                 if ($testOfficer && ($testOfficer->first_name !== 'TEST' || $testOfficer->staff_role !== 'field_officer' || ! $testOfficer->is_active)) {
                     throw new RuntimeException('The reserved TEST officer email is already in use.');
                 }
-                $officerId = $testOfficer?->id ?? DB::table('users')->insertGetId([
+                $officerId = $testOfficer?->id ?? UuidRecord::insert(DB::table('users'), [
                     'first_name' => 'TEST', 'last_name' => 'Field Officer', 'email' => 'assocmap-discovery-officer@example.invalid',
                     'staff_role' => 'field_officer', 'is_active' => true, 'password' => Hash::make(Str::random(48)),
                     'created_at' => now(), 'updated_at' => now(),
@@ -61,8 +62,9 @@ class TestAssociationSeeder extends Seeder
                 if (Schema::hasColumn('associations', 'description')) {
                     $association['description'] = 'Synthetic association used to test municipality selection and the membership application workflow.';
                 }
-                $associationId = DB::table('associations')->insertGetId($association);
+                $associationId = UuidRecord::insert(DB::table('associations'), $association);
                 DB::table('field_assignments')->insert([
+                    'id' => (string) Str::uuid7(),
                     'association_id' => $associationId, 'field_officer_id' => $officerId,
                     'capacity_slot' => 1, 'starts_on' => $today,
                 ]);

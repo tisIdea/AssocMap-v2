@@ -10,6 +10,7 @@ use App\Models\OfficerTerm;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AssociationRegistrationService
@@ -44,7 +45,7 @@ class AssociationRegistrationService
         return $this->persistRegistration($actor, $data, null);
     }
 
-    public function importPending(User $actor, int $associationId, array $rows, array $selection): void
+    public function importPending(User $actor, string $associationId, array $rows, array $selection): void
     {
         DB::transaction(function () use ($actor, $associationId, $rows, $selection): void {
             $current = $this->access->lockActor($actor, 'field_officer');
@@ -98,7 +99,7 @@ class AssociationRegistrationService
         return $association;
     }
 
-    private function lockRegistrationUsers(User $actor, int|string $officerId): array
+    private function lockRegistrationUsers(User $actor, string $officerId): array
     {
         $users = User::query()
             ->whereKey([$actor->getKey(), $officerId])
@@ -214,7 +215,7 @@ class AssociationRegistrationService
         [$rows, $presidentData] = $this->prepareRosterRows($association, $members, $presidentRow, $today);
 
         foreach (array_chunk($rows, 250) as $chunk) {
-            DB::table('memberships')->insert($chunk);
+            DB::table('memberships')->insert(array_map(fn (array $row) => ['id' => (string) Str::uuid7()] + $row, $chunk));
         }
 
         if ($presidentData === null) {

@@ -10,9 +10,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('project_photos', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('project_id')->index()->constrained()->restrictOnDelete();
-            $table->foreignId('uploaded_by')->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
+            $table->foreignUuid('uploaded_by')->constrained('users')->restrictOnDelete();
             $table->string('path')->unique();
             $table->string('caption', 160);
             $table->timestampTz('published_at')->nullable();

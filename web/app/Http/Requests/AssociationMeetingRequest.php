@@ -9,7 +9,7 @@ class AssociationMeetingRequest extends FormRequest
     public function rules(): array
     {
         $ids = ['nullable', 'array', 'list', 'max:1000'];
-        $id = ['required', 'integer', 'min:1', 'distinct'];
+        $id = ['required', 'uuid', 'distinct'];
 
         return match ($this->route()->getActionMethod()) {
             'schedule' => [

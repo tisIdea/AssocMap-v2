@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
@@ -15,9 +16,9 @@ class ProjectSchedule
 {
     public function __construct(private AssociationWorkflowAccess $access, private ProductionCycles $cycles) {}
 
-    public function save(User $actor, Project $project, ProjectScheduleChange $change): int
+    public function save(User $actor, Project $project, ProjectScheduleChange $change): string
     {
-        return DB::transaction(function () use ($actor, $project, $change): int {
+        return DB::transaction(function () use ($actor, $project, $change): string {
             $recorder = $this->access->lockActor($actor, 'field_officer');
             $project = $this->access->lockProject($project, exclusive: true);
             $this->access->requireStaffScope($recorder, $project->association_id, $change->completionDate());
@@ -85,7 +86,7 @@ class ProjectSchedule
         return $data['action'] !== 'resume' || $input->deferred_reason !== null;
     }
 
-    private function siteForResumption(Project $project, stdClass $input, array $data): int|string|null
+    private function siteForResumption(Project $project, stdClass $input, array $data): ?string
     {
         if ($input->stock_type === null) {
             return null;
@@ -169,7 +170,7 @@ class ProjectSchedule
         return DB::table('project_deliveries')->where('project_id', $plan->project_id)->where('planned_delivery_id', $plan->id);
     }
 
-    private function repeatDelivery(Project $project, Builder $rows, ProjectScheduleChange $change): ?int
+    private function repeatDelivery(Project $project, Builder $rows, ProjectScheduleChange $change): ?string
     {
         $receiptKey = $change->data['receipt_key'] ?? null;
         $isNewDelivery = $change->type === ProjectActivityType::Delivery && $change->id === null;
@@ -209,11 +210,11 @@ class ProjectSchedule
         }
     }
 
-    private function persist(Project $project, User $recorder, ?stdClass $previous, ProjectScheduleChange $change): int
+    private function persist(Project $project, User $recorder, ?stdClass $previous, ProjectScheduleChange $change): string
     {
         $values = $change->values($previous);
         if ($previous === null) {
-            return DB::table($change->type->value)->insertGetId($values + Arr::only($change->data, ['receipt_key']) + [
+            return UuidRecord::insert(DB::table($change->type->value), $values + Arr::only($change->data, ['receipt_key']) + [
                 'project_id' => $project->id, 'recorded_by' => $recorder->id,
             ]);
         }

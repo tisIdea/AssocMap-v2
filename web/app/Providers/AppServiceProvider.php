@@ -30,7 +30,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('act-as-association-officer', fn (User $user, int $associationId, string $position) => app(AssociationAccountAccess::class)->canActAs($user, $associationId, $position));
+        Gate::define('act-as-association-officer', fn (User $user, string $associationId, string $position) => app(AssociationAccountAccess::class)->canActAs($user, $associationId, $position));
 
         Storage::extend('r2', static function (Application $app, #[\SensitiveParameter] array $config): AwsS3V3Adapter {
             foreach (['key', 'secret', 'bucket', 'endpoint'] as $field) {

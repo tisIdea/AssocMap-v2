@@ -21,6 +21,7 @@ class AccountEmailChanges
             $oldToken = bin2hex(random_bytes(32));
             $newToken = bin2hex(random_bytes(32));
             DB::table('account_email_changes')->upsert([[
+                'id' => (string) Str::uuid7(),
                 'user_id' => $owner->id, 'old_email' => $owner->email, 'new_email' => $email,
                 'old_token_hash' => hash('sha256', $oldToken), 'new_token_hash' => hash('sha256', $newToken),
                 'old_confirmed_at' => null, 'new_confirmed_at' => null, 'completed_at' => null,

@@ -3,6 +3,10 @@
 use App\Http\Controllers\WorkspaceDirectoryController;
 use Illuminate\Support\Facades\Route;
 
+foreach (['activity', 'application', 'association', 'batch', 'claim', 'cycle', 'delivery', 'harvest', 'invitation', 'issue', 'meeting', 'membership', 'photo', 'project', 'receipt', 'report', 'sale', 'site', 'training', 'use'] as $parameter) {
+    Route::pattern($parameter, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
+}
+
 require __DIR__.'/web/public.php';
 require __DIR__.'/web/auth-account.php';
 require __DIR__.'/web/system-admin.php';

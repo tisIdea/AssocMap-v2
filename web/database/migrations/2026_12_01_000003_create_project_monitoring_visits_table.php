@@ -9,9 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('project_monitoring_visits', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('field_officer_id')->index()->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('field_officer_id')->index()->constrained('users')->restrictOnDelete();
             $table->date('visit_date');
             $table->enum('visit_type', ['Initial', 'Regular', 'Follow-up', 'Supplemental', 'Final']);
             $table->text('observations');

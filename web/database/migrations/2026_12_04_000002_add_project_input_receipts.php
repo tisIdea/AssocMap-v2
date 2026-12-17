@@ -11,15 +11,15 @@ return new class extends Migration
     {
         Schema::table('project_deliveries', function (Blueprint $table) {
             $table->boolean('is_input_plan')->default(false);
-            $table->foreignId('planned_delivery_id')->nullable();
+            $table->foreignUuid('planned_delivery_id')->nullable();
             $table->foreign(['project_id', 'planned_delivery_id'])->references(['project_id', 'id'])
                 ->on('project_deliveries')->restrictOnDelete();
             $table->index(['project_id', 'planned_delivery_id']);
         });
 
         Schema::create('project_delivery_photos', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('delivery_id')->constrained('project_deliveries')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('delivery_id')->constrained('project_deliveries')->restrictOnDelete();
             $table->unsignedSmallInteger('position');
             $table->string('storage_key')->unique();
             $table->string('mime_type', 30);

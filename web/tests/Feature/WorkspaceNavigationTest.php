@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Association;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class WorkspaceNavigationTest extends AssociationTestCase
 {
@@ -51,11 +53,11 @@ class WorkspaceNavigationTest extends AssociationTestCase
     {
         [$assigned, $other] = $this->associationScopes();
         $member = User::factory()->create(['staff_role' => null]);
-        $membership = DB::table('memberships')->insertGetId([
+        $membership = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $assigned->id, 'user_id' => $member->id,
             'first_name' => 'Visible', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
-        DB::table('memberships')->insert([
+        UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $other->id, 'first_name' => 'Outside', 'last_name' => 'Roster', 'joined_on' => '2026-11-27',
         ]);
 
@@ -73,7 +75,7 @@ class WorkspaceNavigationTest extends AssociationTestCase
         $queue = route('membership-applications.index', $assigned);
         $this->actingAs($member)->get('/member/member-applications')->assertOk()->assertDontSee($queue);
         $this->get($queue)->assertForbidden();
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $assigned->id, 'membership_id' => $membership, 'position' => 'president',
             'starts_on' => '2026-11-27', 'appointed_by' => $this->admin->id,
         ]);
@@ -90,20 +92,20 @@ class WorkspaceNavigationTest extends AssociationTestCase
     {
         [$assigned, $other] = $this->associationScopes();
         $member = User::factory()->create(['staff_role' => null]);
-        DB::table('memberships')->insert([
+        UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $assigned->id, 'user_id' => $member->id,
             'first_name' => 'Visible', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
         foreach (['Assigned' => $assigned, 'Outside' => $other] as $label => $association) {
-            $project = DB::table('projects')->insertGetId([
+            $project = UuidRecord::insert(DB::table('projects'), [
                 'project_code' => 'AQ-WORKSPACE-'.$label, 'project_name' => $label.' Project',
                 'association_id' => $association->id, 'created_by' => $this->admin->id,
             ]);
-            DB::table('project_trainings')->insert([
+            UuidFixtures::insert(DB::table('project_trainings'), [
                 'project_id' => $project, 'title' => $label.' Training', 'held_on' => '2026-11-27',
                 'recorded_by' => $this->admin->id,
             ]);
-            DB::table('association_meetings')->insert([
+            UuidFixtures::insert(DB::table('association_meetings'), [
                 'association_id' => $association->id, 'title' => $label.' Meeting',
                 'starts_at' => '2026-11-28 02:00:00', 'recorded_by' => $member->id,
             ]);

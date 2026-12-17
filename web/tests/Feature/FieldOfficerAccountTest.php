@@ -4,15 +4,17 @@ namespace Tests\Feature;
 
 use App\Mail\AccountMessage;
 use App\Models\User;
-use Database\Seeders\CebuBarangaySeeder;
-use Database\Seeders\CebuGeographySeeder;
+use App\Support\UuidRecord;
 use DOMDocument;
 use DOMXPath;
+use Database\Seeders\CebuBarangaySeeder;
+use Database\Seeders\CebuGeographySeeder;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\RefreshAssocMapDatabase;
+use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 class FieldOfficerAccountTest extends TestCase
@@ -172,13 +174,13 @@ class FieldOfficerAccountTest extends TestCase
         $barangay = DB::table('barangays')->orderBy('id')->value('id');
         $projects = [];
         foreach (['Assigned' => $assigned, 'Other' => $other] as $name => $officer) {
-            $association = DB::table('associations')->insertGetId([
+            $association = UuidRecord::insert(DB::table('associations'), [
                 'name' => "$name association", 'barangay_id' => $barangay, 'coverage_from' => $today, 'created_by' => $admin->id,
             ]);
-            DB::table('field_assignments')->insert([
+            UuidFixtures::insert(DB::table('field_assignments'), [
                 'association_id' => $association, 'field_officer_id' => $officer->id, 'capacity_slot' => 1, 'starts_on' => $today,
             ]);
-            $projects[$name] = DB::table('projects')->insertGetId([
+            $projects[$name] = UuidRecord::insert(DB::table('projects'), [
                 'association_id' => $association, 'project_code' => $name, 'project_name' => "$name project", 'created_by' => $admin->id,
             ]);
         }

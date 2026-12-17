@@ -7,12 +7,14 @@ use App\Mail\AccountMessage;
 use App\Models\User;
 use Illuminate\Mail\MailManager;
 use Illuminate\Mail\Transport\ResendTransport;
+use Illuminate\Session\DatabaseSessionHandler;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\TestCase;
@@ -20,6 +22,19 @@ use Tests\TestCase;
 class AccountSecurityTest extends TestCase
 {
     use RefreshAssocMapDatabase;
+
+    public function test_authenticated_database_session_stores_the_users_uuidv7(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user, 'web');
+        $sessionId = Str::random(40);
+        $handler = new DatabaseSessionHandler(DB::connection(), 'sessions', 120, $this->app);
+
+        $this->assertTrue(Str::isUuid($user->id, 7));
+        $this->assertTrue($handler->write($sessionId, 'synthetic session'));
+        $this->assertDatabaseHas('sessions', ['id' => $sessionId, 'user_id' => $user->id]);
+        $this->assertSame('synthetic session', $handler->read($sessionId));
+    }
 
     protected function setUp(): void
     {

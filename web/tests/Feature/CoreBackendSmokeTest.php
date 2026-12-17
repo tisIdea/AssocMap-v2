@@ -6,6 +6,7 @@ use App\Mail\AccountMessage;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\MembershipApplications;
+use App\Support\UuidRecord;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class CoreBackendSmokeTest extends AssociationTestCase
 {
@@ -168,11 +170,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
             ->assertOk()->assertJsonPath('status', 'verified');
 
         $secretary = User::factory()->create(['staff_role' => null]);
-        $secretaryMember = DB::table('memberships')->insertGetId([
+        $secretaryMember = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'user_id' => $secretary->id,
             'first_name' => 'Test', 'last_name' => 'Secretary', 'joined_on' => self::DAY,
         ]);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association->id, 'membership_id' => $secretaryMember,
             'position' => 'secretary', 'starts_on' => self::DAY, 'appointed_by' => $this->admin->id,
         ]);
@@ -285,11 +287,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
         [$member] = $this->president($association->id);
         $otherOfficer = $this->otherOfficer();
         $secretary = User::factory()->create(['staff_role' => null]);
-        $secretaryMembership = DB::table('memberships')->insertGetId([
+        $secretaryMembership = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'user_id' => $secretary->id, 'first_name' => 'Test',
             'last_name' => 'Secretary', 'joined_on' => self::DAY,
         ]);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association->id, 'membership_id' => $secretaryMembership, 'position' => 'secretary',
             'starts_on' => self::DAY, 'appointed_by' => $this->admin->id,
         ]);
@@ -430,7 +432,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
 
         DB::transaction(function () use ($association, $other): void {
             DB::table('field_assignments')->where('association_id', $association->id)->update(['ends_on' => self::DAY]);
-            DB::table('field_assignments')->insert([
+            UuidFixtures::insert(DB::table('field_assignments'), [
                 'association_id' => $association->id, 'field_officer_id' => $other->id,
                 'capacity_slot' => 2, 'starts_on' => self::DAY,
             ]);
@@ -453,7 +455,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
             ->assertOk()->assertSee('Updated by new officer')->assertDontSee('Eastern cage');
     }
 
-    private function registerProject(int $associationId, string $code = 'SMOKE-1', string $name = 'Milkfish cages'): Project
+    private function registerProject(string $associationId, string $code = 'SMOKE-1', string $name = 'Milkfish cages'): Project
     {
         Storage::fake('local');
         $commodity = DB::table('commodities')->where('name', 'Milkfish')->value('id')
@@ -470,14 +472,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
         return $project;
     }
 
-    private function president(int $associationId): array
+    private function president(string $associationId): array
     {
         $user = User::factory()->create(['staff_role' => null]);
-        $membership = DB::table('memberships')->insertGetId([
+        $membership = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $associationId, 'user_id' => $user->id, 'first_name' => 'Test',
             'last_name' => 'President', 'joined_on' => self::DAY,
         ]);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $associationId, 'membership_id' => $membership, 'position' => 'president',
             'starts_on' => self::DAY, 'appointed_by' => $this->admin->id,
         ]);
@@ -507,7 +509,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         }
     }
 
-    private function assertStoredPoint(int $site): void
+    private function assertStoredPoint(string $site): void
     {
         $extension = DB::selectOne(<<<'SQL'
             SELECT n.nspname FROM pg_catalog.pg_extension e

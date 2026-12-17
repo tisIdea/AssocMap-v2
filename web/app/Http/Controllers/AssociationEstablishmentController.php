@@ -192,7 +192,7 @@ class AssociationEstablishmentController extends Controller
     public function updatePresident(Request $request, Association $association, AssociationOfficerService $officers): RedirectResponse
     {
         $data = $request->validate([
-            'membership_id' => ['required', 'integer', 'min:1'],
+            'membership_id' => ['required', 'uuid'],
             'position' => ['sometimes', 'required', Rule::in(AssociationOfficerService::POSITIONS)],
         ]);
         $membership = Membership::query()->where('association_id', $association->id)->findOrFail($data['membership_id']);

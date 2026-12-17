@@ -7,6 +7,7 @@ use App\Services\WorkspaceDirectory;
 use App\Services\WorkspaceProjectEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class WorkspaceDirectoryController extends Controller
@@ -45,7 +46,7 @@ class WorkspaceDirectoryController extends Controller
         return view('workspaces.'.$template, compact('workspace', 'page', 'title') + $data);
     }
 
-    private function selectedAssociation(Request $request, ?string $role, string $page): ?int
+    private function selectedAssociation(Request $request, ?string $role, string $page): ?string
     {
         if ($role !== 'field_officer' || ! in_array($page, ['association-officers', 'members'], true)) {
             return null;
@@ -54,8 +55,8 @@ class WorkspaceDirectoryController extends Controller
             return null;
         }
 
-        $associationId = filter_var($request->query('association'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        abort_if($associationId === false, 404);
+        $associationId = $request->query('association');
+        abort_if(! is_string($associationId) || ! Str::isUuid($associationId), 404);
 
         return $associationId;
     }

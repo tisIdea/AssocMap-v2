@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -14,19 +15,19 @@ class ProjectIssues
 {
     public function __construct(private AssociationWorkflowAccess $access, private AssociationAccountAccess $accounts) {}
 
-    public function report(User $actor, Project $project, array $data): int
+    public function report(User $actor, Project $project, array $data): string
     {
         return $this->recordMemberIssue($actor, $project, $data, official: false);
     }
 
-    public function log(User $actor, Project $project, array $data): int
+    public function log(User $actor, Project $project, array $data): string
     {
         return $this->recordMemberIssue($actor, $project, $data, official: true);
     }
 
-    private function recordMemberIssue(User $actor, Project $project, array $data, bool $official): int
+    private function recordMemberIssue(User $actor, Project $project, array $data, bool $official): string
     {
-        return DB::transaction(function () use ($actor, $project, $data, $official): int {
+        return DB::transaction(function () use ($actor, $project, $data, $official): string {
             $member = $this->access->lockActor($actor, null);
             $project = $this->access->lockProject($project);
             if ($official) {
@@ -38,7 +39,7 @@ class ProjectIssues
 
             return $official
                 ? $this->createIssue($project, $member->id, $data)
-                : DB::table('project_issue_reports')->insertGetId($data + ['project_id' => $project->id, 'reported_by' => $member->id]);
+                : UuidRecord::insert(DB::table('project_issue_reports'), $data + ['project_id' => $project->id, 'reported_by' => $member->id]);
         }, 3);
     }
 
@@ -79,7 +80,7 @@ class ProjectIssues
         }
 
         return match ($report->status) {
-            'duplicate' => $report->issue_id === (int) $data['issue_id'],
+            'duplicate' => $report->issue_id === $data['issue_id'],
             'dismissed' => $report->review_reason === $data['review_reason'],
             default => true,
         };
@@ -164,9 +165,9 @@ class ProjectIssues
         }, 3);
     }
 
-    private function createIssue(Project $project, int $reporter, array $data): int
+    private function createIssue(Project $project, string $reporter, array $data): string
     {
-        return DB::table('project_issues')->insertGetId($data + ['project_id' => $project->id, 'reported_by' => $reporter]);
+        return UuidRecord::insert(DB::table('project_issues'), $data + ['project_id' => $project->id, 'reported_by' => $reporter]);
     }
 
     private function official(Project $project): Builder

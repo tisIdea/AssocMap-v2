@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Association;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -44,7 +45,7 @@ class MembershipApplications
                 throw ValidationException::withMessages(['application' => 'Contact the association about an existing application or roster entry.']);
             }
 
-            $id = DB::table('membership_applications')->insertGetId(Arr::except($details, 'consent') + [
+            $id = UuidRecord::insert(DB::table('membership_applications'), Arr::except($details, 'consent') + [
                 'association_id' => $association->id,
                 'consented_at' => AssociationMeetings::databaseInstant(now()),
             ]);
@@ -152,7 +153,7 @@ class MembershipApplications
         $this->access->requireOfficer($actor, $association->id, 'president', 'vice_president');
     }
 
-    public function recheckVerified(int $associationId, User $actor): void
+    public function recheckVerified(string $associationId, User $actor): void
     {
         // Call while holding the association lock, also taken by submission, verification and decision.
         DB::table('membership_applications')->where('association_id', $associationId)->where('status', 'verified')
@@ -225,7 +226,7 @@ class MembershipApplications
         ]);
     }
 
-    private function createMembership(stdClass $application): int
+    private function createMembership(stdClass $application): string
     {
         $this->requireNewMember($application);
         $fields = Arr::only((array) $application, [
@@ -233,7 +234,7 @@ class MembershipApplications
             'contact_number', ...self::REGISTRY,
         ]);
 
-        return DB::table('memberships')->insertGetId($fields + ['joined_on' => now('Asia/Manila')->toDateString()]);
+        return UuidRecord::insert(DB::table('memberships'), $fields + ['joined_on' => now('Asia/Manila')->toDateString()]);
     }
 
     private function requireNewMember(stdClass $application, array $registration = []): void
@@ -243,7 +244,7 @@ class MembershipApplications
         }
     }
 
-    private function existingMember(int $associationId, array $details): bool
+    private function existingMember(string $associationId, array $details): bool
     {
         return Membership::query()->where('association_id', $associationId)
             ->where(function (Builder $query) use ($details): void {

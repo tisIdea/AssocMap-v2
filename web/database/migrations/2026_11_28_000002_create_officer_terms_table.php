@@ -12,13 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('officer_terms', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id');
-            $table->foreignId('membership_id');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id');
+            $table->foreignUuid('membership_id');
             $table->text('position');
             $table->date('starts_on');
             $table->date('ends_on')->nullable();
-            $table->foreignId('appointed_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('appointed_by')->index()->constrained('users')->restrictOnDelete();
             $table->foreign(['association_id', 'membership_id'])
                 ->references(['association_id', 'id'])->on('memberships')->restrictOnDelete();
             $table->index(['association_id', 'membership_id']);

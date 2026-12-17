@@ -17,7 +17,7 @@ class WorkspaceDirectory
 {
     public function __construct(private AssociationWorkflowAccess $staff, private AssociationAccountAccess $accounts) {}
 
-    public function records(User $actor, string $page, ?int $associationId = null): ?LengthAwarePaginator
+    public function records(User $actor, string $page, ?string $associationId = null): ?LengthAwarePaginator
     {
         $associations = $this->associationIds($actor);
         if ($associationId !== null) {
@@ -186,7 +186,7 @@ class WorkspaceDirectory
     {
         return DB::table('association_meetings as activity')->join('associations', 'associations.id', '=', 'activity.association_id')
             ->whereIn('activity.association_id', clone $associations)
-            ->select('activity.id')->selectRaw('cast(null as bigint) as project_id')
+            ->select('activity.id')->selectRaw('cast(null as uuid) as project_id')
             ->addSelect('activity.association_id', 'associations.name as association_name', 'activity.status', 'activity.title')
             ->selectRaw("cast(activity.starts_at as text) as activity_date, 'meetings' as kind");
     }

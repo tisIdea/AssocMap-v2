@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -33,12 +34,12 @@ class ProjectSites
             ->firstOrFail(['id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at']));
     }
 
-    public function create(User $actor, Project $project, array $data): int
+    public function create(User $actor, Project $project, array $data): string
     {
-        return $this->forStaff($actor, $project, function (Project $project) use ($data): int {
+        return $this->forStaff($actor, $project, function (Project $project) use ($data): string {
             $this->requireMappingEligibility($project);
 
-            return DB::table('project_sites')->insertGetId($data + ['project_id' => $project->id]);
+            return UuidRecord::insert(DB::table('project_sites'), $data + ['project_id' => $project->id]);
         });
     }
 
@@ -93,7 +94,7 @@ class ProjectSites
                 $this->requireMappingEligibility($project);
             }
             if ($siteId !== null) {
-                abort_unless($this->sites($project)->where('id', (int) $siteId)->exists(), 404);
+                abort_unless($this->sites($project)->where('id', $siteId)->exists(), 404);
             }
         });
     }

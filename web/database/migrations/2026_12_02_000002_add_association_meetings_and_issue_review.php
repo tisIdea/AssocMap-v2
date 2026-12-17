@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 return new class extends Migration
 {
@@ -18,15 +19,15 @@ return new class extends Migration
     private function createMeetingRecords(): void
     {
         Schema::create('association_meetings', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->constrained()->restrictOnDelete();
             $table->string('title', 150);
             $table->dateTimeTz('starts_at');
             $table->string('location', 255)->nullable();
             $table->boolean('qualifies_for_membership')->default(true);
             $table->enum('status', ['scheduled', 'finalized', 'cancelled'])->default('scheduled');
-            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
-            $table->foreignId('finalized_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('finalized_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('finalized_at')->nullable();
             $table->timestampsTz();
             $table->unique(['association_id', 'id']);
@@ -40,12 +41,12 @@ return new class extends Migration
         DB::table('membership_applications')->where('status', 'approved')->update(['acceptance_method' => 'manual']);
 
         Schema::create('meeting_attendance', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id');
-            $table->foreignId('meeting_id');
-            $table->foreignId('membership_id')->nullable()->index();
-            $table->foreignId('application_id')->nullable()->index();
-            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id');
+            $table->foreignUuid('meeting_id');
+            $table->foreignUuid('membership_id')->nullable()->index();
+            $table->foreignUuid('application_id')->nullable()->index();
+            $table->foreignUuid('recorded_by')->constrained('users')->restrictOnDelete();
             $table->timestampTz('created_at')->useCurrent();
             $table->unique(['meeting_id', 'membership_id']);
             $table->unique(['meeting_id', 'application_id']);
@@ -60,21 +61,21 @@ return new class extends Migration
         Schema::table('project_issues', function (Blueprint $table) {
             $table->string('title', 150)->default('Project issue');
             $table->text('corrective_action')->nullable();
-            $table->foreignId('investigated_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('investigated_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('investigated_at')->nullable();
             $table->unique(['project_id', 'id']);
         });
 
         Schema::create('project_issue_reports', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('reported_by')->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('reported_by')->constrained('users')->restrictOnDelete();
             $table->string('title', 150);
             $table->text('description');
             $table->enum('status', ['pending', 'logged', 'duplicate', 'dismissed', 'imported'])->default('pending');
-            $table->foreignId('issue_id')->nullable()->index();
+            $table->foreignUuid('issue_id')->nullable()->index();
             $table->foreign(['project_id', 'issue_id'])->references(['project_id', 'id'])->on('project_issues')->restrictOnDelete();
-            $table->foreignId('reviewed_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('reviewed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('reviewed_at')->nullable();
             $table->text('review_reason')->nullable();
             $table->timestampTz('created_at')->useCurrent();
@@ -120,6 +121,7 @@ return new class extends Migration
         // The previous workflow already treated these as official issues.
         DB::table('project_issues')->orderBy('id')->chunkById(200, function ($issues): void {
             $reports = $issues->map(fn ($issue) => [
+                'id' => (string) Str::uuid7(),
                 'project_id' => $issue->project_id,
                 'reported_by' => $issue->reported_by,
                 'title' => $issue->title,

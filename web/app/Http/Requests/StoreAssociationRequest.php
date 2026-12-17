@@ -18,7 +18,7 @@ class StoreAssociationRequest extends FormRequest
             'acronym' => ['nullable', 'string', 'max:50'],
             'municipality_id' => ['required', 'integer', 'min:1'],
             'barangay_id' => ['required', 'integer', 'min:1'],
-            'field_officer_id' => ['required', 'integer', 'min:1'],
+            'field_officer_id' => ['required', 'uuid'],
             'established_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'roster_setup' => ['sometimes', Rule::in(['import', 'defer'])],
             'members_csv' => [

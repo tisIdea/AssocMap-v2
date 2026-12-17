@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Carbon\Carbon;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,13 +15,14 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MembershipApplicationSubmissionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function association(): int
+    private function association(): string
     {
         // Create real parent records instead of disabling foreign keys inside a transaction.
         $region = DB::table('regions')->insertGetId(['name' => 'Example Region', 'psgc_code' => '0700000000']);
@@ -29,7 +31,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $barangay = DB::table('barangays')->insertGetId(['municipality_id' => $municipality, 'name' => 'Example Barangay', 'psgc_code' => '0722010001']);
         $user = User::factory()->create();
 
-        $association = DB::table('associations')->insertGetId([
+        $association = UuidRecord::insert(DB::table('associations'), [
             'name' => 'Example Association', 'barangay_id' => $barangay, 'created_by' => $user->id,
             'coverage_from' => '2020-01-01', 'membership_applications_open' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -38,7 +40,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         return $association;
     }
 
-    private function application(int $association): array
+    private function application(string $association): array
     {
         $barangay = DB::table('associations')->where('id', $association)->value('barangay_id');
         $municipality = DB::table('barangays')->where('id', $barangay)->value('municipality_id');
@@ -88,7 +90,9 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->withSession([AssociationDiscoveryController::SELECTION => null])->postJson('/application', $payload)
             ->assertUnprocessable()->assertJsonValidationErrors('association_id');
         $this->withSession([AssociationDiscoveryController::SELECTION => $selection]);
-        $this->postJson('/associations/999/membership-applications', $payload)->assertUnprocessable()->assertJsonValidationErrors('association_id');
+        $this->postJson('/associations/not-a-uuid/membership-applications', $payload)->assertNotFound();
+        $missing = (string) Str::uuid7();
+        $this->postJson("/associations/$missing/membership-applications", $payload)->assertUnprocessable()->assertJsonValidationErrors('association_id');
         $this->postJson('/application', array_replace($payload, ['municipality_id' => 999]))
             ->assertUnprocessable()->assertJsonValidationErrors('municipality_id');
 

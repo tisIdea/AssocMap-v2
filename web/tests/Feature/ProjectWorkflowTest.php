@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\UuidRecord;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -136,7 +137,7 @@ class ProjectWorkflowTest extends AssociationTestCase
 
         $secretary = $this->projectSecretary($project);
         $roster = DB::table('memberships')->where('user_id', $secretary->id)->value('id');
-        $meeting = DB::table('association_meetings')->insertGetId([
+        $meeting = UuidRecord::insert(DB::table('association_meetings'), [
             'association_id' => $association->id, 'title' => 'Roster meeting',
             'starts_at' => '2026-12-09 17:00:00+00', 'recorded_by' => $secretary->id,
         ]);
@@ -163,30 +164,30 @@ class ProjectWorkflowTest extends AssociationTestCase
         return UploadedFile::fake()->image("proof-$number.png", 20 + $number, 20);
     }
 
-    private function project(int $associationId): int
+    private function project(string $associationId): string
     {
         $commodity = DB::table('commodities')->where('name', 'Seaweed')->value('id')
             ?? DB::table('commodities')->insertGetId(['name' => 'Seaweed']);
 
-        return DB::table('projects')->insertGetId([
+        return UuidRecord::insert(DB::table('projects'), [
             'association_id' => $associationId, 'project_name' => 'Coastal project '.$associationId,
             'project_code' => 'TEST-'.$associationId, 'commodity_id' => $commodity, 'created_by' => $this->admin->id,
         ]);
     }
 
-    private function plan(int $project, array $extra = []): int
+    private function plan(string $project, array $extra = []): string
     {
         return $this->scheduleTestInput($project, $extra + [
             'item' => 'Seaweed propagules', 'scheduled_on' => '2026-12-10', 'quantity' => '100', 'unit' => 'kg',
         ]);
     }
 
-    private function receipts(int $project, int $plan): string
+    private function receipts(string $project, string $plan): string
     {
         return "/field-officer/projects/$project/deliveries/$plan/receipts";
     }
 
-    private function receipt(string $quantity, int $submission, string $date = '2026-12-12'): array
+    private function receipt(string $quantity, string $submission, string $date = '2026-12-12'): array
     {
         return ['quantity' => $quantity, 'delivered_on' => $date, 'submission_id' => $submission];
     }

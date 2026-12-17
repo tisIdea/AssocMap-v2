@@ -46,7 +46,7 @@ class ProjectActivityController extends Controller
             'action' => ['required', 'in:defer,resume'],
             'deferred_reason' => ['required_if:action,defer', 'nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
             'scheduled_on' => ['required_if:action,resume', 'nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'],
-            'site_id' => ['nullable', 'integer', 'min:1'],
+            'site_id' => ['nullable', 'uuid'],
         ]);
         $schedule->changeDeferral($request->user('web'), $project, $delivery, $data);
 
@@ -75,7 +75,7 @@ class ProjectActivityController extends Controller
             $access->requireOfficer($secretary, $project->association_id, 'secretary');
             $query = DB::table('project_trainings')->where('project_id', $project->id)->where('status', 'completed');
             $training = $request->filled('training')
-                ? (clone $query)->where('id', $request->validate(['training' => ['integer', 'min:1']])['training'])->firstOrFail()
+                ? (clone $query)->where('id', $request->validate(['training' => ['uuid']])['training'])->firstOrFail()
                 : null;
             $trainings = $query->orderByDesc('held_on')->paginate(20);
             $members = $training === null ? collect() : Membership::query()->where('association_id', $project->association_id)
@@ -120,14 +120,14 @@ class ProjectActivityController extends Controller
     {
         $issues->investigate($request->user('web'), $project, $issue, $request->validated());
 
-        return $this->result($request, ['id' => (int) $issue, 'status' => 'investigating'], 200, 'Corrective action saved.');
+        return $this->result($request, ['id' => $issue, 'status' => 'investigating'], 200, 'Corrective action saved.');
     }
 
     public function resolveIssue(ProjectActivityRequest $request, Project $project, string $issue, ProjectIssues $issues): JsonResponse|RedirectResponse
     {
         $issues->investigate($request->user('web'), $project, $issue, $request->validated());
 
-        return $this->result($request, ['id' => (int) $issue, 'status' => 'resolved'], 200, 'Issue resolved.');
+        return $this->result($request, ['id' => $issue, 'status' => 'resolved'], 200, 'Issue resolved.');
     }
 
     public function issues(Request $request, Project $project, ProjectIssues $issues): JsonResponse|View

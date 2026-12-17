@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -62,7 +62,7 @@ class ProjectRegistrationService
         }, 3);
     }
 
-    public function authorizeUpload(User $actor, int|string $associationId): void
+    public function authorizeUpload(User $actor, string $associationId): void
     {
         DB::transaction(fn () => $this->lockRegistration($actor, $associationId), 3);
     }
@@ -111,7 +111,7 @@ class ProjectRegistrationService
         return $project;
     }
 
-    private function lockRegistration(User $user, int|string $associationId): array
+    private function lockRegistration(User $user, string $associationId): array
     {
         $actor = $this->access->lockActor($user, 'system_admin', 'field_officer');
         $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($associationId);
@@ -146,6 +146,7 @@ class ProjectRegistrationService
         foreach ($inputs as $index => $input) {
             StockingMaterial::requireCommodityMatch($commodity, $input['stock_type'] ?? null, "planned_inputs.{$index}.stock_type");
             DB::table('project_deliveries')->insert(Arr::only($input, ['item', 'quantity', 'unit']) + [
+                'id' => (string) Str::uuid7(),
                 'project_id' => $project->id, 'recorded_by' => $actor->id,
                 'is_input_plan' => true, 'from_approval' => true, 'status' => 'scheduled',
                 'stock_type' => empty($input['stock_type']) ? null : StockingMaterial::from($input['stock_type'])->storageValue(),
@@ -153,7 +154,7 @@ class ProjectRegistrationService
         }
     }
 
-    private function existingApprovalDocument(int|string|null $id): ProjectApprovalDocument
+    private function existingApprovalDocument(?string $id): ProjectApprovalDocument
     {
         $document = ProjectApprovalDocument::query()->sharedLock()->find($id);
         if ($document === null) {

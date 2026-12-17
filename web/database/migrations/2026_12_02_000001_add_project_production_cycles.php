@@ -44,15 +44,15 @@ return new class extends Migration
     private function createCycles(): void
     {
         Schema::create('project_production_cycles', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('delivery_id')->unique();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('delivery_id')->unique();
             $table->foreign(['project_id', 'delivery_id'])->references(['project_id', 'id'])->on('project_deliveries')->restrictOnDelete();
             $table->date('started_on');
             $table->date('window_starts_on')->nullable();
             $table->date('window_ends_on')->nullable();
             $table->decimal('target_kg', 14, 2)->nullable();
-            $table->foreignId('target_recorded_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('target_recorded_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('target_recorded_at')->nullable();
             $table->unique(['project_id', 'id']);
         });
@@ -61,18 +61,18 @@ return new class extends Migration
     private function linkHarvestRecords(): void
     {
         Schema::table('project_harvests', function (Blueprint $table) {
-            $table->foreignId('cycle_id')->nullable();
+            $table->foreignUuid('cycle_id')->nullable();
             $table->foreign(['project_id', 'cycle_id'])->references(['project_id', 'id'])->on('project_production_cycles')->restrictOnDelete();
             $table->index(['project_id', 'cycle_id']);
         });
 
         Schema::create('project_harvest_uses', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('harvest_id')->constrained('project_harvests')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('harvest_id')->constrained('project_harvests')->restrictOnDelete();
             $table->date('used_on');
             $table->decimal('quantity_used', 14, 2);
             $table->string('purpose', 150);
-            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->constrained('users')->restrictOnDelete();
             $table->timestampsTz();
             $table->index(['harvest_id', 'used_on']);
         });

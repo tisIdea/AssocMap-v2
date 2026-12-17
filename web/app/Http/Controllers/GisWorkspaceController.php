@@ -6,6 +6,7 @@ use App\Models\Barangay;
 use App\Models\Municipality;
 use App\Services\ProjectSiteDirectory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class GisWorkspaceController extends Controller
@@ -13,7 +14,7 @@ class GisWorkspaceController extends Controller
     public function show(Request $request, ProjectSiteDirectory $directory, ?string $site = null): View
     {
         $filters = $this->filters($request);
-        $data = $directory->browse($request->user('web'), $filters, $site === null ? null : (int) $site);
+        $data = $directory->browse($request->user('web'), $filters, $site);
         $readOnly = $request->routeIs('project-map.*');
         $mode = match (true) {
             $readOnly => null,
@@ -33,8 +34,9 @@ class GisWorkspaceController extends Controller
     {
         $filters = ['view' => $request->query('view') === 'list' ? 'list' : 'map'];
         foreach (['project', 'association', 'area'] as $key) {
-            $id = filter_var($request->query($key), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            if ($id !== false) {
+            $value = $request->query($key);
+            $id = $key === 'area' ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : $value;
+            if ($key === 'area' ? $id !== false : is_string($id) && Str::isUuid($id)) {
                 $filters[$key] = $id;
             }
         }

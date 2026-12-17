@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('field_assignments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->index()->constrained('associations')->restrictOnDelete();
-            $table->foreignId('field_officer_id')->index()->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->index()->constrained('associations')->restrictOnDelete();
+            $table->foreignUuid('field_officer_id')->index()->constrained('users')->restrictOnDelete();
             $table->smallInteger('capacity_slot');
             $table->date('starts_on');
             $table->date('ends_on')->nullable();
@@ -105,7 +105,7 @@ return new class extends Migration
             CREATE FUNCTION assocmap.lock_assignment_parents() RETURNS trigger
             LANGUAGE plpgsql SET search_path = assocmap, pg_catalog AS $function$
             DECLARE
-                owner_id bigint;
+                owner_id uuid;
                 eligible boolean;
             BEGIN
                 IF TG_OP = 'UPDATE' AND NEW.association_id <> OLD.association_id THEN
@@ -140,7 +140,7 @@ return new class extends Migration
             CREATE FUNCTION assocmap.check_association_coverage() RETURNS trigger
             LANGUAGE plpgsql SET search_path = assocmap, pg_catalog AS $function$
             DECLARE
-                owner_id bigint;
+                owner_id uuid;
                 coverage_start date;
                 coverage_end date;
                 period_union datemultirange;

@@ -24,7 +24,7 @@ class AdminProjectController extends Controller
         $associationId = $request->query('association_id');
         $associationFilter = is_string($associationId) && $associationId !== ''
             ? Association::query()->whereNull('archived_at')->findOrFail(
-                filter_var($associationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0,
+                $request->validate(['association_id' => ['required', 'uuid']])['association_id'],
                 ['id', 'name'],
             )
             : null;
@@ -55,10 +55,10 @@ class AdminProjectController extends Controller
         $section = $request->query('records');
         $section = in_array($section, ['visits', 'deliveries', 'trainings', 'harvests', 'sales', 'issues'], true) ? $section : 'visits';
         $saleFor = $section === 'sales' && $request->filled('harvest')
-            ? $project->harvests()->findOrFail($request->integer('harvest'))
+            ? $project->harvests()->findOrFail($request->validate(['harvest' => ['required', 'uuid']])['harvest'])
             : null;
         $selected = in_array($section, ['deliveries', 'trainings'], true)
-            ? $request->validate(['activity' => ['nullable', 'integer', 'min:1']])['activity'] ?? null : null;
+            ? $request->validate(['activity' => ['nullable', 'uuid']])['activity'] ?? null : null;
         $records = $this->monitoringRecords($project, $section, $inputs, $selected);
         $receipts = collect();
         if ($section === 'deliveries') {
@@ -74,7 +74,7 @@ class AdminProjectController extends Controller
         return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'photosAvailable', 'saleFor', 'canRecord', 'selected', 'receipts'));
     }
 
-    private function monitoringRecords(Project $project, string $section, ProjectInputs $inputs, ?int $selected): LengthAwarePaginator
+    private function monitoringRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected): LengthAwarePaginator
     {
         $records = match ($section) {
             'visits' => $project->monitoringVisits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),

@@ -12,12 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('associations', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->text('name');
             $table->foreignId('barangay_id')->index()->constrained('barangays')->restrictOnDelete();
             $table->date('established_on')->nullable();
             $table->date('coverage_from')->useCurrent();
-            $table->foreignId('created_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('created_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('archived_at')->nullable();
             $table->timestampTz('created_at')->useCurrent();
             $table->timestampTz('updated_at')->useCurrent();

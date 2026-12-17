@@ -10,10 +10,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('field_officer_invitations', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('email')->unique();
             $table->string('token_hash', 64)->nullable()->unique();
-            $table->foreignId('invited_by')->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('invited_by')->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('expires_at');
             $table->timestampTz('accepted_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();

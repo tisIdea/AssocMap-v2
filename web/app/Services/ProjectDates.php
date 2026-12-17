@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ProjectDates
@@ -40,6 +41,7 @@ class ProjectDates
     {
         if ($previous !== $new) {
             DB::table('project_date_changes')->insert([
+                'id' => (string) Str::uuid7(),
                 'project_id' => $project->id, 'changed_by' => $actor->id, 'field' => $field,
                 'previous_date' => $previous, 'new_date' => $new, 'reason' => $reason,
             ]);

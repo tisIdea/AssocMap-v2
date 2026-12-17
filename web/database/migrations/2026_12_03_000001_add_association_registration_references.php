@@ -14,8 +14,8 @@ return new class extends Migration
         });
 
         Schema::create('association_registration_references', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->unique()->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->unique()->constrained()->restrictOnDelete();
             $table->enum('issuing_agency', ['DOLE', 'SEC', 'CDA']);
             $table->string('registration_number', 150);
             $table->string('attachment_path')->nullable();

@@ -32,7 +32,7 @@ class AssociationMeetingController extends Controller
             $selected = null;
             $members = $applicants = $attendance = collect();
             if ($canRecordAttendance && $request->filled('meeting')) {
-                $id = $request->validate(['meeting' => ['integer', 'min:1']])['meeting'];
+                $id = $request->validate(['meeting' => ['uuid']])['meeting'];
                 $selected = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $id)->firstOrFail();
                 $day = Carbon::parse($selected->starts_at)->tz('Asia/Manila')->toDateString();
                 $members = Membership::query()->where('association_id', $association->id)->currentOn($day)

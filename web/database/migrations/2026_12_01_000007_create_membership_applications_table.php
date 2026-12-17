@@ -14,8 +14,8 @@ return new class extends Migration
         });
 
         Schema::create('membership_applications', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('association_id')->constrained()->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('association_id')->constrained()->restrictOnDelete();
             $table->string('first_name');
             $table->string('middle_name')->nullable();
             $table->string('last_name');
@@ -25,12 +25,12 @@ return new class extends Migration
             $table->string('fishr_number', 100)->nullable();
             $table->string('rsbsa_number', 100)->nullable();
             $table->enum('status', ['submitted', 'verified', 'approved', 'declined'])->default('submitted');
-            $table->foreignId('verified_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('verified_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('verified_at')->nullable();
-            $table->foreignId('decided_by')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('decided_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('decided_at')->nullable();
             $table->text('decline_reason')->nullable();
-            $table->foreignId('membership_id')->nullable()->unique();
+            $table->foreignUuid('membership_id')->nullable()->unique();
             $table->foreign(['association_id', 'membership_id'])->references(['association_id', 'id'])->on('memberships')->restrictOnDelete();
             $table->timestampTz('consented_at');
             $table->unique(['association_id', 'contact_email']);

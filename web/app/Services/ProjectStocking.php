@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Query\Builder;
@@ -15,9 +16,9 @@ class ProjectStocking
 {
     public function __construct(private AssociationWorkflowAccess $access, private ProductionCycles $cycles) {}
 
-    public function record(User $user, Project $project, array $data): int
+    public function record(User $user, Project $project, array $data): string
     {
-        return DB::transaction(function () use ($user, $project, $data): int {
+        return DB::transaction(function () use ($user, $project, $data): string {
             $actor = $this->access->lockActor($user, 'field_officer', null);
             $project = $this->access->lockProject($project, exclusive: true);
             if ($actor->staff_role === null) {
@@ -45,7 +46,7 @@ class ProjectStocking
                 throw ValidationException::withMessages(['quantity' => 'Stocking cannot exceed the remaining accepted quantity.']);
             }
             $cycle = $this->cycles->forStocking($project, $delivery, $data['stocked_on'], $data['cycle_selection']);
-            $id = DB::table('project_stockings')->insertGetId([
+            $id = UuidRecord::insert(DB::table('project_stockings'), [
                 'project_id' => $project->id, 'delivery_id' => $delivery->id, 'cycle_id' => $cycle,
                 'recorded_by' => $actor->id, 'stocking_key' => $data['stocking_key'], 'stocked_on' => $data['stocked_on'],
                 'quantity' => $data['quantity'], 'starts_cycle' => $data['cycle_selection'] === 'new',

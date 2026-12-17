@@ -12,7 +12,7 @@ use Throwable;
 
 class ProjectReceiptPhotos
 {
-    public function withUploads(array $uploads, Closure $save): int
+    public function withUploads(array $uploads, Closure $save): string
     {
         $staged = [];
 
@@ -37,7 +37,7 @@ class ProjectReceiptPhotos
         }
     }
 
-    public function attach(int $receipt, array $photos): void
+    public function attach(string $receipt, array $photos): void
     {
         if ($photos === []) {
             return;
@@ -50,7 +50,7 @@ class ProjectReceiptPhotos
 
         $position = max([0, ...array_values($existing)]);
         foreach ($new as $photo) {
-            DB::table('project_delivery_photos')->insert($photo + ['delivery_id' => $receipt, 'position' => ++$position]);
+            DB::table('project_delivery_photos')->insert($photo + ['id' => (string) Str::uuid7(), 'delivery_id' => $receipt, 'position' => ++$position]);
         }
     }
 

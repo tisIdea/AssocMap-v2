@@ -21,7 +21,7 @@ class AssociationWorkflowAccess
         return $current;
     }
 
-    public function lockAssociation(string|int $id, bool $exclusive = false): Association
+    public function lockAssociation(string $id, bool $exclusive = false): Association
     {
         return Association::query()->whereNull('archived_at')
             ->lock($exclusive ? true : false)->findOrFail($id);
@@ -36,7 +36,7 @@ class AssociationWorkflowAccess
             ->lock($exclusive)->findOrFail($project->id);
     }
 
-    public function requireStaffScope(User $actor, int $associationId, ?string $eventDate = null): void
+    public function requireStaffScope(User $actor, string $associationId, ?string $eventDate = null): void
     {
         if ($actor->staff_role === 'system_admin') {
             return;
@@ -53,7 +53,7 @@ class AssociationWorkflowAccess
             ->currentOn(now('Asia/Manila')->toDateString());
     }
 
-    public function lockStaffAssignment(User $actor, int $associationId): void
+    public function lockStaffAssignment(User $actor, string $associationId): void
     {
         if ($actor->staff_role === 'system_admin') {
             return;
@@ -63,7 +63,7 @@ class AssociationWorkflowAccess
         abort_if($assignment === null, 404);
     }
 
-    public function fieldOfficerAssociation(User $actor, int|string $associationId): Association
+    public function fieldOfficerAssociation(User $actor, string $associationId): Association
     {
         abort_unless($actor->is_active && $actor->staff_role === 'field_officer', 403);
 
@@ -72,18 +72,18 @@ class AssociationWorkflowAccess
             ->findOrFail($associationId);
     }
 
-    public function requirePresident(User $actor, int $associationId): void
+    public function requirePresident(User $actor, string $associationId): void
     {
         $this->requireOfficer($actor, $associationId, 'president');
     }
 
-    public function requireOfficer(User $actor, int $associationId, string ...$positions): void
+    public function requireOfficer(User $actor, string $associationId, string ...$positions): void
     {
         $this->requireMember($actor, $associationId);
         abort_unless(array_any($positions, fn ($position) => $this->accounts->canActAs($actor, $associationId, $position)), 403);
     }
 
-    public function requireMember(User $actor, int $associationId): void
+    public function requireMember(User $actor, string $associationId): void
     {
         abort_unless($actor->email_verified_at, 403);
         abort_unless($this->accounts->memberships($actor)->where('association_id', $associationId)->exists(), 404);

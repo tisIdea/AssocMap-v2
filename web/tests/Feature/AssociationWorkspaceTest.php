@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Association;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\AssociationEstablishmentTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
 {
@@ -22,7 +24,7 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         $this->member($other, 'Outside');
 
         DB::table('memberships')->where('id', $active)->update(['rsbsa_number' => '001234']);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association->id,
             'membership_id' => $active,
             'position' => 'president',
@@ -285,11 +287,11 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         $secretary = $this->member($association, 'Named', $officer);
         $former = $this->member($association, 'Former');
         DB::table('memberships')->where('id', $former)->update(['ended_on' => '2026-11-28']);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association->id, 'membership_id' => $secretary, 'position' => 'secretary',
             'starts_on' => '2026-11-27', 'appointed_by' => $this->admin->id,
         ]);
-        DB::table('officer_terms')->insert([
+        UuidFixtures::insert(DB::table('officer_terms'), [
             'association_id' => $association->id, 'membership_id' => $secretary, 'position' => 'treasurer',
             'starts_on' => '2026-11-27', 'ends_on' => '2026-11-28', 'appointed_by' => $this->admin->id,
         ]);
@@ -324,9 +326,9 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         ];
     }
 
-    private function member(Association $association, string $name, ?User $user = null): int
+    private function member(Association $association, string $name, ?User $user = null): string
     {
-        return DB::table('memberships')->insertGetId([
+        return UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'user_id' => $user?->id, 'first_name' => $name, 'last_name' => 'Member',
             'contact_email' => 'private@example.test', 'joined_on' => '2026-11-27',
         ]);
@@ -339,7 +341,7 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
             $assignment = $association->fieldAssignments()->firstOrFail();
             $assignment->ends_on = $date;
             $assignment->save();
-            DB::table('field_assignments')->insert([
+            UuidFixtures::insert(DB::table('field_assignments'), [
                 'association_id' => $association->id, 'field_officer_id' => $officer->id,
                 'capacity_slot' => $assignment->capacity_slot, 'starts_on' => $date,
             ]);

@@ -104,7 +104,7 @@ class WorkspaceProjectEvents
             ->whereIn('activity.association_id', clone $associations)
             ->where('activity.starts_at', '>=', $start->utc()->toDateTimeString())
             ->where('activity.starts_at', '<', $end->addDay()->startOfDay()->utc()->toDateTimeString())
-            ->selectRaw("activity.id, cast(null as bigint) as project_id, activity.association_id, cast(null as text) as project_name,
+            ->selectRaw("activity.id, cast(null as uuid) as project_id, activity.association_id, cast(null as text) as project_name,
                 associations.name as association_name, 'meetings' as kind, cast(activity.starts_at as text) as activity_date,
                 activity.title, activity.status, cast(null as text) as quantity, cast(null as text) as unit");
     }

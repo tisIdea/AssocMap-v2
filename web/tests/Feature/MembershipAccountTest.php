@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Mail\AccountMessage;
 use App\Models\User;
+use App\Support\UuidRecord;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\RefreshAssocMapDatabase;
+use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 class MembershipAccountTest extends TestCase
@@ -90,7 +92,7 @@ class MembershipAccountTest extends TestCase
         $this->get(route('member.associations.show', $second))->assertOk()->assertSee('Second association');
 
         foreach (['president', 'vice_president'] as $position) {
-            DB::table('officer_terms')->insert([
+            UuidFixtures::insert(DB::table('officer_terms'), [
                 'association_id' => $first, 'membership_id' => $firstMember, 'position' => $position,
                 'starts_on' => $this->today, 'appointed_by' => $this->admin->id,
             ]);
@@ -113,7 +115,7 @@ class MembershipAccountTest extends TestCase
         $this->submit($first);
         $this->assertSame($generic, session('status'));
         $this->assertDatabaseCount('membership_claims', 0);
-        DB::table('memberships')->insert(['association_id' => $second, 'first_name' => 'Jane', 'last_name' => 'Roe', 'joined_on' => $this->today]);
+        UuidFixtures::insert(DB::table('memberships'), ['association_id' => $second, 'first_name' => 'Jane', 'last_name' => 'Roe', 'joined_on' => $this->today]);
         $this->submit($second);
         $this->assertDatabaseCount('membership_claims', 0);
         Mail::assertNothingSent();
@@ -143,13 +145,13 @@ class MembershipAccountTest extends TestCase
         $this->assertDatabaseHas('memberships', ['id' => $secondMember, 'user_id' => null]);
     }
 
-    private function submit(int $association, string $name = 'Jane Roe'): void
+    private function submit(string $association, string $name = 'Jane Roe'): void
     {
         $this->post(route('account.signup.store'), ['association_id' => $association, 'full_name' => $name, 'email' => 'jane@example.test'])
             ->assertRedirect(route('account.signup'));
     }
 
-    private function approve(int $association, int $member): string
+    private function approve(string $association, string $member): string
     {
         $claim = DB::table('membership_claims')->where('association_id', $association)->sole();
         $this->actingAs($this->admin)->get(route('admin.claims.review', $claim->id))->assertOk();
@@ -161,16 +163,16 @@ class MembershipAccountTest extends TestCase
 
     private function roster(string $name, int $slot, ?string $email): array
     {
-        $association = DB::table('associations')->insertGetId([
+        $association = UuidRecord::insert(DB::table('associations'), [
             'name' => $name, 'barangay_id' => DB::table('barangays')->orderBy('id')->value('id'),
             'coverage_from' => $this->today, 'created_by' => $this->admin->id,
         ]);
-        DB::table('field_assignments')->insert([
+        UuidFixtures::insert(DB::table('field_assignments'), [
             'association_id' => $association, 'field_officer_id' => $this->officer->id,
             'capacity_slot' => $slot, 'starts_on' => $this->today,
         ]);
 
-        return [$association, DB::table('memberships')->insertGetId([
+        return [$association, UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association, 'first_name' => 'Jane', 'last_name' => 'Roe',
             'joined_on' => $this->today, 'contact_email' => $email,
         ])];

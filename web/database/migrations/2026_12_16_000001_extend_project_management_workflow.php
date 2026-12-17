@@ -16,9 +16,9 @@ return new class extends Migration
             $table->date('verified_on')->nullable();
         });
         Schema::create('project_date_changes', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('changed_by')->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('changed_by')->constrained('users')->restrictOnDelete();
             $table->string('field', 20);
             $table->date('previous_date')->nullable();
             $table->date('new_date')->nullable();
@@ -38,11 +38,11 @@ return new class extends Migration
     private function createBatches(): void
     {
         Schema::create('project_input_batches', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('site_id')->nullable();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('site_id')->nullable();
             $table->foreign(['project_id', 'site_id'])->references(['project_id', 'id'])->on('project_sites')->restrictOnDelete();
-            $table->foreignId('scheduled_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('scheduled_by')->constrained('users')->restrictOnDelete();
             $table->uuid('batch_key');
             $table->date('scheduled_on');
             $table->text('deferred_reason')->nullable();
@@ -50,18 +50,18 @@ return new class extends Migration
             $table->unique(['project_id', 'id']);
         });
         Schema::table('project_deliveries', function (Blueprint $table) {
-            $table->foreignId('input_batch_id')->nullable();
-            $table->foreignId('approval_input_id')->nullable();
+            $table->foreignUuid('input_batch_id')->nullable();
+            $table->foreignUuid('approval_input_id')->nullable();
             $table->foreign(['project_id', 'input_batch_id'])->references(['project_id', 'id'])->on('project_input_batches')->restrictOnDelete();
             $table->foreign(['project_id', 'approval_input_id'])->references(['project_id', 'id'])->on('project_deliveries')->restrictOnDelete();
             $table->unique(['input_batch_id', 'approval_input_id']);
             $table->index('approval_input_id');
         });
         Schema::create('project_batch_receipts', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('batch_id')->constrained('project_input_batches')->restrictOnDelete();
-            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
-            $table->foreignId('confirmed_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('batch_id')->constrained('project_input_batches')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('confirmed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('confirmed_at')->nullable();
             $table->uuid('receipt_key')->unique();
             $table->string('receiver_name', 150);
@@ -69,14 +69,14 @@ return new class extends Migration
             $table->index(['batch_id', 'id']);
         });
         Schema::create('project_batch_receipt_lines', function (Blueprint $table) {
-            $table->foreignId('receipt_id')->constrained('project_batch_receipts')->restrictOnDelete();
-            $table->foreignId('delivery_id')->constrained('project_deliveries')->restrictOnDelete();
+            $table->foreignUuid('receipt_id')->constrained('project_batch_receipts')->restrictOnDelete();
+            $table->foreignUuid('delivery_id')->constrained('project_deliveries')->restrictOnDelete();
             $table->decimal('arrived_quantity', 14, 2);
             $table->decimal('accepted_quantity', 14, 2);
             $table->primary(['receipt_id', 'delivery_id']);
         });
         Schema::create('project_batch_receipt_photos', function (Blueprint $table) {
-            $table->foreignId('receipt_id')->constrained('project_batch_receipts')->restrictOnDelete();
+            $table->foreignUuid('receipt_id')->constrained('project_batch_receipts')->restrictOnDelete();
             $table->unsignedSmallInteger('position');
             $table->string('storage_key')->unique();
             $table->string('mime_type', 30);
@@ -89,16 +89,16 @@ return new class extends Migration
     private function createStocking(): void
     {
         Schema::table('project_production_cycles', function (Blueprint $table) {
-            $table->unsignedBigInteger('delivery_id')->nullable()->change();
+            $table->uuid('delivery_id')->nullable()->change();
         });
         Schema::create('project_stockings', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->restrictOnDelete();
-            $table->foreignId('delivery_id');
-            $table->foreignId('cycle_id');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->foreignUuid('delivery_id');
+            $table->foreignUuid('cycle_id');
             $table->foreign(['project_id', 'delivery_id'])->references(['project_id', 'id'])->on('project_deliveries')->restrictOnDelete();
             $table->foreign(['project_id', 'cycle_id'])->references(['project_id', 'id'])->on('project_production_cycles')->restrictOnDelete();
-            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('recorded_by')->constrained('users')->restrictOnDelete();
             $table->uuid('stocking_key');
             $table->date('stocked_on');
             $table->decimal('quantity', 14, 2);

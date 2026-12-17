@@ -11,6 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class FieldOfficerInvitations
@@ -89,6 +90,7 @@ class FieldOfficerInvitations
         $link = $this->acceptanceLink($token, $expiresAt);
 
         DB::table('field_officer_invitations')->upsert([$invitation + [
+            'id' => (string) Str::uuid7(),
             'token_hash' => $token->hash(),
             'expires_at' => $expiresAt, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]], ['email'], ['token_hash', 'invited_by', 'expires_at', 'revoked_at', 'updated_at']);

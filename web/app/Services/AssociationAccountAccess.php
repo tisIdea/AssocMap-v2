@@ -22,7 +22,7 @@ class AssociationAccountAccess
             ->orderBy('position')->pluck('position')->all();
     }
 
-    public function canActAs(User $user, int $associationId, string $position): bool
+    public function canActAs(User $user, string $associationId, string $position): bool
     {
         $hasActiveVerifiedAccount = $user->is_active && $user->email_verified_at;
         $isOfficerPosition = in_array($position, AssociationOfficerService::POSITIONS, true);

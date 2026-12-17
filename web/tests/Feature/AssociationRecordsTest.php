@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Support\UuidRecord;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationRecordsTest extends AssociationTestCase
 {
@@ -50,7 +52,7 @@ class AssociationRecordsTest extends AssociationTestCase
     {
         $association = $this->existingAssociation(1);
         $otherAssociation = $this->existingAssociation(2);
-        $memberId = DB::table('memberships')->insertGetId([
+        $memberId = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'user_id' => $this->officer->id,
             'first_name' => 'Roster', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
@@ -83,7 +85,7 @@ class AssociationRecordsTest extends AssociationTestCase
     public function test_member_edit_validates_demographics_and_allows_blank_sex(): void
     {
         $association = $this->existingAssociation(1);
-        $memberId = DB::table('memberships')->insertGetId([
+        $memberId = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'first_name' => 'Existing', 'last_name' => 'Member',
             'joined_on' => '2026-11-27', 'contact_email' => 'contact@example.test',
         ]);
@@ -102,7 +104,7 @@ class AssociationRecordsTest extends AssociationTestCase
     {
         $association = $this->existingAssociation(1);
         $this->expectException(QueryException::class);
-        DB::table('memberships')->insert([
+        UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'first_name' => 'Existing', 'last_name' => 'Member',
             'joined_on' => '2026-11-27', 'sex' => 'unexpected',
         ]);
@@ -137,7 +139,7 @@ class AssociationRecordsTest extends AssociationTestCase
     {
         $first = $this->existingAssociation(1);
         $second = $this->existingAssociation(2);
-        $memberId = DB::table('memberships')->insertGetId([
+        $memberId = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $second->id, 'first_name' => 'Other', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
         $this->actingAs($this->admin, 'web')->patch('/admin/associations/'.$first->id.'/president', [
@@ -153,8 +155,8 @@ class AssociationRecordsTest extends AssociationTestCase
             'association_id' => $association->id, 'first_name' => 'First', 'last_name' => 'Member',
             'rsbsa_number' => '0000001', 'joined_on' => '2026-11-27',
         ];
-        DB::table('memberships')->insert($data);
+        UuidFixtures::insert(DB::table('memberships'), $data);
         $this->expectException(QueryException::class);
-        DB::table('memberships')->insert(array_replace($data, ['first_name' => 'Second']));
+        UuidFixtures::insert(DB::table('memberships'), array_replace($data, ['first_name' => 'Second']));
     }
 }
