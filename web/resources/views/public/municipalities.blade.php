@@ -1,25 +1,33 @@
 @extends('layouts.public')
 @section('title', 'Select a municipality · AssocMap')
 @section('content')
-    <div class="bg-[#f4f6fa] px-5 py-8 sm:px-8">
-        <div class="mx-auto max-w-6xl">
-            @include('public.application-banner', ['applicationIntro' => 'Find an association in the municipality where you live.'])
-            @include('public.application-progress', ['currentStep' => 1])
-            <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-8" aria-labelledby="municipality-heading">
-                <p class="text-xs font-bold uppercase tracking-wide">Step 1 of 7</p>
-                <h2 id="municipality-heading" class="mt-2 text-2xl font-bold text-[#00274e]">Select your municipality</h2>
-                <p class="mt-2 text-sm">Select the municipality where you actually live. You can apply only to an association in that municipality.</p>
+    @include('public.discovery-hero', ['heading' => 'Select your municipality', 'intro' => 'Choose where you live to find community livelihood associations in your municipality.'])
+    <div class="membership-discovery min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
+        <div class="mx-auto max-w-[960px]">
+            @include('public.discovery-progress', ['currentStep' => 1])
+            <section class="mx-auto mt-5 max-w-[520px] rounded-xl border border-[#c3c6d0] bg-white p-4 sm:p-5" aria-labelledby="municipality-heading">
+                <div class="border-b border-[#c3c6d0] pb-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="shrink-0 text-xs font-bold uppercase tracking-wide text-[#125db2]">Step 1 of 7</p>
+                        @include('public.application-required-note')
+                    </div>
+                    <h2 id="municipality-heading" class="mt-1 text-[22px] font-semibold leading-[30px] text-[#00274e]">Choose where you live</h2>
+                </div>
                 @if (session('status')) <p role="status" class="mt-3">{{ session('status') }}</p> @endif
-                    <form method="GET" action="{{ route('public.application.municipality.choose') }}" class="mt-5 max-w-md">
-                        <label for="municipality" class="block text-sm font-semibold">Municipality of residence</label>
-                        <select id="municipality" name="municipality" required @disabled($municipalities->isEmpty()) class="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3">
+                    <form method="GET" action="{{ route('public.application.municipality.choose') }}" class="mt-4">
+                        <label for="municipality" class="block text-sm font-bold">Municipality of residence <span class="text-[#ba1a1a]" aria-hidden="true">*</span></label>
+                        <select id="municipality" name="municipality" required @disabled($municipalities->isEmpty()) class="mt-1 min-h-11 w-full rounded-lg border border-[#c3c6d0] bg-white px-3 text-sm">
                             <option value="">{{ $municipalities->isEmpty() ? 'No municipalities available' : 'Choose a municipality' }}</option>
                             @foreach ($municipalities as $municipality)
                                 <option value="{{ $municipality->id }}">{{ $municipality->name }}</option>
                             @endforeach
                         </select>
                         @error('municipality') <p role="alert" class="mt-2">{{ $message }}</p> @enderror
-                        <button @disabled($municipalities->isEmpty()) class="application-primary mt-4 min-h-12 rounded-lg bg-[#125db2] px-5 font-semibold !text-white disabled:opacity-50">Show associations</button>
+                        <div class="mt-4 flex justify-end border-t border-[#c3c6d0] pt-2">
+                            <button @disabled($municipalities->isEmpty()) class="application-primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-[#125db2] px-3 text-xs font-bold !text-white hover:bg-[#00274e] disabled:opacity-50">
+                                Show associations <x-icon name="arrow-right-outline" stroke-width="1.5" class="size-4" />
+                            </button>
+                        </div>
                     </form>
                 @if ($municipalities->isEmpty())
                     <p class="mt-3">No municipalities are available for membership applications right now.</p>

@@ -8,7 +8,7 @@ const publicPath = path.resolve(__dirname, '../../public');
 const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
 const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
 const appUrl = 'https://assocmap.test/subapp/';
-const cacheName = 'assocmap-public-v9';
+const cacheName = 'assocmap-public-v10';
 
 const requestUrl = (request) => typeof request === 'string' ? request : request.url;
 
@@ -120,7 +120,7 @@ test('installation caches only listed public assets and uses anonymous fetches',
     await worker.lifecycle('install');
     const stored = [...worker.stores.get(cacheName).keys()];
     assert.deepEqual(stored.sort(), [
-        'css/pwa-offline.css', 'css/pwa-ui.css', 'icons/icon-192.png', 'images/offline/admin-fixing.png', 'images/offline/settings-icon.png', 'js/pwa-offline.js', 'manifest.webmanifest', 'offline.html',
+        'css/pwa-offline.css', 'css/pwa-ui.css', 'images/offline/admin-fixing.png', 'images/offline/settings-icon.png', 'js/pwa-offline.js', 'manifest.webmanifest', 'offline.html', 'pwa-icons/icon-192.png',
     ].map((asset) => appUrl + asset));
     assert.ok(stored.every((url) => !url.startsWith(appUrl + 'admin')));
     assert.ok(worker.requests.every(({ options }) => options.credentials === 'omit' && options.redirect === 'error'));

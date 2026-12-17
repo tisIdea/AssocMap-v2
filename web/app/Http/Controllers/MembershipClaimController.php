@@ -77,7 +77,7 @@ class MembershipClaimController extends Controller
         $signedIn = $request->user('web') !== null;
         $needsLogin = ! $signedIn && ($claim->requested_by || User::query()->whereRaw('LOWER(email) = ?', [$claim->email])->exists());
 
-        return response()->view('auth.confirm-membership', compact('token', 'signedIn', 'needsLogin'))
+        return response()->view('auth.confirm-membership', compact('token', 'signedIn', 'needsLogin') + ['claimEmail' => $claim->email])
             ->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -87,6 +87,8 @@ class MembershipClaimController extends Controller
         $data = $actor ? [] : $request->validate(['password' => AccountPasswords::rules()]);
         $claims->complete($token, $actor, $data['password'] ?? null);
 
-        return redirect()->route($actor ? 'member.index' : 'account.login')->with('status', 'Membership confirmed.');
+        $status = $actor ? 'Membership confirmed.' : 'Password saved. Sign in with your verified email to open your member workspace.';
+
+        return redirect()->route($actor ? 'member.index' : 'account.login')->with('status', $status);
     }
 }

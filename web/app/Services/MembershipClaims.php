@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendAccountMail;
+use App\Mail\AccountMessage;
 use App\Models\Association;
 use App\Models\Membership;
 use App\Models\User;
@@ -56,8 +57,7 @@ class MembershipClaims
                 'approved_by' => null, 'review_reason' => 'Automatic roster match',
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
             ]);
-            SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
-                SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
+            $this->sendVerificationEmail($email, $token);
         }, 3);
     }
 
@@ -94,9 +94,18 @@ class MembershipClaims
                 'membership_id' => $member->id, 'approved_by' => $admin->id,
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
             ]);
-            SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
-                SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
+            $this->sendVerificationEmail($email, $token);
         }, 3);
+    }
+
+    private function sendVerificationEmail(string $email, string $token): void
+    {
+        SendAccountMail::deliverMessage($email, new AccountMessage(
+            'Verify your AssocMap membership claim',
+            'Continue to set a password or link your existing AssocMap account. This link expires in 24 hours and can be used once. If you did not request this claim, you can ignore this email.',
+            SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]),
+            'Verify email and continue',
+        ));
     }
 
     public function valid(string $token): \Illuminate\Database\Query\Builder
