@@ -39,6 +39,8 @@
     const remove = root.querySelector('[data-clear-id]');
     const type = document.querySelector('[data-id-type]');
     const images = { front: null, back: null };
+    const imageFiles = { front: null, back: null };
+    window.AssocMapIdCapture = { image: side => imageFiles[side] };
     const sideState = { front: '', back: '' };
     let side = 'front';
     let stream = null;
@@ -88,6 +90,7 @@
         window.dispatchEvent(new CustomEvent('id-capture-clear', { detail: { side: target } }));
         if (images[target]) URL.revokeObjectURL(images[target]);
         images[target] = null;
+        imageFiles[target] = null;
         if (target === side) {
             preview.removeAttribute('src');
             preview.hidden = true;
@@ -115,6 +118,7 @@
         const target = side;
         clearSide(target);
         images[target] = URL.createObjectURL(blob);
+        imageFiles[target] = blob;
         preview.src = images[target];
         preview.hidden = false;
         remove.hidden = false;

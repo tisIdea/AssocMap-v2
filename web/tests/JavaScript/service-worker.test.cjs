@@ -8,7 +8,7 @@ const publicPath = path.resolve(__dirname, '../../public');
 const workerSource = fs.readFileSync(path.join(publicPath, 'sw.js'), 'utf8');
 const registrationSource = fs.readFileSync(path.resolve(__dirname, '../../resources/js/pwa.js'), 'utf8');
 const appUrl = 'https://assocmap.test/subapp/';
-const cacheName = 'assocmap-public-v6';
+const cacheName = 'assocmap-public-v9';
 
 const requestUrl = (request) => typeof request === 'string' ? request : request.url;
 

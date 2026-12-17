@@ -1,14 +1,13 @@
-// Submit only confirmed form details and supporting documents; ID images stay in memory.
+// Submit the selected ID images together with the confirmed supporting documents.
 (() => {
     const association = document.querySelector('[data-association]');
     const button = document.querySelector('[data-normal-submit]');
     const status = document.querySelector('[data-normal-submit-message]');
-    const associationStatus = document.querySelector('[data-association-status]');
-    if (!association || !button || !status || !associationStatus) return;
+    if (!association || !button || !status) return;
+    const ready = Boolean(association.value);
 
     const control = document.querySelector('[data-development-test-mode]');
     let testMode = Boolean(control && window.AssocMapDevelopmentTesting?.enabled());
-    let ready = false;
     let sending = false;
     let submitted = false;
     const confirmDialog = document.querySelector('#submission-confirm-dialog');
@@ -28,7 +27,6 @@
         confirmDialog.close();
         return submitApplication();
     });
-    let associationRequest = 0;
     function canSubmit() {
         return !testMode && ready && !sending && !submitted;
     }
@@ -44,37 +42,14 @@
         button.disabled = !canSubmit() || !valid;
         button.textContent = buttonLabel();
         if (testMode) status.textContent = '';
-        else if (!ready) status.textContent = 'Associations could not be loaded. Please reload the page and try again.';
+        else if (!ready) status.textContent = 'Choose an association before submitting an application.';
         else if (!sending && !submitted) status.textContent = '';
     }
     window.AssocMapApplicationValidation.onChange(updateButton);
     window.addEventListener('assocmap-development-testing-change', event => {
         testMode = Boolean(event.detail.enabled);
         updateButton();
-        loadAssociations();
     });
-    function loadAssociations() {
-        const request = ++associationRequest;
-        ready = false;
-        updateButton();
-        fetch(association.dataset.associationsUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
-        .then(response => { if (!response.ok) throw new Error('Association list unavailable'); return response.json(); })
-        .then(items => {
-            if (request !== associationRequest) return;
-            association.replaceChildren(new Option('Select an association', ''));
-            for (const item of items) association.add(new Option(item.name, item.id));
-            ready = items.length > 0;
-            associationStatus.textContent = ready ? '' : 'No associations are available for applications yet.';
-            updateButton();
-        })
-        .catch(() => {
-            if (request !== associationRequest) return;
-            association.replaceChildren(new Option('Associations unavailable', ''));
-            associationStatus.textContent = 'The association list could not be loaded. Please reload and try again.';
-            updateButton();
-        });
-    }
-    loadAssociations();
     updateButton();
 
     button.addEventListener('click', () => {
@@ -91,13 +66,16 @@
             last_name: personal('last_name'), suffix: personal('suffix'),
             birth_date: personal('birth_date'), sex: personal('sex'),
             mobile: get('[name="mobile"]'), email: get('[name="email"]'),
-            municipality: get('[data-label="Municipality *"]'), barangay: get('[data-label="Barangay *"]'),
+            municipality_id: get('[data-municipality-id]'), barangay_id: get('[data-label="Barangay *"]'),
             address: get('[data-label="Sitio or street address *"]'),
-            fishr: get('[name="fishr"]'), rsbsa: get('[name="rsbsa"]'),
             fishing_activity: get('[name="fishing_activity"]'), fishing_activity_other: get('[name="fishing_activity_other"]'),
             livelihood: get('[data-livelihood]'), reason: get('[data-reason]'), privacy_accepted: '1',
         };
         for (const [key, value] of Object.entries(values)) body.append(key, value);
+        for (const side of ['front', 'back']) {
+            const image = window.AssocMapIdCapture?.image(side);
+            if (image) body.append('id_' + side, image, 'valid-id-' + side + (image.type === 'image/png' ? '.png' : '.jpg'));
+        }
         for (const input of document.querySelectorAll('[data-document]')) {
             if (input.files[0]) { body.append('documents[]', input.files[0]); body.append('document_types[]', input.dataset.documentName); }
         }
@@ -112,6 +90,7 @@
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         const idError = idErrors.get(idCheck);
         if (idError) return idError;
+        if (!window.AssocMapIdCapture?.image('front')) return 'Return to Step 4 and add your valid ID image.';
 
         const accepted = document.querySelector('[data-privacy-check]')?.checked;
         const hasSelection = association.value && get('[data-id-type]');

@@ -41,7 +41,7 @@
     });
 
     function watchForUpdate(registration) {
-        function offerReload(worker) {
+        function offerReload() {
             if (!navigator.serviceWorker.controller || document.querySelector('.pwa-update-notice')) return;
 
             const notice = document.createElement('aside');
@@ -54,20 +54,52 @@
             const reload = document.createElement('button');
             reload.type = 'button';
             reload.textContent = 'Reload now';
+            let activationRequested = false;
+            let activationTimer;
+
+            // Another tab may activate the update; never reload this page until the user agrees.
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (!activationRequested) return;
+                clearTimeout(activationTimer);
+                window.location.reload();
+            });
+
             reload.addEventListener('click', () => {
-                navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
-                worker.postMessage({ type: 'SKIP_WAITING' });
-            }, { once: true });
+                const worker = registration.waiting;
+                if (!worker) {
+                    window.location.reload();
+                    return;
+                }
+
+                activationRequested = true;
+                reload.disabled = true;
+                message.textContent = 'Preparing the update...';
+
+                const allowRetry = () => {
+                    activationRequested = false;
+                    reload.disabled = false;
+                    message.textContent = 'The update is taking longer than expected. Please try again.';
+                };
+
+                // Activation can fail or stall; keep the button usable instead of trapping the user.
+                activationTimer = setTimeout(allowRetry, 8000);
+                try {
+                    worker.postMessage({ type: 'SKIP_WAITING' });
+                } catch {
+                    clearTimeout(activationTimer);
+                    allowRetry();
+                }
+            });
 
             notice.append(message, reload);
             document.body.append(notice);
         }
 
-        if (registration.waiting) offerReload(registration.waiting);
+        if (registration.waiting) offerReload();
         registration.addEventListener('updatefound', () => {
             const worker = registration.installing;
             worker?.addEventListener('statechange', () => {
-                if (worker.state === 'installed') offerReload(worker);
+                if (worker.state === 'installed') offerReload();
             });
         });
     }

@@ -43,6 +43,8 @@ class MembershipTrackingController extends Controller
             'submitted_at' => $application->submitted_at ? Carbon::parse($application->submitted_at, config('app.timezone'))->toIso8601String() : null,
             'verified_at' => $application->verified_at,
             'decided_at' => $application->decided_at,
+            'account_linked' => $application->membership_id !== null && DB::table('memberships')
+                ->where('id', $application->membership_id)->whereNotNull('user_id')->exists(),
             'details' => $details,
             'documents' => array_map(fn (array $document) => [
                 'type' => $document['type'], 'name' => $document['name'] ?? null,

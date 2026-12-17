@@ -17,6 +17,9 @@
         </div>
         <div class="admin-record-actions">
             <x-admin.status>{{ $project->displayStatus() }}</x-admin.status>
+            @if ($photosAvailable)
+                <a href="{{ route('admin.projects.photos.index', $project) }}">Project photos</a>
+            @endif
             @if ($project->archived_at)
                 <x-admin.status>Archived</x-admin.status>
             @endif

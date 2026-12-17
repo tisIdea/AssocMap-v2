@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAreaController;
 use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
+use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerInvitationController;
@@ -53,6 +54,7 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
         ->whereNumber('association')->name('admin.associations.registration-reference.update');
     Route::get('/admin/associations/{association}/registration-reference/attachment', [AdminAssociationController::class, 'downloadRegistrationReference'])
         ->whereNumber('association')->name('admin.associations.registration-reference.download');
+    Route::patch('/admin/associations/{association}/description', [AdminAssociationController::class, 'updateDescription'])->whereNumber('association')->name('admin.associations.description.update');
     Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->whereNumber('association')->name('admin.associations.show');
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');
@@ -60,6 +62,12 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
     Route::post('/admin/projects', [ProjectIntakeController::class, 'store'])->name('admin.projects.store');
     Route::post('/admin/projects/approval-preview', [ProjectIntakeController::class, 'preview'])
         ->middleware('throttle:10,1')->name('admin.projects.approval.preview');
+    Route::prefix('/admin/projects/{project}/photos')->where(['project' => '[0-9]+', 'photo' => '[0-9]+'])->name('admin.projects.photos.')->group(function () {
+        Route::get('/', [ProjectPhotoController::class, 'index'])->name('index');
+        Route::post('/', [ProjectPhotoController::class, 'store'])->name('store');
+        Route::get('/{photo}', [ProjectPhotoController::class, 'preview'])->name('preview');
+        Route::patch('/{photo}', [ProjectPhotoController::class, 'visibility'])->name('visibility');
+    });
     Route::get('/admin/projects/{project}', [AdminProjectController::class, 'show'])->whereNumber('project')->name('admin.projects.show');
     Route::get('/admin/projects/{project}/sites', [ProjectSiteController::class, 'manage'])
         ->whereNumber('project')->name('admin.projects.sites');

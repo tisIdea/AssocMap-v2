@@ -10,8 +10,9 @@
             id_type: value('[data-id-type]'), first_name: personal('first_name'), middle_name: personal('middle_name'),
             last_name: personal('last_name'), suffix: personal('suffix'), birth_date: personal('birth_date'), sex: personal('sex'),
             mobile: value('[name="mobile"]'), email: value('[name="email"]'), municipality: value('[data-label="Municipality *"]'),
-            barangay: value('[data-label="Barangay *"]'), address: value('[data-label="Sitio or street address *"]'),
-            fishr: value('[name="fishr"]'), rsbsa: value('[name="rsbsa"]'), fishing_activity: value('[name="fishing_activity"]'),
+            barangay: document.querySelector('[data-label="Barangay *"]')?.selectedOptions?.[0]?.textContent ?? '',
+            address: value('[data-label="Sitio or street address *"]'),
+            fishing_activity: value('[name="fishing_activity"]'),
             fishing_activity_other: value('[name="fishing_activity_other"]'), livelihood: value('[data-livelihood]'), reason: value('[data-reason]'),
         };
         if (document.querySelector('[data-privacy-check]')?.checked) details.privacy_accepted_at = now.toISOString();
@@ -34,7 +35,8 @@
         const selected = document.querySelector('[data-association]');
         const documents = [...document.querySelectorAll('[data-document]')].filter(input => input.files?.length)
             .map(input => ({ type: input.dataset.documentName, name: input.files[0].name }));
-        const preview = { application: { tracking_number: tracking, association: selected?.value ? selected.selectedOptions[0]?.textContent : 'Association not selected', status: 'submitted', submitted_at: now.toISOString(), verified_at: null, decided_at: null, details, documents } };
+        const association = selected?.dataset?.associationName ?? selected?.selectedOptions?.[0]?.textContent ?? 'Association not selected';
+        const preview = { application: { tracking_number: tracking, association, status: 'submitted', submitted_at: now.toISOString(), verified_at: null, decided_at: null, details, documents } };
         sessionStorage.setItem(sequenceKey, JSON.stringify({ day, number }));
         sessionStorage.setItem(storageKey, JSON.stringify(preview));
         return preview;

@@ -125,6 +125,16 @@ class AdminAssociationController extends Controller
         return $references->download($association);
     }
 
+    public function updateDescription(Request $request, string $association): RedirectResponse
+    {
+        // Archived associations cannot have their public description changed.
+        $record = Association::query()->whereNull('archived_at')->findOrFail($association);
+        $validated = $request->validate(['description' => ['nullable', 'string', 'max:2000']]);
+        $record->forceFill(['description' => $validated['description'] ?? null])->save();
+
+        return redirect()->route('admin.associations.show', $record)->with('status', 'Association description saved.');
+    }
+
     private function register(): Builder
     {
         return Association::query()->whereNull('archived_at')->withRegisterDetails(now('Asia/Manila')->toDateString());

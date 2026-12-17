@@ -56,6 +56,10 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/field-officer/projects/{project}', [FieldOfficerWorkspaceController::class, 'show'])
         ->whereNumber('project')->name('field-officer.projects.show');
 
+    Route::get('/field-officer/membership-applications/{application}', [MembershipApplicationController::class, 'review'])
+        ->whereNumber('application')->name('membership-applications.review');
+    Route::get('/field-officer/membership-applications/{application}/documents/{document}', [MembershipApplicationController::class, 'document'])
+        ->whereNumber(['application', 'document'])->name('membership-applications.document');
     Route::post('/field-officer/membership-applications/{application}/verify', [MembershipApplicationController::class, 'verify'])
         ->whereNumber('application')->name('membership-applications.verify');
 });

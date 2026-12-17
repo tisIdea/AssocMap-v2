@@ -5,8 +5,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
-use App\Models\Association;
 use App\Services\MembershipApplications;
+use App\Support\PublicApplicationRequirements;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,23 +22,20 @@ use Throwable;
 
 class PublicMembershipApplicationController extends Controller
 {
-    public function associations(Request $request): JsonResponse
-    {
-        if (DevelopmentPreview::enabled($request)) {
-            // A fixed sample avoids reading or changing the shared database during a preview.
-            return response()->json([['id' => 0, 'name' => 'Example Association']])->header('Cache-Control', 'no-store');
-        }
-        $associations = Association::query()->whereNull('archived_at')->where('membership_applications_open', true)
-            ->orderBy('name')->orderBy('id')->get(['id', 'name']);
-
-        return response()->json($associations)->header('Cache-Control', 'no-store');
-    }
-
     public function store(Request $request): JsonResponse
     {
         // Never allow a direct request to turn a preview into a real submission.
         abort_if(DevelopmentPreview::enabled($request), 403);
         $data = $request->validate($this->applicationRules());
+
+        $selection = $request->session()->get(AssociationDiscoveryController::SELECTION, []);
+        if ((int) ($request->route('association') ?? $data['association_id']) !== (int) $data['association_id']
+            || (int) ($selection['association_id'] ?? 0) !== (int) $data['association_id']) {
+            throw ValidationException::withMessages(['association_id' => 'Review and select your association again before applying.']);
+        }
+        if ((int) ($selection['municipality_id'] ?? 0) !== (int) $data['municipality_id']) {
+            throw ValidationException::withMessages(['municipality_id' => 'Your municipality of residence must match the selected association.']);
+        }
 
         $files = $request->file('documents', []);
         $types = $data['document_types'] ?? [];
@@ -46,15 +43,27 @@ class PublicMembershipApplicationController extends Controller
             return response()->json(['message' => 'Please reselect the supporting documents and try again.'], 422);
         }
         $this->validatePhoto($files, $types);
-        if (str_word_count($data['reason'] ?? '') > 300) {
+        if (! in_array(PublicApplicationRequirements::REQUIRED_RESIDENCY, $types, true)) {
+            throw ValidationException::withMessages(['documents' => 'Upload a residency certificate or barangay clearance.']);
+        }
+        if (count(preg_split('/\s+/u', trim($data['reason'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []) > 300) {
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
         }
         $reference = (string) Str::uuid();
         $trackingSecret = strtoupper(bin2hex(random_bytes(16)));
         $accessHash = Hash::make($trackingSecret);
         try {
-            $stored = $this->storeDocuments($reference, $files, $types);
-            unset($data['documents'], $data['document_types'], $data['privacy_accepted']);
+            $names = [];
+            foreach (['front', 'back'] as $side) {
+                if ($file = $request->file('id_'.$side)) {
+                    $types[] = 'Valid ID: '.$data['id_type'].' ('.$side.')';
+                    $files[] = $file;
+                    $extension = $file->getMimeType() === 'image/png' ? 'png' : 'jpg';
+                    $names[array_key_last($files)] = 'valid-id-'.$side.'.'.$extension;
+                }
+            }
+            $stored = $this->storeDocuments($reference, $files, $types, $names);
+            unset($data['documents'], $data['document_types'], $data['privacy_accepted'], $data['id_front'], $data['id_back']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
             $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash));
         } catch (Throwable $exception) {
@@ -69,43 +78,49 @@ class PublicMembershipApplicationController extends Controller
 
     private function applicationRules(): array
     {
+        $documentTypes = [
+            PublicApplicationRequirements::REQUIRED_PHOTO,
+            PublicApplicationRequirements::REQUIRED_RESIDENCY,
+            ...PublicApplicationRequirements::OPTIONAL_DOCUMENTS,
+        ];
+
         return [
             'association_id' => ['required', 'integer', Rule::exists('associations', 'id')->whereNull('archived_at')],
-            'id_type' => ['required', Rule::in(['PhilSys ID', 'ePhilID', "Driver's license", "Voter's ID"])],
+            'id_type' => ['required', Rule::in(array_keys(PublicApplicationRequirements::VALID_IDS))],
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'suffix' => ['nullable', 'string', 'max:30'],
-            'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'sex' => ['required', 'string', 'max:30'],
             'mobile' => ['required', 'regex:/^09[0-9]{9}$/'],
             'email' => ['required', 'email', 'max:254'],
-            'municipality' => ['required', 'string', 'max:120'],
-            'barangay' => ['required', 'string', 'max:120'],
+            'municipality_id' => ['required', 'integer', 'min:1'],
+            'barangay_id' => ['required', 'integer', 'min:1'],
             'address' => ['required', 'string', 'max:120'],
-            'fishr' => ['nullable', 'regex:/^[A-Z]{3}-[0-9]{2}-[A-Z0-9]-[0-9]{4}-[0-9]{6}$/'],
-            'rsbsa' => ['nullable', 'regex:/^(?:[0-9]{15}|[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}-[0-9]{6})$/'],
-            'fishing_activity' => ['nullable', 'string', 'max:120'],
-            'fishing_activity_other' => ['nullable', 'string', 'max:120'],
+            'fishing_activity' => ['nullable', 'string', Rule::in(PublicApplicationRequirements::FISHING_ACTIVITIES)],
+            'fishing_activity_other' => ['exclude_unless:fishing_activity,Other', 'required', 'string', 'max:120'],
             'livelihood' => ['required', 'string', 'max:2000'],
             'reason' => ['nullable', 'string', 'max:2000'],
             'privacy_accepted' => ['accepted'],
-            'documents' => ['required', 'array', 'max:6'],
+            'id_front' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'id_back' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'documents' => ['required', 'array', 'max:'.count($documentTypes)],
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'document_types' => ['required', 'array', 'max:6'],
-            'document_types.*' => ['string', Rule::in(['2x2 ID photo', 'FishR registration proof', 'RSBSA registration proof', 'Barangay Certificate of Residency', 'Barangay Certificate of Fishing or Livelihood', 'Other association-specific document'])],
+            'document_types' => ['required', 'array', 'max:'.count($documentTypes)],
+            'document_types.*' => ['required', 'string', 'distinct:strict', Rule::in($documentTypes)],
         ];
     }
 
     private function validatePhoto(array $files, array $types): void
     {
-        $photoIndexes = array_keys($types, '2x2 ID photo', true);
+        $photoIndexes = array_keys($types, PublicApplicationRequirements::REQUIRED_PHOTO, true);
         if (count($photoIndexes) !== 1 || ! in_array($files[$photoIndexes[0]]->getMimeType(), ['image/jpeg', 'image/png'], true)) {
             throw ValidationException::withMessages(['documents' => 'Upload one 2×2 ID photo as a JPG or PNG.']);
         }
     }
 
-    private function storeDocuments(string $reference, array $files, array $types): array
+    private function storeDocuments(string $reference, array $files, array $types, array $names): array
     {
         $stored = [];
         // Encrypt files before writing them to private storage.
@@ -114,7 +129,7 @@ class PublicMembershipApplicationController extends Controller
             if (! Storage::disk(config('filesystems.private_uploads'))->put($path, Crypt::encryptString($file->get()))) {
                 throw new \RuntimeException('Unable to save supporting document.');
             }
-            $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
+            $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $names[$index] ?? $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
         }
 
         return $stored;
@@ -128,6 +143,7 @@ class PublicMembershipApplicationController extends Controller
         if (! $active || ! $association->membership_applications_open) {
             throw ValidationException::withMessages(['association_id' => 'This association is not accepting applications.']);
         }
+        $data = $this->confirmResidence($data, $association->barangay_id);
         $email = Str::lower($data['email']);
         if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
             throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
@@ -139,7 +155,6 @@ class PublicMembershipApplicationController extends Controller
             'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
             'last_name' => $data['last_name'], 'birth_date' => $data['birth_date'],
             'contact_email' => $email, 'contact_number' => $data['mobile'],
-            'fishr_number' => $data['fishr'] ?? null, 'rsbsa_number' => $data['rsbsa'] ?? null,
             'consent' => true,
         ]);
         DB::table('membership_applications')->where('id', $application['id'])->update([
@@ -184,5 +199,25 @@ class PublicMembershipApplicationController extends Controller
     private function trackingInitial(string $name): string
     {
         return strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($name)), 0, 1)) ?: 'X';
+    }
+
+    private function confirmResidence(array $application, int $associationBarangay): array
+    {
+        // Check database geography under lock and keep the readable names used by receipts.
+        $associationArea = DB::table('barangays')->where('id', $associationBarangay)->sharedLock()->first();
+        $municipality = DB::table('municipalities')->where('id', $application['municipality_id'])
+            ->where('is_active', true)->sharedLock()->first();
+        if (! $municipality || (int) $associationArea?->municipality_id !== (int) $municipality->id) {
+            throw ValidationException::withMessages(['municipality_id' => 'Your municipality of residence must match the selected association.']);
+        }
+        $barangay = DB::table('barangays')->where('id', $application['barangay_id'])
+            ->where('municipality_id', $municipality->id)->sharedLock()->first();
+        if (! $barangay) {
+            throw ValidationException::withMessages(['barangay_id' => 'Select a barangay within your municipality of residence.']);
+        }
+        $application['municipality'] = $municipality->name;
+        $application['barangay'] = $barangay->name;
+
+        return $application;
     }
 }

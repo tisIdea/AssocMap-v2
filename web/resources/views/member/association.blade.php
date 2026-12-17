@@ -7,7 +7,7 @@
     <nav aria-label="Association workspace" class="flex flex-wrap gap-4">
         <a href="{{ route('member.activities', $membership->association_id) }}">Association Activities</a>
         <a href="{{ route('member.associations.roster', $membership->association_id) }}">View roster</a>
-        @if (in_array('secretary', $positions, true))
+        @if (array_intersect(['secretary', 'president'], $positions))
             <a href="{{ route('member.meetings', $membership->association_id) }}">Manage meetings</a>
         @endif
         @if (array_intersect(['president', 'vice_president'], $positions))

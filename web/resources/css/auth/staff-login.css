@@ -277,3 +277,16 @@
         background-position: center 60%;
     }
 }
+
+.staff-login-field > label, .staff-field-heading label { color: #102f50; font-size: 12px; font-weight: 700; }
+.staff-field-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.staff-forgot-password { display: inline-flex; align-items: center; min-height: 24px; font-size: 11px; font-weight: 600; }
+.staff-password-field { margin-bottom: 8px; }
+.staff-portal-section p, .staff-public-map > span { display: block; margin: 0 0 5px; color: #34485e; font-size: 10px; font-weight: 600; line-height: 1.4; text-transform: uppercase; }
+.staff-portal-button, .staff-map-button { display: flex; width: 100%; align-items: center; gap: 5px; min-height: 32px; padding: 6px 9px; border-radius: 6px; color: #062c52; font-size: 11px; font-weight: 650; line-height: 1.25; }
+.staff-portal-button span, .staff-map-button span { flex: 1; }
+.staff-portal-button { border: 1px solid #c4d0de; background: #fff; }
+.staff-map-button { background: #eaf2fc; }
+.staff-portal-button:hover, .staff-map-button:hover { background: #dceafa; text-decoration: none; }
+.staff-portal-button .icon, .staff-map-button .icon { width: 13px; height: 13px; color: #17669d; }
+.staff-portal-section, .staff-public-map { min-width: 0; }

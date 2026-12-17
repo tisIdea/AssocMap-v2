@@ -44,8 +44,8 @@ class DevelopmentPreviewTest extends TestCase
     {
         config(['app.env' => 'local']);
         $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost']);
-        $this->withSession(['development_preview' => true])->getJson('/application/associations')
-            ->assertOk()->assertExactJson([['id' => 0, 'name' => 'Example Association']]);
+        $this->withSession(['development_preview' => true])->get('/application/preview')
+            ->assertOk()->assertSee('TEST Association (simulated)');
         $this->withSession(['development_preview' => true])->postJson('/application', [])->assertForbidden();
         $this->withSession(['development_preview' => true])->postJson('/track-application', [])->assertForbidden();
         $this->assertDatabaseCount('membership_applications', 0);
@@ -55,7 +55,7 @@ class DevelopmentPreviewTest extends TestCase
     {
         config(['app.env' => 'local']);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10', 'HTTP_HOST' => 'localhost']);
-        $this->withSession(['development_preview' => true])->getJson('/application/associations')->assertOk()->assertExactJson([]);
+        $this->withSession(['development_preview' => true])->get('/application/preview')->assertNotFound();
         $this->withSession(['development_preview' => true])->postJson('/application', [])->assertUnprocessable();
     }
 }

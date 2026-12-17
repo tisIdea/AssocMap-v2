@@ -2,7 +2,7 @@
 @section('title', 'Claim an association membership')
 @section('content')
     <h1>Claim an association membership</h1>
-    <p>Enter your name as it appears on the current roster. An administrator will confirm which email address may receive the verification link.</p>
+    <p>Enter your name and email as they appear on the current association roster. If they match an eligible record, we will send a verification link.</p>
     @if (session('status')) <p class="status" role="status">{{ session('status') }}</p> @endif
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
     <form method="POST" action="{{ route('account.signup.store') }}">

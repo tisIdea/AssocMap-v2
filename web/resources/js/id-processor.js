@@ -222,18 +222,25 @@ if (root) {
         return false;
     }
 
-    function scanningFailed(side) {
-        if (side === 'front') root.dataset.idTypeCheck = 'unknown';
-        message(side, `The ${side} of the ID could not be scanned. Try a clearer image and check the details.`);
+    function scanningFailed(side, imageLoaded) {
+        if (side === 'front') {
+            root.dataset.idTypeCheck = 'unknown';
+            if (imageLoaded) window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
+        }
+        message(side, imageLoaded
+            ? 'The scan could not read your ID. Check that the image is clear and enter your details yourself.'
+            : `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`);
     }
 
     window.addEventListener('id-capture-image', async event => {
         const side = event.detail.side;
         const request = scanRequest(side);
+        let imageLoaded = false;
         try {
             message(side, `Detecting the ${side} image corners…`);
             const image = await loadImage(event.detail.blob);
             if (!request.isCurrent()) return;
+            imageLoaded = true;
             const source = imageCanvas(image);
             const prepared = await prepareCard(source, side, request.isCurrent);
             if (!prepared || !request.isCurrent()) return;
@@ -241,7 +248,7 @@ if (root) {
             const reading = await readCard(side, prepared, request.isCurrent);
             applyReading(side, reading, prepared, request);
         } catch (_) {
-            if (request.isCurrent()) scanningFailed(side);
+            if (request.isCurrent()) scanningFailed(side, imageLoaded);
         }
     });
 }

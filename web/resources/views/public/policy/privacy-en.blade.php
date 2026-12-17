@@ -5,11 +5,11 @@
             <h4>1. Applicable law and principles</h4>
             <p>Republic Act No. 10173, the Data Privacy Act of 2012, its implementing rules, and applicable National Privacy Commission (NPC) issuances govern the processing of personal data. They require transparency, a legitimate purpose, and information that is relevant and not excessive for that purpose.</p>
             <h4>2. Information requested</h4>
-            <p>The application asks for identity and contact details, address, fishing or livelihood background, and any relevant FishR or RSBSA information. You may be asked for supporting documents relevant to the request. Required fields are marked in the form; association-specific document requirements may differ.</p>
+            <p>The application asks for identity and contact details, address, and fishing or livelihood background. It requires a valid ID image, a 2×2 ID photo, and a residency certificate or barangay clearance. Other relevant supporting documents can be attached if available.</p>
             <h4>3. Purpose and processing</h4>
             <p>The information is intended to help an authorized reviewer identify and contact an applicant, review a membership request, check relevant supporting information, and maintain application records. A submitted request is not itself proof of association membership, registry status, or eligibility for SAAD assistance.</p>
             <h4>4. ID image and automated reading</h4>
-            <p>The ID-reading feature temporarily processes the selected image on your device to suggest details for the form. The ID image is not included in the application submission. Reading text does not establish that an ID is authentic or belongs to its presenter.</p>
+            <p>The ID-reading feature processes the selected image on your device to suggest details for the form. Your selected ID image is included with the application and stored privately in encrypted form. Reading text does not establish that an ID is authentic or belongs to its presenter.</p>
             <h4>5. Access, service providers, and security</h4>
             <p>Access to applications and supporting documents should be limited to people authorized to handle them. A service provider may process information on the responsible organization’s instructions, subject to appropriate safeguards. The actual recipients, storage locations, service providers, and security arrangements must be identified before applications are accepted.</p>
             <h4>6. Retention and deletion</h4>

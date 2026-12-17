@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\MembershipApplications;
+use App\Services\ProductionCycles;
 use Database\Seeders\CommoditySeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -222,13 +224,13 @@ class AssociationOperationsTest extends AssociationTestCase
         $association = $this->existingAssociation(1);
         $other = $this->existingAssociation(2);
         [$secretary, $member] = $this->member($association->id, 'secretary');
+        [$president] = $this->member($association->id, 'president');
         [$vice] = $this->member($association->id, 'vice_president');
         [$outsider, $foreignMember] = $this->member($other->id, 'secretary');
         DB::table('associations')->where('id', $association->id)->update(['membership_applications_open' => true]);
-        $applications = "/associations/{$association->id}/membership-applications";
         $applicant = ['first_name' => 'New', 'last_name' => 'Applicant', 'contact_email' => 'new@example.test', 'birth_date' => '1990-01-01', 'consent' => true];
-        $application = $this->postJson($applications, $applicant)->assertCreated()->json('id');
-        $verified = $this->postJson($applications, array_replace($applicant, ['contact_email' => 'verified@example.test']))->assertCreated()->json('id');
+        $application = app(MembershipApplications::class)->submit((string) $association->id, $applicant)['id'];
+        $verified = app(MembershipApplications::class)->submit((string) $association->id, array_replace($applicant, ['contact_email' => 'verified@example.test']))['id'];
         $this->travelTo(Carbon::parse('2026-12-10 00:30', 'Asia/Manila'));
         $verify = "/field-officer/membership-applications/$application/verify";
         $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$verified/verify", ['verified' => true])->assertOk();
@@ -239,9 +241,10 @@ class AssociationOperationsTest extends AssociationTestCase
         $url = "/member/associations/{$association->id}/meetings";
         $payload = ['title' => 'Members meeting', 'qualifies_for_membership' => true];
         $this->actingAs($outsider)->postJson($url, $payload + ['starts_at' => '2026-12-01T09:00'])->assertNotFound();
-        $this->actingAs($secretary);
+        $this->actingAs($secretary)->postJson($url, $payload + ['starts_at' => '2026-12-01T09:00'])->assertForbidden();
         foreach (['01' => 'present', '02' => 'present', '03' => 'absent', '04' => 'present', '05' => 'cancelled', '06' => 'present', '07' => 'present'] as $day => $state) {
-            $id = $this->postJson($url, $payload + ['starts_at' => "2026-12-{$day}T09:00"])->assertCreated()->json('id');
+            $id = $this->actingAs($president)->postJson($url, $payload + ['starts_at' => "2026-12-{$day}T09:00"])->assertCreated()->json('id');
+            $this->actingAs($secretary);
             if ($state === 'cancelled') {
                 $this->patchJson("$url/$id", ['status' => 'cancelled'])->assertNoContent();
                 $this->putJson("$url/$id/attendance", ['application_ids' => [$application]])->assertUnprocessable();
@@ -261,13 +264,15 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->assertDatabaseCount('meeting_attendance', 15);
         $this->assertDatabaseHas('membership_applications', ['id' => $verified, 'status' => 'approved', 'acceptance_method' => 'automatic']);
         $this->get($url)->assertOk()->assertSee('Association meetings');
+        $applications = "/associations/{$association->id}/membership-applications";
         $this->actingAs($vice)->getJson($applications)->assertOk()->assertJsonPath('data.1.attendance_streak', 3);
         $this->get($applications)->assertOk()->assertSee('Accepted automatically');
         $this->actingAs($this->officer)->postJson($verify, ['verified' => true])->assertOk()->assertJsonPath('status', 'approved');
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'approved', 'acceptance_method' => 'automatic']);
-        $this->assertDatabaseCount('memberships', 5);
+        $this->assertDatabaseCount('memberships', 6);
 
-        $future = $this->actingAs($secretary)->postJson($url, $payload + ['starts_at' => '2026-12-11T09:00'])->assertCreated()->json('id');
+        $future = $this->actingAs($president)->postJson($url, $payload + ['starts_at' => '2026-12-11T09:00'])->assertCreated()->json('id');
+        $this->actingAs($secretary);
         $this->putJson("$url/$future/attendance", ['membership_ids' => [$member]])->assertUnprocessable();
     }
 
@@ -278,6 +283,7 @@ class AssociationOperationsTest extends AssociationTestCase
         $project = $this->project($association->id);
         [$member, $memberId] = $this->member($association->id);
         [$secretary] = $this->member($association->id, 'secretary');
+        [$president] = $this->member($association->id, 'president');
         $this->travelTo(Carbon::parse('2026-12-02 00:30', 'Asia/Manila'));
         $url = "/member/associations/{$association->id}/activities";
         $schedule = "/field-officer/projects/$project";
@@ -292,8 +298,9 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->actingAs($secretary)->putJson($attendance, ['membership_ids' => [$memberId]])->assertNoContent();
         $this->get("/member/projects/$project/training-attendance?training=$training")->assertOk()->assertSee('Completed training');
         $meeting = "/member/associations/{$association->id}/meetings";
-        $id = $this->postJson($meeting, ['title' => 'Cancelled general assembly', 'starts_at' => '2026-12-02T08:00', 'qualifies_for_membership' => false])
+        $id = $this->actingAs($president)->postJson($meeting, ['title' => 'Cancelled general assembly', 'starts_at' => '2026-12-02T08:00', 'qualifies_for_membership' => false])
             ->assertCreated()->json('id');
+        $this->actingAs($secretary);
         $this->patchJson("$meeting/$id", ['status' => 'cancelled'])->assertNoContent();
 
         $this->actingAs($member)->get($url)->assertOk()->assertSee('Association Activities')->assertSee('Net delivery')
@@ -323,10 +330,10 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->assertDatabaseHas('officer_terms', ['association_id' => $association->id, 'position' => 'vice_president', 'membership_id' => $membership]);
 
         DB::table('associations')->where('id', $association->id)->update(['membership_applications_open' => true]);
-        $application = $this->postJson("/associations/{$association->id}/membership-applications", [
+        $application = app(MembershipApplications::class)->submit((string) $association->id, [
             'first_name' => 'Test', 'last_name' => 'Applicant', 'contact_email' => 'declined@example.test',
             'birth_date' => '1990-01-01', 'consent' => true,
-        ])->assertCreated()->json('id');
+        ])['id'];
         $decision = "/member/membership-applications/$application/decision";
         $payload = ['decision' => 'declined', 'decline_reason' => 'Applicant withdrew.'];
         $this->actingAs($otherPresident)->postJson($decision, $payload)->assertNotFound();

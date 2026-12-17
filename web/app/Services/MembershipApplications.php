@@ -120,6 +120,17 @@ class MembershipApplications
         }, 3);
     }
 
+    public function fieldOfficerReview(User $actor, string $id): stdClass
+    {
+        return DB::transaction(function () use ($actor, $id): stdClass {
+            $officer = $this->access->lockActor($actor, 'field_officer');
+            $application = $this->lockApplication($id, $officer);
+            $application->attendance_streak = $this->attendanceStreak($application);
+
+            return $application;
+        }, 3);
+    }
+
     private function lockApplication(string $id, User $actor): stdClass
     {
         $associationId = DB::table('membership_applications')->where('id', $id)->firstOrFail(['association_id'])->association_id;
