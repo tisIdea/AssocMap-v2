@@ -17,12 +17,51 @@ assert.deepEqual(result.values, {last_name:'SAMPLE',first_name:'MARIA',birth_dat
 assert.equal(calls[0].tessedit_pageseg_mode,'3');
 assert.equal(calls[3][0].width,1600);
 assert.equal(calls[2].tessedit_pageseg_mode,'11');
+const licenseRetry = await readNationalId({
+    async setParameters() {},
+    async recognize() { return { data: { text: 'Nationality Sex Date of Birth\nPHL F 2000/11/25' } }; },
+}, { width: 1000 }, null, {
+    side: 'front',
+    type: "Driver's license",
+    firstReading: { data: { text: 'Last Name, First Name, Middle Name\nSAMPLE, MARIA\nDate of Birth\n2000/11/25' } },
+});
+assert.equal(licenseRetry.values.sex, 'Female');
 const failed = await readNationalId({ async recognize(){ return {data:{text:'Last Name\nSAMPLE'}} }, async setParameters(options){ if (options.tessedit_pageseg_mode === '11') throw Error('retry unavailable') } }, {width:100}, null, {side:'front'});
 assert.deepEqual(failed.values, {last_name:'SAMPLE'});
 let scans=0;
 const cancelled=await readNationalId({async recognize(){scans++;return {data:{text:'Last Name\nSAMPLE'}}},async setParameters(){}}, {width:100}, null, {side:'front',isCurrent:()=>false});
 assert.equal(scans,1);
 assert.deepEqual(cancelled.values,{last_name:'SAMPLE'});
+const backReads = [];
+const correctedBack = { width: 1000, height: 630 };
+const originalBack = { width: 1200, height: 850 };
+const backReading = await readNationalId({
+    async setParameters(parameters) { backReads.push(parameters.tessedit_pageseg_mode); },
+    async recognize(image, options) {
+        backReads.push({ image, options });
+        return {
+            data: {
+                text: image === correctedBack
+                    ? 'Date of Birth\n2000/11/25'
+                    : 'Given Names\nMARIA\nSex / Kasarian\nFEMALE\nDate of Birth\n2000/11/25',
+            },
+        };
+    },
+}, correctedBack, originalBack, { side: 'back', outlineFound: true });
+assert.deepEqual(backReading, { values: { sex: 'Female' }, conflicts: [] });
+assert.deepEqual(backReads, [
+    '11', { image: correctedBack, options: {} },
+    '3', { image: originalBack, options: {} },
+]);
+const readableBack = await readNationalId({
+    async setParameters(parameters) { assert.equal(parameters.tessedit_pageseg_mode, '11'); },
+    async recognize(image, options) {
+        assert.equal(image, correctedBack);
+        assert.deepEqual(options, {});
+        return { data: { text: '24551600452\nKasarian / Sex\nFemale\nA8B4C1001' } };
+    },
+}, correctedBack, originalBack, { side: 'back', outlineFound: true });
+assert.deepEqual(readableBack, { values: { sex: 'Female' }, conflicts: [] });
 const voterCalls=[];
 const voterWorker={async recognize(canvas, options){voterCalls.push(options);return {data:{text:`Apelyido/Last Name\nEXPLORER\nPangalan/Given Name\nDORA\nPetsa ng Kapanganakan/Date of Birth\n01 January 2000`}}},async setParameters(){}};
 const voter=await readNationalId(voterWorker,{width:1000,height:600},null,{side:'front',type:"Voter's ID",outlineFound:true});

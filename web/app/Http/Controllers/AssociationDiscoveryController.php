@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class AssociationDiscoveryController extends Controller
@@ -108,14 +109,21 @@ class AssociationDiscoveryController extends Controller
         }
         $barangays = $municipality->barangays()->orderBy('name')->orderBy('id')->get(['id', 'name']);
 
-        return $this->page('application', compact('municipality', 'association', 'barangays') + ['previewOnly' => false]);
+        return $this->applicationPage(compact('municipality', 'association', 'barangays') + ['previewOnly' => false]);
     }
 
     public function preview(Request $request): Response
     {
         abort_unless(DevelopmentPreview::enabled($request), 404);
 
-        return $this->page('application', ['previewOnly' => true]);
+        return $this->applicationPage(['previewOnly' => true]);
+    }
+
+    private function applicationPage(array $fields): Response
+    {
+        $suffixes = DB::table('name_suffixes')->orderBy('sort_order')->orderBy('label')->pluck('label');
+
+        return $this->page('application', $fields + ['suffixes' => $suffixes]);
     }
 
     private function activeMunicipality(string $municipality): Municipality

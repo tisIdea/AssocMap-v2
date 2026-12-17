@@ -150,6 +150,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
             'mobile' => '09123456789', 'email' => 'public-applicant@example.test', 'municipality_id' => $municipality,
             'barangay_id' => $this->barangayId, 'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
             'id_front' => UploadedFile::fake()->createWithContent('id.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
+            'id_back' => UploadedFile::fake()->createWithContent('back.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
             'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('clearance.pdf', '%PDF-1.4 example')],
             'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ])->assertCreated();

@@ -4,7 +4,7 @@ function initPublicNavigation() {
     if (publicNavbar) {
         const toggle = publicNavbar.querySelector('[data-public-menu-toggle]');
         const navigation = publicNavbar.querySelector('#public-navigation');
-        const smallScreen = window.matchMedia('(max-width: 760px)');
+        const smallScreen = window.matchMedia('(max-width: 1023px)');
 
         const setMenu = expanded => {
             toggle.setAttribute('aria-expanded', String(expanded));
@@ -98,3 +98,8 @@ function initPublicNavigation() {
 }
 
 initPublicNavigation();
+
+const applicationGuide = document.querySelector('#application-next-dialog');
+if (applicationGuide) {
+    document.querySelector('[data-application-next-open]')?.addEventListener('click', () => applicationGuide.showModal());
+}

@@ -22,13 +22,13 @@
     const previewActions = root.querySelector('[data-id-preview-actions]');
     // These image choices reflect this application's capture design, not an agency requirement.
     const profiles = {
-        'PhilSys ID': { title: 'National ID', front: 'Front of ID', back: 'Back of ID', twoSides: true, art: 'national' },
-        'ePhilID': { title: 'National ID', front: 'National ID', back: '', twoSides: false, art: 'national' },
-        'Philippine passport': { title: 'Passport', front: 'Passport data page', back: '', twoSides: false, art: 'passport' },
-        "Driver's license": { title: "Driver's license", front: 'Front of ID', back: 'Back of ID', twoSides: true, art: 'license' },
-        'UMID': { title: 'UMID', front: 'Front of ID', back: '', twoSides: false, art: 'umid' },
-        "Voter's ID": { title: "Voter's ID", front: 'Front of ID', back: '', twoSides: false, art: 'voter' },
-        'Other accepted government ID': { title: 'Government ID', front: 'Photo side of ID', back: '', twoSides: false },
+        'PhilSys ID': { title: 'National ID', front: 'Front of ID', art: 'national' },
+        'ePhilID': { title: 'National ID', front: 'National ID', art: 'national' },
+        'Philippine passport': { title: 'Passport', front: 'Passport data page', art: 'passport' },
+        "Driver's license": { title: "Driver's license", front: 'Front of ID', art: 'license' },
+        'UMID': { title: 'UMID', front: 'Front of ID', art: 'umid' },
+        "Voter's ID": { title: "Voter's ID", front: 'Front of ID', art: 'voter' },
+        'Other accepted government ID': { title: 'Government ID', front: 'Photo side of ID' },
     };
     let profile = null;
     const panel = root.querySelector('[data-id-camera-panel]');
@@ -40,7 +40,13 @@
     const type = document.querySelector('[data-id-type]');
     const images = { front: null, back: null };
     const imageFiles = { front: null, back: null };
-    window.AssocMapIdCapture = { image: side => imageFiles[side] };
+    const requiresBack = () => type?.selectedOptions[0]?.dataset.requiresBack === 'true';
+    function missingRequiredSide() {
+        if (!imageFiles.front) return 'front';
+        if (requiresBack() && !imageFiles.back) return 'back';
+        return null;
+    }
+    window.AssocMapIdCapture = { image: side => imageFiles[side], missingRequiredSide };
     const sideState = { front: '', back: '' };
     let side = 'front';
     let stream = null;
@@ -54,7 +60,7 @@
         (hasImage ? previewActions : emptyActions).append(actions);
         cameraLabel.textContent = hasImage ? 'Retake with camera' : 'Use camera';
         fileLabel.textContent = hasImage ? 'Choose another image' : 'Choose image';
-        const label = side === 'back' ? profile?.back : profile?.front;
+        const label = side === 'back' ? 'Back of ID' : profile?.front;
         prompt.textContent = label ? `Add ${label.charAt(0).toLowerCase() + label.slice(1)}` : 'Add your ID image';
         previewLabel.textContent = label ? `${label} preview` : 'ID preview';
     }
@@ -76,12 +82,11 @@
         second.textContent = badge('back');
         first.dataset.state = sideState.front;
         second.dataset.state = sideState.back;
-        summary.textContent = profile?.twoSides ? `Front: ${images.front ? 'added' : 'not added'} · Back: ${images.back ? 'added' : 'not added'}` : `${profile?.front || 'Image'}: ${images.front ? 'added' : 'not added'}`;
+        summary.textContent = requiresBack() ? `Front: ${images.front ? 'added' : 'not added'} · Back: ${images.back ? 'added' : 'not added'}` : `${profile?.front || 'Image'}: ${images.front ? 'added' : 'not added'}`;
         renderVisual();
     }
     function clearSide(target) {
-        sideState[target] = '';
-        window.dispatchEvent(new CustomEvent('id-capture-clear', { detail: { side: target } }));
+        const scansToClear = requiresBack() && !missingRequiredSide() ? ['front', 'back'] : [target];
         if (images[target]) URL.revokeObjectURL(images[target]);
         images[target] = null;
         imageFiles[target] = null;
@@ -91,7 +96,14 @@
             remove.hidden = true;
             input.value = '';
         }
+        for (const scanSide of scansToClear) {
+            sideState[scanSide] = '';
+            window.dispatchEvent(new CustomEvent('id-capture-clear', { detail: { side: scanSide } }));
+        }
         updateSummary();
+    }
+    function scanPrompt(missing) {
+        return `Add the ${missing} of your ID so we can read your details.`;
     }
     function setSide(target) {
         stopCamera();
@@ -102,8 +114,11 @@
         input.value = '';
         if (images[target]) { preview.src = images[target]; preview.hidden = false; remove.hidden = false; }
         else { preview.removeAttribute('src'); preview.hidden = true; remove.hidden = true; }
-        const label = target === 'back' ? profile?.back : profile?.front;
-        status.textContent = images[target] ? `${label || 'ID image'} selected.` : '';
+        const label = target === 'back' ? 'Back of ID' : profile?.front;
+        const missing = missingRequiredSide();
+        status.textContent = images[target]
+            ? (missing ? scanPrompt(missing) : `${label || 'ID image'} selected.`)
+            : '';
         status.hidden = !images[target];
         renderVisual();
         window.dispatchEvent(new CustomEvent('id-side-change', { detail: { side: target } }));
@@ -118,8 +133,16 @@
         remove.hidden = false;
         updateSummary();
         status.hidden = false;
-        status.textContent = `Checking the ${target} image…`;
-        window.dispatchEvent(new CustomEvent('id-capture-image', { detail: { blob, side: target } }));
+        const missing = missingRequiredSide();
+        if (missing) {
+            status.textContent = scanPrompt(missing);
+            return;
+        }
+        for (const scanSide of requiresBack() ? ['front', 'back'] : ['front']) {
+            window.dispatchEvent(new CustomEvent('id-capture-image', {
+                detail: { blob: imageFiles[scanSide], side: scanSide },
+            }));
+        }
     }
     window.addEventListener('id-processing-result', event => {
         const { side: target, state } = event.detail;
@@ -187,9 +210,8 @@
         root.hidden = !profile;
         hint.hidden = Boolean(profile);
         if (!profile) return;
-        sideSelector.hidden = !profile.twoSides;
+        sideSelector.hidden = !requiresBack();
         root.querySelector('[data-id-side-label="front"]').textContent = profile.front;
-        root.querySelector('[data-id-side-label="back"]').textContent = profile.back;
         art.dataset.idArt = profile.art || 'card';
         artTitle.textContent = profile.title;
         setSide('front');

@@ -7,12 +7,14 @@ namespace Tests\Feature;
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Seeders\NameSuffixSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MembershipApplicationSubmissionTest extends TestCase
@@ -48,6 +50,7 @@ class MembershipApplicationSubmissionTest extends TestCase
             'mobile' => '09123456789', 'email' => 'maria@example.test', 'municipality_id' => $municipality, 'barangay_id' => $barangay,
             'address' => 'Example Street', 'livelihood' => 'Fishing', 'privacy_accepted' => '1',
             'id_front' => UploadedFile::fake()->createWithContent('front.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
+            'id_back' => UploadedFile::fake()->createWithContent('back.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')),
             'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('residency.pdf', '%PDF-1.4 example')],
             'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ];
@@ -76,6 +79,86 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->assertSame('valid-id-front.png', $id['name']);
         $this->assertNotSame(file_get_contents($payload['id_front']->getRealPath()), Storage::disk('local')->get($id['path']));
         $this->assertSame(file_get_contents($payload['id_front']->getRealPath()), Crypt::decryptString(Storage::disk('local')->get($id['path'])));
+        $back = collect($documents)->firstWhere('type', 'Valid ID: PhilSys ID (back)');
+        $this->assertSame('valid-id-back.png', $back['name']);
+        $this->assertSame(file_get_contents($payload['id_back']->getRealPath()), Crypt::decryptString(Storage::disk('local')->get($back['path'])));
+    }
+
+    public function test_physical_ids_require_both_sides_and_digital_id_uses_one_image(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        unset($payload['id_back']);
+
+        foreach (['PhilSys ID', "Driver's license", "Voter's ID"] as $type) {
+            $payload['id_type'] = $type;
+            $this->postJson('/application', $payload)->assertUnprocessable()->assertJsonValidationErrors('id_back');
+        }
+        $invalidBack = $payload + ['id_back' => UploadedFile::fake()->createWithContent('back.pdf', '%PDF-1.4 example')];
+        $this->postJson('/application', $invalidBack)->assertUnprocessable()->assertJsonValidationErrors('id_back');
+        $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $payload['id_type'] = 'ePhilID';
+        $this->postJson('/application', $payload)->assertCreated();
+    }
+
+    public function test_applicants_must_be_at_least_eighteen_in_manila_and_select_a_recognized_sex(): void
+    {
+        Storage::fake('local');
+        $this->travelTo(Carbon::parse('2026-12-16 16:01:00', 'UTC'));
+        $payload = $this->application($this->association());
+        $this->postJson('/application', array_replace($payload, ['birth_date' => '2008-12-18', 'sex' => 'Invalid']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['birth_date', 'sex']);
+        $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->postJson('/application', array_replace($payload, ['birth_date' => '2008-12-17']))->assertCreated();
+    }
+
+    public function test_seeded_and_custom_suffixes_are_validated_and_saved_for_review(): void
+    {
+        Storage::fake('local');
+        $this->seed(NameSuffixSeeder::class);
+        $suffixId = DB::table('name_suffixes')->where('label', 'Jr.')->value('id');
+        $this->assertTrue(Str::isUuid($suffixId));
+        $this->seed(NameSuffixSeeder::class);
+        $this->assertSame($suffixId, DB::table('name_suffixes')->where('label', 'Jr.')->value('id'));
+        $this->assertDatabaseCount('name_suffixes', 6);
+
+        $payload = $this->application($this->association());
+        $this->get('/application/form')->assertOk()->assertSee('Jr.')->assertSee('Other')->assertSee('Select sex');
+        $this->postJson('/application', $payload + ['suffix' => 'Invalid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('suffix');
+        $this->postJson('/application', $payload + ['suffix' => 'other', 'suffix_other' => '  '])
+            ->assertUnprocessable()->assertJsonValidationErrors('suffix_other');
+        $this->postJson('/application', $payload + ['suffix' => 'Jr.', 'suffix_other' => 'Ignored'])->assertCreated();
+        $this->postJson('/application', array_replace($payload, [
+            'email' => 'custom@example.test', 'suffix' => 'other', 'suffix_other' => 'VI',
+        ]))->assertCreated();
+
+        $standard = DB::table('membership_applications')->where('contact_email', $payload['email'])->first();
+        $custom = DB::table('membership_applications')->where('contact_email', 'custom@example.test')->first();
+        $this->assertSame($suffixId, $standard->name_suffix_id);
+        $this->assertNull($custom->name_suffix_id);
+        $this->assertSame('Jr.', json_decode(Crypt::decryptString($standard->encrypted_details), true)['suffix']);
+        $this->assertSame('VI', json_decode(Crypt::decryptString($custom->encrypted_details), true)['suffix']);
+    }
+
+    public function test_suffix_migration_preserves_existing_applications(): void
+    {
+        Storage::fake('local');
+        $this->postJson('/application', $this->application($this->association()))->assertCreated();
+        $before = DB::table('membership_applications')->first();
+        $migration = require database_path('migrations/2026_12_17_000001_add_name_suffixes_to_membership_applications.php');
+        $migration->down();
+        $migration->up();
+        $after = DB::table('membership_applications')->first();
+
+        $this->assertSame($before->id, $after->id);
+        $this->assertSame($before->reference, $after->reference);
+        $this->assertSame($before->encrypted_details, $after->encrypted_details);
+        $this->assertNull($after->name_suffix_id);
     }
 
     public function test_direct_submissions_and_mismatched_residency_are_rejected(): void
@@ -183,9 +266,10 @@ class MembershipApplicationSubmissionTest extends TestCase
     public function test_all_applicant_details_are_preserved_in_the_encrypted_database_record(): void
     {
         Storage::fake('local');
+        $this->seed(NameSuffixSeeder::class);
         $association = $this->association();
         $payload = array_merge($this->application($association), [
-            'id_type' => "Driver's license", 'middle_name' => 'Santos', 'suffix' => 'Jr',
+            'id_type' => "Driver's license", 'middle_name' => 'Santos', 'suffix' => 'Jr.',
             'email' => 'maria@example.test', 'fishing_activity' => 'Other',
             'fishing_activity_other' => 'Seaweed farming', 'reason' => 'To join the association',
         ]);

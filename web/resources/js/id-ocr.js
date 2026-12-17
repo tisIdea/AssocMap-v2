@@ -15,38 +15,45 @@ export function mergeIdReadings(first, second) {
     return { values, conflicts };
 }
 
-// Retry sparse text on the original frame only when the first reading missed key fields.
+// Retry on the original frame when the first reading misses required fields.
 export async function readNationalId(worker, primary, original, options = {}) {
     const { side, outlineFound, type = 'PhilSys ID', firstReading, allowSpatial = false, isCurrent = () => true } = options;
+    const isBack = side === 'back';
     let firstOptions = {};
-    if (side === 'back' && type === 'PhilSys ID' && outlineFound) {
-        firstOptions = { rectangle: { left: 0, top: 0, width: Math.floor(primary.width * .68), height: primary.height } };
-    } else if (side === 'front' && type === "Voter's ID" && outlineFound) {
+    if (side === 'front' && type === "Voter's ID" && outlineFound) {
         // Focus on the text area in the supplied layout; the retry uses the entire image.
         firstOptions = { rectangle: { left: Math.floor(primary.width * .34), top: Math.floor(primary.height * .28), width: Math.floor(primary.width * .43), height: Math.floor(primary.height * .45) } };
     }
     const ratio = primary.width / primary.height;
     const framedDigital = type === 'ePhilID' && !outlineFound && ratio >= 1.45 && ratio <= 1.85;
     const useRegions = ['PhilSys ID', 'ePhilID'].includes(type) && side === 'front' && (outlineFound || framedDigital) && allowSpatial;
-    if (side === 'front') await worker.setParameters({ tessedit_pageseg_mode: '3' });
+    // Sparse text mode finds isolated printed labels anywhere on the back.
+    await worker.setParameters({ tessedit_pageseg_mode: isBack ? '11' : '3' });
+    // The supported back scan supplies only sex. Other back-side text belongs outside the form.
+    const parseFields = text => {
+        const values = parseNationalId(text, type);
+        if (!isBack) return values;
+        return values.sex ? { sex: values.sex } : {};
+    };
     const output = useRegions ? { tsv: true, text: true } : undefined;
     const reading = firstReading && !firstOptions.rectangle ? firstReading : await worker.recognize(primary, firstOptions, output);
-    const textValues = parseNationalId(reading.data.text, type);
+    const textValues = parseFields(reading.data.text);
     let positional = useRegions ? readPhilSysRegions(reading.data.tsv, primary.width, primary.height) : {};
     // For an already cropped digital image, require a label-based reading to
     // agree with its position before trusting this optional layout fallback.
     if (framedDigital && !Object.keys(positional).some(name => textValues[name] && textValues[name].trim().toLocaleUpperCase() === positional[name].trim().toLocaleUpperCase())) positional = {};
     const initial = mergeIdReadings(textValues, positional);
     const first = initial.values;
-    const required = side === 'back' ? ['sex'] : ['first_name', 'last_name', 'birth_date'];
+    const required = isBack ? ['sex'] : ['first_name', 'last_name', 'birth_date'];
+    if (side === 'front' && type === "Driver's license") required.push('sex');
     if (!isCurrent() || required.every(name => first[name])) return initial;
     try {
-        await worker.setParameters({ tessedit_pageseg_mode: '11' });
+        await worker.setParameters({ tessedit_pageseg_mode: isBack ? '3' : '11' });
         if (!isCurrent()) return { values: {}, conflicts: [] };
         const secondImage = original || primary;
         const useRetryRegions = useRegions && secondImage === primary;
         const retryReading = await worker.recognize(secondImage, {}, useRetryRegions ? { text: true, tsv: true } : undefined);
-        const second = parseNationalId(retryReading.data.text, type);
+        const second = parseFields(retryReading.data.text);
         let retryPositions = useRetryRegions ? readPhilSysRegions(retryReading.data.tsv, primary.width, primary.height) : {};
         if (framedDigital && !Object.keys(retryPositions).some(name => {
             const anchor = second[name] || textValues[name];

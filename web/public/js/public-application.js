@@ -111,6 +111,9 @@ function showStep(number) {
         badge.classList.toggle('text-[#526679]', !active);
     });
     const currentStep = number + 3;
+    document.querySelectorAll('[data-application-help-step]').forEach(help => {
+        help.hidden = Number(help.dataset.applicationHelpStep) !== currentStep;
+    });
     document.querySelectorAll('[data-application-progress-segment]').forEach(segment => {
         const reached = Number(segment.dataset.applicationProgressSegment) <= currentStep;
         segment.classList.toggle('bg-[#125db2]', reached);
@@ -144,16 +147,54 @@ document.querySelectorAll('[data-change-association]').forEach(link => {
 const validId = document.querySelector('[data-id-type]');
 const idInstructions = document.querySelector('[data-valid-id-instructions]');
 function describeIdImage() {
-    const instructions = validId.selectedOptions[0]?.dataset.imageInstructions;
+    const selection = validId.selectedOptions[0];
+    const instructions = selection?.dataset.imageInstructions;
     idInstructions.hidden = !instructions;
     idInstructions.textContent = instructions ? `Add the ${instructions}. Use a clear JPG or PNG up to 5 MB, or take a photo with your camera.` : '';
     const summary = document.querySelector('[data-id-document-summary]');
-    if (summary) summary.textContent = instructions
-        ? `${validId.selectedOptions[0].textContent} — front image required. The image from Step 4 will be included automatically. Return to Step 4 to replace it.`
+    if (summary) summary.textContent = selection?.dataset.requiresBack === 'true'
+        ? 'Both ID photos from Step 4 will be included automatically. Return to Step 4 to replace either photo.'
         : 'Your ID image from Step 4 will be included automatically. Return to Step 4 to replace it.';
 }
 validId.addEventListener('change', describeIdImage);
 describeIdImage();
+
+const suffixSelect = document.querySelector('[data-ocr-field="suffix"]');
+const customSuffix = document.querySelector('[name="suffix_other"]');
+const birthDate = document.querySelector('[data-ocr-field="birth_date"]');
+const ageMessage = document.querySelector('#application-age');
+const manilaDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function updateCustomSuffix() {
+    const show = suffixSelect.value === 'other';
+    document.querySelector('[data-suffix-other-label]').hidden = !show;
+    customSuffix.required = show;
+    customSuffix.disabled = !show || suffixSelect.disabled;
+}
+
+function getAge(birth, today) {
+    const [year, month, day] = birth.split('-').map(Number);
+    const date = Object.fromEntries(manilaDate.formatToParts(today).map(part => [part.type, Number(part.value)]));
+    const birthdayPending = month > date.month || (month === date.month && day > date.day);
+    return date.year - year - Number(birthdayPending);
+}
+
+function updateBirthDate() {
+    const minimumAge = Number(birthDate.dataset.minimumAge);
+    const requirement = `You must be at least ${minimumAge} to apply.`;
+    const age = birthDate.value ? getAge(birthDate.value, new Date()) : null;
+    const error = age !== null && age < 0 ? 'Your birth date cannot be in the future.'
+        : age !== null && age < minimumAge ? requirement : '';
+    birthDate.setCustomValidity(error);
+    ageMessage.textContent = age === null ? requirement : age < 0 ? error
+        : `Age: ${age} years.${error ? ` ${error}` : ''}`;
+}
+
+suffixSelect.addEventListener('change', updateCustomSuffix);
+birthDate.addEventListener('input', updateBirthDate);
+birthDate.addEventListener('change', updateBirthDate);
 
 // Connect this page to the shared switch: read its initial value and listen for changes.
 // Only a rendered local control can enable development testing.
@@ -164,6 +205,8 @@ const idFields = [...document.querySelectorAll('[data-ocr-field]')];
 function updateIdFields() {
     const unlocked = testMode || frontScanComplete;
     idFields.forEach(field => { field.disabled = !unlocked; });
+    updateCustomSuffix();
+    updateBirthDate();
     window.AssocMapApplicationValidation?.validate();
 }
 window.addEventListener('id-capture-clear', event => {
@@ -225,12 +268,15 @@ function buildApplicationReview() {
         section.append(heading);
         for (const label of document.querySelectorAll(`[data-application-step="${number}"] label`)) {
             const field = label.querySelector('input:not([type="file"]), textarea, select');
-            if (!field || !field.value || field.selectedIndex === 0) continue;
+            if (!field || field.disabled || !field.value || field.selectedIndex === 0 || field === customSuffix) continue;
             const row = document.createElement('p');
             row.className = 'mt-2 break-words';
             const key = document.createElement('strong');
             key.textContent = `${label.firstChild.textContent.trim()}: `;
-            row.append(key, document.createTextNode(field.selectedOptions?.[0]?.textContent ?? field.value));
+            const value = field === suffixSelect && field.value === 'other'
+                ? customSuffix.value.trim()
+                : field.selectedOptions?.[0]?.textContent ?? field.value;
+            row.append(key, document.createTextNode(value));
             section.append(row);
         }
         if (section.childElementCount === 1) section.append(document.createTextNode('No details entered.'));
@@ -242,10 +288,12 @@ function buildApplicationReview() {
     heading.className = 'font-bold text-[#00274e]';
     heading.textContent = 'Supporting documents';
     documents.append(heading);
-    const idImage = window.AssocMapIdCapture?.image('front');
-    if (idImage) {
+    const selectedId = validId.selectedOptions[0];
+    for (const side of ['front', 'back']) {
+        if (!window.AssocMapIdCapture?.image(side)) continue;
         const row = document.createElement('p');
-        row.textContent = `Valid ID: ${document.querySelector('[data-id-type]')?.selectedOptions?.[0]?.textContent} (front)`;
+        const sideLabel = selectedId?.dataset.requiresBack === 'true' ? ` (${side})` : '';
+        row.textContent = `Valid ID: ${selectedId?.textContent}${sideLabel}`;
         documents.append(row);
     }
     const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
@@ -261,13 +309,19 @@ function buildApplicationReview() {
 
 function validateIdentity() {
     if (!validId.value) return 'Select a valid ID before continuing.';
+    const missing = window.AssocMapIdCapture?.missingRequiredSide();
+    if (missing === 'front') return 'Add the required image of your valid ID before continuing.';
+    if (missing === 'back') return 'Add a photo of the back of your ID before continuing.';
     const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
     if (check === 'pending') return 'Please wait while we read your ID image.';
     if (check === 'mismatch') return 'The image does not match the selected ID. Choose the matching ID type or add a different image.';
     if (!frontScanComplete) return 'Add the required image of your valid ID before continuing.';
+    updateBirthDate();
+    if (birthDate.value && !birthDate.validity.valid) return birthDate.validationMessage;
+    if (customSuffix.required && !customSuffix.value.trim()) return 'Enter your suffix before continuing.';
     for (const field of idFields) {
         if (field.required && !field.value.trim()) return 'Enter your first name, last name, birth date, and sex before continuing.';
-        if (!field.validity.valid) return 'Check your personal details. Your birth date cannot be in the future.';
+        if (!field.validity.valid) return 'Check your personal details before continuing.';
     }
     return '';
 }
@@ -314,11 +368,6 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
     }
     showStep(target);
 }));
-
-const nextStepsButton = document.querySelector('[data-application-next-open]');
-const nextStepsDialog = document.querySelector('#application-next-dialog');
-if (nextStepsButton && nextStepsDialog) nextStepsButton.addEventListener('click', () => nextStepsDialog.showModal());
-
 
 const privacyDialog = document.querySelector('#application-privacy-dialog');
 const privacyCheck = document.querySelector('[data-privacy-check]');
