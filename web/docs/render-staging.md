@@ -1,6 +1,6 @@
 # Render free staging deployment
 
-Use the updated-merged branch, a Docker Web Service, root directory web,
+Use the render branch, a Docker Web Service, root directory web,
 Dockerfile ./Dockerfile, context ., region Singapore, and the Free compute
 plan. The public Git URL flow needs manual deploys. Use /up as a basic
 application health check. The existing README is the source for database,
@@ -15,7 +15,10 @@ DB_PASSWORD, DB_SSLMODE=verify-full, PGSSLROOTCERT, SESSION_DRIVER=database,
 SESSION_SECURE_COOKIE=true, CACHE_STORE=database, QUEUE_CONNECTION=database,
 DB_QUEUE (a separate staging queue name), MAIL_MAILER=resend,
 RESEND_API_KEY, and the verified MAIL_FROM_ADDRESS. Upload the Supabase CA
-as a Render secret file and use its readable absolute runtime path.
+as a Render secret file named supabase-ca.crt and set PGSSLROOTCERT to
+/etc/secrets/supabase-ca.crt. Startup copies the public CA to a private
+runtime directory readable by Apache before caching Laravel configuration.
+Keep DB_SSLMODE=verify-full.
 Configure TRUSTED_PROXIES according to the existing README and verify HTTPS
 signed URLs. Do not commit credentials. Startup deliberately fails if the
 required DB credentials, key or CA are absent. No automatic migrations,

@@ -11,6 +11,15 @@ set -eu
 [ "${DB_CONNECTION:-}" = pgsql ] || { echo 'DB_CONNECTION must be pgsql' >&2; exit 1; }
 [ "${DB_SSLMODE:-}" = verify-full ] || { echo 'DB_SSLMODE must be verify-full' >&2; exit 1; }
 [ -r "$PGSSLROOTCERT" ] || { echo 'Supabase CA certificate is not readable' >&2; exit 1; }
+
+# Render secret files may be readable by root but inaccessible to Apache workers.
+# Copy only the public CA certificate into a private, runtime-only directory.
+install -d -o root -g www-data -m 0750 /run/assocmap
+install -o root -g www-data -m 0640 "$PGSSLROOTCERT" /run/assocmap/supabase-ca.crt
+export PGSSLROOTCERT=/run/assocmap/supabase-ca.crt
+# Check the certificate format without printing its contents.
+php -r 'if (!@openssl_x509_read(file_get_contents(getenv("PGSSLROOTCERT")))) { fwrite(STDERR, "Supabase CA certificate is not valid PEM\\n"); exit(1); }'
+su -s /bin/sh www-data -c 'test -r /run/assocmap/supabase-ca.crt' || { echo 'Supabase CA certificate is not readable by Apache' >&2; exit 1; }
 export PORT="${PORT:-10000}"
 case "$PORT" in *[!0-9]*|'') echo 'Invalid PORT' >&2; exit 1;; esac
 
