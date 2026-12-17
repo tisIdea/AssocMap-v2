@@ -17,13 +17,15 @@
             </div>
         @endif
         <div class="membership-hero-title">
-            @if ($eyebrow || isset($status))
+            @if ($eyebrow)
                 <div class="membership-hero-meta">
-                    @if ($eyebrow)<p class="membership-eyebrow">{{ $eyebrow }}</p>@endif
-                    {{ $status ?? '' }}
+                    <p class="membership-eyebrow">{{ $eyebrow }}</p>
                 </div>
             @endif
-            <h1>{{ $title }}</h1>
+            <div @class(['flex flex-wrap items-center gap-x-3 gap-y-1' => isset($status)])>
+                <h1 class="min-w-0">{{ $title }}</h1>
+                {{ $status ?? '' }}
+            </div>
             @if (isset($summary))
                 <p class="membership-hero-description">{{ $summary }}</p>
             @elseif ($description)

@@ -8,6 +8,7 @@
         '[data-ocr-field="birth_date"]', '[data-ocr-field="sex"]', '[name="mobile"]', '[name="email"]',
         '[data-label="Municipality *"]', '[data-label="Barangay *"]', '[data-label="Sitio or street address *"]',
         '[data-livelihood]', '[data-photo]', '[data-residency]', '[data-privacy-check]', '[name="fishing_activity_other"]', '[data-reason]',
+        '[name="suffix_other"]',
     ];
     const fields = selectors.map(selector => document.querySelector(selector)).filter(Boolean);
     let attempted = false;
@@ -23,7 +24,9 @@
         if (!value) return '';
         if (field.name === 'mobile' && !/^09\d{9}$/.test(value)) return 'enter a valid philippine mobile number.';
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';
-        if (field.validity && !field.validity.valid) return 'please check this field.';
+        if (field.validity && !field.validity.valid) {
+            return field.matches('[data-ocr-field="birth_date"]') ? field.validationMessage : 'please check this field.';
+        }
         return '';
     }
     function showError(field, error) {

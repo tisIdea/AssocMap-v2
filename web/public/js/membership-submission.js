@@ -52,7 +52,7 @@
             association_id: association.value,
             id_type: get('[data-id-type]'),
             first_name: personal('first_name'), middle_name: personal('middle_name'),
-            last_name: personal('last_name'), suffix: personal('suffix'),
+            last_name: personal('last_name'), suffix: personal('suffix'), suffix_other: get('[name="suffix_other"]'),
             birth_date: personal('birth_date'), sex: personal('sex'),
             mobile: get('[name="mobile"]'), email: get('[name="email"]'),
             municipality_id: get('[data-municipality-id]'), barangay_id: get('[data-label="Barangay *"]'),
@@ -74,8 +74,12 @@
         if (testMode || !ready || sending || submitted) return;
         if (!window.AssocMapApplicationValidation.validate(true)) return;
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
-        if (!window.AssocMapIdCapture?.image('front')) {
-            status.textContent = 'Return to Step 4 and add your valid ID image.';
+        const capture = window.AssocMapIdCapture;
+        const missingSide = capture ? capture.missingRequiredSide() : 'front';
+        if (missingSide) {
+            status.textContent = missingSide === 'back'
+                ? 'Return to Step 4 and add a photo of the back of your ID.'
+                : 'Return to Step 4 and add your valid ID image.';
             return;
         }
         if (idCheck === 'mismatch' || idCheck === 'pending') {

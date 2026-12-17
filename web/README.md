@@ -11,6 +11,8 @@
 
 The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=12M` or higher to allow the file and the rest of the form. If your web server also limits request bodies, allow at least 12 MB there.
 
+Public membership applications require both photos of a physical PhilSys ID, driver's license, or voter's ID. A printed ePhilID or Digital National ID uses one image of the page or screen with the applicant's photo and details. One application can include up to five files at 5 MB each. Set `post_max_size=32M` and any web server request-body limit to at least 32 MB so all permitted files fit in one request.
+
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
 
 ## Core backend smoke tests
@@ -35,17 +37,18 @@ Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted data
 
 ### Upgrade an existing installation
 
-Confirm the configured Supabase target and take a backup before applying the two forward migrations. Use PowerShell from `web`.
+Confirm the configured Supabase target and take a backup before applying pending migrations. Use PowerShell from `web`.
 
 ```powershell
 Set-Location 'C:\AssocMap v2\web'
 php artisan migrate:status
 php artisan migrate --force
 php artisan db:seed --class=CommoditySeeder --force
+php artisan db:seed --class=NameSuffixSeeder --force
 php artisan migrate:status
 ```
 
-The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The two forward migrations add scheduling and production records, membership attendance, and report review. Use the pre-upgrade backup for rollback because the earlier schema cannot represent the new records.
+The public deployment uses the private `assocmap` schema. The commodity and name suffix seeders preserve existing IDs and can be rerun. The suffix migration adds a nullable reference to the seeded choices, preserving existing applications. Use the pre-upgrade backup for rollback if the earlier schema cannot represent newer records.
 
 PostgreSQL deployments require `btree_gist` and PostGIS. Use a development migration role authorized to install the extensions or enable them first in the intended development database. If PostGIS is absent, the site migration installs it in the `extensions` schema. Review grants and use the existing Laravel database connection for public map delivery.
 
@@ -110,6 +113,7 @@ php artisan migrate:status
 php artisan db:seed --class=CebuGeographySeeder --force
 php artisan db:seed --class=CebuBarangaySeeder --force
 php artisan db:seed --class=CommoditySeeder --force
+php artisan db:seed --class=NameSuffixSeeder --force
 php artisan assocmap:first-admin
 php artisan config:cache
 ```

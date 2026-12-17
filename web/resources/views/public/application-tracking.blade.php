@@ -1,17 +1,16 @@
 @extends('layouts.public')
 
 @section('title', 'Track Your Application · AssocMap')
+@push('styles') @vite('resources/css/membership-flow.css') @endpush
 
 @section('content')
+<div class="membership-discovery">
+    <x-membership-hero title="Track your application" eyebrow="Membership application" description="Enter the complete tracking number from your receipt." />
+</div>
 <div class="min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
     <div class="mx-auto max-w-[920px]">
         <div data-tracking-entry class="mx-auto max-w-xl">
             <a href="{{ route('public.application') }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#125db2] hover:text-[#00274e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>Back to application</a>
-            <div class="mt-2">
-                <p class="text-[11px] font-bold uppercase tracking-wide text-[#125db2]">Membership application</p>
-                <h1 class="mt-1 !text-xl font-bold tracking-tight text-[#00274e] sm:!text-2xl">Track your application</h1>
-                <p class="mt-1 text-xs leading-4 text-slate-600">Enter the complete tracking number from your receipt.</p>
-            </div>
             <form data-tracking-form data-url="{{ route('public.application.tracking.lookup') }}" class="mt-4 space-y-3 rounded-xl border border-[#dce3ef] bg-white p-4 shadow-sm sm:p-5">
                 @csrf
                 <label class="block text-xs font-semibold text-[#00274e]">

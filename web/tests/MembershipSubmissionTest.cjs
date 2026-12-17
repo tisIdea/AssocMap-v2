@@ -27,6 +27,11 @@ const vm = require('node:vm');
     const document = {querySelector: selector => elements[selector] || null, querySelectorAll: () => []};
     const events = {};
     const window = {AssocMapDevelopmentTesting:{enabled:()=>false}, AssocMapApplicationValidation:{validate:()=>true,onChange:()=>{}}, addEventListener:(name, callback) => {events[name]=callback;}};
+    const photos = { front: new Blob(['front'], { type: 'image/png' }), back: null };
+    window.AssocMapIdCapture = {
+        image: side => photos[side],
+        missingRequiredSide: () => photos.back ? null : 'back',
+    };
     let posted;
     const fetch = async (url, options) => {
         if (url.endsWith('/associations')) return {ok:true, json:async()=>[{id:4,name:'Association'}]};
@@ -45,6 +50,11 @@ const vm = require('node:vm');
     await listeners.click();
     await listeners.confirm();
     assert.equal(posted,undefined);
+    assert.match(status.textContent,/back of your ID/);
+    photos.back = new Blob(['back'], { type: 'image/png' });
+    await listeners.click();
+    await listeners.confirm();
+    assert.equal(posted,undefined);
     assert.match(status.textContent,/does not match/);
     elements['[data-id-capture]'].dataset.idTypeCheck='pending';
     await listeners.click();
@@ -56,6 +66,8 @@ const vm = require('node:vm');
     await listeners.confirm();
     assert.equal(posted.body.get('association_id'), '4');
     assert.equal(posted.body.get('first_name'), 'Maria');
+    assert.equal(posted.body.get('id_front').name, 'valid-id-front.png');
+    assert.equal(posted.body.get('id_back').name, 'valid-id-back.png');
     assert.equal(posted.body.has('id_image'), false);
     assert.equal(posted.headers['X-CSRF-TOKEN'], 'csrf');
     assert.equal(elements['[data-receipt-tracking]'].textContent, 'AM-MS-20261207-000001-0123456789ABCDEF0123456789ABCDEF');

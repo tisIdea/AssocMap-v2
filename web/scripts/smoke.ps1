@@ -57,7 +57,11 @@ try {
     & $docker exec $container psql -X -v ON_ERROR_STOP=1 -U assocmap_roster_test -d postgres -c 'CREATE DATABASE assocmap_roster_test TEMPLATE template0'
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the empty test database.' }
 
-    $tests = @('tests/Feature/CoreBackendSmokeTest.php', 'tests/Feature/AssociationOperationsTest.php')
+    $tests = @(
+        'tests/Feature/CoreBackendSmokeTest.php',
+        'tests/Feature/AssociationOperationsTest.php',
+        'tests/Feature/MembershipApplicationSubmissionTest.php'
+    )
     if ($IncludeAccountTests) {
         $tests += @('tests/Feature/FieldOfficerAccountTest.php', 'tests/Feature/AccountSecurityTest.php')
     }

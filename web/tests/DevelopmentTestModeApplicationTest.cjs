@@ -14,7 +14,7 @@ function setup(hasLocalControl) {
     const fields = [{disabled:true, value:'Manual correction'}, {disabled:true, value:''}];
     const document = {querySelector: selector => elements[selector] ?? null, querySelectorAll: () => fields};
     const window = {AssocMapDevelopmentTesting:{enabled:()=>true},addEventListener:(name,fn)=>{listeners[name]=fn;}};
-    vm.runInNewContext(source.slice(start,end),{document,window,validationMessage});
+    vm.runInNewContext(source.slice(start,end),{document,window,validationMessage,updateCustomSuffix(){},updateBirthDate(){}});
     return {normal,message,preview,listeners,fields};
 }
 const production = setup(false);
