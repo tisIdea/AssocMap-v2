@@ -54,6 +54,8 @@ final class TestEnvironmentGuard
 
         // An explicit connection name must also stay inside the selected test database.
         $config->set('database.connections', [$name => $connection]);
+        $config->set('filesystems.private_uploads', 'local');
+        $config->set('filesystems.disks.r2', ['driver' => 'r2']);
     }
 
     private static function allowedConnection(mixed $name): array

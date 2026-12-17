@@ -298,6 +298,42 @@ class AdminRecordsTest extends TestCase
             ->assertSee(route('admin.associations.members.edit', [$association, $president]));
     }
 
+    public function test_association_overview_scopes_member_search_and_active_project_links(): void
+    {
+        $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
+        $association = $this->createAssociation('Overview Association', $this->barangayIn('Alcantara'));
+        $other = $this->createAssociation('Other Association', $this->barangayIn('Alcantara'));
+        $today = now('Asia/Manila')->toDateString();
+        $secretary = DB::table('memberships')->insertGetId([
+            'association_id' => $association, 'first_name' => 'Sample', 'last_name' => 'Member', 'joined_on' => $today,
+        ]);
+        DB::table('memberships')->insert([
+            'association_id' => $other, 'first_name' => 'Outside', 'last_name' => 'Secretary', 'joined_on' => $today,
+        ]);
+        DB::table('officer_terms')->insert([
+            'association_id' => $association, 'membership_id' => $secretary, 'position' => 'secretary',
+            'starts_on' => $today, 'appointed_by' => $this->admin->id,
+        ]);
+        $project = ['created_by' => $this->admin->id, 'commodity_id' => $this->milkfish()];
+        $active = DB::table('projects')->insertGetId($project + [
+            'association_id' => $association, 'project_code' => 'ACTIVE-OVERVIEW', 'project_name' => 'Active project', 'implementation_status' => 'Ongoing',
+        ]);
+        DB::table('projects')->insert([
+            $project + ['association_id' => $association, 'project_code' => 'ENDED-OVERVIEW', 'project_name' => 'Ended project', 'implementation_status' => 'Completed'],
+            $project + ['association_id' => $other, 'project_code' => 'OUTSIDE-OVERVIEW', 'project_name' => 'Outside project', 'implementation_status' => 'Ongoing'],
+        ]);
+        $projectsUrl = route('admin.projects.index', ['association_id' => $association, 'attention' => 'active']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.associations.show', [$association, 'member_search' => 'secret']))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertViewHas('members', fn ($members) => $members->pluck('id')->all() === [$secretary])
+            ->assertViewHas('activeProjectCount', 1)->assertViewHas('commodities', fn ($commodities) => $commodities->all() === ['Milkfish'])
+            ->assertSee($projectsUrl);
+        $this->get($projectsUrl)->assertOk()
+            ->assertViewHas('projects', fn ($projects) => $projects->pluck('id')->all() === [$active]);
+    }
+
     public function test_admin_creates_and_reads_a_project_using_the_association_location(): void
     {
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
@@ -321,7 +357,7 @@ class AdminRecordsTest extends TestCase
             ->assertDontSee('name="barangay_id"', false)->assertDontSee('name="target_beneficiaries"', false);
         $response = $this->post('/admin/projects', $fields)->assertSessionHasNoErrors();
         $project = Project::query()->sole();
-        $response->assertRedirect(route('admin.projects.show', $project))->assertHeader('Cache-Control', 'no-store, private');
+        $response->assertRedirect(route('projects.inputs', $project))->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame($association, $project->association_id);
         $this->assertFalse(Schema::hasColumn('projects', 'barangay_id'));
         $this->assertFalse(Schema::hasColumn('projects', 'target_beneficiaries'));
@@ -346,9 +382,9 @@ class AdminRecordsTest extends TestCase
         $this->assertNull($project->target_units);
         $this->assertNull($project->expected_income);
         $this->assertNull($project->expected_production);
-        $this->assertNull($project->expected_end_date);
+        $this->assertSame('2026-12-31', $project->expected_end_date->toDateString());
         $this->assertSame('2026-12-01', $project->start_date->toDateString());
-        $this->assertNull($project->production_system);
+        $this->assertSame('Floating cages', $project->production_system);
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Not Started')->assertSee('Association location')
             ->assertSee('Alcantara')->assertSee('Milkfish')->assertSee('AQ-2026-001')
             ->assertSee(route('admin.projects.approval.download', $project))->assertDontSee($document->storage_key);
@@ -371,13 +407,15 @@ class AdminRecordsTest extends TestCase
         ]);
         $this->assertDatabaseCount('projects', 0);
         $this->get('/admin/projects/create')->assertOk()->assertSee('The project was not saved.')->assertSee('id="start_date-error"', false)
-            ->assertDontSee('name="project_code"', false)->assertDontSee('name="expected_end_date"', false)
+            ->assertDontSee('name="project_code"', false)->assertSee('name="expected_end_date"', false)
             ->assertDontSee('name="target_units"', false);
 
         $fields = $this->projectFields($association) + ['expected_end_date' => '2026-12-31', 'approval_pdf' => $this->approvalPdf()];
+        $this->post('/admin/projects', $fields)->assertSessionHasErrors('commodity_id');
+        $fields['commodity_id'] = $this->milkfish();
         $this->post('/admin/projects', $fields)->assertSessionHasNoErrors()->assertRedirect();
         $project = Project::query()->sole();
-        $this->assertNull($project->commodity_id);
+        $this->assertSame($fields['commodity_id'], $project->commodity_id);
         $this->assertNotSame($fields['project_code'], $project->project_code);
         $this->post('/admin/projects', array_replace($fields, ['project_name' => 'Second cage project']))
             ->assertSessionHasNoErrors()->assertRedirect();
@@ -391,7 +429,7 @@ class AdminRecordsTest extends TestCase
     {
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
         $association = $this->createAssociation('Coastal Growers', $this->barangayIn('Alcantara'));
-        $fields = $this->projectFields($association);
+        $fields = $this->projectFields($association) + ['commodity_id' => $this->milkfish()];
         $fake = UploadedFile::fake()->createWithContent('text.txt', 'This file is plain text.');
         $spoofed = new UploadedFile($fake->getPathname(), 'approval.pdf', 'application/pdf', test: true);
         $oversized = $this->approvalPdf(10 * 1024 * 1024 + 1);
@@ -423,7 +461,7 @@ class AdminRecordsTest extends TestCase
     {
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
         $barangay = $this->barangayIn('Alcantara');
-        $fields = $this->projectFields($this->createAssociation('Coastal Growers', $barangay));
+        $fields = $this->projectFields($this->createAssociation('Coastal Growers', $barangay)) + ['commodity_id' => $this->milkfish()];
         $this->actingAs($this->admin, 'web')->post('/admin/projects', $fields + ['approval_pdf' => $this->approvalPdf()])
             ->assertSessionHasNoErrors();
         $project = Project::query()->sole();
@@ -472,7 +510,7 @@ class AdminRecordsTest extends TestCase
     public function test_project_save_failure_removes_only_the_new_upload_and_rolls_back_its_document(): void
     {
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
-        $fields = $this->projectFields($this->createAssociation('Coastal Growers', $this->barangayIn('Alcantara')));
+        $fields = $this->projectFields($this->createAssociation('Coastal Growers', $this->barangayIn('Alcantara'))) + ['commodity_id' => $this->milkfish()];
         $this->actingAs($this->admin, 'web')->post('/admin/projects', $fields + ['approval_pdf' => $this->approvalPdf()])
             ->assertSessionHasNoErrors();
         $document = ProjectApprovalDocument::query()->sole();
@@ -515,7 +553,15 @@ class AdminRecordsTest extends TestCase
 
     private function projectFields(int $association): array
     {
-        return ['association_id' => $association, 'project_code' => 'AQ-001', 'project_name' => 'Cage culture'];
+        return [
+            'association_id' => $association, 'project_code' => 'AQ-001', 'project_name' => 'Cage culture', 'production_system' => 'Floating cages',
+        ];
+    }
+
+    private function milkfish(): int
+    {
+        return DB::table('commodities')->where('name', 'Milkfish')->value('id')
+            ?? DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
     }
 
     private function approvalPdf(int $bytes = 0): UploadedFile

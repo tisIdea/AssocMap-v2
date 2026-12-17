@@ -74,24 +74,30 @@
                 <legend>Review project information</legend>
                 <div class="admin-form-grid">
                     <x-admin.project-field name="project_name" label="Project name" maxlength="255" required />
-                    <x-admin.project-field name="commodity_id" label="Commodity" type="select">
+                    <x-admin.project-field name="project_acronym" label="Project acronym (optional)" maxlength="50" />
+                    <x-admin.project-field name="commodity_id" label="Commodity" type="select" required>
                         <option value="">{{ $commodities->isEmpty() ? 'No commodities recorded' : 'No commodity selected' }}</option>
                         @foreach ($commodities as $commodity)
                             <option value="{{ $commodity->id }}" data-commodity="{{ $commodity->name }}" @selected(old('commodity_id') == $commodity->id)>{{ $commodity->name }}</option>
                         @endforeach
                     </x-admin.project-field>
-                    <x-admin.project-field name="production_system" label="Production system" maxlength="100" />
+                    <x-admin.project-field name="production_system" label="Production system" maxlength="100" required />
                     <x-admin.project-field name="estimated_delivery_duration" label="Estimated delivery duration" maxlength="100" />
                 </div>
                 <x-admin.project-field name="project_description" label="Description" type="textarea" rows="4" maxlength="4000" />
             </fieldset>
 
+            @if ($admin)
             <fieldset class="admin-form-section">
                 <legend>Planned schedule</legend>
                 <div class="admin-form-grid">
                     <x-admin.project-field name="start_date" label="Planned start date" type="date" min="0001-01-01" max="9999-12-31" />
+                    <x-admin.project-field name="expected_end_date" label="Expected end date" type="date" min="0001-01-01" max="9999-12-31" />
                 </div>
+                <p data-project-end-suggestion role="status"></p>
+                <button type="button" class="workspace-button" data-project-use-end hidden>Use suggested end date</button>
             </fieldset>
+            @endif
 
             <fieldset class="admin-form-section">
                 <legend>Planned inputs</legend>

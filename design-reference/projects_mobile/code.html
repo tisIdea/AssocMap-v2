@@ -164,7 +164,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <!-- Sticky Mobile Header -->
     <header class="sticky top-0 z-30 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-sm shrink-0">
       <div class="flex items-center gap-gutter-sm min-w-0">
-        <button id="open-drawer-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface">
+        <button id="open-drawer-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
         </button>
         <div class="flex flex-col min-w-0">
@@ -229,7 +229,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </a>
           <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Site Readiness</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Site Status</span>
           </a>
         </div>
       </nav>
@@ -248,7 +248,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </div>
 
       <!-- Stacked Search & Filters -->
-      <section class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-sm">
+      <section class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
         <label class="relative flex items-center w-full">
           <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
           <input id="m-search" type="search" placeholder="Search project or association..." class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest pl-9 pr-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
@@ -280,7 +280,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section class="flex flex-col gap-gutter-md">
 
         <!-- Card 1: Alcantara Milkfish -->
-        <article class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex items-start justify-between gap-gutter-sm">
             <div class="flex flex-col gap-gutter-xs min-w-0">
               <a href="../project-overview-mobile/ProjectOverviewMobile.html" class="font-title text-title-sm text-light-primary hover:underline" data-design-text-token="title-sm">Milkfish Grow-Out in a Fish Cage</a>
@@ -291,35 +291,23 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </div>
 
-          <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
-              <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Milkfish</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Planned start</span>
-              <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">Mar 15, 2026</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Actual start</span>
-              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">—</span>
-            </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
+            <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Milkfish</span>
           </div>
 
-          <div class="relative pt-gutter-sm border-t border-light-outline-variant flex justify-end">
-            <button type="button" class="project-actions-toggle inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low text-light-primary font-label text-label-md" aria-expanded="false">
-              <span data-design-text-token="label-md">Project actions</span>
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
-            </button>
-            <div class="project-actions-menu hidden absolute right-0 top-11 z-20 w-48 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-md py-gutter-xs flex flex-col">
-              <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Project Inputs</a>
-              <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Site Progress</a>
-            </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-end gap-gutter-xs">
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+            </a>
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            </a>
           </div>
         </article>
 
         <!-- Card 2 -->
-        <article class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex items-start justify-between gap-gutter-sm">
             <div class="flex flex-col gap-gutter-xs min-w-0">
               <a href="../project-overview-mobile/ProjectOverviewMobile.html" class="font-title text-title-sm text-light-primary hover:underline" data-design-text-token="title-sm">Seaweed Longline Culture</a>
@@ -330,35 +318,23 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </div>
 
-          <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
-              <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Seaweed</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Planned start</span>
-              <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">Feb 10, 2026</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Actual start</span>
-              <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">Feb 12, 2026</span>
-            </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
+            <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Seaweed</span>
           </div>
 
-          <div class="relative pt-gutter-sm border-t border-light-outline-variant flex justify-end">
-            <button type="button" class="project-actions-toggle inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low text-light-primary font-label text-label-md" aria-expanded="false">
-              <span data-design-text-token="label-md">Project actions</span>
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
-            </button>
-            <div class="project-actions-menu hidden absolute right-0 top-11 z-20 w-48 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-md py-gutter-xs flex flex-col">
-              <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Project Inputs</a>
-              <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Site Progress</a>
-            </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-end gap-gutter-xs">
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+            </a>
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            </a>
           </div>
         </article>
 
         <!-- Card 3 -->
-        <article class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex items-start justify-between gap-gutter-sm">
             <div class="flex flex-col gap-gutter-xs min-w-0">
               <a href="../project-overview-mobile/ProjectOverviewMobile.html" class="font-title text-title-sm text-light-primary hover:underline" data-design-text-token="title-sm">Mud Crab Fattening in Bamboo Pens</a>
@@ -369,30 +345,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </span>
           </div>
 
-          <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
-              <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Mud Crab</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Planned start</span>
-              <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">Jan 20, 2026</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Actual start</span>
-              <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">Jan 22, 2026</span>
-            </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Commodity</span>
+            <span class="font-title text-title-sm text-light-secondary" data-design-text-token="title-sm">Mud Crab</span>
           </div>
 
-          <div class="relative pt-gutter-sm border-t border-light-outline-variant flex justify-end">
-            <button type="button" class="project-actions-toggle inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low text-light-primary font-label text-label-md" aria-expanded="false">
-              <span data-design-text-token="label-md">Project actions</span>
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
-            </button>
-            <div class="project-actions-menu hidden absolute right-0 top-11 z-20 w-48 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-md py-gutter-xs flex flex-col">
-              <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Project Inputs</a>
-              <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low" data-design-text-token="label-md">Site Progress</a>
-            </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-end gap-gutter-xs">
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+            </a>
+            <a href="../site-readiness-mobile/SiteReadinessMobile.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            </a>
           </div>
         </article>
 
@@ -401,7 +365,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
     <!-- Bottom Action Bar -->
     <div class="bg-light-surface-container-lowest border-t border-light-outline-variant p-gutter-lg">
-      <a href="../create-project-step1-mobile/CreateProjectStep1Mobile.html" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active transition-colors duration-state-change ease-state-change">
+      <a href="../create-project-step1-mobile/CreateProjectStep1Mobile.html" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container transition-colors duration-state-change ease-state-change">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
         <span class="font-label text-label-lg" data-design-text-token="label-lg">New Project</span>
       </a>

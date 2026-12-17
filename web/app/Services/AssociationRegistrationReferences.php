@@ -40,7 +40,7 @@ class AssociationRegistrationReferences
         try {
             if ($upload !== null) {
                 $path = 'association-registration-references/'.Str::uuid().'.'.$upload->guessExtension();
-                if (! Storage::disk('local')->putFileAs(dirname($path), $upload, basename($path), 'private')) {
+                if (! Storage::disk(config('filesystems.private_uploads'))->putFileAs(dirname($path), $upload, basename($path), 'private')) {
                     throw ValidationException::withMessages(['registration_attachment' => 'The supporting file could not be stored. Please try again.']);
                 }
             }
@@ -85,7 +85,7 @@ class AssociationRegistrationReferences
     {
         abort_if($association->archived_at !== null, 404);
         $path = $association->registrationReference?->attachment_path;
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('filesystems.private_uploads'));
         abort_unless($path !== null && $disk->exists($path), 404);
 
         return $disk->download($path, 'registration-reference.'.pathinfo($path, PATHINFO_EXTENSION), [
@@ -99,7 +99,7 @@ class AssociationRegistrationReferences
         try {
             // A failed commit response may still have left a live reference to the file.
             if (AssociationRegistrationReference::query()->useWritePdo()->where('attachment_path', $path)->exists()
-                || Storage::disk('local')->delete($path)) {
+                || Storage::disk(config('filesystems.private_uploads'))->delete($path)) {
                 return;
             }
         } catch (Throwable) {

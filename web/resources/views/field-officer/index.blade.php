@@ -2,6 +2,18 @@
 @section('title', $title)
 @section('content')
     <h1>{{ $title }}</h1>
+    @if ($pendingSites?->isNotEmpty() || $pendingSites?->hasPages())
+        <section class="workspace-card admin-record-panel" aria-labelledby="site-verification-heading">
+            <h2 id="site-verification-heading">Sites For Verification</h2>
+            <ul class="admin-dashboard-links">
+                @foreach ($pendingSites as $site)
+                    <li><a href="{{ route('projects.site-readiness', $site->project_id) }}">{{ $site->name }} · {{ $site->project_name }}</a>
+                        (completed {{ $site->installation_completed_on }})</li>
+                @endforeach
+            </ul>
+            <x-admin.record-pagination :records="$pendingSites" label="Sites for verification" />
+        </section>
+    @endif
     @if ($associations->isNotEmpty() && request()->routeIs('field-officer.index'))
         <section class="workspace-card admin-record-panel" aria-labelledby="assigned-heading">
             <h2 id="assigned-heading">Assigned Associations</h2>

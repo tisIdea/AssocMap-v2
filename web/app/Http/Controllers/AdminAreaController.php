@@ -6,6 +6,7 @@ use App\Http\Requests\StoreBarangayRequest;
 use App\Models\Barangay;
 use App\Models\Municipality;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,9 @@ class AdminAreaController extends Controller
             ->orderBy('name')->orderBy('id')->paginate(15)
             ->withQueryString();
 
-        return view('admin.areas.index', compact('municipalities', 'search', 'coverage', 'showAll'));
+        return view('admin.areas.index', compact('municipalities', 'search', 'coverage', 'showAll') + [
+            'barangayMunicipalities' => $this->barangayMunicipalities(),
+        ]);
     }
 
     public function show(string $municipality): View
@@ -45,12 +48,14 @@ class AdminAreaController extends Controller
             ->withCount(['registeredAssociations as associations_count'])
             ->orderBy('name')->orderBy('id')->paginate(25);
 
-        return view('admin.areas.show', compact('municipality', 'barangays'));
+        return view('admin.areas.show', compact('municipality', 'barangays') + [
+            'barangayMunicipalities' => $this->barangayMunicipalities(),
+        ]);
     }
 
     public function createBarangay(Request $request): View
     {
-        $municipalities = Municipality::query()->inCebu()->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $municipalities = $this->barangayMunicipalities();
         $municipalityId = $request->query('municipality_id');
         $selectedMunicipality = is_string($municipalityId)
             ? $municipalities->first(fn (Municipality $municipality) => (string) $municipality->id === $municipalityId)
@@ -71,5 +76,10 @@ class AdminAreaController extends Controller
         }
 
         return redirect()->route('admin.areas.show', $barangay->municipality_id)->with('status', 'Barangay added.');
+    }
+
+    private function barangayMunicipalities(): Collection
+    {
+        return Municipality::query()->inCebu()->orderBy('name')->orderBy('id')->get(['id', 'name']);
     }
 }

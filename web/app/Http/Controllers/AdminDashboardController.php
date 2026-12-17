@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\FieldOfficerInvitations;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class AdminDashboardController extends Controller
                 'updatedAt' => $updatedAt,
                 'counts' => [],
                 'coverage' => collect(),
+                'municipalityCount' => 0,
                 'attention' => [],
             ])->header('Cache-Control', 'no-store, private');
         }
@@ -36,14 +38,16 @@ class AdminDashboardController extends Controller
         $associations = $this->recentAssociations($today);
         $coverage = Municipality::query()->inCebu()->select('id')->withAssociationActivity()
             ->get()->countBy(fn (Municipality $area) => $area->activityStatus());
+        $municipalityCount = $coverage->sum();
         $attention = [
             'claims' => DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
                 ->whereNull('completed_at')->whereNull('approved_by')->whereNull('associations.archived_at')->count(),
             'issues' => Project::query()->withOpenIssues()->count(),
             'invitations' => $invitations->pending()->where('expires_at', '<=', $updatedAt)->count(),
+            'municipalities' => $coverage->get('no-association', 0),
         ];
 
-        return response()->view('admin.index', compact('counts', 'associations', 'updatedAt', 'coverage', 'attention'))
+        return response()->view('admin.index', compact('counts', 'associations', 'updatedAt', 'coverage', 'municipalityCount', 'attention'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -62,6 +66,7 @@ class AdminDashboardController extends Controller
     {
         return Association::query()->whereNull('archived_at')
             ->withRegisterDetails($today)
+            ->with(['barangay.municipality' => fn (BelongsTo $municipality) => $municipality->getQuery()->withAssociationActivity()])
             ->orderByDesc('id')->paginate(10);
     }
 }

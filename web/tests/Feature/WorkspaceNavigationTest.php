@@ -13,15 +13,18 @@ class WorkspaceNavigationTest extends AssociationTestCase
     {
         $this->actingAs($this->admin)->get('/admin/member-applications')->assertOk()
             ->assertSeeInOrder([
-                'Overview', 'Dashboard', 'Areas & Associations', 'Area Management', 'Associations', 'Member Applications',
-                'Projects & Activities', 'Projects', 'Schedules', 'Timeline',
-                'Monitoring', 'Project Monitoring', 'Issues', 'Project Map',
-                'Insights', 'Reports & Analytics', 'Administration', 'System Users', 'Membership Claims', 'Audit Log',
+                'Dashboard', 'Area & Association', 'Area Management', 'Association Management', 'Membership Applications',
+                'Projects & Activities', 'Projects', 'Schedule', 'Timeline',
+                'Monitoring', 'Project Map', 'Project Site Status',
+                'Insights', 'Reports and Analytics', 'Administrator', 'System Users', 'Association Account Claims', 'Audit Log',
             ])
+            ->assertDontSee('aria-label="Issues"', false)
             ->assertDontSee('admin-record-list', false);
         $this->get('/admin/users')->assertOk()->assertSee(route('admin.invitations.index'));
         $this->get('/admin/schedules')->assertOk()->assertSee('<h1>Schedules</h1>', false)->assertDontSee('admin-record-list', false);
         $this->get('/admin/timeline')->assertOk()->assertSee('<h1>Timeline</h1>', false)->assertDontSee('admin-record-list', false);
+        $this->get('/admin/issues')->assertOk();
+        $this->get('/admin/audit-log')->assertOk()->assertSee('<h1>Audit Log</h1>', false);
         $this->actingAs($this->officer)->get('/admin/member-applications')->assertForbidden();
     }
 
@@ -30,16 +33,16 @@ class WorkspaceNavigationTest extends AssociationTestCase
         $member = User::factory()->create(['staff_role' => null]);
 
         foreach ([
-            [$this->admin, '/admin/reports', 'Audit Log', '/field-officer/reports'],
-            [$this->officer, '/field-officer/reports', 'Assigned Associations', '/member/reports'],
-            [$member, '/member/reports', 'Member Applications', '/admin/reports'],
-        ] as [$user, $url, $roleLink, $otherWorkspace]) {
+            [$this->admin, '/admin/reports', 'Audit Log', '/field-officer/reports', 'Reports and Analytics'],
+            [$this->officer, '/field-officer/reports', 'Assigned Associations', '/member/reports', 'Reports &amp; Analytics'],
+            [$member, '/member/reports', 'Member Applications', '/admin/reports', 'Reports &amp; Analytics'],
+        ] as [$user, $url, $roleLink, $otherWorkspace, $title]) {
             $this->actingAs($user)->get($url)->assertOk()
                 ->assertHeader('Cache-Control', 'no-store, private')
                 ->assertSee($roleLink)
                 ->assertSee('aria-current="page"', false)
                 ->assertDontSee('admin-record-list', false)
-                ->assertSeeInOrder(['<main', '<h1>Reports &amp; Analytics</h1>', '</main>'], false);
+                ->assertSeeInOrder(['<main', '<h1>'.$title.'</h1>', '</main>'], false);
             $this->get($otherWorkspace)->assertForbidden();
         }
     }

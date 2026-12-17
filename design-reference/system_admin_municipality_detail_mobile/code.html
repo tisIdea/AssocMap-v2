@@ -177,13 +177,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section class="flex items-center justify-between gap-gutter-sm">
         <div class="flex flex-col gap-gutter-xs">
           <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Alcantara</h1>
-          <span class="font-label text-label-md text-status-delayed-text" data-design-text-token="label-md">Inactive • 1 barangay</span>
+          <span class="font-label text-label-md text-status-delayed-text" data-design-text-token="label-md">Inactive • 1 barangay • PGSC 072202000</span>
         </div>
         <a href="../admin-establish-step1-mobile/AdminEstablishStep1Mobile.html" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md text-light-primary whitespace-nowrap">Establish Assoc.</a>
       </section>
 
       <!-- Verified Barangays -->
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+      <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
         <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
           <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Verified barangays</h2>
           <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">1 total</span>
@@ -191,6 +191,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Salagmaya</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">PGSC 072202008</span>
             <span class="font-label text-label-md text-status-active-text" data-design-text-token="label-md">Verified • 1 association</span>
           </div>
           <a href="../admin-establish-step1-mobile/AdminEstablishStep1Mobile.html" class="font-label text-label-md text-light-primary whitespace-nowrap" data-design-text-token="label-md">Establish →</a>
@@ -198,10 +199,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </section>
 
       <!-- Add Verified Barangay Form -->
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+      <form class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
         <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Add verified barangay</h2>
         <label class="flex flex-col gap-gutter-xs">
-          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Seeded municipality</span>
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Municipality</span>
           <select class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
             <option>Alcantara (Inactive)</option>
             <option>Moalboal (No Association)</option>
@@ -209,14 +210,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </label>
         <label class="flex flex-col gap-gutter-xs">
           <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Barangay name</span>
-          <input type="text" value="Salagmaya" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+          <input type="text" required value="Salagmaya" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">PGSC Code <span class="text-light-error">*</span></span>
+          <input type="text" required value="072202008" placeholder="e.g., 072202008" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
         </label>
         <div role="alert" class="p-gutter-md rounded border border-light-error bg-light-error-container text-light-on-error-container flex items-start gap-gutter-sm">
           <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">error</span>
           <span class="font-body text-body-sm" data-design-text-token="body-sm">Salagmaya is already registered under Alcantara.</span>
         </div>
-        <button type="button" class="w-full py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-md">Save Verified Barangay</button>
-      </section>
+        <button type="submit" class="w-full py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-md">Save Verified Barangay</button>
+      </form>
     </main>
   </div>
 

@@ -1,4 +1,4 @@
-<section class="workspace-card admin-record-panel" aria-labelledby="registration-reference-heading">
+<section class="workspace-card admin-record-panel" id="registration-reference" aria-labelledby="registration-reference-heading">
     <div class="admin-record-panel-heading"><h2 id="registration-reference-heading">Registration Reference</h2></div>
     @php($reference = $association->registrationReference)
     <p class="admin-record-note">Recorded manually. AssocMap does not verify this reference with the issuing agency.</p>
@@ -17,7 +17,7 @@
     @else
         <p>No registration reference recorded.</p>
     @endif
-    <details class="admin-confirmation" @if ($errors->any()) open @endif>
+    <details class="admin-confirmation" @if ($errors->any() || ($openRegistration ?? false)) open @endif>
         <summary>{{ $reference ? 'Edit registration reference' : 'Add registration reference' }}</summary>
         <form action="{{ route($referenceRoutes.'.registration-reference.update', $association) }}" method="POST" enctype="multipart/form-data">
             @csrf

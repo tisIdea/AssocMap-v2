@@ -1,0 +1,661 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project Map — GIS Mapping — AssocMap</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'status-active-bg': '#E8F3EC',
+        'status-active-text': '#1E4D31',
+        'status-delayed-bg': '#FEF3E2',
+        'status-delayed-text': '#8C4A08',
+        'status-planned-bg': '#E8F2FF',
+        'status-planned-text': '#0E4B75',
+        'status-hold-bg': '#FEECEB',
+        'status-hold-text': '#931A1A',
+        'light-primary': '#0E4B75',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEAF6',
+        'light-on-primary-container': '#093352',
+        'light-secondary': '#45664E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE9DF',
+        'light-on-secondary-container': '#243D2B',
+        'light-tertiary': '#8C4A08',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3E2',
+        'light-on-tertiary-container': '#5C2F04',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#E8E6DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3EE',
+        'light-surface-container': '#ECEBE5',
+        'light-surface-container-high': '#E4E3DC',
+        'light-surface-container-highest': '#DCDAD2',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E6E8E4',
+        'light-on-surface-variant': '#495057',
+        'light-outline': '#72787F',
+        'light-outline-variant': '#DDDBD3',
+        'light-inverse-surface': '#2E3134',
+        'light-inverse-on-surface': '#F4F3EE',
+        'light-inverse-primary': '#9BCBFC',
+        'light-sidebar-bg': '#0B3B5E',
+        'light-sidebar-surface-active': '#185582',
+        'light-on-sidebar': '#F0F5F9',
+        'light-on-sidebar-muted': '#B4CCE0',
+        'dark-primary': '#9BCBFC',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#0E4B75',
+        'dark-on-primary-container': '#CEE5FF',
+        'dark-secondary': '#ABCFB2',
+        'dark-on-secondary': '#173722',
+        'dark-secondary-container': '#2E4E37',
+        'dark-on-secondary-container': '#C7ECCE',
+        'dark-tertiary': '#FDB974',
+        'dark-on-tertiary': '#4A2800',
+        'dark-tertiary-container': '#6B3D00',
+        'dark-on-tertiary-container': '#FFDCBE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111416',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#111416',
+        'dark-surface-dim': '#111416',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#41474E',
+        'dark-on-surface-variant': '#C1C7CF',
+        'dark-outline': '#8B9199',
+        'dark-outline-variant': '#41474E',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2E3134',
+        'dark-inverse-primary': '#2E628D',
+        'dark-sidebar-bg': '#082840',
+        'dark-sidebar-surface-active': '#124266',
+        'dark-on-sidebar': '#F0F5F9',
+        'dark-on-sidebar-muted': '#9DBAD1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Collapsible Grouped Sidebar -->
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="h-14 px-gutter-lg flex items-center justify-between gap-gutter-sm border-b border-light-sidebar-surface-active shrink-0">
+        <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+          </div>
+          <div data-sidebar-label class="flex flex-col min-w-0">
+            <span class="font-headline text-title-sm text-light-on-sidebar leading-tight whitespace-nowrap" data-design-text-token="title-sm">AssocMap</span>
+            <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight whitespace-nowrap" data-design-text-token="label-md">Field Officer</span>
+          </div>
+        </a>
+        <button id="toggle-sidebar-btn" type="button" aria-label="Collapse navigation sidebar" title="Collapse navigation" class="w-8 h-8 rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+        </button>
+      </div>
+
+      <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <div class="flex flex-col gap-gutter-xs">
+          <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Associations</span>
+          <a href="../officer-association-overview/OfficerAssociationOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">apartment</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
+          </a>
+          <a href="../officer-applicant-attendance/OfficerApplicantAttendance.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
+          </a>
+          <a href="../officer-schedules/OfficerSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
+          </a>
+          <a href="../officer-timeline/OfficerTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="ProjectMap.html" aria-current="page" title="Pin coordinates and publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">map</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
+          </a>
+          <a href="../project-site-status/ProjectSiteStatus.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
+          </a>
+          <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Sticky Header -->
+      <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm">
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Monitoring</span>
+          <span class="text-light-outline-variant" aria-hidden="true">/</span>
+          <span class="font-title text-title-sm text-light-on-surface uppercase tracking-wide" data-design-text-token="title-sm">Project Map — GIS Mapping</span>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary" aria-hidden="true"></span>
+          </button>
+
+          <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">MV</span>
+            </div>
+            <div class="hidden sm:flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface leading-tight" data-design-text-token="title-sm">M. Villanueva</span>
+              <span class="font-label text-label-md text-light-on-surface-variant leading-tight" data-design-text-token="label-md">Field Officer — Region VII</span>
+            </div>
+          </div>
+
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign out</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="flex-1 p-page-margin flex flex-col gap-gutter-md max-w-[1440px] w-full mx-auto">
+
+        <!-- Map Filters & Pin Mode Bar -->
+        <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">filter_alt</span>
+              <span class="font-label text-label-md uppercase tracking-wider text-light-on-surface" data-design-text-token="label-md">Map Filters</span>
+            </div>
+            <select id="filter-visibility" aria-label="Filter by public visibility" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-body text-body-sm">
+              <option value="all">All locations (Published &amp; Unpublished)</option>
+              <option value="published">Published to public</option>
+              <option value="unpublished">Unpublished (internal only)</option>
+            </select>
+          </div>
+
+          <button id="pin-mode-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add_location_alt</span>
+            <span id="pin-mode-label" class="font-label text-label-md" data-design-text-token="label-md">Pin Coordinates on Map</span>
+          </button>
+        </section>
+
+        <!-- Location Count -->
+        <div class="flex items-center justify-between gap-gutter-md px-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-2 h-2 rounded-full bg-light-primary shrink-0" aria-hidden="true"></span>
+            <span id="visible-count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">4 project locations • 2 published to public, 2 unpublished</span>
+          </div>
+          <span id="pin-hint" class="hidden font-label text-label-md text-light-primary" data-design-text-token="label-md">Click anywhere on the map to move the selected project pin.</span>
+        </div>
+
+        <!-- Split View: Interactive Map + Coordinate & Public Publishing Details -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+          <!-- Left 8 Cols: Street Map -->
+          <section class="lg:col-span-8 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col overflow-hidden">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">map</span>
+                <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Street map</span>
+              </div>
+              <button id="toggle-legend-btn" type="button" aria-expanded="true" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">layers</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Legend</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+              </button>
+            </div>
+
+            <div id="map-canvas" class="relative flex-1 min-h-[580px] bg-light-surface-container overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrADu3-fWHnkuK0rvDDJZ3ROQv3QJAf-97rI06QWlO3rSVxbxB3tI_7RDoXfvFBAyq-yougtENx5W4rPZyzB_5Is_47OLwx0SHf3JKtR7B1n1Ir6tU94W5quA5cdFnVQjCHQ80D9KJxXZ7VhHJoMclu342QSvE2uUH7D4gKgx23Jk8RiUOxcYC6u44uDenuzQLKTViwim9BaxGPBnkXQH1RxfB9mZiWJMtTQRVdXyvLoQoY0UpVNffg7O3k" alt="Central Visayas coastal street map" class="w-full h-full object-cover min-h-[580px] select-none">
+
+              <!-- Zoom Controls -->
+              <div class="absolute top-gutter-lg left-gutter-lg z-10 flex flex-col rounded border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+                <button type="button" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low border-b border-light-outline-variant">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                </button>
+                <button type="button" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+                </button>
+              </div>
+
+              <!-- Legend Overlay -->
+              <aside id="map-legend" aria-label="Map legend" class="absolute top-gutter-lg right-gutter-lg z-10 w-60 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-md flex flex-col gap-gutter-sm">
+                <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant" data-design-text-token="label-sm">Public Visibility</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-3 h-3 rounded-full bg-light-secondary shrink-0"></span>
+                  <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Published to public</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-3 h-3 rounded-full bg-light-outline shrink-0"></span>
+                  <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Unpublished (internal)</span>
+                </div>
+              </aside>
+
+              <!-- Map Pins Layer -->
+              <div id="map-pins-layer" class="absolute inset-0 pointer-events-none"></div>
+
+              <!-- Map Popup Card -->
+              <div id="map-popup" class="absolute z-10 w-64 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-md flex flex-col gap-gutter-xs" style="left: 26%; top: 34%;">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <span id="popup-title" class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Polo Seaweed Culture Area</span>
+                  <button id="close-popup-btn" type="button" aria-label="Close popup" class="text-light-on-surface-variant hover:text-light-on-surface">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+                  </button>
+                </div>
+                <span id="popup-geometry" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Geometry type: Project Point</span>
+                <span id="popup-coords" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">9.9742° N, 123.4061° E</span>
+                <span id="popup-visibility" class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Published to Public</span>
+              </div>
+
+              <!-- Scale Bar & Attribution -->
+              <div class="absolute bottom-gutter-md left-gutter-lg z-10 px-gutter-sm py-0.5 border border-light-outline bg-light-surface-container-lowest/90">
+                <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">30 km</span>
+              </div>
+              <div class="absolute bottom-0 right-0 z-10 px-gutter-sm py-0.5 bg-light-surface-container-lowest/90 border-t border-l border-light-outline-variant">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Leaflet | OpenStreetMap contributors</span>
+              </div>
+            </div>
+
+            <div class="px-gutter-lg py-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs text-light-on-surface-variant">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">Select a project pin to adjust coordinates or publish its location to the public map.</span>
+            </div>
+          </section>
+
+          <!-- Right 4 Cols: Location Details, Coordinates & Public Publishing -->
+          <aside class="lg:col-span-4 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-sidebar-surface-active">
+              <span class="font-label text-label-md uppercase tracking-wider text-light-on-surface-variant" data-design-text-token="label-md">Location Details</span>
+            </div>
+
+            <div class="p-gutter-lg flex flex-col gap-gutter-lg flex-1">
+              <!-- Selected Location Summary -->
+              <div class="rounded-md border border-light-outline-variant bg-light-primary-container/35 p-gutter-md flex flex-col gap-gutter-md">
+                <div class="flex items-start gap-gutter-md">
+                  <div class="w-10 h-10 rounded-md bg-light-secondary text-light-on-secondary flex items-center justify-center shrink-0">
+                    <span id="detail-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">water</span>
+                  </div>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-label text-label-sm uppercase tracking-wider text-light-primary" data-design-text-token="label-sm">Selected Location</span>
+                    <h2 id="detail-site-name" class="font-headline text-headline-md text-light-on-surface leading-snug" data-design-text-token="headline-md">Polo Seaweed Culture Area</h2>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-gutter-xs">
+                  <span id="detail-pub-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Published to Public</span>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Project Point</span>
+                </div>
+              </div>
+
+              <!-- Coordinates & Pinning -->
+              <div class="rounded-md border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+                <div class="flex items-center gap-gutter-xs text-light-on-surface">
+                  <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">pin_drop</span>
+                  <span class="font-label text-label-md uppercase tracking-wider" data-design-text-token="label-md">Coordinates &amp; Pinning</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                  <label class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant" data-design-text-token="label-sm">Latitude</span>
+                    <input id="input-lat" type="text" value="9.9742" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums">
+                  </label>
+                  <label class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant" data-design-text-token="label-sm">Longitude</span>
+                    <input id="input-lng" type="text" value="123.4061" class="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums">
+                  </label>
+                </div>
+
+                <button id="save-coords-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary hover:opacity-95">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Save Coordinates</span>
+                </button>
+              </div>
+
+              <!-- Public Visibility Control -->
+              <div class="rounded-md border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+                <div class="flex items-center gap-gutter-xs text-light-on-surface">
+                  <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">public</span>
+                  <span class="font-label text-label-md uppercase tracking-wider" data-design-text-token="label-md">Public Visibility</span>
+                </div>
+                <p id="pub-description" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                  This project location is visible on the public AssocMap portal. Unpublish to keep coordinates internal only.
+                </p>
+                <button id="toggle-publish-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container">
+                  <span id="toggle-publish-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
+                  <span id="toggle-publish-label" class="font-label text-label-lg" data-design-text-token="label-lg">Unpublish from Public</span>
+                </button>
+              </div>
+
+              <!-- Project & Association -->
+              <div class="rounded-md border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                <span class="font-label text-label-md uppercase tracking-wider text-light-on-surface" data-design-text-token="label-md">Project &amp; Association</span>
+                <span id="detail-project" class="font-title text-title-sm text-light-primary" data-design-text-token="title-sm">Polo Community Seaweed Culture</span>
+                <span id="detail-association" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Alcantara Association • Polo, Alcantara, Cebu</span>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sites = [
+        {
+          id: 'polo-seaweed',
+          name: 'Polo Seaweed Culture Area',
+          project: 'Polo Community Seaweed Culture',
+          association: 'Alcantara Association • Polo, Alcantara, Cebu',
+          lat: '9.9742',
+          lng: '123.4061',
+          published: true,
+          x: 44, y: 58,
+          icon: 'water'
+        },
+        {
+          id: 'alcantara-milkfish',
+          name: 'Alcantara Milkfish Cage Site',
+          project: 'Milkfish Grow-Out in a Fish Cage',
+          association: 'Alcantara Association • Poblacion, Alcantara, Cebu',
+          lat: '9.9758',
+          lng: '123.4025',
+          published: false,
+          x: 43, y: 64,
+          icon: 'set_meal'
+        },
+        {
+          id: 'badian-mangrove',
+          name: 'Badian Mangrove Nursery',
+          project: 'Coastal Mangrove Rehabilitation',
+          association: 'Badian Fisherfolk Guild • Zaragosa, Badian, Cebu',
+          lat: '9.8691',
+          lng: '123.3865',
+          published: true,
+          x: 41, y: 70,
+          icon: 'eco'
+        },
+        {
+          id: 'moalboal-crab',
+          name: 'Moalboal Mud Crab Pen',
+          project: 'Mud Crab Fattening in Bamboo Pens',
+          association: 'Moalboal Coastal Fisherfolk Assoc. • Saavedra, Moalboal, Cebu',
+          lat: '9.9564',
+          lng: '123.3771',
+          published: false,
+          x: 42, y: 52,
+          icon: 'pest_control'
+        }
+      ];
+
+      let selectedId = 'polo-seaweed';
+      let pinMode = false;
+
+      const pinsLayer = document.getElementById('map-pins-layer');
+      const popup = document.getElementById('map-popup');
+      const filterVis = document.getElementById('filter-visibility');
+      const mapCanvas = document.getElementById('map-canvas');
+      const pinModeBtn = document.getElementById('pin-mode-btn');
+      const pinHint = document.getElementById('pin-hint');
+
+      function getFiltered() {
+        return sites.filter(function (s) {
+          if (filterVis.value === 'published' && !s.published) return false;
+          if (filterVis.value === 'unpublished' && s.published) return false;
+          return true;
+        });
+      }
+
+      function renderDetails(site) {
+        document.getElementById('detail-site-name').textContent = site.name;
+        document.getElementById('detail-icon').textContent = site.icon;
+        document.getElementById('input-lat').value = site.lat;
+        document.getElementById('input-lng').value = site.lng;
+        document.getElementById('detail-project').textContent = site.project;
+        document.getElementById('detail-association').textContent = site.association;
+
+        const pubBadge = document.getElementById('detail-pub-badge');
+        const pubDesc = document.getElementById('pub-description');
+        const pubBtn = document.getElementById('toggle-publish-btn');
+        const pubIcon = document.getElementById('toggle-publish-icon');
+        const pubLabel = document.getElementById('toggle-publish-label');
+
+        if (site.published) {
+          pubBadge.textContent = 'Published to Public';
+          pubBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md';
+          pubDesc.textContent = 'This project location is visible on the public AssocMap portal. Unpublish to keep coordinates internal only.';
+          pubBtn.className = 'w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container';
+          pubIcon.textContent = 'visibility_off';
+          pubLabel.textContent = 'Unpublish from Public';
+        } else {
+          pubBadge.textContent = 'Unpublished (Internal)';
+          pubBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-md';
+          pubDesc.textContent = 'This location is currently hidden from the public map. Publish once coordinates are verified.';
+          pubBtn.className = 'w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary hover:opacity-95';
+          pubIcon.textContent = 'public';
+          pubLabel.textContent = 'Publish to Public';
+        }
+
+        document.getElementById('popup-title').textContent = site.name;
+        document.getElementById('popup-coords').textContent = site.lat + '° N, ' + site.lng + '° E';
+        const popVis = document.getElementById('popup-visibility');
+        popVis.textContent = site.published ? 'Published to Public' : 'Unpublished (Internal)';
+        popVis.className = 'font-label text-label-md ' + (site.published ? 'text-light-secondary' : 'text-light-on-surface-variant');
+        popup.style.left = Math.max(8, site.x - 18) + '%';
+        popup.style.top = Math.max(8, site.y - 25) + '%';
+        popup.classList.remove('hidden');
+      }
+
+      function renderPins() {
+        const list = getFiltered();
+        const pubCount = sites.filter(function (s) { return s.published; }).length;
+        document.getElementById('visible-count').textContent = list.length + ' project locations • ' + pubCount + ' published to public, ' + (sites.length - pubCount) + ' unpublished';
+        pinsLayer.innerHTML = '';
+
+        list.forEach(function (site) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', site.name);
+          const colorCls = site.published ? 'bg-light-secondary text-light-on-secondary' : 'bg-light-outline text-light-on-primary';
+          btn.className = 'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full border-2 border-light-surface-container-lowest flex items-center justify-center transition-transform duration-state-change ' + colorCls + (site.id === selectedId ? ' scale-110 ring-2 ring-light-primary' : '');
+          btn.style.left = site.x + '%';
+          btn.style.top = site.y + '%';
+          btn.innerHTML = '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">' + site.icon + '</span>';
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            selectedId = site.id;
+            renderPins();
+            renderDetails(site);
+          });
+          pinsLayer.appendChild(btn);
+        });
+
+        const current = list.find(function (s) { return s.id === selectedId; }) || list[0];
+        if (current) {
+          selectedId = current.id;
+          renderDetails(current);
+        }
+      }
+
+      pinModeBtn.addEventListener('click', function () {
+        pinMode = !pinMode;
+        this.setAttribute('aria-pressed', String(pinMode));
+        this.classList.toggle('bg-light-primary', pinMode);
+        this.classList.toggle('text-light-on-primary', pinMode);
+        pinHint.classList.toggle('hidden', !pinMode);
+        mapCanvas.classList.toggle('cursor-crosshair', pinMode);
+      });
+
+      mapCanvas.addEventListener('click', function (e) {
+        if (!pinMode) return;
+        const rect = mapCanvas.getBoundingClientRect();
+        const xPct = Math.max(5, Math.min(95, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+        const yPct = Math.max(8, Math.min(92, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+        const site = sites.find(function (s) { return s.id === selectedId; });
+        if (site) {
+          site.x = xPct;
+          site.y = yPct;
+          site.lat = (10.5 - (yPct / 100) * 1.2).toFixed(4);
+          site.lng = (122.9 + (xPct / 100) * 1.1).toFixed(4);
+          renderPins();
+        }
+      });
+
+      document.getElementById('save-coords-btn').addEventListener('click', function () {
+        const site = sites.find(function (s) { return s.id === selectedId; });
+        if (site) {
+          site.lat = document.getElementById('input-lat').value.trim() || site.lat;
+          site.lng = document.getElementById('input-lng').value.trim() || site.lng;
+          renderPins();
+        }
+      });
+
+      document.getElementById('toggle-publish-btn').addEventListener('click', function () {
+        const site = sites.find(function (s) { return s.id === selectedId; });
+        if (site) {
+          site.published = !site.published;
+          renderPins();
+        }
+      });
+
+      document.getElementById('toggle-legend-btn').addEventListener('click', function () {
+        const legend = document.getElementById('map-legend');
+        const expanded = this.getAttribute('aria-expanded') === 'true';
+        this.setAttribute('aria-expanded', String(!expanded));
+        legend.classList.toggle('hidden');
+      });
+
+      document.getElementById('close-popup-btn').addEventListener('click', function (e) {
+        e.stopPropagation();
+        popup.classList.add('hidden');
+      });
+
+      filterVis.addEventListener('change', renderPins);
+
+      const sidebar = document.getElementById('desktop-sidebar');
+      document.getElementById('toggle-sidebar-btn').addEventListener('click', function () {
+        const collapsed = sidebar.classList.contains('w-64');
+        sidebar.classList.toggle('w-56', !collapsed);
+        sidebar.classList.toggle('w-[68px]', collapsed);
+        document.querySelectorAll('[data-sidebar-label]').forEach(function (el) {
+          el.classList.toggle('hidden', collapsed);
+        });
+      });
+
+      renderPins();
+    })();
+  </script>
+
+
+</body></html>

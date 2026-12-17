@@ -53,7 +53,7 @@ class ProjectWorkflowTest extends AssociationTestCase
         $project = $this->project($this->existingAssociation(1)->id);
         $plan = $this->plan($project, ['stock_type' => 'seaweed_propagules']);
         $url = $this->receipts($project, $plan);
-        $first = $this->receipt('40.10', $this->submitTestProof($project, $plan)) + ['cycle_selection' => 'new'];
+        $first = $this->receipt('40.10', $this->submitTestProof($project, $plan));
         $receipt = $this->postJson($url, $first)->assertCreated()->json('id');
         $this->postJson($url, $first)->assertCreated()->assertJsonPath('id', $receipt);
         $this->post($url, $first)->assertStatus(303)
@@ -61,11 +61,13 @@ class ProjectWorkflowTest extends AssociationTestCase
         $this->assertDatabaseHas('project_deliveries', ['id' => $plan, 'status' => 'scheduled', 'quantity' => '100.00', 'scheduled_on' => '2026-12-10']);
         $this->get("/field-officer/projects/$project/schedule?activity=$plan")->assertOk()
             ->assertSee('40.10 kg')->assertSee('59.90 kg')->assertSee('Partially received');
-        $cycle = DB::table('project_production_cycles')->value('id');
+        $stock = $this->stockTestReceipt($project, $receipt, '40.10', '2026-12-12')->assertCreated()->json('id');
+        $cycle = DB::table('project_stockings')->where('id', $stock)->value('cycle_id');
         $second = $this->submitTestProof($project, $plan);
-        $this->postJson($url, $this->receipt('60.00', $second) + ['cycle_selection' => $cycle])
+        $this->postJson($url, $this->receipt('60.00', $second))
             ->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->postJson($url, $this->receipt('59.90', $second, '2026-12-14') + ['cycle_selection' => $cycle])->assertCreated();
+        $secondReceipt = $this->postJson($url, $this->receipt('59.90', $second, '2026-12-14'))->assertCreated()->json('id');
+        $this->stockTestReceipt($project, $secondReceipt, '59.90', '2026-12-14', $cycle)->assertCreated();
         $this->assertDatabaseHas('project_deliveries', ['id' => $plan, 'status' => 'completed', 'quantity' => '100.00', 'scheduled_on' => '2026-12-10']);
         $this->getJson("/projects/$project/production")->assertOk()->assertJsonPath('data.0.stocked.0.quantity', '100.00')
             ->assertJsonPath('data.0.started_on', '2026-12-12');
@@ -127,7 +129,8 @@ class ProjectWorkflowTest extends AssociationTestCase
             'title' => 'Seaweed handling', 'status' => 'completed', 'scheduled_on' => '2026-12-09', 'held_on' => '2026-12-13',
         ])->assertCreated()->json('id');
         $submission = $this->submitTestProof($project, $plan);
-        $this->confirmTestReceipt($project, $plan, $this->receipt('15', $submission) + ['cycle_selection' => 'new'])->assertCreated();
+        $receipt = $this->confirmTestReceipt($project, $plan, $this->receipt('15', $submission))->assertCreated()->json('id');
+        $this->stockTestReceipt($project, $receipt, '15', '2026-12-12')->assertCreated();
         $cycle = DB::table('project_production_cycles')->value('id');
         $this->postJson("/projects/$project/production/harvests", ['harvest_date' => '2026-12-14', 'quantity' => '8', 'unit' => 'kg', 'cycle_id' => $cycle])->assertCreated();
 

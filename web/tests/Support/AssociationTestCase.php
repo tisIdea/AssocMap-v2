@@ -126,6 +126,14 @@ abstract class AssociationTestCase extends TestCase
         return $this->actingAs($this->officer)->postJson("/field-officer/projects/$project/deliveries/$plan/receipts", $receipt);
     }
 
+    protected function stockTestReceipt(int $project, int $receipt, string $quantity, string $date, int|string $cycle = 'new', ?string $key = null): TestResponse
+    {
+        return $this->actingAs($this->officer)->postJson("/projects/$project/production/stocking", [
+            'stocking_key' => $key ?? (string) Str::uuid(), 'delivery_id' => $receipt,
+            'stocked_on' => $date, 'quantity' => $quantity, 'cycle_selection' => $cycle,
+        ]);
+    }
+
     protected function assertPrivateFailure(TestResponse $response, string $route): void
     {
         $id = $response->headers->get('X-Request-Id');

@@ -20,19 +20,6 @@
             :max="now('Asia/Manila')->toDateString()" required />
         <x-admin.project-field name="quantity" id="received-quantity" label="Quantity received" type="number" :value="$editReceipt?->quantity" min="0.01" step="0.01"
             :help="'Unit of measure: '.$selected->unit" required />
-        @if (! $editReceipt && $selected->stock_type !== null)
-            <x-admin.project-field name="cycle_selection" label="Production cycle" type="select" required>
-                <option value="">Choose a production cycle</option>
-                <option value="new" @selected(old('cycle_selection') === 'new')>Start a new cycle</option>
-                @if ($cycleOptions->isNotEmpty())
-                    <optgroup label="Add to an existing cycle">
-                        @foreach ($cycleOptions as $cycle)
-                            <option value="{{ $cycle->id }}" @selected(in_array(old('cycle_selection'), [$cycle->id, (string) $cycle->id], true))>Cycle {{ $cycle->id }} started {{ $cycle->started_on }}</option>
-                        @endforeach
-                    </optgroup>
-                @endif
-            </x-admin.project-field>
-        @endif
         @php($photoCount = $editReceipt?->photos->count() ?? 0)
         @if ($editReceipt && $editReceipt->receiver_name === null && $photoCount < 5)
             <div class="admin-field">

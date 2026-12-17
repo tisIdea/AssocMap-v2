@@ -118,22 +118,22 @@ class WorkspaceDirectory
 
     private function projects(User $actor, Builder $associations, string $page): LengthAwarePaginator
     {
-        if ($page === 'monitoring') {
-            $this->productionAssociations($actor, $associations);
+        if ($page === 'monitoring' && $actor->staff_role === null) {
+            $associations->whereIn('id', $this->officerAssociations($actor, ['treasurer', 'secretary']));
         }
         $route = match ($page) {
-            'monitoring' => 'projects.production',
+            'monitoring' => $actor->staff_role === 'system_admin' ? 'projects.site-readiness' : 'projects.production',
             'issues' => 'projects.issues.index',
             default => $actor->staff_role === 'field_officer' ? 'field-officer.projects.show' : 'projects.issues.index',
         };
 
         return Project::query()->whereIn('association_id', $associations)->whereNull('archived_at')
             ->with('association:id,name')->orderBy('project_name')->orderBy('id')
-            ->paginate(25, ['id', 'association_id', 'project_name', 'implementation_status'])
+            ->paginate(25, ['id', 'association_id', 'project_name', 'implementation_status', 'actual_start_date'])
             ->through(fn (Project $project) => [
                 'title' => $project->project_name,
                 'detail' => $project->association->name,
-                'status' => $project->implementation_status,
+                'status' => $project->displayStatus(),
                 'url' => route($route, $project),
             ]);
     }

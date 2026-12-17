@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Association;
 use App\Models\Project;
 use App\Services\ProjectActivityService;
 use App\Services\ProjectInputs;
@@ -18,9 +19,19 @@ class AdminProjectController extends Controller
         $query = $request->query('q');
         $search = is_string($query) ? mb_substr(trim($query), 0, 100) : '';
         $openIssues = $request->query('attention') === 'open-issues';
+        $activeOnly = $request->query('attention') === 'active';
+        $associationId = $request->query('association_id');
+        $associationFilter = is_string($associationId) && $associationId !== ''
+            ? Association::query()->whereNull('archived_at')->findOrFail(
+                filter_var($associationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0,
+                ['id', 'name'],
+            )
+            : null;
 
         $projects = Project::query()->with('association.barangay.municipality')
             ->when($openIssues, fn (Builder $query) => $query->withOpenIssues())
+            ->when($activeOnly, fn (Builder $query) => $query->activeForMonitoring())
+            ->when($associationFilter, fn (Builder $query, Association $association) => $query->where('association_id', $association->id))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->whereLike('project_code', "%{$search}%")->orWhereLike('project_name', "%{$search}%");
@@ -28,7 +39,7 @@ class AdminProjectController extends Controller
             })
             ->orderByDesc('id')->paginate(15)->withQueryString();
 
-        return view('admin.projects.index', compact('projects', 'search', 'openIssues'));
+        return view('admin.projects.index', compact('projects', 'search', 'openIssues', 'activeOnly', 'associationFilter'));
     }
 
     public function show(Request $request, string $project, ProjectActivityService $activity, ProjectInputs $inputs): View

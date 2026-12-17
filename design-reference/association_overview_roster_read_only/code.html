@@ -162,7 +162,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar (Scoped to User's Own Association) -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
       <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
         <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
@@ -277,7 +277,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <!-- TAB 1: Read-Only Overview -->
         <section id="panel-overview" class="grid grid-cols-4 gap-gutter-lg items-stretch">
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
+          <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Area</span>
             <div class="flex flex-col">
               <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Alcantara</span>
@@ -285,7 +285,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </article>
 
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
+          <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
             <div class="flex flex-col">
               <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">DOLE Registered</span>
@@ -293,7 +293,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </article>
 
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
+          <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Assigned Field Officer</span>
             <div class="flex flex-col">
               <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Maria Zaragosa</span>
@@ -301,7 +301,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </article>
 
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
+          <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Permitted Roster</span>
             <div class="flex items-baseline justify-between gap-gutter-sm">
               <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">15</span>
@@ -311,7 +311,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </section>
 
         <!-- TAB 2: Permitted Roster Fields Only -->
-        <section id="panel-roster" class="hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+        <section id="panel-roster" class="hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
           <div class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
             <div>
               <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Association roster (View-Only)</h2>

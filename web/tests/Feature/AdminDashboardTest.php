@@ -34,7 +34,11 @@ class AdminDashboardTest extends AssociationTestCase
         User::factory()->create(['staff_role' => 'field_officer']);
         User::factory()->create(['staff_role' => 'field_officer', 'is_active' => false]);
 
-        $response = $this->actingAs($this->admin, 'web')->get('/admin')->assertOk()
+        $this->get('/login')->assertOk();
+        $this->post('/login', ['email' => $this->admin->email, 'password' => 'password'])->assertRedirect('/admin');
+        $this->assertAuthenticatedAs($this->admin, 'web');
+
+        $response = $this->get('/admin')->assertOk()
             ->assertViewHas('counts', ['associations' => 2, 'memberships' => 3, 'field_officers' => 2]);
         $records = $response->viewData('associations');
         $this->assertSame([$latest->id, $first->id], $records->pluck('id')->all());
@@ -43,6 +47,7 @@ class AdminDashboardTest extends AssociationTestCase
         foreach ($records as $record) {
             $this->assertTrue($record->relationLoaded('barangay'));
             $this->assertTrue($record->barangay->relationLoaded('municipality'));
+            $this->assertSame('inactive', $record->barangay->municipality->activityStatus());
             $this->assertTrue($record->relationLoaded('currentFieldAssignment'));
             $this->assertTrue($record->currentFieldAssignment->relationLoaded('officer'));
             $this->assertTrue($record->relationLoaded('currentPresidentTerm'));

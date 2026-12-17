@@ -7,21 +7,47 @@ use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\DB;
 
 class ProductionCycleSummary
 {
-    public function __construct(private AssociationWorkflowAccess $access, private ProductionCycles $cycles) {}
+    public function __construct(
+        private AssociationWorkflowAccess $access,
+        private AssociationAccountAccess $accounts,
+        private ProductionCycles $cycles,
+        private ProjectStocking $stocking,
+    ) {}
 
     public function workspace(User $user, Project $project): array
     {
         return DB::transaction(function () use ($user, $project): array {
             $actor = $this->access->lockActor($user, 'system_admin', 'field_officer', null);
             $project = $this->access->lockProject($project);
-            $this->cycles->requireRecorder($actor, $project);
+            $secretary = $actor->staff_role === null && $this->accounts->canActAs($actor, $project->association_id, 'secretary');
+            $canReadHarvest = ! $secretary || $this->accounts->canActAs($actor, $project->association_id, 'treasurer');
+            if ($canReadHarvest) {
+                $this->cycles->requireRecorder($actor, $project);
+            } else {
+                $this->access->requireOfficer($actor, $project->association_id, 'secretary');
+            }
+            $canStock = ($actor->staff_role === 'field_officer' || $secretary) && $project->acceptsMonitoring();
 
-            return ['project' => $project, 'cycles' => $this->forProject($project), 'role' => $actor->staff_role];
+            return [
+                'project' => $project, 'role' => $actor->staff_role, 'canReadHarvest' => $canReadHarvest, 'canStock' => $canStock,
+                'cycles' => $canReadHarvest ? $this->forProject($project) : new Paginator([], 0, 10),
+                'stockingReceipts' => $canStock ? $this->stocking->options($project) : collect(),
+                'stockingCycles' => $canStock ? $this->cycles->stockingCycleOptions($project) : collect(),
+                'recentStocking' => $canStock ? $this->recentStocking($project) : collect(),
+            ];
         }, 3);
+    }
+
+    private function recentStocking(Project $project): LengthAwarePaginator
+    {
+        return DB::table('project_stockings as stock')->join('project_deliveries as delivery', 'delivery.id', '=', 'stock.delivery_id')
+            ->where('stock.project_id', $project->id)->orderByDesc('stock.stocked_on')->orderByDesc('stock.id')
+            ->paginate(10, ['stock.stocked_on', 'stock.quantity', 'stock.cycle_id', 'delivery.item', 'delivery.unit'], 'stocking_page')->withQueryString();
     }
 
     private function forProject(Project $project): LengthAwarePaginator
@@ -30,7 +56,11 @@ class ProductionCycleSummary
         $cycles = DB::table('project_production_cycles')->where('project_id', $project->id)
             ->orderByDesc('started_on')->orderByDesc('id')->paginate(10, ['*'], 'cycles_page');
         $cycleIds = $cycles->getCollection()->pluck('id');
-        $stocked = DB::table('project_deliveries')->where('project_id', $project->id)->whereIn('cycle_id', $cycleIds)
+        $legacyStocking = DB::table('project_deliveries')->where('project_id', $project->id)->whereIn('cycle_id', $cycleIds)
+            ->select('cycle_id', 'unit', 'quantity');
+        $actualStocking = DB::table('project_stockings as stock')->join('project_deliveries as delivery', 'delivery.id', '=', 'stock.delivery_id')
+            ->where('stock.project_id', $project->id)->whereIn('stock.cycle_id', $cycleIds)->select('stock.cycle_id', 'delivery.unit', 'stock.quantity');
+        $stocked = DB::query()->fromSub($legacyStocking->unionAll($actualStocking), 'stocked_materials')
             ->selectRaw('cycle_id, unit, sum(quantity) as quantity')->groupBy('cycle_id', 'unit')
             ->orderBy('unit')->get()->groupBy('cycle_id');
         $harvests = $project->harvests()->whereIn('cycle_id', $cycleIds)

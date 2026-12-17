@@ -34,12 +34,12 @@ Staff use a desktop-first workspace for reviewing records and tracking work acro
 
 ## Brand Commitments
 
-Use the AssocMap name and the existing AssocMap brand. Keep product language clear, factual, and operational. Use the [exported desktop and mobile Stitch screens](design-reference/) and the [AssocMap design system](design-reference/assocmap_design_system.md) as the visual references.
+Use the AssocMap name and the existing AssocMap brand. Keep product language clear, factual, and operational. Use the [exported desktop and mobile Stitch screens](../design-reference/) and the [AssocMap design system](../design-reference/assocmap_design_system.md) as the visual references.
 
 ## Evidence on Hand
 
 - [Repository guidance](AGENTS.md) records agreed product and implementation constraints.
-- [Web application documentation](web/README.md) describes implemented workflows, roles, and operating requirements.
+- [Web application documentation](../web/README.md) describes implemented workflows, roles, and operating requirements.
 - [Stitch integration plan](AssocMap-Stitch-Integration-Plan.md) maps the visual references to the Laravel workspace. Use the current application and approved OpenSpec requirements to verify behavior before adopting a control or workflow shown in an export.
 
 ## Product Principles

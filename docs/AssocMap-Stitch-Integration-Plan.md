@@ -77,7 +77,7 @@ After OpenSpec setup, place the extracted folder where Codex can read it. Start 
 ```text
 $openspec-propose area-management-workspace
 
-Read AGENTS.md and the integration plan. Inspect the latest branch and
+Read docs/AGENTS.md and the integration plan. Inspect the latest branch and
 the exported desktop/mobile Area Management and Municipality Detail
 screens. Map them to the existing Blade routes and reusable layouts.
 Draft the changes and acceptance tasks for the Admin Area flow.

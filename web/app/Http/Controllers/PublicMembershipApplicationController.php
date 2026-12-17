@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -57,8 +58,7 @@ class PublicMembershipApplicationController extends Controller
             $data['privacy_accepted_at'] = now()->toIso8601String();
             $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash));
         } catch (Throwable $exception) {
-            // Avoid leaving files behind when storage or database persistence fails.
-            Storage::disk('local')->deleteDirectory('membership-applications/'.$reference);
+            $this->discardUnreferencedDocuments($reference);
             throw $exception;
         }
 
@@ -111,7 +111,7 @@ class PublicMembershipApplicationController extends Controller
         // Encrypt files before writing them to private storage.
         foreach ($files as $index => $file) {
             $path = 'membership-applications/'.$reference.'/'.Str::uuid().'.enc';
-            if (! Storage::disk('local')->put($path, Crypt::encryptString($file->get()))) {
+            if (! Storage::disk(config('filesystems.private_uploads'))->put($path, Crypt::encryptString($file->get()))) {
                 throw new \RuntimeException('Unable to save supporting document.');
             }
             $stored[] = ['path' => $path, 'type' => $types[$index], 'name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()];
@@ -151,6 +151,20 @@ class PublicMembershipApplicationController extends Controller
         ]);
 
         return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
+    }
+
+    private function discardUnreferencedDocuments(string $reference): void
+    {
+        try {
+            if (DB::table('membership_applications')->useWritePdo()->where('reference', $reference)->exists()
+                || Storage::disk(config('filesystems.private_uploads'))->deleteDirectory('membership-applications/'.$reference)) {
+                return;
+            }
+        } catch (Throwable) {
+            // A commit can succeed even when its response fails.
+        }
+
+        Log::error('Membership application document cleanup could not be confirmed.', ['reference' => $reference]);
     }
 
     private function allocateTrackingNumber(array $data, CarbonInterface $submittedAt): string

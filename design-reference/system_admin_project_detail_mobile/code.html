@@ -1,0 +1,397 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Admin — Project Detail (Mobile) — AssocMap</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'status-active-bg': '#E8F3EC',
+        'status-active-text': '#1E4D31',
+        'status-delayed-bg': '#FEF3E2',
+        'status-delayed-text': '#8C4A08',
+        'status-planned-bg': '#E8F2FF',
+        'status-planned-text': '#0E4B75',
+        'status-hold-bg': '#FEECEB',
+        'status-hold-text': '#931A1A',
+        'light-primary': '#0E4B75',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCEAF6',
+        'light-on-primary-container': '#093352',
+        'light-secondary': '#45664E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE9DF',
+        'light-on-secondary-container': '#243D2B',
+        'light-tertiary': '#8C4A08',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3E2',
+        'light-on-tertiary-container': '#5C2F04',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#E8E6DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3EE',
+        'light-surface-container': '#ECEBE5',
+        'light-surface-container-high': '#E4E3DC',
+        'light-surface-container-highest': '#DCDAD2',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E6E8E4',
+        'light-on-surface-variant': '#495057',
+        'light-outline': '#72787F',
+        'light-outline-variant': '#DDDBD3',
+        'light-inverse-surface': '#2E3134',
+        'light-inverse-on-surface': '#F4F3EE',
+        'light-inverse-primary': '#9BCBFC',
+        'light-sidebar-bg': '#0B3B5E',
+        'light-sidebar-surface-active': '#185582',
+        'light-on-sidebar': '#F0F5F9',
+        'light-on-sidebar-muted': '#B4CCE0',
+        'dark-primary': '#9BCBFC',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#0E4B75',
+        'dark-on-primary-container': '#CEE5FF',
+        'dark-secondary': '#ABCFB2',
+        'dark-on-secondary': '#173722',
+        'dark-secondary-container': '#2E4E37',
+        'dark-on-secondary-container': '#C7ECCE',
+        'dark-tertiary': '#FDB974',
+        'dark-on-tertiary': '#4A2800',
+        'dark-tertiary-container': '#6B3D00',
+        'dark-on-tertiary-container': '#FFDCBE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111416',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#111416',
+        'dark-surface-dim': '#111416',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#41474E',
+        'dark-on-surface-variant': '#C1C7CF',
+        'dark-outline': '#8B9199',
+        'dark-outline-variant': '#41474E',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2E3134',
+        'dark-inverse-primary': '#2E628D',
+        'dark-sidebar-bg': '#082840',
+        'dark-sidebar-surface-active': '#124266',
+        'dark-on-sidebar': '#F0F5F9',
+        'dark-on-sidebar-muted': '#9DBAD1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div id="mobile-shell" class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background text-light-on-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Sticky Mobile Header -->
+    <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-sm shrink-0">
+      <a href="../admin-projects-mobile/AdminProjectsMobile.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary whitespace-nowrap">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        <span data-design-text-token="label-md">Projects</span>
+      </a>
+      <div class="w-8 h-8 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant flex items-center justify-center shrink-0">
+        <span class="font-label text-label-md" data-design-text-token="label-md">RM</span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Project Header & Tabs -->
+      <section class="flex flex-col gap-gutter-md border-b border-light-outline-variant pb-gutter-xs">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Milkfish Grow-Out in a Fish Cage</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Alcantara Association</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+            Assigned Field Officer: M. Villanueva
+          </p>
+        </div>
+
+        <nav aria-label="Project sections" class="flex items-center gap-gutter-md -mb-[5px] overflow-x-auto touch-pan-x scroll-smooth">
+          <button type="button" data-tab="overview" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Overview</span></button>
+          <button type="button" data-tab="inputs" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Project Inputs</span></button>
+          <button type="button" data-tab="site" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Site Progress</span></button>
+          <button type="button" data-tab="trainings" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Trainings</span></button>
+          <button type="button" data-tab="harvests" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Harvests</span></button>
+          <button type="button" data-tab="income" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Income</span></button>
+          <button type="button" data-tab="issues" class="m-admin-tab-btn shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap"><span data-design-text-token="label-md">Issues</span></button>
+        </nav>
+      </section>
+
+      <!-- Oversight Notice -->
+      <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant shrink-0 mt-0.5" aria-hidden="true">admin_panel_settings</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+          System Admin oversight view. Delivery scheduling, receipt confirmation, and site readiness verification are performed in M. Villanueva&#39;s workspace.
+        </span>
+      </div>
+
+      <!-- TAB 1: Overview -->
+      <section id="tab-overview" class="m-admin-tab-panel flex flex-col gap-gutter-md">
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Assigned Field Officer</span>
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">M. Villanueva</span>
+        </div>
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Planned Start</span>
+          <span class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">December 14, 2026</span>
+        </div>
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs items-start">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Readiness Decision</span>
+          <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-planned-bg text-status-planned-text border border-light-outline-variant">
+            <span class="font-label text-label-md" data-design-text-token="label-md">For Verification</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- TAB 2: Project Inputs Oversight -->
+      <section id="tab-inputs" class="m-admin-tab-panel hidden flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Batch #1 • Cage net</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Confirmed</span>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Scheduled</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">Dec 10, 2026</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Actual</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">Dec 10, 2026</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Confirmed</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">1 set</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Remaining</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">0 set</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Batch #2 • Fish feed</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Awaiting confirmation</span>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Scheduled</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">Dec 17, 2026</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Actual</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">Dec 18, 2026</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Confirmed</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">12 bags</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Remaining</span>
+              <span class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">8 bags</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 3: Site Progress Oversight -->
+      <section id="tab-site" class="m-admin-tab-panel hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Site installation milestones &amp; readiness decision</h2>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Assigned Field Officer: M. Villanueva</span>
+          <span class="inline-flex items-center w-fit px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md mt-gutter-xs" data-design-text-token="label-md">For Verification • Dec 19, 2026</span>
+        </div>
+
+        <ol class="flex flex-col gap-gutter-md">
+          <li class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Installation started (Elena Reyes)</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 15, 2026</span>
+          </li>
+          <li class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Completion submitted for verification (Elena Reyes)</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 19, 2026</span>
+          </li>
+          <li class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Readiness decision (M. Villanueva)</span>
+            <span class="font-body text-body-sm text-status-planned-text tabular-nums" data-design-text-token="body-sm">Pending verification • Dec 19, 2026</span>
+          </li>
+        </ol>
+      </section>
+
+      <!-- TAB 4: Trainings -->
+      <section id="tab-trainings" class="m-admin-tab-panel hidden flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish Cage Construction &amp; Mooring Safety</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Completed</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 08, 2026 • 24 members</span>
+        </article>
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Milkfish Feeding &amp; Water Quality Monitoring</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Scheduled</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 16, 2026 • 28 members</span>
+        </article>
+      </section>
+
+      <!-- TAB 5: Harvests -->
+      <section id="tab-harvests" class="m-admin-tab-panel hidden flex flex-col gap-gutter-md">
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total Harvested</span>
+          <span class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">0 kg (Target: 1,800 kg)</span>
+        </div>
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Expected Harvest Window</span>
+          <span class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">April 2027</span>
+        </div>
+      </section>
+
+      <!-- TAB 6: Income -->
+      <section id="tab-income" class="m-admin-tab-panel hidden flex flex-col gap-gutter-md">
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Gross Sales</span>
+          <span class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">₱0.00</span>
+        </div>
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Projected Net Return</span>
+          <span class="font-title text-title-md text-light-primary tabular-nums" data-design-text-token="title-md">₱94,500.00</span>
+        </div>
+      </section>
+
+      <!-- TAB 7: Issues -->
+      <section id="tab-issues" class="m-admin-tab-panel hidden flex flex-col gap-gutter-md">
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Partial Fish Feed Delivery (8 bags remaining)</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Open</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">High severity • Reported Dec 17, 2026</span>
+        </article>
+        <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-xs">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fingerling Delivery Gated Pending Site Verification</span>
+            <span class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">Monitoring</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Medium severity • Reported Dec 18, 2026</span>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const tabBtns = document.querySelectorAll('.m-admin-tab-btn');
+      const panels = document.querySelectorAll('.m-admin-tab-panel');
+      function activateTab(name) {
+        tabBtns.forEach(function (btn) {
+          const active = btn.getAttribute('data-tab') === name;
+          btn.className = active
+            ? 'm-admin-tab-btn px-gutter-xs py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-md whitespace-nowrap'
+            : 'm-admin-tab-btn px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap';
+        });
+        panels.forEach(function (p) {
+          p.classList.toggle('hidden', p.id !== 'tab-' + name);
+        });
+      }
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activateTab(btn.getAttribute('data-tab'));
+        });
+      });
+      const hash = (window.location.hash || '').replace('#', '');
+      if (['overview', 'inputs', 'site', 'trainings', 'harvests', 'income', 'issues'].includes(hash)) {
+        activateTab(hash);
+      }
+    })();
+  </script>
+
+
+</body></html>

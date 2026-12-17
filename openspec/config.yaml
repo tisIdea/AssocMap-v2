@@ -3,7 +3,7 @@ skillsScope: project
 
 context: |
   AssocMap tracks approved BFAR Region VII SAAD aquaculture projects.
-  Laravel lives in web/ and uses PostgreSQL/PostGIS. Follow AGENTS.md.
+  Laravel lives in web/ and uses PostgreSQL/PostGIS. Follow docs/AGENTS.md.
   Use Stitch for UI reference and verify existing behavior in the current branch.
   Prioritize small, release-critical changes that work end to end.
   Use isolated test data. KD runs migrations.

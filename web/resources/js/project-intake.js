@@ -1,5 +1,5 @@
 const form = document.querySelector('[data-project-intake]');
-const previewTextFields = ['project_name', 'production_system', 'estimated_delivery_duration'];
+const previewTextFields = ['project_name', 'project_acronym', 'production_system', 'estimated_delivery_duration'];
 
 if (form) setUpIntake(form);
 
@@ -13,6 +13,12 @@ function setUpIntake(form) {
     const rows = form.querySelector('[data-project-input-rows]');
     const template = form.querySelector('[data-project-input-template]');
     const add = form.querySelector('[data-project-add-input]');
+    const startDate = element('start_date');
+    const endDate = element('expected_end_date');
+    const endSuggestion = form.querySelector('[data-project-end-suggestion]');
+    const useEnd = form.querySelector('[data-project-use-end]');
+    let projectDuration;
+    let suggestedEnd;
     let nextIndex = rows.children.length;
 
     function addRow(input = {}) {
@@ -65,7 +71,23 @@ function setUpIntake(form) {
         fillEmptyFields(fields);
         selectSuggestedCommodity(fields.commodity);
         fillEmptyInputRows(fields.planned_inputs);
+        projectDuration = fields.project_duration;
+        updateEndSuggestion();
     }
+
+    function updateEndSuggestion() {
+        if (!startDate) return;
+        suggestedEnd = suggestEndDate(startDate.value, projectDuration);
+        useEnd.hidden = !suggestedEnd;
+        endSuggestion.textContent = suggestedEnd ? `Suggested end date for ${projectDuration}: ${suggestedEnd}` : '';
+    }
+
+    startDate?.addEventListener('change', updateEndSuggestion);
+    useEnd?.addEventListener('click', () => { endDate.value = suggestedEnd; });
+    file.addEventListener('change', () => {
+        projectDuration = null;
+        updateEndSuggestion();
+    });
 
     preview.hidden = false;
     add.hidden = false;
@@ -120,8 +142,26 @@ function setUpIntake(form) {
 }
 
 function previewStatus(fields) {
-    const hasSuggestions = [...previewTextFields, 'commodity'].some((key) => fields[key]);
+    const hasSuggestions = [...previewTextFields, 'commodity', 'project_duration'].some((key) => fields[key]);
     return hasSuggestions || fields.planned_inputs?.length
         ? 'Review the suggested values and complete any missing fields. Existing entries were kept.'
         : 'No values could be extracted. Enter the details and planned inputs manually.';
+}
+
+function suggestEndDate(start, duration) {
+    const match = duration?.match(/^(\d{1,4})\s+(?:calendar\s+)?(day|week|month|year)s?$/i);
+    if (!start || !match || Number(match[1]) === 0) return null;
+    const amount = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    const date = new Date(`${start}T00:00:00Z`);
+    if (unit === 'day' || unit === 'week') {
+        date.setUTCDate(date.getUTCDate() + amount * (unit === 'week' ? 7 : 1));
+    } else {
+        const day = date.getUTCDate();
+        date.setUTCMonth(date.getUTCMonth() + amount * (unit === 'year' ? 12 : 1), 1);
+        const endOfMonth = new Date(date);
+        endOfMonth.setUTCMonth(date.getUTCMonth() + 1, 0);
+        date.setUTCDate(Math.min(day, endOfMonth.getUTCDate()));
+    }
+    return date.getUTCFullYear() <= 9999 ? date.toISOString().slice(0, 10) : null;
 }

@@ -188,32 +188,56 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
         <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
           <div class="flex flex-col gap-gutter-xs">
-            <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
-            <a href="../officer-dashboard-mobile/OfficerDashboardMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-              <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
-            </a>
+          <a href="../officer-dashboard-mobile/OfficerDashboardMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
+          </a>
           </div>
           <div class="flex flex-col gap-gutter-xs">
-            <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
-            <a href="../officer-association-overview-mobile/OfficerAssociationOverviewMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apartment</span>
-              <span class="font-label text-label-lg" data-design-text-token="label-lg">Assigned Associations</span>
-            </a>
+            <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Associations</span>
+          <a href="../officer-association-overview-mobile/OfficerAssociationOverviewMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">apartment</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
+          </a>
+          <a href="../officer-applicant-attendance-mobile/OfficerApplicantAttendanceMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
+          </a>
           </div>
           <div class="flex flex-col gap-gutter-xs">
             <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
-            <a href="../projects-mobile/ProjectsMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-              <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
-            </a>
-            <a href="OfficerSchedulesMobile.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
-              <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
-              <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
-            </a>
-            <a href="../officer-timeline-mobile/OfficerTimelineMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
-              <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+          <a href="../projects-mobile/ProjectsMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
+          </a>
+          <a href="../officer-schedules-mobile/OfficerSchedulesMobile.html" aria-current="page" title="Schedule trainings &amp; deliveries" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
+          </a>
+          <a href="../officer-timeline-mobile/OfficerTimelineMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
+          </a>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../officer-dashboard-mobile/OfficerDashboardMobile.html#map" title="Publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">map</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
+          </a>
+          <a href="../site-readiness-mobile/SiteReadinessMobile.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
+          </a>
+          <a href="../projects-mobile/ProjectsMobile.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
+          </a>
+          </div>
+          <div class="flex flex-col gap-gutter-xs pt-gutter-md border-t border-light-sidebar-surface-active">
+            <a href="#signout" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign out</span>
             </a>
           </div>
         </nav>
@@ -231,7 +255,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </section>
 
-      <section class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-sm">
+      <section class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
         <div class="grid grid-cols-3 p-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low gap-gutter-xs">
           <button type="button" data-view="week" class="m-view-btn py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant">Week</button>
           <button type="button" data-view="month" class="m-view-btn py-gutter-xs rounded font-label text-label-md bg-light-primary text-light-on-primary">Month</button>
@@ -268,7 +292,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </section>
 
-      <section id="m-calendar" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md"></section>
+      <section id="m-calendar" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-md"></section>
 
       <section class="flex flex-col gap-gutter-sm">
         <div class="flex items-center justify-between">
@@ -278,7 +302,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <div id="m-agenda" class="flex flex-col gap-gutter-sm"></div>
       </section>
 
-      <section id="m-detail" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md"></section>
+      <section id="m-detail" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md"></section>
 
     </main>
   </div>

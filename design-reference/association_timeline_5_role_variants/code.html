@@ -162,7 +162,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar (Scoped to User's Own Association) -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
       <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
         <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
@@ -297,7 +297,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </section>
 
         <!-- Filters Bar -->
-        <section class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-wrap items-center justify-between gap-gutter-md">
+        <section class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div class="flex flex-wrap items-center gap-gutter-md flex-1">
             <select id="filter-type" aria-label="Filter by activity type" class="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md bg-light-surface-container-lowest">
               <option value>All Permitted Activity Types</option>
@@ -459,7 +459,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         countLabel.textContent = `${filtered.length} logged ${filtered.length === 1 ? 'activity' : 'activities'}`;
 
         if (filtered.length === 0) {
-          feed.innerHTML = '<div class="p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-center font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">No logged activities match the selected filters.</div>';
+          feed.innerHTML = '<div class="p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm text-center font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">No logged activities match the selected filters.</div>';
           return;
         }
 
@@ -488,7 +488,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               ${group.items.map(ev => {
                 const badgeCls = TYPE_BADGE[ev.type] || 'bg-light-surface-container text-light-on-surface';
                 return `
-                  <article class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-sm">
+                  <article class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
                     <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
                       <div class="flex flex-wrap items-center gap-gutter-sm">
                         <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded font-label text-label-md ${badgeCls}" data-design-text-token="label-md">${ev.type}</span>

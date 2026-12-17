@@ -11,9 +11,11 @@ class ProjectApprovalExtractionTest extends TestCase
     {
         $fields = new ProjectApprovalExtraction()->parse(<<<'TEXT'
             Project Title: Alcantara Milkfish Grow-out
+            Project Acronym: AMG
             Commodity: Milkfish
             Production System: Floating cage
             Estimated Delivery Duration: Within 30 calendar days
+            Overall Project Duration: 6 months
             Planned Start: 2026-12-01
             No.   Particulars    Quantity   Unit     Unit Price     Total Amount
             1     Fingerlings    1,500      pieces   PHP 2.00       PHP 3,000
@@ -23,9 +25,11 @@ class ProjectApprovalExtractionTest extends TestCase
 
         $this->assertSame([
             'project_name' => 'Alcantara Milkfish Grow-out',
+            'project_acronym' => 'AMG',
             'commodity' => 'Milkfish',
             'production_system' => 'Floating cage',
             'estimated_delivery_duration' => 'Within 30 calendar days',
+            'project_duration' => '6 months',
             'planned_inputs' => [
                 ['item' => 'Fingerlings', 'quantity' => '1500', 'unit' => 'pieces', 'stock_type' => 'fingerlings'],
                 ['item' => 'Formulated feed', 'quantity' => '25.50', 'unit' => 'bags', 'stock_type' => null],
@@ -44,8 +48,8 @@ class ProjectApprovalExtractionTest extends TestCase
             TEXT);
 
         $this->assertSame([
-            'project_name' => null, 'commodity' => null, 'production_system' => null,
-            'estimated_delivery_duration' => null, 'planned_inputs' => [],
+            'project_name' => null, 'project_acronym' => null, 'commodity' => null, 'production_system' => null,
+            'estimated_delivery_duration' => null, 'project_duration' => null, 'planned_inputs' => [],
         ], $fields);
     }
 

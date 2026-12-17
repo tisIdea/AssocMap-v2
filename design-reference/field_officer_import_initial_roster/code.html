@@ -162,51 +162,77 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar (Field Officer) -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
-        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
-        </div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
-          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Field Officer workspace</span>
-        </div>
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header with Collapsible Toggle -->
+      <div class="h-14 px-gutter-lg flex items-center justify-between gap-gutter-sm border-b border-light-sidebar-surface-active shrink-0">
+        <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+          </div>
+          <div data-sidebar-label class="flex flex-col min-w-0">
+            <span class="font-headline text-title-sm text-light-on-sidebar leading-tight whitespace-nowrap" data-design-text-token="title-sm">AssocMap</span>
+            <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight whitespace-nowrap" data-design-text-token="label-md">Field Officer</span>
+          </div>
+        </a>
+        <button id="toggle-sidebar-btn" type="button" aria-label="Collapse navigation sidebar" title="Collapse navigation" class="w-8 h-8 rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+        </button>
       </div>
 
+      <!-- Grouped Navigation -->
       <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <!-- Dashboard -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
           <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
           </a>
         </div>
 
+        <!-- Associations -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
-          <a href="../officer-member-roster/OfficerMemberRoster.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">apartment</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Assigned Associations</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Associations</span>
+          <a href="../officer-association-overview/OfficerAssociationOverview.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">apartment</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
           </a>
           <a href="../officer-applicant-attendance/OfficerApplicantAttendance.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
           </a>
         </div>
 
+        <!-- Projects & Activities -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
           <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
           </a>
-          <a href="../officer-schedules/OfficerSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          <a href="../officer-schedules/OfficerSchedules.html" title="Schedule trainings &amp; deliveries" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
           </a>
           <a href="../officer-timeline/OfficerTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
+          </a>
+        </div>
+
+        <!-- Monitoring -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../officer-dashboard/OfficerDashboard.html#map" title="Publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">map</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
+          </a>
+          <a href="../site-readiness/SiteReadiness.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
+          </a>
+          <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
           </a>
         </div>
       </nav>
@@ -217,9 +243,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
       <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
         <div class="flex items-center gap-gutter-md min-w-0">
-          <button type="button" aria-label="Toggle navigation sidebar" class="w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
-          </button>
           <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm min-w-0">
             <a href="../officer-association-overview/OfficerAssociationOverview.html" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary whitespace-nowrap" data-design-text-token="body-sm">Alcantara Association</a>
             <span class="text-light-outline" aria-hidden="true">/</span>
@@ -290,7 +313,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </label>
         </section>
 
-        <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+        <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm overflow-hidden">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-light-outline-variant bg-light-surface-container-low">
@@ -329,6 +352,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </main>
     </div>
   </div>
+  <script>
+    (function () {
+      const sidebarEl = document.getElementById('desktop-sidebar');
+      const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+      if (toggleSidebarBtn && sidebarEl) {
+        toggleSidebarBtn.addEventListener('click', () => {
+          const collapsed = sidebarEl.classList.toggle('w-16');
+          sidebarEl.classList.toggle('w-56', !collapsed);
+          sidebarEl.querySelectorAll('[data-sidebar-label]').forEach((el) => {
+            el.classList.toggle('hidden', collapsed);
+          });
+        });
+      }
+    })();
+  </script>
 
 
 </body></html>

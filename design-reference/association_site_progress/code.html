@@ -267,16 +267,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </div>
 
-          <nav aria-label="Project sections" class="flex items-center gap-gutter-lg -mb-[9px]">
-            <a href="../project-overview/ProjectOverview.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg"><span data-design-text-token="label-lg">Overview</span></a>
-            <a href="../association-inputs/AssociationInputs.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg"><span data-design-text-token="label-lg">Project Inputs</span></a>
-            <a href="../association-site-progress/AssociationSiteProgress.html" aria-current="page" class="px-gutter-sm py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-lg"><span data-design-text-token="label-lg">Site Progress</span></a>
+          <nav aria-label="Project sections" class="flex flex-wrap items-center gap-gutter-lg -mb-[9px]">
+            <a href="../project-overview/ProjectOverview.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Overview</span></a>
+            <a href="../association-inputs/AssociationInputs.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Project Inputs</span></a>
+            <a href="../association-site-progress/AssociationSiteProgress.html" aria-current="page" class="px-gutter-sm py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Site Progress</span></a>
+            <a href="../project-overview/ProjectOverview.html#trainings" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Trainings</span></a>
+            <a href="../project-overview/ProjectOverview.html#harvests" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Harvests</span></a>
+            <a href="../project-overview/ProjectOverview.html#income" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Income</span></a>
+            <a href="../project-overview/ProjectOverview.html#issues" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Issues</span></a>
           </nav>
         </section>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
           <!-- Installation Progress & Readiness Status -->
-          <section class="lg:col-span-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl flex flex-col gap-gutter-lg">
+          <section class="lg:col-span-7 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-xl flex flex-col gap-gutter-lg">
             <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Site installation &amp; readiness</h2>
 
             <ol class="flex flex-col gap-gutter-lg">
@@ -311,7 +315,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </section>
 
           <!-- Secretary Actions (Hidden in Member Read-Only view) -->
-          <section id="site-secretary-actions" class="lg:col-span-5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl flex flex-col gap-gutter-md">
+          <section id="site-secretary-actions" class="lg:col-span-5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-xl flex flex-col gap-gutter-md">
             <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Secretary actions</h2>
             <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
               Record installation start and submit completion for Field Officer verification.

@@ -162,7 +162,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar (Scoped to User's Own Association) -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
       <!-- Brand Header -->
       <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
         <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
@@ -304,7 +304,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </section>
 
         <!-- Authorized Shortcuts (Only section that changes across the 5 role variants) -->
-        <section id="authorized-shortcuts-card" class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-lg">
+        <section id="authorized-shortcuts-card" class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-lg">
           <div class="flex flex-col gap-gutter-xs">
             <span id="shortcut-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Applications awaiting a decision</span>
             <span id="shortcut-desc" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">2 membership applications require President approval.</span>
@@ -316,45 +316,57 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
         </section>
 
-        <!-- Shared Middle Grid: Upcoming Schedules & Project Progress -->
-        <section class="grid grid-cols-2 gap-gutter-lg items-stretch">
-
-          <!-- Upcoming Schedules -->
-          <article id="upcoming-schedules" class="h-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
-            <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Upcoming schedules</h2>
-              <span class="font-label text-label-md text-light-secondary whitespace-nowrap" data-design-text-token="label-md">Read-only</span>
+        <!-- Compact 4-Card Key Metrics Row -->
+        <section aria-label="Key metrics" class="grid grid-cols-4 gap-gutter-lg items-stretch">
+          <div class="h-full p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-display text-display-lg text-light-on-surface tabular-nums leading-none" data-design-text-token="display-lg">1</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Active projects</span>
             </div>
-            <div class="divide-y divide-light-outline-variant flex-1 flex flex-col justify-between">
-              <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish feed delivery batch #2</span>
-                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 17, 2026 • 8 bags scheduled</span>
-                </div>
-                <span class="font-label text-label-md text-status-planned-text whitespace-nowrap" data-design-text-token="label-md">Scheduled</span>
-              </div>
-              <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish cage management training</span>
-                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 19, 2026 • Salagmaya Hall</span>
-                </div>
-                <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">Upcoming</span>
-              </div>
-              <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fingerling stocking readiness check</span>
-                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 21, 2026 • Alcantara Coastal Site</span>
-                </div>
-                <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Pending Ready</span>
-              </div>
-            </div>
-          </article>
+            <span class="w-12 h-12 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">folder_open</span>
+            </span>
+          </div>
 
-          <!-- Project Progress -->
-          <article class="h-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+          <div class="h-full p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-display text-display-lg text-light-on-surface tabular-nums leading-none" data-design-text-token="display-lg">15</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Active members</span>
+            </div>
+            <span class="w-12 h-12 rounded-md bg-light-secondary text-light-on-secondary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">groups</span>
+            </span>
+          </div>
+
+          <div class="h-full p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-display text-display-lg text-light-on-surface tabular-nums leading-none" data-design-text-token="display-lg">60%</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Feed delivered</span>
+            </div>
+            <span class="w-12 h-12 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">inventory_2</span>
+            </span>
+          </div>
+
+          <div class="h-full p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-display text-display-lg text-light-on-surface tabular-nums leading-none" data-design-text-token="display-lg">3</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Upcoming schedules</span>
+            </div>
+            <span class="w-12 h-12 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">calendar_month</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- Primary Queue (Project Progress & Schedules) + Supporting Chart -->
+        <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
+
+          <!-- Project Progress (8 Cols) -->
+          <article class="col-span-8 h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
             <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Project progress</h2>
-              <a href="../association-projects/AssociationProjects.html" class="font-label text-label-md text-light-primary hover:underline whitespace-nowrap" data-design-text-token="label-md">View Association</a>
+              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Project progress &amp; schedules</h2>
+              <a href="../association-projects/AssociationProjects.html" class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">View All</a>
             </div>
             <div class="divide-y divide-light-outline-variant flex-1 flex flex-col justify-between">
               <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
@@ -362,21 +374,71 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   <a href="../association-projects/AssociationProjects.html" class="font-title text-title-sm text-light-primary hover:underline" data-design-text-token="title-sm">Milkfish Grow-Out in a Fish Cage</a>
                   <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">12 of 20 feed bags confirmed • 8 remaining</span>
                 </div>
-                <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Delayed Start</span>
+                <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-md py-gutter-xs rounded-full bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant shrink-0">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
+                </span>
               </div>
               <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs">
                   <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Cage net installation</span>
                   <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">1 of 1 set confirmed • Site For Verification</span>
                 </div>
-                <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">Confirmed</span>
+                <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-md py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant shrink-0">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Confirmed</span>
+                </span>
               </div>
               <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Milkfish fingerlings</span>
-                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">2,000 planned • Awaiting site Ready</span>
+                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish feed delivery batch #2</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 17, 2026 • 8 bags scheduled</span>
                 </div>
-                <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">For Verification</span>
+                <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-md py-gutter-xs rounded-full bg-status-planned-bg text-status-planned-text border border-light-outline-variant shrink-0">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Scheduled</span>
+                </span>
+              </div>
+              <div class="px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish cage management training</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 19, 2026 • Salagmaya Hall</span>
+                </div>
+                <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-md py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant shrink-0">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Upcoming</span>
+                </span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Supporting Chart (4 Cols): Input Delivery Progress -->
+          <article class="col-span-4 h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+            <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Input Delivery</h2>
+              <a href="../association-inputs/AssociationInputs.html" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">View All</a>
+            </div>
+            <div class="p-gutter-xl flex-1 flex flex-col justify-between gap-gutter-md">
+              <svg viewBox="0 0 280 140" class="w-full h-36" role="img" aria-label="Association input delivery chart">
+                <defs>
+                  <linearGradient id="assocChartGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#45664E" stop-opacity="0.22"></stop>
+                    <stop offset="100%" stop-color="#45664E" stop-opacity="0.02"></stop>
+                  </linearGradient>
+                </defs>
+                <line x1="28" y1="20" x2="268" y2="20" stroke="#DDDBD3" stroke-dasharray="3 3" stroke-width="1"></line>
+                <line x1="28" y1="60" x2="268" y2="60" stroke="#DDDBD3" stroke-dasharray="3 3" stroke-width="1"></line>
+                <line x1="28" y1="100" x2="268" y2="100" stroke="#DDDBD3" stroke-width="1"></line>
+                <text x="0" y="24" fill="#495057" font-size="10" font-family="Instrument Sans">20</text>
+                <text x="0" y="64" fill="#495057" font-size="10" font-family="Instrument Sans">10</text>
+                <text x="6" y="104" fill="#495057" font-size="10" font-family="Instrument Sans">0</text>
+                <path d="M36,92 C90,82 120,66 156,56 C196,46 226,44 260,44 L260,100 L36,100 Z" fill="url(#assocChartGrad)"></path>
+                <path d="M36,92 C90,82 120,66 156,56 C196,46 226,44 260,44" fill="none" stroke="#45664E" stroke-width="2.5" stroke-linecap="round"></path>
+                <circle cx="156" cy="56" r="4" fill="#45664E" stroke="#FFFFFF" stroke-width="1.5"></circle>
+                <circle cx="260" cy="44" r="4" fill="#0E4B75" stroke="#FFFFFF" stroke-width="1.5"></circle>
+                <text x="40" y="120" fill="#495057" font-size="10" font-family="Instrument Sans">Batch 1</text>
+                <text x="140" y="120" fill="#495057" font-size="10" font-family="Instrument Sans">Confirmed</text>
+                <text x="234" y="120" fill="#495057" font-size="10" font-family="Instrument Sans">Batch 2</text>
+              </svg>
+              <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Milkfish fingerlings</span>
+                <span class="font-title text-title-sm text-light-primary tabular-nums" data-design-text-token="title-sm">2,000 planned</span>
               </div>
             </div>
           </article>
@@ -387,7 +449,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
 
           <!-- Area & Association Overview (View-Only, Scoped) -->
-          <article id="scoped-overview" class="col-span-5 h-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+          <article id="scoped-overview" class="col-span-5 h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
             <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
               <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Area &amp; Association Overview</h2>
               <span class="font-label text-label-md text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">View-only</span>
@@ -413,7 +475,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </article>
 
           <!-- Limited Roster (View-Only: Names & Association Roles only, no private documents or registry numbers) -->
-          <article id="scoped-roster" class="col-span-7 h-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+          <article id="scoped-roster" class="col-span-7 h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
             <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
               <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Roster (View-Only)</h2>
               <span class="font-label text-label-md text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Names &amp; roles only</span>

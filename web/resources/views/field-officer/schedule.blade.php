@@ -6,7 +6,7 @@
     <p><a href="{{ route('field-officer.projects.show', $project) }}">Back to {{ $project->project_name }}</a></p>
     <h1>Training</h1>
     <nav aria-label="Project records" class="flex flex-wrap gap-4">
-        <a href="{{ route('field-officer.projects.schedule', $project) }}">Project Inputs</a>
+        <a href="{{ route('projects.inputs', $project) }}">Project Inputs</a>
         <a href="{{ route('field-officer.projects.schedule', ['project' => $project, 'type' => 'trainings']) }}" aria-current="page">Training</a>
     </nav>
     <x-admin.feedback />

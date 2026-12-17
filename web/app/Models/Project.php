@@ -72,7 +72,7 @@ class Project extends Model
 
     public function recordImplementationStart(string $date, bool $stocking = false): void
     {
-        if ($this->actual_start_date === null || $date < $this->actual_start_date->toDateString()) {
+        if ($this->actual_start_date === null) {
             $this->actual_start_date = $date;
         }
 
@@ -83,6 +83,12 @@ class Project extends Model
         if ($this->isDirty()) {
             $this->save();
         }
+    }
+
+    public function displayStatus(): string
+    {
+        return $this->implementation_status === 'Not Started' && $this->actual_start_date !== null
+            ? 'In Preparation' : $this->implementation_status;
     }
 
     public function hasDelayedStart(): bool

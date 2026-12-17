@@ -388,8 +388,22 @@
 }
 
 .admin-area-search {
+    position: relative;
     flex: 1 1 12rem;
     max-width: 17rem;
+}
+
+.admin-area-search .icon {
+    position: absolute;
+    inset-inline-start: .75rem;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--workspace-muted);
+    pointer-events: none;
+}
+
+.admin-area-search input[type="search"] {
+    padding-inline-start: 2.15rem;
 }
 
 .admin-area-filters :is(input[type="search"], select, .workspace-button) {
@@ -406,6 +420,11 @@
     border: 1px solid var(--workspace-line);
     border-radius: .5rem;
     background: #f4f3ee;
+}
+
+.admin-area-scope > label {
+    display: grid;
+    margin: 0;
 }
 
 .admin-area-scope span {
@@ -455,10 +474,6 @@
     background: #f4f3ee;
 }
 
-.admin-area-results .association-table thead th:first-child {
-    width: 26%;
-}
-
 .admin-area-results .admin-record-name,
 .admin-area-results .admin-area-row-action a {
     color: var(--workspace-primary);
@@ -492,6 +507,180 @@
 
 .admin-area-status-inactive {
     color: #8c4a08;
+}
+
+.admin-area-page {
+    --area-border: #e6e4dd;
+    --area-subtle: #f4f3ee;
+}
+
+.admin-area-mobile-context,
+.admin-area-code span {
+    display: none;
+}
+
+.admin-area-code,
+.admin-area-detail-grid code {
+    font-family: ui-monospace, monospace;
+    font-size: .82em;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-area-page :is(.admin-area-filters, .association-table-wrapper, .admin-record-panel) {
+    border-color: var(--area-border);
+    border-radius: .75rem;
+}
+
+.admin-area-page .admin-area-results {
+    margin-top: 0;
+}
+
+.admin-area-page .association-table thead th {
+    background: var(--area-subtle);
+}
+
+.admin-area-page .association-table a {
+    text-decoration: none;
+}
+
+.admin-area-page .association-table a:hover {
+    text-decoration: underline;
+}
+
+.admin-area-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .65rem;
+}
+
+.admin-area-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+}
+
+.admin-area-detail-grid .admin-record-panel {
+    min-width: 0;
+    padding: 0;
+    border: 1px solid var(--area-border);
+}
+
+.admin-area-detail-grid .admin-record-panel-heading {
+    align-items: center;
+    margin: 0;
+    padding: .85rem 1rem;
+    border-color: var(--area-border);
+}
+
+.admin-area-detail-grid .admin-record-panel-heading h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.admin-area-detail-grid .association-table-wrapper {
+    margin: 0;
+    border: 0;
+    border-radius: 0 0 .75rem .75rem;
+}
+
+.admin-area-detail-grid .association-table :is(th, td) {
+    padding: .65rem .85rem;
+}
+
+.admin-area-detail-grid :is(.admin-area-entry, .admin-record-empty) {
+    padding: 1rem;
+}
+
+.admin-area-detail-grid .admin-record-pagination {
+    margin-inline: 1rem;
+}
+
+.admin-area-entry {
+    display: grid;
+    gap: .75rem;
+}
+
+.admin-area-entry .admin-record-panel-actions {
+    justify-content: flex-end;
+    margin-top: .25rem;
+}
+
+#admin-area-inline .admin-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+}
+
+.admin-area-dialog {
+    width: min(100% - 2rem, 29rem);
+    max-height: calc(100% - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--area-border);
+    border-radius: .75rem;
+    background: #fff;
+    color: var(--workspace-ink);
+}
+
+.admin-area-dialog::backdrop {
+    background: rgb(20 28 33 / 40%);
+}
+
+.admin-area-dialog-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--area-border);
+}
+
+.admin-area-dialog-heading h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.admin-area-dialog-heading p {
+    margin: .25rem 0 0;
+    color: var(--workspace-muted);
+    font-size: .875rem;
+}
+
+.admin-area-dialog-heading button {
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+}
+
+.admin-area-dialog-body {
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.admin-area-dialog-body h3 {
+    margin: 0 0 1rem;
+    padding: .45rem .75rem;
+    border-radius: .4rem;
+    background: var(--workspace-primary);
+    color: #fff;
+    font-size: .875rem;
+    text-align: center;
+}
+
+@media (max-width: 64rem) {
+    .admin-area-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 56rem) {
+    .admin-area-mobile-context {
+        display: block;
+        margin: 0 0 .35rem;
+        color: var(--workspace-muted);
+        font-size: .75rem;
+    }
 }
 
 .admin-review-table .association-table {
@@ -656,6 +845,37 @@
         text-align: right;
     }
 
+    .admin-area-code {
+        grid-column: 1 / -1;
+        margin-bottom: .25rem;
+    }
+
+    .admin-area-code span {
+        display: inline;
+    }
+
+    .admin-area-heading > div:first-child {
+        flex: 1 1 10rem;
+    }
+
+    .admin-area-heading h1 {
+        font-size: clamp(1.4rem, 6vw, 1.75rem);
+    }
+
+    .admin-area-detail-grid .admin-area-table tbody {
+        display: grid;
+        gap: .6rem;
+        padding: .75rem;
+    }
+
+    .admin-area-detail-grid .admin-area-table tbody tr {
+        margin: 0;
+    }
+
+    .admin-area-detail-grid .association-table :is(th, td) {
+        padding: .25rem .35rem;
+    }
+
     .admin-area-results .admin-area-row-action {
         display: none;
     }
@@ -682,5 +902,1040 @@
 
     .admin-monitoring-facts {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Association directory and establishment */
+.admin-association-page {
+    --association-border: #e6e4dd;
+    --association-subtle: #f4f3ee;
+    --association-selection: #e1edf7;
+}
+
+.admin-association-heading h1 {
+    margin: 0 0 .2rem;
+    font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+    line-height: 1.2;
+    letter-spacing: -.025em;
+}
+
+.admin-association-heading p {
+    margin: 0;
+    color: var(--workspace-muted);
+    font-size: .875rem;
+}
+
+.admin-association-register {
+    display: grid;
+    grid-template-areas: "heading establish" "filters filters" "results results";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+}
+
+.admin-association-register > .admin-association-heading { grid-area: heading; }
+.admin-association-register > .admin-establish-action { grid-area: establish; }
+.admin-association-register > .admin-association-results { grid-area: results; }
+
+.admin-association-filters {
+    grid-area: filters;
+    margin: 0;
+    border-color: var(--association-border);
+    border-radius: .75rem;
+}
+
+.admin-association-filters .admin-area-search {
+    max-width: 26rem;
+}
+
+.admin-association-filters .admin-area-total {
+    margin-inline-start: auto;
+}
+
+.admin-association-table.association-table-wrapper {
+    margin: 0;
+    border-color: var(--association-border);
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.admin-association-table .association-table {
+    min-width: 0;
+}
+
+.admin-association-table .association-table :is(th, td) {
+    padding: .7rem .85rem;
+    border-color: var(--association-border);
+    vertical-align: middle;
+}
+
+.admin-association-table .association-table thead th {
+    background: var(--association-subtle);
+}
+
+.admin-association-table thead th:first-child {
+    width: 30%;
+}
+
+.admin-association-table .association-table :is(th, td) a {
+    text-decoration: none;
+}
+
+.admin-association-table .association-table a:hover {
+    text-decoration: underline;
+}
+
+.admin-association-place {
+    display: block;
+    margin-top: .15rem;
+    color: var(--workspace-muted);
+    font-size: .75rem;
+    font-weight: 400;
+}
+
+.admin-association-acronym {
+    font-family: ui-monospace, monospace;
+}
+
+.admin-association-mobile-place,
+.admin-association-project-unit {
+    display: none;
+}
+
+.admin-association-table :is(th:nth-child(5), .admin-association-projects) {
+    text-align: center;
+}
+
+.admin-association-table :is(th:last-child, .admin-association-row-action) {
+    text-align: right;
+}
+
+.admin-association-projects {
+    color: var(--workspace-primary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-establishment-progress {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .4rem;
+    margin: 0 0 1rem;
+    padding: .55rem;
+    list-style: none;
+    border: 1px solid var(--association-border);
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.admin-establishment-progress li {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    border-radius: .35rem;
+    padding: .35rem .5rem;
+    color: var(--workspace-muted);
+    font-size: .78rem;
+}
+
+.admin-establishment-progress li > span:first-child {
+    display: grid;
+    width: 1.4rem;
+    height: 1.4rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--association-subtle);
+}
+
+.admin-establishment-progress [aria-current="step"] {
+    background: var(--association-selection);
+    color: var(--workspace-primary);
+    font-weight: 700;
+}
+
+.admin-establishment-progress [aria-current="step"] > span:first-child {
+    background: var(--workspace-primary);
+    color: #fff;
+}
+
+.admin-establishment-progress .is-complete > span:first-child {
+    background: #dfebe0;
+    color: #28513e;
+}
+
+.admin-establishment-panel {
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--association-border);
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.admin-establishment-panel-heading,
+.admin-establishment-panel-body,
+.admin-establishment-actions {
+    padding: .9rem clamp(.85rem, 2vw, 1.4rem);
+}
+
+.admin-establishment-panel-heading {
+    border-bottom: 1px solid var(--association-border);
+}
+
+.admin-establishment-panel-heading h2 {
+    margin: 0 0 .15rem;
+    font-size: 1.1rem;
+    line-height: 1.3;
+}
+
+.admin-establishment-panel-heading p {
+    margin: 0;
+    color: var(--workspace-muted);
+    font-size: .875rem;
+}
+
+.admin-establishment-panel-body {
+    display: grid;
+    gap: .75rem;
+}
+
+.admin-establishment-panel-body .admin-form-grid {
+    gap: .75rem;
+}
+
+.admin-establishment-registration {
+    padding-top: .75rem;
+    border-top: 1px solid var(--association-border);
+}
+
+.admin-establishment-agencies,
+.admin-establishment-roster-options,
+.admin-establishment-correction {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.admin-establishment-agencies legend,
+.admin-establishment-roster-options legend,
+.admin-establishment-correction legend {
+    margin-bottom: .25rem;
+    padding: 0;
+    font-size: .875rem;
+    font-weight: 650;
+}
+
+.admin-establishment-agencies legend small {
+    margin-inline-start: .2rem;
+    color: var(--workspace-muted);
+    font-size: .7rem;
+    font-weight: 400;
+}
+
+.admin-establishment-agency-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .4rem;
+}
+
+.admin-establishment-agency-options label,
+.admin-establishment-officer,
+.admin-establishment-roster-options label {
+    margin: 0;
+}
+
+.admin-establishment-agency-options span {
+    display: grid;
+    min-height: 2.65rem;
+    place-items: center;
+    border: 1px solid var(--association-border);
+    border-radius: .4rem;
+    cursor: pointer;
+}
+
+.admin-establishment-agency-options :checked + span,
+.admin-establishment-officer:has(:checked) {
+    border-color: var(--workspace-primary);
+    background: var(--association-selection);
+}
+
+.admin-establishment-agency-options :focus-visible + span {
+    outline: 2px solid var(--workspace-primary);
+    outline-offset: 2px;
+}
+
+.admin-establishment-officer {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .65rem;
+    padding: .65rem .8rem;
+    border: 1px solid var(--association-border);
+    border-radius: .55rem;
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.admin-establishment-officer input,
+.admin-establishment-roster-options input {
+    width: auto;
+    accent-color: var(--workspace-primary);
+}
+
+.admin-establishment-officer small {
+    color: var(--workspace-muted);
+    font-size: .78rem;
+    font-weight: 500;
+}
+
+.admin-establishment-roster-options label {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 2.75rem;
+}
+
+.admin-establishment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .65rem;
+    border-top: 1px solid var(--association-border);
+    background: var(--association-subtle);
+}
+
+.admin-establishment-actions > :last-child {
+    margin-inline-start: auto;
+}
+
+.admin-establishment-panel .association-table-wrapper {
+    margin: 0;
+}
+
+.admin-establishment-panel .association-table th {
+    background: var(--association-subtle);
+}
+
+.admin-establishment-panel .association-table tbody th {
+    background: transparent;
+}
+
+.admin-establishment-panel .admin-establishment-invalid-row {
+    background: #fff2ee;
+}
+
+.admin-establishment-roster-summary,
+.admin-establishment-review {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .65rem;
+    margin: 0;
+}
+
+.admin-establishment-review {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-establishment-roster-summary > div,
+.admin-establishment-review > div {
+    padding: .75rem;
+    border: 1px solid var(--association-border);
+    border-radius: .5rem;
+}
+
+.admin-establishment-roster-summary dt,
+.admin-establishment-review dt {
+    color: var(--workspace-muted);
+    font-size: .8rem;
+}
+
+.admin-establishment-roster-summary dd,
+.admin-establishment-review dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.admin-establishment-correction {
+    padding-top: .75rem;
+    border-top: 1px solid var(--association-border);
+}
+
+.admin-establishment-correction .workspace-button {
+    margin-top: .7rem;
+}
+
+@media (max-width: 44rem) {
+    .admin-association-register {
+        grid-template-areas: "heading" "filters" "establish" "results";
+        grid-template-columns: minmax(0, 1fr);
+        gap: .7rem;
+    }
+
+    .admin-association-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-association-filters .admin-area-total {
+        margin: 0;
+    }
+
+    .admin-association-table.association-table-wrapper {
+        overflow: visible;
+        border: 0;
+        background: transparent;
+    }
+
+    .admin-association-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .4rem .65rem;
+        margin-bottom: .65rem;
+        padding: .75rem;
+        border: 1px solid var(--association-border);
+        border-radius: .65rem;
+        background: #fff;
+    }
+
+    .admin-association-table tbody tr:last-child {
+        border-bottom: 1px solid var(--association-border);
+    }
+
+    .admin-association-table .association-table :is(th, td) {
+        padding: 0;
+    }
+
+    .admin-association-table .association-table td[data-label] {
+        display: block;
+        padding-top: .35rem;
+        border-top: 1px solid var(--association-border);
+    }
+
+    .admin-association-table td[data-label]::before {
+        display: block;
+        font-size: .75rem;
+    }
+
+    .admin-association-table .association-table :is(.admin-association-municipality, .admin-association-row-action),
+    .admin-association-acronym {
+        display: none;
+    }
+
+    .admin-association-mobile-place,
+    .admin-association-project-unit {
+        display: inline;
+    }
+
+    .admin-association-table .admin-association-projects {
+        grid-area: 1 / 2;
+        justify-self: end;
+        align-self: start;
+        font-size: .75rem;
+    }
+
+    .admin-association-projects > span {
+        display: inline-block;
+        padding: .15rem .4rem;
+        border-radius: .35rem;
+        background: var(--association-selection);
+    }
+
+    .admin-establishment-progress {
+        gap: .25rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .admin-establishment-progress li {
+        position: relative;
+        height: .3rem;
+        padding: 0;
+        background: #dedcd4;
+    }
+
+    .admin-establishment-progress li > span:first-child {
+        display: none;
+    }
+
+    .admin-establishment-step-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .admin-establishment-progress .is-complete {
+        background: #41624e;
+    }
+
+    .admin-establishment-progress [aria-current="step"] {
+        background: var(--workspace-primary);
+    }
+
+    .admin-establishment-officer {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        row-gap: .2rem;
+    }
+
+    .admin-establishment-officer small {
+        grid-column: 3;
+    }
+
+    .admin-establishment-review {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-establishment-actions > :last-child {
+        flex: 1 1 auto;
+    }
+}
+
+/* Staff member roster, member details, and pending CSV import */
+.staff-roster {
+    --roster-rule: #e6e4dd;
+    --roster-subtle: #f4f3ee;
+}
+
+.staff-roster-heading {
+    gap: .6rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.staff-roster-heading h1 {
+    margin: 0 0 .2rem;
+    font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+    line-height: 1.2;
+    letter-spacing: -.025em;
+}
+
+.staff-roster-heading p {
+    margin: 0;
+    color: var(--workspace-muted);
+    font-size: .875rem;
+}
+
+.staff-roster-filters {
+    align-items: end;
+    border-color: var(--roster-rule);
+    border-radius: .75rem;
+}
+
+.staff-roster-filters > .admin-field {
+    flex: 1 1 10rem;
+}
+
+.staff-roster-filters .admin-area-search {
+    max-width: none;
+}
+
+.staff-roster-filters .admin-area-total {
+    align-self: center;
+    margin-inline-start: auto;
+    white-space: nowrap;
+}
+
+.staff-roster-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.25rem;
+    margin: 0;
+    color: var(--workspace-ink);
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+.staff-roster-filters > .staff-roster-checkbox {
+    min-height: 2.75rem;
+}
+
+.staff-roster-checkbox input {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    accent-color: var(--workspace-primary);
+}
+
+.staff-roster-panel {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--roster-rule);
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.staff-roster-panel-heading,
+.staff-roster-panel-body,
+.staff-roster-footer {
+    padding: .85rem 1rem;
+}
+
+.staff-roster-panel-heading {
+    border-bottom: 1px solid var(--roster-rule);
+}
+
+.staff-roster-panel-heading h2 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.3;
+}
+
+.staff-roster-panel-heading p,
+.staff-roster-footer p {
+    margin: 0;
+    color: var(--workspace-muted);
+    font-size: .8rem;
+}
+
+.staff-roster-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .55rem 1rem;
+    border-top: 1px solid var(--roster-rule);
+    background: var(--roster-subtle);
+}
+
+.staff-roster-footer .admin-record-pagination {
+    margin: 0;
+}
+
+.staff-member-save {
+    justify-content: flex-end;
+}
+
+.staff-roster-panel .admin-record-empty {
+    padding: 1rem;
+}
+
+.staff-roster-table.association-table-wrapper {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.staff-roster-table .association-table {
+    min-width: 0;
+}
+
+.staff-roster-table .association-table :is(th, td) {
+    padding: .65rem .85rem;
+    border-color: var(--roster-rule);
+    vertical-align: middle;
+}
+
+.staff-roster-table .association-table thead th {
+    background: var(--roster-subtle);
+}
+
+.staff-roster-table th[scope="row"] small {
+    display: block;
+    color: var(--workspace-muted);
+    font-size: .73rem;
+    font-weight: 400;
+}
+
+.staff-roster-table a {
+    text-decoration: none;
+}
+
+.staff-roster-table a:hover {
+    text-decoration: underline;
+}
+
+.staff-roster-mobile-label {
+    display: none;
+}
+
+.staff-roster-table .staff-roster-actions,
+.staff-roster-table:not(.staff-roster-preview-table) thead th:last-child {
+    text-align: right;
+}
+
+.staff-member-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .7rem 1rem;
+    margin: 0 0 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--roster-rule);
+}
+
+.staff-member-facts dt {
+    margin-bottom: .25rem;
+    color: var(--workspace-muted);
+    font-size: .8rem;
+}
+
+.staff-member-facts dd {
+    min-height: 2.5rem;
+    margin: 0;
+    padding: .4rem .6rem;
+    border: 1px solid var(--roster-rule);
+    border-radius: .4rem;
+    background: var(--roster-subtle);
+}
+
+.staff-member-address {
+    grid-column: 1 / -1;
+}
+
+.staff-roster-upload-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: .75rem;
+    margin-bottom: .85rem;
+}
+
+.staff-roster-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    padding: .8rem;
+    border: 1px dashed #a8b4ba;
+    border-radius: .65rem;
+    background: #fff;
+}
+
+.staff-roster-file > .workspace-icon {
+    box-sizing: content-box;
+    padding: .5rem;
+    border-radius: .45rem;
+    background: #e1edf7;
+    color: var(--workspace-primary);
+}
+
+.staff-roster-file small,
+.staff-roster-validation small {
+    display: block;
+    color: var(--workspace-muted);
+}
+
+.staff-roster-file > a {
+    margin-inline-start: auto;
+}
+
+.staff-roster-validation {
+    display: grid;
+    gap: .1rem;
+    padding: .65rem .85rem;
+}
+
+.staff-roster-validation strong {
+    color: var(--workspace-primary);
+    font-size: 1.25rem;
+}
+
+.staff-roster-blocked {
+    margin-bottom: .85rem;
+    padding: .65rem .85rem;
+    border: 1px solid #cf6b60;
+    border-radius: .6rem;
+    background: #fff7f5;
+    color: #8f251e;
+}
+
+.staff-roster-blocked p {
+    margin: .15rem 0 0;
+}
+
+.staff-roster-preview-table .staff-roster-row-invalid {
+    background: #fff4f2;
+}
+
+.staff-roster-preview-table .staff-roster-row-review {
+    background: #fffbef;
+}
+
+.staff-roster-preview-validation p,
+.staff-roster-preview-table details {
+    margin: .25rem 0 0;
+    font-size: .8rem;
+}
+
+.staff-roster-preview-validation .staff-roster-checkbox {
+    display: flex;
+}
+
+.staff-roster-row-error {
+    color: #8f251e;
+}
+
+.staff-roster-preview-table details summary {
+    width: fit-content;
+    color: var(--workspace-primary);
+    cursor: pointer;
+}
+
+.staff-roster-preview-table details dl {
+    margin: .25rem 0 0;
+    font-weight: 400;
+}
+
+.staff-roster-preview-table details dt {
+    color: var(--workspace-muted);
+}
+
+.staff-roster-preview-table details dd {
+    margin: 0 0 .25rem;
+}
+
+.staff-roster-correction {
+    margin-top: .85rem;
+}
+
+.staff-roster :is(.staff-roster-import button:disabled, .staff-member-form button:disabled) {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 44rem) {
+    .staff-roster-filters,
+    .staff-roster-upload-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .staff-roster-filters .admin-area-total {
+        margin: 0;
+    }
+
+    .staff-roster-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: .1rem .55rem;
+        padding: .75rem;
+    }
+
+    .staff-roster-table .association-table :is(th, td) {
+        padding: 0;
+    }
+
+    .staff-roster-table .staff-roster-status {
+        grid-area: 1 / 2;
+    }
+
+    .staff-roster-table .staff-roster-actions {
+        grid-column: 1 / -1;
+        text-align: left;
+    }
+
+    .staff-roster-table .staff-roster-identifier {
+        grid-column: 1 / -1;
+        color: var(--workspace-muted);
+    }
+
+    .staff-roster-table .staff-roster-role,
+    .staff-roster-table .staff-roster-joined {
+        color: var(--workspace-muted);
+        font-size: .8rem;
+    }
+
+    .staff-roster-mobile-label {
+        display: inline;
+    }
+
+    .staff-roster-preview-table .staff-roster-preview-row {
+        grid-area: 1 / 2;
+        color: var(--workspace-muted);
+        font-size: .75rem;
+    }
+
+    .staff-roster-preview-table .staff-roster-preview-birth,
+    .staff-roster-preview-table .staff-roster-preview-validation {
+        grid-column: 1 / -1;
+    }
+
+    .staff-roster-preview-table .staff-roster-preview-validation {
+        margin-top: .3rem;
+    }
+
+    .staff-member-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .staff-member-save .workspace-button {
+        width: 100%;
+    }
+}
+
+/* Admin association overview */
+.admin-association-overview {
+    scroll-padding-block: 1rem;
+}
+
+.admin-association-overview .admin-association-heading {
+    gap: .75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.admin-association-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+.admin-association-summary-card,
+.admin-association-overview .admin-record-panel {
+    border: 1px solid var(--association-border);
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.admin-association-summary-card {
+    min-width: 0;
+    padding: .85rem 1rem;
+}
+
+.admin-association-summary-card h2 {
+    margin: 0;
+    color: var(--workspace-muted);
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+.admin-association-summary-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .3rem .6rem;
+}
+
+.admin-association-summary-card > :is(strong, code, a) {
+    display: block;
+    margin-top: .35rem;
+}
+
+.admin-association-summary-card :is(code, a) {
+    font-size: .78rem;
+}
+
+.admin-association-project-count {
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-association-info .admin-record-panel-heading {
+    margin-bottom: .75rem;
+}
+
+.admin-association-info .admin-record-panel-heading h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.admin-association-info-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.admin-association-info-grid dt {
+    color: var(--workspace-muted);
+    font-size: .75rem;
+}
+
+.admin-association-info-grid dd {
+    margin: .15rem 0 0;
+    font-size: .875rem;
+}
+
+.admin-association-mobile-fact,
+.admin-association-member-meta {
+    display: none;
+}
+
+.admin-association-members-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+}
+
+.admin-association-members-heading > div {
+    flex: 1 1 auto;
+}
+
+.admin-association-members-heading form {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
+
+.admin-association-members-heading .admin-area-search input {
+    min-height: 2.65rem;
+}
+
+.admin-association-member-table .association-table th:first-child {
+    width: 30%;
+}
+
+.admin-association-members .staff-roster-footer {
+    font-size: .8rem;
+}
+
+@media (max-width: 56rem) {
+    .admin-association-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 44rem) {
+    .admin-association-summary {
+        display: none;
+    }
+
+    .admin-association-overview .admin-association-heading > a {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .admin-association-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-association-mobile-fact {
+        display: block;
+    }
+
+    .admin-association-members-heading > :is(div, form, .admin-association-roster-link) {
+        flex: 1 1 100%;
+    }
+
+    .admin-association-members-heading .admin-area-search {
+        max-width: none;
+    }
+
+    .admin-association-member-table .association-table .admin-association-member-meta {
+        display: block;
+    }
+
+    .admin-association-member-table .association-table :is(.admin-association-member-data, .staff-roster-actions) {
+        display: none;
+    }
+
+    .admin-association-member-table .admin-association-member-account {
+        grid-area: 1 / 2;
+        justify-self: end;
+        align-self: start;
+    }
+
+    .admin-association-members .association-table tbody {
+        display: grid;
+        gap: .5rem;
+        padding: .6rem;
+    }
+
+    .admin-association-members .association-table tbody tr {
+        border: 1px solid var(--association-border);
+        border-radius: .55rem;
     }
 }

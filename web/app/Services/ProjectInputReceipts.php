@@ -63,13 +63,16 @@ class ProjectInputReceipts
 
         $this->access->requireOpenProject($project);
         $receipt = $this->existingReceipt($plan, $change);
+        if ($plan->stock_type !== null && $receipt?->cycle_id === null) {
+            StockingMaterial::requireCommodityMatch($project->commodity()->sharedLock()->value('name'), $plan->stock_type);
+        }
         $this->preserveSubmittedProof($project, $plan, $receipt, $photos);
         $this->validateReceiptDetails($plan, $receipt, $data);
         $legacyReceipt = $receipt?->id === $plan->id;
         $total = $legacyReceipt ? null : $this->receivedTotal($plan, $receipt, $data['quantity']);
 
         $receipt = $this->persist($actor, $plan, $receipt, $data);
-        $this->cycles->linkDelivery($project, $receipt, $data['cycle_selection'] ?? null);
+        $this->cycles->preserveDeliveryCycle($receipt, $data['cycle_selection'] ?? null);
         $this->photos->attach($receipt->id, $photos);
         if ($submission !== null) {
             $this->confirmSubmission($project, $submission, $receipt);
@@ -106,9 +109,6 @@ class ProjectInputReceipts
     {
         ProjectReceiptSubmissions::forPlan($project, $submission->planned_delivery_id)->where('id', $submission->id)
             ->update(['confirmed_delivery_id' => $receipt->id]);
-        if ($receipt->stock_type !== null) {
-            $project->recordImplementationStart($receipt->delivered_on, stocking: true);
-        }
     }
 
     /** @return array{User, Project} */
@@ -123,8 +123,10 @@ class ProjectInputReceipts
 
     private function plan(Project $project, string $id): stdClass
     {
-        return $this->deliveries($project->id)
-            ->whereNull('planned_delivery_id')->where('id', $id)->firstOrFail();
+        $plan = $this->deliveries($project->id)->whereNull('planned_delivery_id')->where('id', $id)->firstOrFail();
+        ProjectInputBatches::requireIndividualPlan($plan);
+
+        return $plan;
     }
 
     private function deliveries(int|string $projectId): Builder
@@ -162,6 +164,11 @@ class ProjectInputReceipts
     {
         if ($receipt !== null && $receipt->delivered_on !== $data['delivered_on']) {
             throw ValidationException::withMessages(['delivered_on' => 'The recorded actual delivery date is preserved.']);
+        }
+        if ($receipt !== null && BigDecimal::of($data['quantity'])->isLessThan(
+            BigDecimal::of(DB::table('project_stockings')->where('delivery_id', $receipt->id)->sum('quantity'))->toScale(2, RoundingMode::HalfUp)
+        )) {
+            throw ValidationException::withMessages(['quantity' => 'The received quantity cannot be less than the quantity already stocked.']);
         }
         if ($plan->stock_type === null && ($data['cycle_selection'] ?? null) !== null) {
             throw ValidationException::withMessages(['cycle_selection' => 'Choose a cycle only for fingerlings or seaweed propagules.']);

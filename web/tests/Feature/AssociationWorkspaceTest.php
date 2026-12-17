@@ -12,6 +12,49 @@ use Tests\Support\AssociationEstablishmentTestCase;
 
 class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
 {
+    public function test_staff_roster_filters_preserve_association_scope_and_membership_dates(): void
+    {
+        $association = $this->existingAssociation(1);
+        $otherOfficer = User::factory()->create(['staff_role' => 'field_officer']);
+        $other = $this->existingAssociation(1, $otherOfficer);
+        $active = $this->member($association, 'Current');
+        $ended = $this->member($association, 'Former');
+        $this->member($other, 'Outside');
+
+        DB::table('memberships')->where('id', $active)->update(['rsbsa_number' => '001234']);
+        DB::table('officer_terms')->insert([
+            'association_id' => $association->id,
+            'membership_id' => $active,
+            'position' => 'president',
+            'starts_on' => '2026-11-27',
+            'appointed_by' => $this->admin->id,
+        ]);
+        DB::table('memberships')->where('id', $ended)->update([
+            'joined_on' => '2026-10-15',
+            'ended_on' => '2026-11-28',
+        ]);
+
+        $roster = route('field-officer.associations.members.index', $association);
+        $this->actingAs($this->officer)->get($roster.'?q=001234&status=active&joined_this_month=1')
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertViewHas('memberships', fn ($records) => $records->pluck('id')->all() === [$active])
+            ->assertViewHas('association', fn (Association $record) => $record->active_memberships_count === 1
+                && $record->ended_memberships_count === 1)
+            ->assertViewHas('associations', fn ($options) => $options->pluck('id')->all() === [$association->id]);
+
+        $this->get($roster.'?status=ended')->assertOk()
+            ->assertViewHas('memberships', fn ($records) => $records->pluck('id')->all() === [$ended]);
+        $this->get($roster.'?sort=role')->assertOk()
+            ->assertViewHas('memberships', fn ($records) => $records->pluck('id')->all() === [$ended, $active]);
+        $this->get($roster.'?sort=newest')->assertOk()
+            ->assertViewHas('memberships', fn ($records) => $records->pluck('id')->all() === [$active, $ended]);
+        $this->get($roster.'?association_id='.$other->id)->assertNotFound();
+
+        $this->actingAs($this->admin)->get(route('admin.associations.members.index', [
+            $association, 'association_id' => $other->id,
+        ]))->assertRedirect(route('admin.associations.members.index', $other));
+    }
+
     public function test_admin_hands_off_initial_roster_and_assigned_officer_imports_it_once(): void
     {
         Storage::fake('local');

@@ -162,107 +162,99 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
-        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header with Collapsible Toggle -->
+      <div class="h-14 px-gutter-lg flex items-center justify-between gap-gutter-sm border-b border-light-sidebar-surface-active shrink-0">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+          </div>
+          <div data-sidebar-label class="flex flex-col min-w-0">
+            <span class="font-headline text-title-sm text-light-on-sidebar leading-tight whitespace-nowrap" data-design-text-token="title-sm">AssocMap</span>
+            <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight whitespace-nowrap" data-design-text-token="label-md">Administration</span>
+          </div>
         </div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
-          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Administration</span>
-        </div>
+        <button id="toggle-sidebar-btn" type="button" aria-label="Collapse navigation sidebar" title="Collapse navigation" class="w-8 h-8 rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+        </button>
       </div>
 
+      <!-- Grouped Navigation -->
       <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <!-- Dashboard -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
           <a href="../admin-dashboard/AdminDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
           </a>
         </div>
 
+        <!-- Area & Association -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Area &amp; Association</span>
           <a href="../admin-area-management/AdminAreaManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Area Management</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">location_on</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Area Management</span>
           </a>
-          <a href="AdminAssociationOverview.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">apartment</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Associations</span>
+          <a href="../admin-association-overview/AdminAssociationOverview.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">apartment</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
           </a>
-          <a href="../admin-applicant-attendance/AdminApplicantAttendance.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+          <a href="../admin-applicant-attendance/AdminApplicantAttendance.html" title="View only" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
           </a>
         </div>
 
+        <!-- Projects & Activities -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
           <a href="../admin-projects/AdminProjects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
           </a>
-          <a href="../admin-schedules/AdminSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          <a href="../admin-schedules/AdminSchedules.html" title="Schedule trainings &amp; activities" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
           </a>
           <a href="../admin-timeline/AdminTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
           </a>
         </div>
 
+        <!-- Monitoring -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
-          <a href="../admin-project-detail/AdminProjectDetail.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Monitoring</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../admin-area-management/AdminAreaManagement.html" title="Publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">map</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
           </a>
-          <a href="../admin-dashboard/AdminDashboard.html#issues" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">report_problem</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Issues</span>
-          </a>
-          <a href="../admin-area-management/AdminAreaManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Map</span>
+          <a href="../admin-project-detail/AdminProjectDetail.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
           </a>
         </div>
 
+        <!-- Insights -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
           <a href="../admin-projects/AdminProjects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports &amp; Analytics</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
           </a>
         </div>
 
+        <!-- Administrator -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Administration</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Administrator</span>
           <a href="../admin-dashboard/AdminDashboard.html#officers" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_accounts</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">System Users</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">manage_accounts</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">System Users</span>
           </a>
           <a href="../admin-dashboard/AdminDashboard.html#claims" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Membership Claims</span>
-          </a>
-          <a href="../admin-dashboard/AdminDashboard.html#audit" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Audit Log</span>
-          </a>
-        </div>
-
-        <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Account</span>
-          <a href="../admin-dashboard/AdminDashboard.html#profile" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">My Profile</span>
-          </a>
-          <a href="../admin-area-management/AdminAreaManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">public</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Public project map</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">badge</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Account Claims</span>
           </a>
         </div>
       </nav>
@@ -274,13 +266,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- White Sticky Top Header -->
       <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
         <div class="flex items-center gap-gutter-md min-w-0">
-          <button id="toggle-sidebar-btn" type="button" aria-label="Toggle navigation sidebar" class="w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
-          </button>
           <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm min-w-0">
             <a href="../admin-area-management/AdminAreaManagement.html" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary whitespace-nowrap" data-design-text-token="body-sm">Associations</a>
             <span class="text-light-outline" aria-hidden="true">/</span>
-            <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Moalboal Coastal Fisherfolk Association</span>
+            <span id="breadcrumb-assoc-name" class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">All Associations</span>
           </nav>
         </div>
 
@@ -304,144 +293,292 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- Main Content -->
       <main class="flex-1 p-page-margin flex flex-col gap-gutter-xl max-w-[1440px] w-full mx-auto">
 
-        <!-- Approval Confirmation Banner -->
-        <section role="status" class="p-gutter-lg rounded-md border border-light-secondary bg-light-secondary-container text-light-on-secondary-container flex flex-wrap items-center justify-between gap-gutter-md">
-          <div class="flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">verified</span>
-            <span class="font-body text-body-md" data-design-text-token="body-md">
-              <strong>Moalboal Coastal Fisherfolk Association (MCFA)</strong> has been established with 15 valid roster members.
-            </span>
-          </div>
-          <a href="#roster-section" id="banner-roster-link" class="font-label text-label-md text-light-primary hover:underline whitespace-nowrap" data-design-text-token="label-md">View Roster (15) →</a>
-        </section>
-
-        <!-- Association Header -->
-        <section class="flex flex-wrap items-center justify-between gap-gutter-lg">
-          <div class="flex flex-col gap-gutter-xs">
-            <a href="../admin-dashboard/AdminDashboard.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline w-fit">
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
-              <span data-design-text-token="label-md">Back to Dashboard</span>
+        <!-- VIEW 1: Associations List (First View) -->
+        <section id="associations-list-view" class="flex flex-col gap-gutter-lg">
+          <!-- Page Title & Action -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-xs">
+              <a href="../admin-dashboard/AdminDashboard.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline w-fit">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span data-design-text-token="label-md">Back to Dashboard</span>
+              </a>
+              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Association Management</h1>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                View all registered fisherfolk associations, their municipalities, assigned field officers, presidents, and active project counts.
+              </p>
+            </div>
+            <a href="../admin-establish-step1/AdminEstablishStep1.html" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container font-label text-label-lg whitespace-nowrap shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg">Establish Association</span>
             </a>
-            <div class="flex items-center gap-gutter-md">
-              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Moalboal Coastal Fisherfolk Association</h1>
-              <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Inactive</span>
-            </div>
-            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-              Acronym: MCFA • Moalboal, Barangay Basdiot • Cebu Province
-            </p>
           </div>
-          <div class="flex items-center gap-gutter-md shrink-0">
-            <a href="../admin-member-roster/AdminMemberRoster.html" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg whitespace-nowrap">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
-              <span data-design-text-token="label-lg">Manage Member Roster</span>
-            </a>
-            <button type="button" data-open-roster="true" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active font-label text-label-lg whitespace-nowrap">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">groups</span>
-              <span data-design-text-token="label-lg">View Roster (15)</span>
-            </button>
+
+          <!-- Filter Bar -->
+          <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-md flex-1 min-w-[260px]">
+              <div class="relative flex-1 max-w-sm min-w-[220px]">
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="assoc-search-input" type="search" placeholder="Search association, officer, or president..." class="w-full h-9 pl-9 pr-3 rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              </div>
+              <select id="assoc-muni-filter" aria-label="Filter by municipality" class="h-9 pl-3 pr-8 rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface focus:border-light-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <option value="all">All Municipalities</option>
+                <option value="Moalboal">Moalboal</option>
+                <option value="Alcantara">Alcantara</option>
+                <option value="Bantayan">Bantayan</option>
+                <option value="Daanbantayan">Daanbantayan</option>
+                <option value="Cordova">Cordova</option>
+                <option value="Oslob">Oslob</option>
+              </select>
+            </div>
+            <span id="assoc-count-label" class="font-label text-label-md text-light-on-surface-variant tabular-nums whitespace-nowrap" data-design-text-token="label-md">Showing 6 associations</span>
+          </div>
+
+          <!-- Associations Table -->
+          <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm overflow-hidden">
+            <div class="w-full overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Association name</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Municipality</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Assigned field officer</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">President</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right"><span data-design-text-token="label-md">Number of projects</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right"><span data-design-text-token="label-md">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody id="assoc-table-body" class="divide-y divide-light-outline-variant">
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="mcfa" data-muni="Moalboal">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Moalboal Coastal Fisherfolk Association</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">MCFA • Barangay Basdiot</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Moalboal</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Maria Zaragosa</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Ramonito Bacalso</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Moalboal%20Coastal%20Fisherfolk%20Association" onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">1</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="mcfa">View details →</button>
+                    </td>
+                  </tr>
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="alcantara" data-muni="Alcantara">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Alcantara Association</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">ALCFA • Barangay Salagmaya</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Alcantara</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Maria Zaragosa</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Marisol Abellanosa</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Alcantara%20Association" onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">0</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="alcantara">View details →</button>
+                    </td>
+                  </tr>
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="bantayan" data-muni="Bantayan">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Bantayan Fisherfolk Assoc.</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">BFA • Barangay Ticad</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Bantayan</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Maria Zaragosa</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Danilo Villarin</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Bantayan%20Fisherfolk%20Assoc." onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">2</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="bantayan">View details →</button>
+                    </td>
+                  </tr>
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="daanbantayan" data-muni="Daanbantayan">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Daanbantayan Seaweed Growers</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">DSG • Barangay Maya</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Daanbantayan</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">J. Villanueva</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Elena Mendoza</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Daanbantayan%20Seaweed%20Growers" onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">3</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="daanbantayan">View details →</button>
+                    </td>
+                  </tr>
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="cordova" data-muni="Cordova">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Cordova Shellfish Guild</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">CSG • Barangay Day-as</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Cordova</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">C. Bautista</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Roberto Taneo</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Cordova%20Shellfish%20Guild" onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">1</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="cordova">View details →</button>
+                    </td>
+                  </tr>
+                  <tr class="assoc-row hover:bg-light-surface-container-low cursor-pointer" data-assoc-id="oslob" data-muni="Oslob">
+                    <td class="px-gutter-lg py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-sm text-light-on-surface whitespace-nowrap" data-design-text-token="title-sm">Oslob Marine Cooperative</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">OMC • Barangay Tan-awan</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Oslob</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">C. Bautista</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Lucia Navarro</td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <a href="../admin-projects/AdminProjects.html?assoc=Oslob%20Marine%20Cooperative" onclick="event.stopPropagation()" class="font-title text-title-sm text-light-primary hover:underline tabular-nums">2</a>
+                    </td>
+                    <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="open-assoc-btn font-label text-label-md text-light-primary hover:underline" data-assoc-id="oslob">View details →</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
-        <!-- Shared Tabs: Overview | Roster -->
-        <nav aria-label="Association sections" class="border-b border-light-outline-variant flex items-center gap-gutter-xl">
-          <button type="button" role="tab" data-tab="overview" aria-selected="true" class="assoc-tab pb-gutter-md border-b-2 border-light-primary font-title text-title-sm text-light-primary whitespace-nowrap">Overview</button>
-          <button type="button" role="tab" data-tab="roster" aria-selected="false" class="assoc-tab pb-gutter-md border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">Roster (15)</button>
-        </nav>
-
-        <!-- Key Attributes Grid (Overview Tab) -->
-        <section id="panel-overview" class="grid grid-cols-4 gap-gutter-lg items-stretch">
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
-            <div class="flex flex-col">
-              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">DOLE</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2026-0418</span>
+        <!-- VIEW 2: Association Detail View (Opened when clicking an association row) -->
+        <section id="association-detail-view" class="hidden flex flex-col gap-gutter-xl">
+          <!-- Association Header -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-xs">
+              <button id="back-to-list-btn" type="button" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline w-fit">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span data-design-text-token="label-md">Back to Associations List</span>
+              </button>
+              <div class="flex items-center gap-gutter-md">
+                <h1 id="detail-assoc-name" class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Moalboal Coastal Fisherfolk Association</h1>
+                <span id="detail-assoc-status" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Inactive</span>
+              </div>
+              <p id="detail-assoc-sub" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Acronym: MCFA • Moalboal, Barangay Basdiot • Cebu Province
+              </p>
             </div>
-          </article>
-
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Assigned Field Officer</span>
-            <div class="flex flex-col">
-              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Maria Zaragosa</span>
-              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">2 assigned associations</span>
+            <div class="flex items-center gap-gutter-md shrink-0">
+              <a href="../admin-member-roster/AdminMemberRoster.html" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
+                <span data-design-text-token="label-lg">Manage Member Roster</span>
+              </a>
+              <button type="button" data-open-roster="true" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container font-label text-label-lg whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">groups</span>
+                <span data-design-text-token="label-lg">View Roster (15)</span>
+              </button>
             </div>
-          </article>
-
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Association President</span>
-            <div class="flex flex-col">
-              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Ramonito Bacalso</span>
-              <span class="font-body text-body-sm text-status-active-text" data-design-text-token="body-sm">Appointed at approval</span>
-            </div>
-          </article>
-
-          <article class="h-full p-gutter-xl rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col justify-between gap-gutter-sm">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Approved Roster</span>
-            <div class="flex items-baseline justify-between gap-gutter-sm">
-              <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">15</span>
-              <button type="button" data-open-roster="true" class="font-label text-label-md text-light-primary hover:underline whitespace-nowrap" data-design-text-token="label-md">Open roster →</button>
-            </div>
-          </article>
-        </section>
-
-        <!-- Approved Roster Section (Roster Tab) -->
-        <section id="roster-section" class="hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
-          <div class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-            <div>
-              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Approved initial roster</h2>
-              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">15 verified fisherfolk members aged 18 or older • Barangay Basdiot, Moalboal</p>
-            </div>
-            <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">All 15 valid</span>
           </div>
 
-          <div class="w-full overflow-x-auto">
-            <table class="w-full border-collapse text-left">
-              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
-                <tr>
-                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Member name</span></th>
-                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Role</span></th>
-                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Age</span></th>
-                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Barangay</span></th>
-                  <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Status</span></th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-light-outline-variant">
-                <tr class="hover:bg-light-surface-container-low">
-                  <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Ramonito Bacalso</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-light-primary whitespace-nowrap">President</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">42</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
-                </tr>
-                <tr class="hover:bg-light-surface-container-low">
-                  <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Lorna Caballes</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Member</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">38</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
-                </tr>
-                <tr class="hover:bg-light-surface-container-low">
-                  <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Danilo Vergara</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Member</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">51</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
-                </tr>
-                <tr class="hover:bg-light-surface-container-low">
-                  <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Carlo Mendoza</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Member</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">21</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
-                </tr>
-                <tr class="hover:bg-light-surface-container-low">
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">11 additional verified members (T. Gacayan, M. Sabellano, +9)</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Member</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums">22–61</td>
-                  <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Basdiot</td>
-                  <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Shared Tabs: Overview | Roster -->
+          <nav aria-label="Association sections" class="border-b border-light-outline-variant flex items-center gap-gutter-xl">
+            <button type="button" role="tab" data-tab="overview" aria-selected="true" class="assoc-tab pb-gutter-md border-b-2 border-light-primary font-title text-title-sm text-light-primary whitespace-nowrap">Overview</button>
+            <button type="button" role="tab" data-tab="roster" aria-selected="false" class="assoc-tab pb-gutter-md border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">Roster (15)</button>
+          </nav>
+
+          <!-- Key Attributes Grid (Overview Tab) -->
+          <div id="panel-overview" class="grid grid-cols-4 gap-gutter-lg items-stretch">
+            <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">DOLE</span>
+                <span id="detail-assoc-reg" class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2026-0418</span>
+              </div>
+            </article>
+
+            <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Assigned Field Officer</span>
+              <div class="flex flex-col">
+                <span id="detail-assoc-officer" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Maria Zaragosa</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Assigned Field Officer</span>
+              </div>
+            </article>
+
+            <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Association President</span>
+              <div class="flex flex-col">
+                <span id="detail-assoc-president" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Ramonito Bacalso</span>
+                <span class="font-body text-body-sm text-status-active-text" data-design-text-token="body-sm">Appointed at approval</span>
+              </div>
+            </article>
+
+            <article class="h-full p-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Active Projects</span>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span id="detail-assoc-projects" class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">1</span>
+                <button type="button" data-open-roster="true" class="font-label text-label-md text-light-primary hover:underline whitespace-nowrap" data-design-text-token="label-md">Open roster →</button>
+              </div>
+            </article>
+          </div>
+
+          <!-- Approved Roster Section (Roster Tab) -->
+          <div id="roster-section" class="hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+            <div class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <div>
+                <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Approved initial roster</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">15 verified fisherfolk members aged 18 or older</p>
+              </div>
+              <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">All 15 valid</span>
+            </div>
+
+            <div class="w-full overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Member name</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Role</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Age</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Barangay</span></th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Status</span></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant">
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td id="roster-president-name" class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Ramonito Bacalso</td>
+                    <td class="px-gutter-lg py-gutter-md font-label text-label-md text-light-primary whitespace-nowrap">President</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">42</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
+                    <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Lorna Caballes</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Member</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">38</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
+                    <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td class="px-gutter-lg py-gutter-md font-title text-title-sm text-light-on-surface whitespace-nowrap">Danilo Vergara</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Member</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums">51</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface whitespace-nowrap">Basdiot</td>
+                    <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">12 additional verified members</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Member</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums">21–61</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Basdiot</td>
+                    <td class="px-gutter-lg py-gutter-md font-label text-label-md text-status-active-text whitespace-nowrap">Verified</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -453,7 +590,82 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     (function () {
       const sidebar = document.getElementById('desktop-sidebar');
       const toggleBtn = document.getElementById('toggle-sidebar-btn');
-      if (toggleBtn && sidebar) toggleBtn.addEventListener('click', () => sidebar.classList.toggle('hidden'));
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const collapsed = sidebar.classList.toggle('w-16');
+          sidebar.classList.toggle('w-56', !collapsed);
+          sidebar.querySelectorAll('[data-sidebar-label]').forEach((el) => {
+            el.classList.toggle('hidden', collapsed);
+          });
+        });
+      }
+
+      const associations = {
+        mcfa: { name: 'Moalboal Coastal Fisherfolk Association', sub: 'Acronym: MCFA • Moalboal, Barangay Basdiot • Cebu Province', reg: 'RO7-CEB-2026-0418', officer: 'Maria Zaragosa', president: 'Ramonito Bacalso', projects: '1', status: 'Inactive' },
+        alcantara: { name: 'Alcantara Association', sub: 'Acronym: ALCFA • Alcantara, Barangay Salagmaya • Cebu Province', reg: 'RO7-CEB-2025-0192', officer: 'Maria Zaragosa', president: 'Marisol Abellanosa', projects: '0', status: 'Draft Roster' },
+        bantayan: { name: 'Bantayan Fisherfolk Assoc.', sub: 'Acronym: BFA • Bantayan, Barangay Ticad • Cebu Province', reg: 'RO7-CEB-2024-0841', officer: 'Maria Zaragosa', president: 'Danilo Villarin', projects: '2', status: 'Active' },
+        daanbantayan: { name: 'Daanbantayan Seaweed Growers', sub: 'Acronym: DSG • Daanbantayan, Barangay Maya • Cebu Province', reg: 'RO7-CEB-2024-0312', officer: 'J. Villanueva', president: 'Elena Mendoza', projects: '3', status: 'Active' },
+        cordova: { name: 'Cordova Shellfish Guild', sub: 'Acronym: CSG • Cordova, Barangay Day-as • Cebu Province', reg: 'RO7-CEB-2025-0087', officer: 'C. Bautista', president: 'Roberto Taneo', projects: '1', status: 'Active' },
+        oslob: { name: 'Oslob Marine Cooperative', sub: 'Acronym: OMC • Oslob, Barangay Tan-awan • Cebu Province', reg: 'RO7-CEB-2024-0519', officer: 'C. Bautista', president: 'Lucia Navarro', projects: '2', status: 'Active' }
+      };
+
+      const listView = document.getElementById('associations-list-view');
+      const detailView = document.getElementById('association-detail-view');
+      const backBtn = document.getElementById('back-to-list-btn');
+      const searchInput = document.getElementById('assoc-search-input');
+      const muniFilter = document.getElementById('assoc-muni-filter');
+      const countLabel = document.getElementById('assoc-count-label');
+      const rows = document.querySelectorAll('.assoc-row');
+
+      function filterRows() {
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        const muni = muniFilter ? muniFilter.value : 'all';
+        let visible = 0;
+        rows.forEach((row) => {
+          const text = row.textContent.toLowerCase();
+          const rowMuni = row.getAttribute('data-muni');
+          const match = (!q || text.includes(q)) && (muni === 'all' || rowMuni === muni);
+          row.classList.toggle('hidden', !match);
+          if (match) visible++;
+        });
+        if (countLabel) {
+          countLabel.textContent = 'Showing ' + visible + (visible === 1 ? ' association' : ' associations');
+        }
+      }
+
+      if (searchInput) searchInput.addEventListener('input', filterRows);
+      if (muniFilter) muniFilter.addEventListener('change', filterRows);
+
+      function openAssocDetail(id) {
+        const data = associations[id];
+        if (!data) return;
+        document.getElementById('detail-assoc-name').textContent = data.name;
+        document.getElementById('detail-assoc-sub').textContent = data.sub;
+        document.getElementById('detail-assoc-reg').textContent = data.reg;
+        document.getElementById('detail-assoc-officer').textContent = data.officer;
+        document.getElementById('detail-assoc-president').textContent = data.president;
+        document.getElementById('detail-assoc-projects').textContent = data.projects;
+        document.getElementById('roster-president-name').textContent = data.president;
+        const statusEl = document.getElementById('detail-assoc-status');
+        statusEl.textContent = data.status;
+        statusEl.className = data.status === 'Active'
+          ? 'inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md whitespace-nowrap'
+          : 'inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant font-label text-label-md whitespace-nowrap';
+        if (listView) listView.classList.add('hidden');
+        if (detailView) detailView.classList.remove('hidden');
+        switchTab('overview');
+      }
+
+      rows.forEach((row) => {
+        row.addEventListener('click', () => openAssocDetail(row.getAttribute('data-assoc-id')));
+      });
+
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          if (detailView) detailView.classList.add('hidden');
+          if (listView) listView.classList.remove('hidden');
+        });
+      }
 
       const tabs = document.querySelectorAll('.assoc-tab');
       const pOverview = document.getElementById('panel-overview');

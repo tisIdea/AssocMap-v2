@@ -12,7 +12,7 @@ require __DIR__.'/web/shared.php';
 
 // Register the role-specific directories declared in config/workspaces.php.
 $contextPages = [
-    'admin' => ['members' => 'Registered Members'],
+    'admin' => ['members' => 'Registered Members', 'issues' => 'Issues'],
     'field-officer' => ['association-officers' => 'Association Officers', 'members' => 'Member Management'],
     'member' => [],
 ];

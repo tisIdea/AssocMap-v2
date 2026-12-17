@@ -77,7 +77,7 @@ class ProjectRegistrationService
 
     private function storeUpload(UploadedFile $pdf, string $storageKey): void
     {
-        if (! Storage::disk('local')->putFileAs(dirname($storageKey), $pdf, basename($storageKey), 'private')) {
+        if (! Storage::disk(config('filesystems.private_uploads'))->putFileAs(dirname($storageKey), $pdf, basename($storageKey), 'private')) {
             throw ValidationException::withMessages(['approval_pdf' => 'The approval PDF could not be stored. Please try again.']);
         }
     }
@@ -94,7 +94,8 @@ class ProjectRegistrationService
 
         $project = new Project;
         $project->forceFill(Arr::only($data, [
-            'commodity_id', 'project_name', 'project_description', 'production_system', 'start_date', 'estimated_delivery_duration',
+            'commodity_id', 'project_name', 'project_acronym', 'project_description', 'production_system',
+            'start_date', 'expected_end_date', 'estimated_delivery_duration',
         ]));
         $project->project_code = 'AQ-'.Str::ulid();
         $project->association()->associate($association);
@@ -104,6 +105,7 @@ class ProjectRegistrationService
         $project->implementation_status = 'Not Started';
         $project->created_by = $recorder->id;
         throw_unless($project->save(), RuntimeException::class, 'The project could not be saved.');
+        ProjectDates::audit($project, $recorder, 'start_date', null, $project->start_date?->toDateString());
         $this->savePlannedInputs($project, $recorder, $data['planned_inputs'] ?? []);
 
         return $project;
@@ -140,7 +142,9 @@ class ProjectRegistrationService
 
     private function savePlannedInputs(Project $project, User $actor, array $inputs): void
     {
-        foreach ($inputs as $input) {
+        $commodity = $inputs === [] ? null : $project->commodity()->sharedLock()->value('name');
+        foreach ($inputs as $index => $input) {
+            StockingMaterial::requireCommodityMatch($commodity, $input['stock_type'] ?? null, "planned_inputs.{$index}.stock_type");
             DB::table('project_deliveries')->insert(Arr::only($input, ['item', 'quantity', 'unit']) + [
                 'project_id' => $project->id, 'recorded_by' => $actor->id,
                 'is_input_plan' => true, 'from_approval' => true, 'status' => 'scheduled',
@@ -155,9 +159,9 @@ class ProjectRegistrationService
         if ($document === null) {
             throw ValidationException::withMessages(['approval_document_id' => 'Select an existing approval document.']);
         }
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('filesystems.private_uploads'));
         $key = $document->storage_key;
-        if (! $disk->exists($key) || ! is_file($disk->path($key))) {
+        if (! $disk->fileExists($key)) {
             throw ValidationException::withMessages(['approval_document_id' => 'The selected approval PDF is unavailable. Select another document or upload a new PDF.']);
         }
 
@@ -185,7 +189,7 @@ class ProjectRegistrationService
         try {
             // A connection failure during commit can leave the document saved.
             if (ProjectApprovalDocument::query()->useWritePdo()->where('storage_key', $storageKey)->exists()
-                || Storage::disk('local')->delete($storageKey)) {
+                || Storage::disk(config('filesystems.private_uploads'))->delete($storageKey)) {
                 return;
             }
         } catch (Throwable) {

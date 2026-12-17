@@ -162,107 +162,99 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Shared Navy Grouped Sidebar -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
-        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header with Collapsible Toggle -->
+      <div class="h-14 px-gutter-lg flex items-center justify-between gap-gutter-sm border-b border-light-sidebar-surface-active shrink-0">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+          </div>
+          <div data-sidebar-label class="flex flex-col min-w-0">
+            <span class="font-headline text-title-sm text-light-on-sidebar leading-tight whitespace-nowrap" data-design-text-token="title-sm">AssocMap</span>
+            <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight whitespace-nowrap" data-design-text-token="label-md">Administration</span>
+          </div>
         </div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
-          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Administration</span>
-        </div>
+        <button id="toggle-sidebar-btn" type="button" aria-label="Collapse navigation sidebar" title="Collapse navigation" class="w-8 h-8 rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+        </button>
       </div>
 
+      <!-- Grouped Navigation -->
       <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+        <!-- Dashboard -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
           <a href="../admin-dashboard/AdminDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
           </a>
         </div>
 
+        <!-- Area & Association -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
-          <a href="AdminAreaManagement.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">location_on</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Area Management</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Area &amp; Association</span>
+          <a href="../admin-area-management/AdminAreaManagement.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">location_on</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Area Management</span>
           </a>
           <a href="../admin-association-overview/AdminAssociationOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apartment</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Associations</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">apartment</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
           </a>
-          <a href="../admin-dashboard/AdminDashboard.html#applications" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+          <a href="../admin-applicant-attendance/AdminApplicantAttendance.html" title="View only" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
           </a>
         </div>
 
+        <!-- Projects & Activities -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
           <a href="../admin-projects/AdminProjects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
           </a>
-          <a href="../admin-schedules/AdminSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          <a href="../admin-schedules/AdminSchedules.html" title="Schedule trainings &amp; activities" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
           </a>
           <a href="../admin-timeline/AdminTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
           </a>
         </div>
 
+        <!-- Monitoring -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
-          <a href="../admin-project-detail/AdminProjectDetail.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Monitoring</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../admin-area-management/AdminAreaManagement.html" title="Publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">map</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
           </a>
-          <a href="../admin-dashboard/AdminDashboard.html#issues" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">report_problem</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Issues</span>
-          </a>
-          <a href="AdminAreaManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Map</span>
+          <a href="../admin-project-detail/AdminProjectDetail.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
           </a>
         </div>
 
+        <!-- Insights -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
           <a href="../admin-projects/AdminProjects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports &amp; Analytics</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
           </a>
         </div>
 
+        <!-- Administrator -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Administration</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Administrator</span>
           <a href="../admin-dashboard/AdminDashboard.html#officers" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_accounts</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">System Users</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">manage_accounts</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">System Users</span>
           </a>
           <a href="../admin-dashboard/AdminDashboard.html#claims" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Membership Claims</span>
-          </a>
-          <a href="../admin-dashboard/AdminDashboard.html#audit" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Audit Log</span>
-          </a>
-        </div>
-
-        <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Account</span>
-          <a href="../admin-dashboard/AdminDashboard.html#profile" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">My Profile</span>
-          </a>
-          <a href="AdminAreaManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">public</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Public project map</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">badge</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Account Claims</span>
           </a>
         </div>
       </nav>
@@ -274,9 +266,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- White Sticky Top Header -->
       <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
         <div class="flex items-center gap-gutter-md min-w-0">
-          <button id="toggle-sidebar-btn" type="button" aria-label="Toggle navigation sidebar" class="w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
-          </button>
           <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm min-w-0">
             <a href="../admin-dashboard/AdminDashboard.html" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary whitespace-nowrap" data-design-text-token="body-sm">Administration</a>
             <span class="text-light-outline" aria-hidden="true">/</span>
@@ -315,14 +304,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               Cebu municipalities, verified barangays, and association coverage across Region VII.
             </p>
           </div>
-          <a href="../admin-municipality-detail/AdminMunicipalityDetail.html" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active font-label text-label-lg whitespace-nowrap shrink-0">
+          <button id="open-add-area-btn" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container font-label text-label-lg whitespace-nowrap shrink-0">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_location_alt</span>
-            <span data-design-text-token="label-lg">Add Barangay</span>
-          </a>
+            <span data-design-text-token="label-lg">Add Area</span>
+          </button>
         </section>
 
         <!-- Search & Filter Bar (Defaulted to Municipalities with Barangays + All Municipalities toggle) -->
-        <section class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-wrap items-center justify-between gap-gutter-md">
+        <section class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div class="flex flex-wrap items-center gap-gutter-md flex-1">
             <label class="relative flex items-center flex-1 min-w-[200px] max-w-[260px]">
               <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
@@ -345,11 +334,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </section>
 
         <!-- Cebu Municipalities Table -->
-        <section class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+        <section class="w-full overflow-x-auto rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm">
           <table class="w-full border-collapse text-left">
             <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
               <tr>
                 <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Municipality</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">PGSC Code</span></th>
                 <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Barangays</span></th>
                 <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Associations</span></th>
                 <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap"><span data-design-text-token="label-md">Status</span></th>
@@ -358,10 +348,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </thead>
             <tbody id="muni-tbody" class="divide-y divide-light-outline-variant">
               <!-- Default visible: municipalities with barangays -->
-              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Alcantara" data-barangays="1" data-status="Inactive">
+              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Alcantara" data-pgsc="072202000" data-barangays="1" data-status="Inactive">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Alcantara" class="text-light-primary hover:underline" data-design-text-token="title-sm">Alcantara</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072202000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-status-delayed-text" data-design-text-token="label-md">Inactive</span></td>
@@ -370,10 +361,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </td>
               </tr>
 
-              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Bantayan" data-barangays="2" data-status="Active">
+              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Bantayan" data-pgsc="072209000" data-barangays="2" data-status="Active">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Bantayan" class="text-light-primary hover:underline" data-design-text-token="title-sm">Bantayan</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072209000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">2</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-status-active-text" data-design-text-token="label-md">Active</span></td>
@@ -382,10 +374,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </td>
               </tr>
 
-              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Daanbantayan" data-barangays="1" data-status="Inactive">
+              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Daanbantayan" data-pgsc="072221000" data-barangays="1" data-status="Inactive">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Daanbantayan" class="text-light-primary hover:underline" data-design-text-token="title-sm">Daanbantayan</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072221000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-status-delayed-text" data-design-text-token="label-md">Inactive</span></td>
@@ -394,10 +387,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </td>
               </tr>
 
-              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Moalboal" data-barangays="1" data-status="No Association">
+              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Moalboal" data-pgsc="072232000" data-barangays="1" data-status="No Association">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Moalboal" class="text-light-primary hover:underline" data-design-text-token="title-sm">Moalboal</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072232000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">1</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">No Association</span></td>
@@ -406,10 +400,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </td>
               </tr>
 
-              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Argao" data-barangays="2" data-status="No Association">
+              <tr class="muni-row hover:bg-light-surface-container-low" data-name="Argao" data-pgsc="072205000" data-barangays="2" data-status="No Association">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Argao" class="text-light-primary hover:underline" data-design-text-token="title-sm">Argao</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072205000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">2</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">No Association</span></td>
@@ -419,10 +414,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </tr>
 
               <!-- Hidden by default until "All Municipalities" is selected -->
-              <tr class="muni-row hidden hover:bg-light-surface-container-low" data-name="Alegria" data-barangays="0" data-status="No Association">
+              <tr class="muni-row hidden hover:bg-light-surface-container-low" data-name="Alegria" data-pgsc="072203000" data-barangays="0" data-status="No Association">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Alegria" class="text-light-primary hover:underline" data-design-text-token="title-sm">Alegria</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072203000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">No Association</span></td>
@@ -431,10 +427,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </td>
               </tr>
 
-              <tr class="muni-row hidden hover:bg-light-surface-container-low" data-name="Aloguinsan" data-barangays="0" data-status="No Association">
+              <tr class="muni-row hidden hover:bg-light-surface-container-low" data-name="Aloguinsan" data-pgsc="072204000" data-barangays="0" data-status="No Association">
                 <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
                   <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=Aloguinsan" class="text-light-primary hover:underline" data-design-text-token="title-sm">Aloguinsan</a>
                 </td>
+                <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">072204000</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="body-md">0</span></td>
                 <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">No Association</span></td>
@@ -450,6 +447,91 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </div>
   </div>
 
+  <!-- Add Area Modal (Add Municipality or Add Barangay) -->
+  <div id="add-area-modal" role="dialog" aria-modal="true" aria-labelledby="add-area-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-light-on-surface/40">
+    <div class="w-full max-w-[480px] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm shadow-lg flex flex-col">
+      <div class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 id="add-area-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Add Area</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Add a new Cebu municipality or register a barangay under an existing municipality.</p>
+        </div>
+        <button id="close-add-area-btn" type="button" aria-label="Close modal" class="w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-xl flex flex-col gap-gutter-lg">
+        <!-- Mode Switcher: Municipality vs Barangay -->
+        <div role="tablist" aria-label="Area type" class="grid grid-cols-2 p-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low gap-gutter-xs">
+          <button type="button" role="tab" data-area-mode="municipality" aria-selected="true" class="area-mode-tab py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md whitespace-nowrap">Add Municipality</button>
+          <button type="button" role="tab" data-area-mode="barangay" aria-selected="false" class="area-mode-tab py-gutter-sm rounded text-light-on-surface-variant hover:text-light-on-surface font-label text-label-md whitespace-nowrap">Add Barangay</button>
+        </div>
+
+        <!-- Form 1: Add Municipality -->
+        <form id="form-add-municipality" class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Municipality / City name <span class="text-light-error">*</span></span>
+              <input id="new-muni-name" type="text" required placeholder="e.g., Carcar City" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">PGSC Code <span class="text-light-error">*</span></span>
+              <input id="new-muni-pgsc" type="text" required placeholder="e.g., 072214000" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+            </label>
+          </div>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Province &amp; Region</span>
+            <input type="text" readonly value="Cebu — Region VII" class="w-full rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Initial barangay (optional)</span>
+              <input id="new-muni-barangay" type="text" placeholder="e.g., Barangay Poblacion" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Barangay PGSC Code</span>
+              <input id="new-muni-brgy-pgsc" type="text" placeholder="e.g., 072214001" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+            </label>
+          </div>
+          <div class="pt-gutter-sm flex items-center justify-end gap-gutter-sm">
+            <button type="button" class="cancel-add-area px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md">Cancel</button>
+            <button type="submit" class="px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container font-label text-label-md">Save Municipality</button>
+          </div>
+        </form>
+
+        <!-- Form 2: Add Barangay -->
+        <form id="form-add-barangay" class="hidden flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Municipality</span>
+            <select id="brgy-muni-select" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+              <option value="Alcantara">Alcantara</option>
+              <option value="Bantayan">Bantayan</option>
+              <option value="Daanbantayan">Daanbantayan</option>
+              <option value="Moalboal">Moalboal</option>
+              <option value="Argao">Argao</option>
+              <option value="Alegria">Alegria</option>
+              <option value="Aloguinsan">Aloguinsan</option>
+            </select>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Barangay name <span class="text-light-error">*</span></span>
+              <input id="new-brgy-name" type="text" required placeholder="e.g., Salagmaya" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">PGSC Code <span class="text-light-error">*</span></span>
+              <input id="new-brgy-pgsc" type="text" required placeholder="e.g., 072202008" class="w-full rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+            </label>
+          </div>
+          <div class="pt-gutter-sm flex items-center justify-end gap-gutter-sm">
+            <button type="button" class="cancel-add-area px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md">Cancel</button>
+            <button type="submit" class="px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container font-label text-label-md">Save Barangay</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const sidebar = document.getElementById('desktop-sidebar');
@@ -459,15 +541,22 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       let scope = 'with-barangays';
       const searchInput = document.getElementById('muni-search');
       const statusFilter = document.getElementById('status-filter');
-      const rows = document.querySelectorAll('.muni-row');
+      const tbody = document.getElementById('muni-tbody');
       const countEl = document.getElementById('muni-count');
       const scopeTabs = document.querySelectorAll('.scope-tab');
+
+      function loadAreas() {
+        try { return JSON.parse(localStorage.getItem('assocmap_areas') || '{}') || {}; } catch (e) { return {}; }
+      }
+      function saveAreas(obj) {
+        try { localStorage.setItem('assocmap_areas', JSON.stringify(obj)); } catch (e) {}
+      }
 
       function applyFilters() {
         const q = (searchInput.value || '').trim().toLowerCase();
         const st = statusFilter.value;
         let visible = 0;
-        rows.forEach(row => {
+        tbody.querySelectorAll('.muni-row').forEach(row => {
           const hasBarangays = Number(row.getAttribute('data-barangays')) > 0;
           const name = (row.getAttribute('data-name') || '').toLowerCase();
           const rowSt = row.getAttribute('data-status') || '';
@@ -497,6 +586,111 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
       searchInput.addEventListener('input', applyFilters);
       statusFilter.addEventListener('change', applyFilters);
+
+      // Add Area Modal
+      const modal = document.getElementById('add-area-modal');
+      const openModalBtn = document.getElementById('open-add-area-btn');
+      const closeModalBtn = document.getElementById('close-add-area-btn');
+      const cancelBtns = document.querySelectorAll('.cancel-add-area');
+      const modeTabs = document.querySelectorAll('.area-mode-tab');
+      const formMuni = document.getElementById('form-add-municipality');
+      const formBrgy = document.getElementById('form-add-barangay');
+      const brgyMuniSelect = document.getElementById('brgy-muni-select');
+
+      function openModal() { if (modal) modal.classList.remove('hidden'); }
+      function closeModal() { if (modal) modal.classList.add('hidden'); }
+
+      if (openModalBtn) openModalBtn.addEventListener('click', openModal);
+      if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+      cancelBtns.forEach(btn => btn.addEventListener('click', closeModal));
+      if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      modeTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const mode = tab.getAttribute('data-area-mode');
+          modeTabs.forEach(t => {
+            const active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.className = active
+              ? 'area-mode-tab py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md whitespace-nowrap'
+              : 'area-mode-tab py-gutter-sm rounded text-light-on-surface-variant hover:text-light-on-surface font-label text-label-md whitespace-nowrap';
+          });
+          formMuni.classList.toggle('hidden', mode !== 'municipality');
+          formBrgy.classList.toggle('hidden', mode !== 'barangay');
+        });
+      });
+
+      formMuni.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('new-muni-name').value || '').trim();
+        const pgsc = (document.getElementById('new-muni-pgsc').value || '').trim();
+        const initBrgy = (document.getElementById('new-muni-barangay').value || '').trim();
+        const initBrgyPgsc = (document.getElementById('new-muni-brgy-pgsc').value || '').trim();
+        if (!name || !pgsc) return;
+        const brgyCount = initBrgy ? 1 : 0;
+        const areas = loadAreas();
+        areas[name] = {
+          pgsc,
+          status: 'No Association',
+          statusClass: 'text-light-on-surface-variant',
+          barangays: initBrgy ? [{ name: initBrgy, pgsc: initBrgyPgsc || `${pgsc.slice(0, 6)}001`, assocs: 0 }] : []
+        };
+        saveAreas(areas);
+
+        const tr = document.createElement('tr');
+        tr.className = 'muni-row hover:bg-light-surface-container-low';
+        tr.setAttribute('data-name', name);
+        tr.setAttribute('data-pgsc', pgsc);
+        tr.setAttribute('data-barangays', String(brgyCount));
+        tr.setAttribute('data-status', 'No Association');
+        tr.innerHTML = `
+          <td class="px-gutter-lg py-gutter-md font-title text-title-sm whitespace-nowrap">
+            <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=${encodeURIComponent(name)}" class="text-light-primary hover:underline">${name}</a>
+          </td>
+          <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">${pgsc}</td>
+          <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap">${brgyCount}</td>
+          <td class="px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface tabular-nums whitespace-nowrap">0</td>
+          <td class="px-gutter-lg py-gutter-md whitespace-nowrap"><span class="font-label text-label-md text-light-on-surface-variant">No Association</span></td>
+          <td class="px-gutter-lg py-gutter-md text-right whitespace-nowrap">
+            <a href="../admin-municipality-detail/AdminMunicipalityDetail.html?m=${encodeURIComponent(name)}" class="font-label text-label-md text-light-primary hover:underline">Open Municipality</a>
+          </td>`;
+        tbody.prepend(tr);
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        brgyMuniSelect.appendChild(opt);
+        if (!brgyCount && scope !== 'all') {
+          scopeTabs[1].click();
+        } else {
+          applyFilters();
+        }
+        formMuni.reset();
+        closeModal();
+      });
+
+      formBrgy.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const muniName = brgyMuniSelect.value;
+        const brgyName = (document.getElementById('new-brgy-name').value || '').trim();
+        const brgyPgsc = (document.getElementById('new-brgy-pgsc').value || '').trim();
+        if (!muniName || !brgyName || !brgyPgsc) return;
+        const targetRow = Array.from(tbody.querySelectorAll('.muni-row')).find(r => r.getAttribute('data-name') === muniName);
+        if (targetRow) {
+          const next = Number(targetRow.getAttribute('data-barangays') || 0) + 1;
+          targetRow.setAttribute('data-barangays', String(next));
+          const brgyCell = targetRow.children[2];
+          if (brgyCell) brgyCell.textContent = String(next);
+          const areas = loadAreas();
+          if (!areas[muniName]) {
+            areas[muniName] = { pgsc: targetRow.getAttribute('data-pgsc') || '—', status: targetRow.getAttribute('data-status') || 'No Association', statusClass: 'text-light-on-surface-variant', barangays: [] };
+          }
+          areas[muniName].barangays.push({ name: brgyName, pgsc: brgyPgsc, assocs: 0 });
+          saveAreas(areas);
+          applyFilters();
+        }
+        formBrgy.reset();
+        closeModal();
+      });
     })();
   </script>
 

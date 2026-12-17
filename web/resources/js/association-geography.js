@@ -1,3 +1,5 @@
+import { initAssociationEstablishment } from './association-establishment';
+
 const municipality = document.getElementById('municipality_id');
 const barangay = document.getElementById('barangay_id');
 
@@ -42,3 +44,5 @@ if (rosterSubmit && rosterOptions.length) {
     }
     updateRosterFields();
 }
+
+initAssociationEstablishment();

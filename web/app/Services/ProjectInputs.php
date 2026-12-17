@@ -19,7 +19,7 @@ class ProjectInputs
 
     public static function canReceive(stdClass $plan): bool
     {
-        return $plan->status === 'scheduled' && $plan->scheduled_on !== null && $plan->deferred_reason === null
+        return $plan->input_batch_id === null && $plan->status === 'scheduled' && $plan->scheduled_on !== null && $plan->deferred_reason === null
             && ($plan->stock_type === null || $plan->site_id !== null);
     }
 
@@ -31,6 +31,8 @@ class ProjectInputs
 
         return DB::table('project_deliveries')->where('project_id', $project->id)->whereNull('planned_delivery_id')
             ->select('project_deliveries.*')
+            ->selectSub(DB::table('project_deliveries as allocation')->whereColumn('allocation.approval_input_id', 'project_deliveries.id')
+                ->selectRaw('count(*)'), 'batch_count')
             ->selectSub(DB::table('project_sites')->select('name')->whereColumn('id', 'project_deliveries.site_id'), 'site_name')
             ->selectSub(DB::table('project_receipt_submissions')->selectRaw('count(*)')->whereNull('confirmed_delivery_id')
                 ->whereColumn('project_id', 'project_deliveries.project_id')

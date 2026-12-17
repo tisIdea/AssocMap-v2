@@ -201,9 +201,10 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $plan = $this->scheduleTestInput($project->id, [
             'item' => 'Fingerlings', 'stock_type' => 'fingerlings', 'quantity' => '100', 'unit' => 'pieces', 'scheduled_on' => self::DAY,
         ]);
-        $this->confirmTestReceipt($project->id, $plan, [
+        $confirmedDelivery = $this->confirmTestReceipt($project->id, $plan, [
             'submission_id' => $this->submitTestProof($project->id, $plan), 'delivered_on' => self::DAY, 'quantity' => '80',
-        ])->assertCreated();
+        ])->assertCreated()->json('id');
+        $this->stockTestReceipt($project->id, $confirmedDelivery, '80', self::DAY)->assertCreated();
         $training = $this->postJson("$base/trainings", ['held_on' => self::DAY, 'title' => 'Aquaculture basics'])->assertCreated()->json('id');
         $url = "$base/trainings/$training/attendance";
         $attendance = ['membership_ids' => [$member]];
@@ -406,8 +407,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
     private function registerProject(int $associationId, string $code = 'SMOKE-1', string $name = 'Milkfish cages'): Project
     {
         Storage::fake('local');
+        $commodity = DB::table('commodities')->where('name', 'Milkfish')->value('id')
+            ?? DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
         $this->actingAs($this->admin)->post('/admin/projects', [
             'association_id' => $associationId, 'project_code' => $code, 'project_name' => $name,
+            'commodity_id' => $commodity, 'production_system' => 'Floating cages',
             'approval_pdf' => UploadedFile::fake()->createWithContent('approval.pdf', "%PDF-1.4\n%%EOF\n"),
         ])->assertRedirect()->assertSessionHasNoErrors();
 

@@ -17,6 +17,12 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'private_uploads' => match (env('PRIVATE_UPLOADS_DISK', 'local')) {
+        'local' => 'local',
+        'r2' => 'r2',
+        default => throw new InvalidArgumentException('PRIVATE_UPLOADS_DISK must be local or r2.'),
+    },
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -60,6 +66,20 @@ return [
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
             'report' => false,
+        ],
+
+        'r2' => [
+            'driver' => 'r2',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'region' => 'auto',
+            'use_path_style_endpoint' => true,
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'stream_reads' => true,
+            'throw' => false,
         ],
 
     ],

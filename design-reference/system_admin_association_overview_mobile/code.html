@@ -172,67 +172,123 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </header>
 
     <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
-      <section role="status" class="p-gutter-md rounded-md border border-light-secondary bg-light-secondary-container text-light-on-secondary-container flex items-center gap-gutter-sm">
-        <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified</span>
-        <span class="font-body text-body-sm" data-design-text-token="body-sm">MCFA established with 15 valid roster members.</span>
-      </section>
-
       <section class="flex flex-col gap-gutter-xs">
         <div class="flex items-center justify-between gap-gutter-sm">
-          <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">MCFA</h1>
-          <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Inactive</span>
+          <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Association Management</h1>
         </div>
         <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-          Moalboal Coastal Fisherfolk Association • Basdiot, Moalboal
+          Registered fisherfolk associations, municipalities, assigned field officers, presidents, and project counts.
         </p>
       </section>
 
-      <section class="grid grid-cols-2 gap-gutter-md items-stretch">
-        <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
-          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
-          <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">DOLE</span>
-          <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2026-0418</span>
-        </article>
-        <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
-          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Field Officer</span>
-          <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Maria Zaragosa</span>
-          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">2 associations</span>
-        </article>
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="relative">
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input id="m-assoc-search" type="search" placeholder="Search association, officer, or president..." class="w-full h-9 pl-9 pr-3 rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+        </div>
+        <a href="../admin-establish-step1-mobile/AdminEstablishStep1Mobile.html" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Establish Association</span>
+        </a>
       </section>
 
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex items-center justify-between gap-gutter-md">
-        <div class="flex flex-col">
-          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">President</span>
-          <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Ramonito Bacalso</span>
-        </div>
-        <a href="#m-roster" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md whitespace-nowrap">View Roster (15)</a>
-      </section>
+      <section id="m-assoc-list" class="flex flex-col gap-gutter-md">
+        <article class="m-assoc-card rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Moalboal Coastal Fisherfolk Association</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Moalboal • Barangay Basdiot</span>
+            </div>
+            <a href="../admin-projects/AdminProjects.html?assoc=Moalboal%20Coastal%20Fisherfolk%20Association" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant font-label text-label-md tabular-nums whitespace-nowrap hover:underline" data-design-text-token="label-md">1 project</a>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Field Officer</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Maria Zaragosa</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">President</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Ramonito Bacalso</span>
+            </div>
+          </div>
+        </article>
 
-      <section id="m-roster" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
-        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
-          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Approved Roster</h2>
-          <span class="font-label text-label-md text-status-active-text tabular-nums" data-design-text-token="label-md">15 valid</span>
-        </div>
-        <div class="divide-y divide-light-outline-variant">
-          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
-            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Ramonito Bacalso</span>
-            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">President</span>
+        <article class="m-assoc-card rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Alcantara Association</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Alcantara • Barangay Salagmaya</span>
+            </div>
+            <a href="../admin-projects/AdminProjects.html?assoc=Alcantara%20Association" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-label text-label-md tabular-nums whitespace-nowrap hover:underline" data-design-text-token="label-md">0 projects</a>
           </div>
-          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
-            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Lorna Caballes</span>
-            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Member</span>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Field Officer</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Maria Zaragosa</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">President</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Marisol Abellanosa</span>
+            </div>
           </div>
-          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
-            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Danilo Vergara</span>
-            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Member</span>
+        </article>
+
+        <article class="m-assoc-card rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Bantayan Fisherfolk Assoc.</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Bantayan • Barangay Ticad</span>
+            </div>
+            <a href="../admin-projects/AdminProjects.html?assoc=Bantayan%20Fisherfolk%20Assoc." class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md tabular-nums whitespace-nowrap hover:underline" data-design-text-token="label-md">2 projects</a>
           </div>
-          <div class="px-gutter-lg py-gutter-md">
-            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">+12 additional verified members (Age 21–61)</span>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Field Officer</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Maria Zaragosa</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">President</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Danilo Villarin</span>
+            </div>
           </div>
-        </div>
+        </article>
+
+        <article class="m-assoc-card rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Daanbantayan Seaweed Growers</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Daanbantayan • Barangay Maya</span>
+            </div>
+            <a href="../admin-projects/AdminProjects.html?assoc=Daanbantayan%20Seaweed%20Growers" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant font-label text-label-md tabular-nums whitespace-nowrap hover:underline" data-design-text-token="label-md">3 projects</a>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Field Officer</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">J. Villanueva</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">President</span>
+              <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Elena Mendoza</span>
+            </div>
+          </div>
+        </article>
       </section>
     </main>
   </div>
+  <script>
+    (function () {
+      const search = document.getElementById('m-assoc-search');
+      const cards = document.querySelectorAll('.m-assoc-card');
+      if (search) {
+        search.addEventListener('input', () => {
+          const q = search.value.trim().toLowerCase();
+          cards.forEach((c) => {
+            c.classList.toggle('hidden', q && !c.textContent.toLowerCase().includes(q));
+          });
+        });
+      }
+    })();
+  </script>
 
 
 </body></html>

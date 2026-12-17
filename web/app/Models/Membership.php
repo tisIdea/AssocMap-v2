@@ -7,6 +7,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
 /**
@@ -38,6 +40,17 @@ class Membership extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function officerTerms(): HasMany
+    {
+        return $this->hasMany(OfficerTerm::class);
+    }
+
+    public function scopeMatchingRosterName(Builder $query, string $search): void
+    {
+        $query->whereLike(DB::raw("first_name || ' ' || last_name"), "%{$search}%")
+            ->orWhereLike(DB::raw("first_name || ' ' || coalesce(middle_name || ' ', '') || last_name"), "%{$search}%");
     }
 
     public function scopeCurrentOn(Builder $query, string $date): void

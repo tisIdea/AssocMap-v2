@@ -5,8 +5,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -36,22 +38,38 @@ class AdminAuthenticationTest extends TestCase
     }
 
     #[DataProvider('workspaceRoles')]
-    public function test_workspace_sign_in_routes_each_role_to_its_workspace(?string $role, string $destination): void
+    public function test_workspace_sign_in_routes_each_role_to_its_workspace(?string $role, string $destination, string $view): void
     {
         $user = User::factory()->create(['staff_role' => $role]);
 
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect($destination);
         $this->assertAuthenticatedAs($user, 'web');
+        $this->get($destination)->assertOk()->assertViewIs($view);
     }
 
     public static function workspaceRoles(): array
     {
         return [
-            'administrator' => ['system_admin', '/admin'],
-            'field officer' => ['field_officer', '/field-officer'],
-            'verified member' => [null, '/member'],
+            'administrator' => ['system_admin', '/admin', 'admin.index'],
+            'field officer' => ['field_officer', '/field-officer', 'field-officer.index'],
+            'verified member' => [null, '/member', 'member.index'],
         ];
+    }
+
+    public function test_field_officer_can_open_dashboard_before_site_readiness_migration(): void
+    {
+        Schema::table('project_sites', function (Blueprint $table): void {
+            $table->renameColumn('readiness', 'future_readiness');
+            $table->renameColumn('installation_completed_on', 'future_installation_completed_on');
+        });
+        $user = User::factory()->create(['staff_role' => 'field_officer']);
+
+        $this->post('/account/sign-in', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/field-officer');
+
+        $this->get('/field-officer')->assertOk()->assertViewIs('field-officer.index')
+            ->assertViewHas('pendingSites', fn ($sites) => $sites === null);
     }
 
     public function test_unverified_member_cannot_sign_in(): void

@@ -32,6 +32,7 @@ class MemberActivityRecordController extends Controller
 
                 return compact('project', 'input') + [
                     'receipts' => $this->inputs->receipts($project, $input, withPhotos: false),
+                    'canViewBatch' => $secretary && $input->input_batch_id !== null,
                     'canSubmitReceipt' => $secretary && $project->acceptsMonitoring() && ProjectInputs::canReceive($input),
                     'pendingReceiptCount' => $secretary ? ProjectReceiptSubmissions::forPlan($project, $input->id)->whereNull('confirmed_delivery_id')->count() : 0,
                 ];

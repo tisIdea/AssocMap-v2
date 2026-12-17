@@ -4,7 +4,9 @@ use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
+use App\Http\Controllers\ProjectInputBatchController;
 use App\Http\Controllers\ProjectInputReceiptController;
+use App\Http\Controllers\ProjectIntakeController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectSiteController;
 use App\Http\Controllers\ProjectSiteReadinessController;
@@ -12,7 +14,19 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:web')->prefix('/projects/{project}')
     ->where(['project' => '[0-9]+', 'site' => '[0-9]+'])->group(function () {
+        Route::patch('/dates', [ProjectIntakeController::class, 'dates'])->name('projects.dates');
+        Route::prefix('/inputs')->name('projects.inputs')->where([
+            'batch' => '[0-9]+', 'receipt' => '[0-9]+', 'position' => '[1-5]',
+        ])->group(function () {
+            Route::get('/', [ProjectInputBatchController::class, 'index']);
+            Route::post('/batches', [ProjectInputBatchController::class, 'schedule'])->name('.schedule');
+            Route::post('/batches/{batch}/receipts', [ProjectInputBatchController::class, 'record'])->name('.record');
+            Route::patch('/batches/{batch}/receipts/{receipt}', [ProjectInputBatchController::class, 'confirm'])->name('.confirm');
+            Route::patch('/batches/{batch}', [ProjectInputBatchController::class, 'resume'])->name('.resume');
+            Route::get('/batches/{batch}/receipts/{receipt}/photos/{position}', [ProjectInputBatchController::class, 'photo'])->name('.photo');
+        });
         Route::get('/production', [ProductionCycleController::class, 'index'])->name('projects.production');
+        Route::post('/production/stocking', [ProductionCycleController::class, 'stock'])->name('projects.production.stocking');
         Route::put('/production/{cycle}/target', [ProductionCycleController::class, 'target'])->whereNumber('cycle')->name('projects.production.target');
         Route::post('/production/harvests', [ProjectMonitoringController::class, 'storeHarvest'])->name('projects.production.harvests');
         Route::put('/production/harvests/{harvest}', [ProjectMonitoringController::class, 'storeHarvest'])

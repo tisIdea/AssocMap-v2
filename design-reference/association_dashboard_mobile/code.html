@@ -269,7 +269,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </section>
 
       <!-- Authorized Shortcuts -->
-      <section class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-md">
+      <section class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-md">
         <div class="flex flex-col gap-gutter-xs">
           <h2 id="shortcut-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Applications awaiting a decision</h2>
           <p id="shortcut-desc" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">2 membership applications require President approval.</p>
@@ -280,7 +280,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </section>
 
       <!-- Upcoming Schedules -->
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+      <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
         <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
           <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Upcoming schedules</h2>
           <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Read-only</span>
@@ -291,20 +291,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish feed delivery batch #2</span>
               <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 17, 2026 • 8 bags</span>
             </div>
-            <span class="font-label text-label-md text-status-planned-text whitespace-nowrap" data-design-text-token="label-md">Scheduled</span>
+            <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-planned-bg text-status-planned-text border border-light-outline-variant shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Scheduled</span>
+            </span>
           </div>
           <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
             <div class="flex flex-col gap-gutter-xs">
               <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Fish cage management training</span>
               <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Dec 19, 2026 • Salagmaya</span>
             </div>
-            <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">Upcoming</span>
+            <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Upcoming</span>
+            </span>
           </div>
         </div>
       </section>
 
       <!-- Project Progress -->
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+      <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
         <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
           <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Project progress</h2>
           <a href="../association-projects-mobile/AssociationProjectsMobile.html" class="font-label text-label-md text-light-primary whitespace-nowrap" data-design-text-token="label-md">View</a>
@@ -312,14 +316,37 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <div class="p-gutter-lg flex flex-col gap-gutter-sm">
           <div class="flex items-center justify-between gap-gutter-sm">
             <a href="../association-projects-mobile/AssociationProjectsMobile.html" class="font-title text-title-sm text-light-primary hover:underline" data-design-text-token="title-sm">Milkfish Grow-Out in a Fish Cage</a>
-            <span class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Delayed Start</span>
+            <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-md py-gutter-xs rounded-full bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
+            </span>
           </div>
           <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">12 of 20 feed bags confirmed • Site For Verification</span>
         </div>
       </section>
 
+      <!-- Supporting Chart: Input Delivery -->
+      <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Input Delivery</h2>
+          <span class="font-label text-label-md text-light-secondary tabular-nums" data-design-text-token="label-md">60%</span>
+        </div>
+        <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+          <svg viewBox="0 0 280 110" class="w-full h-28" role="img" aria-label="Association input delivery chart">
+            <line x1="24" y1="16" x2="268" y2="16" stroke="#DDDBD3" stroke-dasharray="3 3" stroke-width="1"></line>
+            <line x1="24" y1="50" x2="268" y2="50" stroke="#DDDBD3" stroke-dasharray="3 3" stroke-width="1"></line>
+            <line x1="24" y1="84" x2="268" y2="84" stroke="#DDDBD3" stroke-width="1"></line>
+            <path d="M32,78 C84,68 118,54 156,46 C196,38 226,34 260,34" fill="none" stroke="#45664E" stroke-width="2.5" stroke-linecap="round"></path>
+            <circle cx="156" cy="46" r="4" fill="#45664E" stroke="#FFFFFF" stroke-width="1.5"></circle>
+            <circle cx="260" cy="34" r="4" fill="#0E4B75" stroke="#FFFFFF" stroke-width="1.5"></circle>
+            <text x="36" y="102" fill="#495057" font-size="10" font-family="Instrument Sans">Batch 1</text>
+            <text x="140" y="102" fill="#495057" font-size="10" font-family="Instrument Sans">Confirmed</text>
+            <text x="234" y="102" fill="#495057" font-size="10" font-family="Instrument Sans">Batch 2</text>
+          </svg>
+        </div>
+      </section>
+
       <!-- Scoped View-Only Limited Roster -->
-      <section id="scoped-roster" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+      <section id="scoped-roster" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
         <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
           <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Roster (View-Only)</h2>
           <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">15 members</span>

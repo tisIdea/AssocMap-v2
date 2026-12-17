@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Association;
 use App\Models\Commodity;
 use App\Models\ProjectApprovalDocument;
+use App\Services\ProjectApprovalExtraction;
 use App\Services\StockingMaterial;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,11 +31,13 @@ class StoreProjectRequest extends FormRequest
     public function rules(): array
     {
         $optionalDate = ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
+        $admin = $this->user('web')?->staff_role === 'system_admin';
 
         return [
             'association_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists(Association::class, 'id')->whereNull('archived_at')],
-            'commodity_id' => ['bail', 'nullable', 'integer', 'min:1', Rule::exists(Commodity::class, 'id')],
+            'commodity_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists(Commodity::class, 'id')->whereIn('name', ProjectApprovalExtraction::COMMODITIES)],
             'project_name' => ['required', 'string', 'max:255'],
+            'project_acronym' => ['nullable', 'string', 'max:50'],
             'project_description' => ['nullable', 'string', 'max:4000'],
             'approval_pdf' => [
                 'bail', 'required_without:approval_document_id', 'nullable', ...self::pdfRules(), 'prohibits:approval_document_id',
@@ -44,8 +47,9 @@ class StoreProjectRequest extends FormRequest
                 : ['prohibited'],
             'approval_reference_number' => ['exclude_without:approval_pdf', 'nullable', 'string', 'max:100'],
             'approval_issue_date' => ['exclude_without:approval_pdf', ...$optionalDate],
-            'production_system' => ['nullable', 'string', 'max:100'],
-            'start_date' => $optionalDate,
+            'production_system' => ['required', 'string', 'max:100', 'not_regex:/[,;\/]|\s+(?:and|or)\s+/i'],
+            'start_date' => $admin ? $optionalDate : ['prohibited'],
+            'expected_end_date' => $admin ? [...$optionalDate, Rule::when($this->filled('start_date'), 'after_or_equal:start_date')] : ['prohibited'],
             'estimated_delivery_duration' => ['nullable', 'string', 'max:100', 'not_regex:/[\x00-\x1f\x7f]/'],
             'planned_inputs' => ['sometimes', 'array', 'max:50'],
             'planned_inputs.*' => ['required', 'array:item,quantity,unit,stock_type'],

@@ -15,34 +15,20 @@ class ProductionCycles
 {
     public function __construct(private AssociationWorkflowAccess $access) {}
 
-    public function linkDelivery(Project $project, stdClass $delivery, int|string|null $selection): void
+    public function forStocking(Project $project, stdClass $delivery, string $date, int|string $selection): int
     {
-        if ($delivery->stock_type === null) {
-            return;
-        }
-        if ($delivery->cycle_id !== null) {
-            $this->preserveDeliveryCycle($delivery, $selection);
-
-            return;
-        }
-
         $commodity = $project->commodity()->sharedLock()->first();
-        $expected = match (strtolower($commodity?->name ?? '')) {
-            'milkfish', 'tilapia' => StockingMaterial::Fingerlings,
-            'seaweed' => StockingMaterial::SeaweedPropagules,
-            default => null,
-        };
-        if ($expected !== null && $expected->value !== StockingMaterial::formValue($delivery->stock_type)) {
-            throw ValidationException::withMessages([
-                'stock_type' => 'Use fingerlings for milkfish or tilapia and seaweed propagules for seaweed.',
-            ]);
+        StockingMaterial::requireCommodityMatch($commodity?->name, $delivery->stock_type);
+
+        if ($selection === 'new') {
+            return $this->startCycle($project, $date, $commodity);
+        }
+        $cycle = $this->matchingCycle($project, $selection);
+        if ($date < $cycle->started_on) {
+            throw ValidationException::withMessages(['stocked_on' => 'Stocking cannot precede the start of the selected cycle.']);
         }
 
-        $cycleId = $selection === null || $selection === 'new'
-            ? $this->startForDelivery($project, $delivery, $commodity)
-            : $this->matchingCycle($project, $selection)->id;
-
-        DB::table('project_deliveries')->where('id', $delivery->id)->update(['cycle_id' => $cycleId]);
+        return $cycle->id;
     }
 
     public function preserveDeliveryCycle(stdClass $delivery, int|string|null $selection): void
@@ -59,21 +45,20 @@ class ProductionCycles
         }
     }
 
-    private function startForDelivery(Project $project, stdClass $delivery, ?Commodity $commodity): int
+    private function startCycle(Project $project, string $date, ?Commodity $commodity): int
     {
-        $started = CarbonImmutable::parse($delivery->delivered_on, 'Asia/Manila');
+        $started = CarbonImmutable::parse($date, 'Asia/Manila');
 
         return DB::table('project_production_cycles')->insertGetId([
             'project_id' => $project->id,
             'commodity_id' => $commodity?->id,
-            'delivery_id' => $delivery->id,
-            'started_on' => $delivery->delivered_on,
+            'started_on' => $date,
             'window_starts_on' => $commodity?->harvest_start_days === null ? null : $started->addDays($commodity->harvest_start_days)->toDateString(),
             'window_ends_on' => $commodity?->harvest_end_days === null ? null : $started->addDays($commodity->harvest_end_days)->toDateString(),
         ]);
     }
 
-    public function deliveryOptions(Project $project): Collection
+    public function stockingCycleOptions(Project $project): Collection
     {
         if ($project->commodity_id === null) {
             return collect();

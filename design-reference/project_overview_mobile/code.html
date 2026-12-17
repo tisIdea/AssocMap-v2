@@ -178,14 +178,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </header>
 
     <!-- Mobile Project Detail Tabs -->
-    <nav aria-label="Project sections" class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg grid grid-cols-3">
-      <a href="../project-overview-mobile/ProjectOverviewMobile.html" aria-current="page" class="text-center py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-md" data-design-text-token="label-md">Overview</a>
-      <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="text-center py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">Project Inputs</a>
-      <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="text-center py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">Site Progress</a>
+    <nav aria-label="Project sections" class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center gap-gutter-md overflow-x-auto touch-pan-x scroll-smooth">
+      <a href="../project-overview-mobile/ProjectOverviewMobile.html" aria-current="page" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Overview</a>
+      <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Project Inputs</a>
+      <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Site Progress</a>
+      <a href="../project-overview/ProjectOverview.html#trainings" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Trainings</a>
+      <a href="../project-overview/ProjectOverview.html#harvests" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Harvests</a>
+      <a href="../project-overview/ProjectOverview.html#income" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Income</a>
+      <a href="../project-overview/ProjectOverview.html#issues" class="shrink-0 px-gutter-xs py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-md whitespace-nowrap" data-design-text-token="label-md">Issues</a>
     </nav>
 
     <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
-      <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+      <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
         <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Project summary</h1>
         <div class="flex flex-col gap-gutter-sm">
           <div class="flex justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-xs">
@@ -200,22 +204,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Field Officer</span>
             <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">M. Villanueva</span>
           </div>
-          <div class="flex justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
             <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Site readiness</span>
-            <span class="font-label text-label-md text-status-planned-text" data-design-text-token="label-md">For Verification</span>
+            <span role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-planned-bg text-status-planned-text border border-light-outline-variant shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">For Verification</span>
+            </span>
           </div>
         </div>
       </section>
 
       <section class="flex flex-col gap-gutter-sm">
-        <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex items-center justify-between gap-gutter-sm">
+        <a href="../project-inputs-officer-mobile/ProjectInputsOfficerMobile.html" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex items-center justify-between gap-gutter-sm">
           <div class="flex flex-col">
             <span class="font-title text-title-sm text-light-primary" data-design-text-token="title-sm">Project Inputs</span>
             <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Schedule deliveries &amp; confirm receipts</span>
           </div>
           <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">arrow_forward</span>
         </a>
-        <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex items-center justify-between gap-gutter-sm">
+        <a href="../site-readiness-mobile/SiteReadinessMobile.html" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm p-gutter-lg flex items-center justify-between gap-gutter-sm">
           <div class="flex flex-col">
             <span class="font-title text-title-sm text-light-primary" data-design-text-token="title-sm">Site Progress</span>
             <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Review installation &amp; readiness verification</span>

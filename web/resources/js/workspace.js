@@ -149,3 +149,39 @@ function initWorkspaceNavigation() {
 }
 
 initWorkspaceNavigation();
+
+function initAreaManagement() {
+    const trigger = document.querySelector('[data-area-dialog-trigger]');
+    const dialog = document.getElementById('admin-add-area');
+
+    if (trigger && typeof dialog?.showModal === 'function') {
+        trigger.setAttribute('aria-haspopup', 'dialog');
+        trigger.setAttribute('aria-controls', dialog.id);
+        trigger.addEventListener('click', (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            dialog.showModal();
+        });
+        dialog.querySelector('[data-area-dialog-cancel]')?.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+
+        if (dialog.hasAttribute('data-area-dialog-reopen')) {
+            dialog.showModal();
+            dialog.querySelector('[aria-invalid="true"]')?.focus();
+        }
+    }
+
+    const inlineForm = document.getElementById('admin-area-inline');
+    const inlineTrigger = document.querySelector('[data-area-inline-trigger]');
+    if (inlineForm && inlineTrigger) {
+        inlineTrigger.addEventListener('click', (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            inlineForm.scrollIntoView({ block: 'nearest' });
+            const field = inlineForm.querySelector('[aria-invalid="true"]') ?? inlineForm.querySelector('select');
+            field?.focus();
+        });
+    }
+}
+
+initAreaManagement();

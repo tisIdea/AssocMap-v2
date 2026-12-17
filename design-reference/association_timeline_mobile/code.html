@@ -235,7 +235,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </select>
       </section>
 
-      <section class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-sm">
+      <section class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
         <select id="m-filter-type" aria-label="Filter by activity type" class="w-full rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-sm bg-light-surface-container-lowest">
           <option value>All Permitted Activity Types</option>
           <option value="Confirmed Delivery">Confirmed Delivery</option>
@@ -362,7 +362,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">${group.items.length} ${group.items.length === 1 ? 'entry' : 'entries'}</span>
             </div>
             ${group.items.map(ev => `
-              <article class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
+              <article class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
                 <div class="flex items-center justify-between gap-gutter-xs">
                   <span class="px-gutter-sm py-gutter-xs rounded font-label text-label-sm ${TYPE_BADGE[ev.type]}" data-design-text-token="label-sm">${ev.type}</span>
                   <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">${ev.time}</span>

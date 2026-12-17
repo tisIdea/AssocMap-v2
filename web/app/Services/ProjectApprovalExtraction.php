@@ -42,13 +42,16 @@ class ProjectApprovalExtraction
         $matches = array_values(array_filter(self::COMMODITIES, fn ($value) => preg_match('/\b'.$value.'\b/i', $commodity)));
         $system = $this->label($lines, 'production\s+system|culture\s+system', 100);
         $duration = $this->label($lines, '(?:estimated\s+)?delivery\s+(?:duration|period|time)', 100);
+        $projectDuration = $this->label($lines, '(?:overall\s+)?project\s+(?:duration|period)', 100);
         preg_match('/\b(?:within\s+)?\d+\s*(?:[-–]\s*\d+\s*)?(?:(?:calendar|working)\s+)?(?:hours?|days?|weeks?|months?)\b/i', $duration ?? '', $period);
 
         return [
             'project_name' => $name,
+            'project_acronym' => $this->label($lines, '(?:project\s+)?acronym', 50),
             'commodity' => count($matches) === 1 ? $matches[0] : null,
             'production_system' => $system !== null && ! preg_match('/[,;\/]|\s+(?:and|or)\s+/i', $system) ? $system : null,
             'estimated_delivery_duration' => $period[0] ?? null,
+            'project_duration' => preg_match('/^\d{1,4}\s+(?:calendar\s+)?(?:days?|weeks?|months?|years?)$/i', $projectDuration ?? '') ? $projectDuration : null,
             'planned_inputs' => $this->inputs($lines),
         ];
     }

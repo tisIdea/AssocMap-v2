@@ -78,7 +78,7 @@ class ProjectInputReceiptController extends Controller
 
     private function servePhoto(stdClass $proof): StreamedResponse
     {
-        $storage = Storage::disk('local');
+        $storage = Storage::disk(config('filesystems.private_uploads'));
         if (! $storage instanceof FilesystemAdapter || ! $storage->exists($proof->storage_key)) {
             abort(404);
         }

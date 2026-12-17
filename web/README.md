@@ -13,11 +13,13 @@ The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP co
 
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
 
-The System Admin or the currently assigned Field Officer can register a project. The Field Officer uploads a PDF for the selected association. The System Admin may also reuse an existing approval document. Staff can preview suggestions from a new PDF before saving and edit each field. The web PHP process needs Poppler's `pdftotext` on its PATH for previews. On Windows, verify availability with `Get-Command pdftotext.exe` before starting Laravel. The preview reads text from the first 20 pages. Enter missing values manually, including for scans without a text layer. Enter the planned start yourself and confirm the input names, quantities, units, and any live-input types. Prices stay in the PDF.
+The System Admin or the currently assigned Field Officer can register a project. The Field Officer uploads a PDF for the selected association. The System Admin may also reuse an existing approval document. Staff can preview suggestions from a new PDF before saving and edit each field. The web PHP process needs Poppler's `pdftotext` on its PATH for previews. On Windows, verify availability with `Get-Command pdftotext.exe` before starting Laravel. The preview reads text from the first 20 pages. Enter missing values manually, including for scans without a text layer. Only the System Admin enters the optional planned start and expected end dates. Staff confirm the input names, quantities, units, and any live-input types. Prices stay in the PDF.
 
 Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Keep `storage/app/private/association-registration-references` on persistent storage and include it in the database backup plan.
 
-Project Input receipt photos accept JPEG, PNG, and WebP up to 5 MB each. Keep `storage/app/private/project-delivery-photos` on persistent storage and back it up with the database. The app serves photos through an authorized staff route. Each receipt can retain up to five photos.
+Project Input receipt photos accept JPEG, PNG, and WebP up to 5 MB each. Keep `storage/app/private/project-delivery-photos` on persistent storage and back it up with the database. Each receipt can retain up to five private photos. Batch proof is available to the System Admin, the assigned Field Officer, and the association Secretary.
+
+The assigned Field Officer schedules approved inputs in **Project Inputs**. The Secretary or assigned Field Officer records and confirms receipts. The Secretary submits completed installations in **Site Progress**, where the Field Officer verifies them. After a live-input receipt is confirmed, the Secretary or assigned Field Officer records actual stocking in **Production monitoring**. The first stocking moves the project to Ongoing and leaves it open for continued monitoring.
 
 ## Authenticated workspaces
 
@@ -207,6 +209,26 @@ Administrators and Field Officers can open **GIS Mapping** from their sidebar or
 Administrators can map eligible projects across associations. Field Officers can use projects for their current assignments. Laravel checks the assignment again before saving or changing publication. Adding or editing a pin saves it as unpublished. Publishing makes it eligible for the guest view at `/map`.
 
 Leaflet loads a same-origin, public-domain coastline by default. Turning on the optional street basemap requests tiles for the visible map area from OpenStreetMap. The list and coordinate fields work if that layer fails. Saving requires a connection, and the service worker keeps private location pages out of Cache Storage. [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
+
+## Private uploads on Cloudflare R2
+
+Private uploads use `storage/app/private` by default. To pilot R2, use the existing private `assocmap-media` bucket if it is reserved for staging. If it is reserved for production, provision a separate staging bucket and token. In the Cloudflare dashboard, keep the Public Development URL disabled and leave public custom domains unconnected. Laravel makes the R2 requests, so the bucket does not need browser CORS rules. Under R2 API Tokens, create an Account API token with **Object Read & Write** scoped to the staging bucket only. Save the generated S3 access key and secret in the staging host's secrets.
+
+Set these variables on each staging process that handles private files. Use the S3 API endpoint shown by Cloudflare for the bucket's jurisdiction, with the bucket name supplied separately.
+
+```dotenv
+PRIVATE_UPLOADS_DISK=r2
+R2_BUCKET=assocmap-media
+R2_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+```
+
+Deploy with Composer dependencies installed, rebuild the Laravel config cache and restart the affected processes. Preserve the deployment's application key so existing encrypted membership documents remain readable. Downloads continue through the authorized Laravel routes.
+
+If existing files must stay accessible, pause file mutations and back up the private directory. Copy referenced files to R2 under their exact relative keys, preserving bytes including encrypted files. Check each referenced object's checksum against the source before enabling R2. Retain the local copies. For rollback, pause file mutations again, reconcile all currently referenced keys from R2 back to local storage, verify the copies, and then set `PRIVATE_UPLOADS_DISK=local`. Resume writes once the selected disk has passed the download check.
+
+In staging, upload a synthetic approval PDF and reuse it on another eligible project. Upload and replace a registration attachment, test legacy delivery and batch receipt proof photos, and submit an application with synthetic documents. Confirm authorized downloads, denial outside the user's scope, encrypted document bytes, and cleanup after a rejected submission. Use only isolated staging records and files. [Cloudflare R2 credentials](https://developers.cloudflare.com/r2/api/tokens/)
 
 ## About Laravel
 

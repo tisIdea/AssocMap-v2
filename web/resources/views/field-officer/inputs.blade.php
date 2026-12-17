@@ -7,8 +7,8 @@
     <p><a href="{{ route('field-officer.projects.show', $project) }}">Back to {{ $project->project_name }}</a></p>
     <h1>Project Inputs</h1>
     <nav aria-label="Project records" class="flex flex-wrap gap-4">
-        <a href="{{ route('field-officer.projects.schedule', $project) }}" aria-current="page">Project Inputs</a>
-        <a href="{{ route('projects.site-readiness', $project) }}">Site readiness</a>
+        <a href="{{ route('projects.inputs', $project) }}">Delivery batches</a>
+        <a href="{{ route('projects.site-readiness', $project) }}">Site Progress</a>
         <a href="{{ route('field-officer.projects.schedule', ['project' => $project, 'type' => 'trainings']) }}">Training</a>
     </nav>
     <x-admin.feedback />
@@ -17,7 +17,10 @@
         <section class="workspace-card admin-record-panel" aria-labelledby="selected-input">
             <h2 id="selected-input">{{ StockingMaterial::deliveryLabel($selected->item) }}</h2>
             @include('projects.input-progress', ['record' => $selected])
-            @include('projects.input-receipts', ['showProof' => true, 'canEditReceipts' => $project->acceptsMonitoring()])
+            @if ($selected->input_batch_id || $selected->batch_count)
+                <p><a href="{{ route('projects.inputs', ['project' => $project, 'batch' => $selected->input_batch_id]) }}">Open delivery batches</a></p>
+            @endif
+            @include('projects.input-receipts', ['showProof' => true, 'canEditReceipts' => $project->acceptsMonitoring() && ! $selected->input_batch_id && ! $selected->batch_count])
             @if ($submissions->isNotEmpty())
                 <h3>Receipts awaiting confirmation</h3>
                 <ul>
@@ -29,7 +32,7 @@
                 </ul>
             @endif
         </section>
-        @if ($project->acceptsMonitoring())
+        @if ($project->acceptsMonitoring() && ! $selected->input_batch_id && ! $selected->batch_count)
             @if ($editReceipt || $submission)
                 @include('field-officer.receipt-form')
             @endif

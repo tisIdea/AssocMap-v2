@@ -49,6 +49,7 @@ class ProjectSiteReadinessController extends Controller
     {
         $decision = $request->validate([
             'readiness' => ['required', 'in:ready,returned'],
+            'verified_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'readiness_reason' => ['required_if:readiness,returned', 'nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
         ]);
         $readiness->review($request->user('web'), $project, $site, $decision);

@@ -162,95 +162,77 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div id="app-shell" class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
     <!-- Collapsible Grouped Sidebar -->
-    <aside id="desktop-sidebar" class="min-h-[1024px] w-64 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-      <!-- Brand Header -->
-      <div class="h-14 px-gutter-lg flex items-center gap-gutter-md border-b border-light-sidebar-surface-active shrink-0">
-        <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
-        </div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-headline text-title-sm text-light-on-sidebar leading-tight" data-design-text-token="title-sm">AssocMap</span>
-          <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight" data-design-text-token="label-md">Field Officer workspace</span>
-        </div>
+    <aside id="desktop-sidebar" class="min-h-[1024px] w-56 shrink-0 bg-light-sidebar-bg text-light-on-sidebar border-r border-light-outline-variant flex flex-col transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header with Collapsible Toggle -->
+      <div class="h-14 px-gutter-lg flex items-center justify-between gap-gutter-sm border-b border-light-sidebar-surface-active shrink-0">
+        <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-8 h-8 rounded bg-light-on-primary text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+          </div>
+          <div data-sidebar-label class="flex flex-col min-w-0">
+            <span class="font-headline text-title-sm text-light-on-sidebar leading-tight whitespace-nowrap" data-design-text-token="title-sm">AssocMap</span>
+            <span class="font-label text-label-md text-light-on-sidebar-muted leading-tight whitespace-nowrap" data-design-text-token="label-md">Field Officer</span>
+          </div>
+        </a>
+        <button id="toggle-sidebar-btn" type="button" aria-label="Collapse navigation sidebar" title="Collapse navigation" class="w-8 h-8 rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+        </button>
       </div>
 
       <!-- Grouped Navigation -->
       <nav aria-label="Primary navigation" class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
-        <!-- OVERVIEW -->
+        <!-- Dashboard -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Overview</span>
           <a href="../officer-dashboard/OfficerDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Dashboard</span>
           </a>
         </div>
 
-        <!-- AREAS & ASSOCIATIONS -->
+        <!-- Associations -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Areas &amp; Associations</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Associations</span>
           <a href="../officer-association-overview/OfficerAssociationOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apartment</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Assigned Associations</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">apartment</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Association Management</span>
           </a>
-          <a href="../officer-dashboard/OfficerDashboard.html#member-applications" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Member Applications</span>
+          <a href="../officer-applicant-attendance/OfficerApplicantAttendance.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Membership Applications</span>
           </a>
         </div>
 
-        <!-- PROJECTS & ACTIVITIES -->
+        <!-- Projects & Activities -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Projects &amp; Activities</span>
           <a href="../projects/Projects.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-sidebar-surface-active text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">folder_open</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Projects</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">folder_open</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Projects</span>
           </a>
-          <a href="../officer-schedules/OfficerSchedules.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Schedules</span>
+          <a href="../officer-schedules/OfficerSchedules.html" title="Schedule trainings &amp; deliveries" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Schedule</span>
           </a>
           <a href="../officer-timeline/OfficerTimeline.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">timeline</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Timeline</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">timeline</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Timeline</span>
           </a>
         </div>
 
-        <!-- MONITORING -->
+        <!-- Monitoring -->
         <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
-          <a href="../site-readiness/SiteReadiness.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Monitoring</span>
+          <span data-sidebar-label class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Monitoring</span>
+          <a href="../officer-dashboard/OfficerDashboard.html#map" title="Publish project locations" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">map</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Map</span>
           </a>
-          <a href="../officer-dashboard/OfficerDashboard.html#needs-attention" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">report_problem</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Issues</span>
+          <a href="../site-readiness/SiteReadiness.html" title="Map view with project statuses" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Project Site Status</span>
           </a>
-          <a href="../officer-dashboard/OfficerDashboard.html#map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Project Map</span>
-          </a>
-        </div>
-
-        <!-- INSIGHTS -->
-        <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Insights</span>
           <a href="../projects/Projects.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports &amp; Analytics</span>
-          </a>
-        </div>
-
-        <!-- ACCOUNT -->
-        <div class="flex flex-col gap-gutter-xs">
-          <span class="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-light-on-sidebar-muted" data-design-text-token="label-sm">Account</span>
-          <a href="../officer-dashboard/OfficerDashboard.html#profile" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">My Profile</span>
-          </a>
-          <a href="../officer-dashboard/OfficerDashboard.html#public-map" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-light-on-sidebar-muted hover:bg-light-sidebar-surface-active hover:text-light-on-sidebar">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">public</span>
-            <span class="font-label text-label-lg" data-design-text-token="label-lg">Public project map</span>
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span data-sidebar-label class="font-label text-label-lg leading-snug" data-design-text-token="label-lg">Reports and Analytics</span>
           </a>
         </div>
       </nav>
@@ -262,10 +244,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <!-- Sticky Header -->
       <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin flex items-center justify-between gap-gutter-lg shrink-0">
         <div class="flex items-center gap-gutter-md min-w-0">
-          <!-- COMPONENT: button-icon -->
-          <button id="sidebar-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle sidebar" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
-          </button>
 
           <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm">
             <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Projects &amp; Activities</span>
@@ -317,7 +295,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
           <div class="flex items-center gap-gutter-md">
             <!-- COMPONENT: button-with-icon -->
-            <a href="../create-project-step1/CreateProjectStep1.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-sidebar-surface-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <a href="../create-project-step1/CreateProjectStep1.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               <span class="font-label text-label-lg" data-design-text-token="label-lg">New Project</span>
             </a>
@@ -328,7 +306,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <section class="flex flex-col gap-gutter-lg">
 
           <!-- Search & Filters Bar -->
-          <div class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
             <div class="flex flex-wrap items-center gap-gutter-md flex-1 min-w-0">
               <!-- Search Input -->
               <!-- COMPONENT: input-field-icon -->
@@ -398,7 +376,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
           <!-- Compact Projects Table -->
           <!-- COMPONENT: table-compact -->
-          <div data-component-id="table-compact" data-component-type="table" data-component-variant="compact" class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+          <div data-component-id="table-compact" data-component-type="table" data-component-variant="compact" class="w-full overflow-x-auto rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm">
             <table class="w-full border-collapse text-left">
               <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
                 <tr>
@@ -413,12 +391,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   </th>
                   <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
                     <span data-design-text-token="label-md">Status</span>
-                  </th>
-                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
-                    <span data-design-text-token="label-md">Planned start</span>
-                  </th>
-                  <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
-                    <span data-design-text-token="label-md">Actual start</span>
                   </th>
                   <th scope="col" class="px-gutter-sm py-gutter-md font-label text-label-md text-light-on-surface-variant text-right whitespace-nowrap">
                     <span data-design-text-token="label-md">Actions</span>
@@ -440,21 +412,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Mar 15, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">—</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -472,21 +441,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Feb 10, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
-                    <span data-design-text-token="body-sm">Feb 12, 2026</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -504,21 +470,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Jan 20, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
-                    <span data-design-text-token="body-sm">Jan 22, 2026</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -536,21 +499,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-delayed" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-delayed-bg text-status-delayed-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">Delayed Start</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Apr 01, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">—</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -568,21 +528,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-planned" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-planned-bg text-status-planned-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-planned" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-planned-bg text-status-planned-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">Planned</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">May 12, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">—</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -604,17 +561,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                       <span class="font-label text-label-md" data-design-text-token="label-md">Completed</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Nov 05, 2025</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
-                    <span data-design-text-token="body-sm">Nov 08, 2025</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -632,21 +586,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-active-bg text-status-active-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-active" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-active-bg text-status-active-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Feb 24, 2026</span>
-                  </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface tabular-nums">
-                    <span data-design-text-token="body-sm">Feb 26, 2026</span>
-                  </td>
                   <td class="px-gutter-sm py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -664,21 +615,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     </span>
                   </td>
                   <td class="px-gutter-sm py-gutter-md">
-                    <span data-component-id="badge-status-hold" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded bg-status-hold-bg text-status-hold-text border border-light-outline-variant">
+                    <span data-component-id="badge-status-hold" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center whitespace-nowrap px-gutter-sm py-gutter-xs rounded-full bg-status-hold-bg text-status-hold-text border border-light-outline-variant">
                       <span class="font-label text-label-md" data-design-text-token="label-md">On Hold</span>
                     </span>
                   </td>
-                  <td class="px-gutter-sm py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">Mar 01, 2026</span>
-                  </td>
-                  <td class="px-gutter-md py-gutter-md font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                    <span data-design-text-token="body-sm">—</span>
-                  </td>
                   <td class="px-gutter-md py-gutter-md text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-gutter-sm">
-                      <a href="../project-inputs-officer/ProjectInputsOfficer.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Project Inputs</a>
-                      <span class="text-light-outline-variant" aria-hidden="true">•</span>
-                      <a href="../site-readiness/SiteReadiness.html" class="font-label text-label-md text-light-primary hover:underline px-gutter-xs py-gutter-xs" data-design-text-token="label-md">Site Progress</a>
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Open Location" title="Open Location" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                      </a>
+                      <a href="../site-readiness/SiteReadiness.html" aria-label="Site Progress" title="Site Progress" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -831,6 +779,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
       restoreFilters();
       applyFilters();
+    })();
+  </script>
+  <script>
+    (function () {
+      const sidebarEl = document.getElementById('desktop-sidebar');
+      const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+      if (toggleSidebarBtn && sidebarEl) {
+        toggleSidebarBtn.addEventListener('click', () => {
+          const collapsed = sidebarEl.classList.toggle('w-16');
+          sidebarEl.classList.toggle('w-56', !collapsed);
+          sidebarEl.querySelectorAll('[data-sidebar-label]').forEach((el) => {
+            el.classList.toggle('hidden', collapsed);
+          });
+        });
+      }
     })();
   </script>
 

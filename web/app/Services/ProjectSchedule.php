@@ -37,10 +37,7 @@ class ProjectSchedule
             $id = $this->persist($project, $recorder, $previous, $change);
             if ($change->type === ProjectActivityType::Delivery && $change->status() === 'completed') {
                 $receipt = $rows->where('id', $id)->firstOrFail();
-                $this->cycles->linkDelivery($project, $receipt, $change->data['cycle_selection'] ?? null);
-                if ($receipt->stock_type !== null && $receipt->site_id !== null) {
-                    $project->recordImplementationStart($receipt->delivered_on, stocking: true);
-                }
+                $this->cycles->preserveDeliveryCycle($receipt, $change->data['cycle_selection'] ?? null);
             }
 
             return $id;
@@ -64,6 +61,7 @@ class ProjectSchedule
             $this->access->requireOpenProject($project);
             $row = $this->rows($project, ProjectActivityType::Delivery)->whereNull('planned_delivery_id')->where('id', $id);
             $input = (clone $row)->firstOrFail();
+            ProjectInputBatches::requireIndividualPlan($input);
             if (! $this->canChangeDeferral($input, $data)) {
                 throw ValidationException::withMessages(['action' => 'Only scheduled inputs can be deferred and only deferred inputs can be resumed.']);
             }
@@ -134,6 +132,7 @@ class ProjectSchedule
         }
 
         abort_if($previous->planned_delivery_id !== null, 404);
+        ProjectInputBatches::requireIndividualPlan($previous);
         $completesPlanDirectly = $previous->status !== 'completed' && $change->status() === 'completed';
         if ($completesPlanDirectly || $this->hasReceipts($project, $previous)) {
             throw ValidationException::withMessages(['status' => 'Record or update receipts from Project Inputs. The original plan is preserved.']);

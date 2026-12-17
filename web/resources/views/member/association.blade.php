@@ -41,11 +41,12 @@
                 <h3>{{ $project->project_name }}</h3>
                 <ul>
                     <li><a href="{{ route('projects.issues.index', $project) }}">Project issues and reports</a></li>
-                    @if (in_array('treasurer', $positions, true))
+                    @if (array_intersect(['treasurer', 'secretary'], $positions))
                         <li><a href="{{ route('projects.production', $project) }}">Production monitoring</a></li>
                     @endif
                     @if (in_array('secretary', $positions, true))
-                        <li><a href="{{ route('projects.site-readiness', $project) }}">Site readiness and installation</a></li>
+                        <li><a href="{{ route('projects.inputs', $project) }}">Project Inputs</a></li>
+                        <li><a href="{{ route('projects.site-readiness', $project) }}">Site Progress</a></li>
                         <li><a href="{{ route('member.training-attendance', $project) }}">Training attendance</a></li>
                     @endif
                 </ul>

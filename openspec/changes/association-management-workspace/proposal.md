@@ -24,4 +24,4 @@ Administrators can establish associations and maintain their rosters. Field Offi
 
 - Laravel web views, route groups, association and roster services, shared access checks, and focused feature tests are affected. A forward migration tracks which new associations still need their initial roster. Existing associations retain their established status.
 - Reuse the existing registration-reference fields, validation, and private storage. Field Officer reference actions and downloads are scoped to the current assignment.
-- The [Stitch integration plan](../../../AssocMap-Stitch-Integration-Plan.md#3-second-change--association-management) supplies the UI references. The confirmed setup options bring the save-first workflow into this change.
+- The [Stitch integration plan](../../../docs/AssocMap-Stitch-Integration-Plan.md#3-second-change--association-management) supplies the UI references. The confirmed setup options bring the save-first workflow into this change.

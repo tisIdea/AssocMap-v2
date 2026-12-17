@@ -14,6 +14,9 @@
             <h2>{{ App\Services\StockingMaterial::deliveryLabel($input->item) }}</h2>
             @include('projects.input-progress', ['record' => $input])
             @include('projects.input-receipts', ['canEditReceipts' => false])
+            @if ($canViewBatch)
+                <p><a href="{{ route('projects.inputs', ['project' => $project, 'batch' => $input->input_batch_id]) }}">Open delivery batch</a></p>
+            @endif
             @if ($pendingReceiptCount > 0)
                 <p>{{ $pendingReceiptCount }} {{ Str::plural('submission', $pendingReceiptCount) }} awaiting Field Officer confirmation.</p>
             @endif

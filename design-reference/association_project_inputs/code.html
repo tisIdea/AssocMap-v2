@@ -268,10 +268,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </div>
 
-          <nav aria-label="Project sections" class="flex items-center gap-gutter-lg -mb-[9px]">
-            <a href="../project-overview/ProjectOverview.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg"><span data-design-text-token="label-lg">Overview</span></a>
-            <a href="../association-inputs/AssociationInputs.html" aria-current="page" class="px-gutter-sm py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-lg"><span data-design-text-token="label-lg">Project Inputs</span></a>
-            <a href="../association-site-progress/AssociationSiteProgress.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg"><span data-design-text-token="label-lg">Site Progress</span></a>
+          <nav aria-label="Project sections" class="flex flex-wrap items-center gap-gutter-lg -mb-[9px]">
+            <a href="../project-overview/ProjectOverview.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Overview</span></a>
+            <a href="../association-inputs/AssociationInputs.html" aria-current="page" class="px-gutter-sm py-gutter-sm border-b-2 border-light-primary text-light-primary font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Project Inputs</span></a>
+            <a href="../association-site-progress/AssociationSiteProgress.html" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Site Progress</span></a>
+            <a href="../project-overview/ProjectOverview.html#trainings" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Trainings</span></a>
+            <a href="../project-overview/ProjectOverview.html#harvests" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Harvests</span></a>
+            <a href="../project-overview/ProjectOverview.html#income" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Income</span></a>
+            <a href="../project-overview/ProjectOverview.html#issues" class="px-gutter-sm py-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg whitespace-nowrap"><span data-design-text-token="label-lg">Issues</span></a>
           </nav>
         </section>
 
@@ -284,7 +288,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
 
         <!-- Upcoming Delivery Dates & Quantities Table -->
-        <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+        <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
           <div class="p-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
             <div class="flex flex-col gap-gutter-xs">
               <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Scheduled deliveries &amp; item balances</h2>
@@ -349,7 +353,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </section>
 
         <!-- Secretary Record Delivery Receipt Form (Authorized View Only — Hidden in Member Read-Only View) -->
-        <section id="secretary-receipt-section" class="secretary-only rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col">
+        <section id="secretary-receipt-section" class="secretary-only rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
           <div class="p-gutter-lg border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
             <div class="flex flex-col gap-gutter-xs">
               <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Record Delivery Receipt — Fish feed (Dec 17, 2026)</h2>
@@ -376,8 +380,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
               <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Proof photos (2 of 5 attached)</span>
               <div class="grid grid-cols-3 gap-gutter-md">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAXwgHYksrqdokTF5jxOBuMPOP_Lury6qCXLBuNeOpBiUQ_aA4-ts-6y1cN2SilShiAgfWdfylkz-aHP4G_pEJfSd_bbI4IF3P3YK9FxYz-FNH-M8AoXBk_oHcCqM5zxToLUGs0-MwihV8WBpiGIXi-lY6RCfOvcnOk9osYY8p8-Y4TklJb1a42y9udD6DzLKcSNMbi1ssqqohfzVkmZ7gigNwLtFy0WmqU66kJ3VcU1qJZxcK7mT7ZklR2bX0" alt="Feed bags at pier" class="w-full h-24 object-cover rounded border border-light-outline-variant">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBqONmVPsC5YIXrnrDEgN98_vyvCUxPXuf32JYGVpktoUe7l2lwk8ycNu4_ZxlyLwd-oqBG6Dm44wjQKxK33FdTogjP5ONUKy-Zp16cq-woPw6jx_2HFint9uSQa_hVuLp0ZvqES81Y6lD4_9B2vRvipUod-n1S6WycOicczxI3l1nxxXfwmSMLatSfEHd5TQ6M2cKt6ttjILywQqDBS8GniR8s2XW5DVQ9bxfrsZeT0nXiJNKqvaj48_A3I9CizA" alt="Receiver checking feed bags" class="w-full h-24 object-cover rounded border border-light-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCSiBLuCUo0_yP6bkT1kPL48fRr_PY3GiXKk_Q9jxg37f8LOU4PLlGjdNPyMCwjaQkR11vINg04La3FsP5oGKGhJj5VuWU_R6Lmj4rgCwlQhtEnk56GtXsMMovNichPuu7qFlhrfLdW9ne3d9eGeDTHHR-HcKGSOMsohQm8j6txlgH-jwzihB9GHJGuRcZuKo8YPNBh2cpsUtj4RHDGblV0LeU7JZ3dmn4ac3NbQW63UPd86TzXWG66X1qiqUY" alt="Feed bags at pier" class="w-full h-24 object-cover rounded border border-light-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAmBnsZyCNyXszbG0_swfs0wGLB5uqLUogoDem7Q012WXf4KD6Uha64Iz6wwu6Bbg--wkXnufYCh8Z-hb3XJoYdF5YShGWgaV30eLruDsvIaA0YR4PnfyY0peWnfc6cqBd6zS7O39zlt1v_EL9TrX_u4_53hPWR5z6lVqqTXRHE6-yCL9EWvpjlFq2rWmLz8sd01fl2wkJVEONJjY7JQVO0a13UGwVwuEfo8aV71Fj3KcCkE0_4Y3XzQZKYbHwZJg" alt="Receiver checking feed bags" class="w-full h-24 object-cover rounded border border-light-outline-variant">
                 <button type="button" class="h-24 rounded border-2 border-dashed border-light-outline-variant bg-light-surface-container-low flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant hover:border-light-primary hover:text-light-primary">
                   <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add_a_photo</span>
                   <span class="font-label text-label-md" data-design-text-token="label-md">Add photo</span>

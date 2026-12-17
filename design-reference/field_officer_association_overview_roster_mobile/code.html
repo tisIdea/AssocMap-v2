@@ -156,7 +156,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </script>
   <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .slanted-tab { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); border-top-left-radius: 6px; }
+  </style>
 </head>
 <body class="bg-light-background text-light-on-background font-body antialiased">
   <div id="mobile-shell" class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background text-light-on-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
@@ -173,83 +176,162 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
     <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
       <section class="flex flex-col gap-gutter-xs">
-        <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Associations / Alcantara Association</span>
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Alcantara Assoc.</h1>
-          <span id="m-state" class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Draft Roster</span>
-        </div>
+        <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Field Officer / Association Management</span>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Associations</h1>
       </section>
 
-      <!-- Tabs -->
-      <nav aria-label="Association sections" class="border-b border-light-outline-variant grid grid-cols-2">
-        <button type="button" data-tab="overview" class="m-tab pb-gutter-sm border-b-2 border-light-primary font-title text-title-sm text-light-primary text-center">Overview</button>
-        <button type="button" data-tab="roster" class="m-tab pb-gutter-sm border-b-2 border-transparent font-label text-label-md text-light-on-surface-variant text-center">Roster (15)</button>
+      <!-- Slanted Tabs / Centered -->
+      <nav aria-label="Assigned associations" class="border-b border-light-outline-variant flex items-end justify-center gap-gutter-xs overflow-x-auto pt-gutter-xs">
+        <button type="button" role="tab" data-assoc="alcantara" aria-selected="true" class="m-assoc-tab slanted-tab inline-flex items-center gap-gutter-xs pl-gutter-md pr-gutter-xl py-gutter-sm bg-light-primary text-light-on-primary font-title text-title-sm whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">apartment</span>
+          <span data-design-text-token="title-sm">Alcantara</span>
+        </button>
+        <button type="button" role="tab" data-assoc="bantayan" aria-selected="false" class="m-assoc-tab slanted-tab inline-flex items-center gap-gutter-xs pl-gutter-md pr-gutter-xl py-gutter-sm bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">sailing</span>
+          <span data-design-text-token="label-md">Bantayan</span>
+        </button>
+        <button type="button" role="tab" data-assoc="moalboal" aria-selected="false" class="m-assoc-tab slanted-tab inline-flex items-center gap-gutter-xs pl-gutter-md pr-gutter-xl py-gutter-sm bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">waves</span>
+          <span data-design-text-token="label-md">Moalboal</span>
+        </button>
       </nav>
 
-      <!-- Overview Panel -->
-      <section id="m-overview" class="flex flex-col gap-gutter-md">
+      <!-- Panel 1: Alcantara -->
+      <section id="m-panel-alcantara" class="m-assoc-panel flex flex-col gap-gutter-md">
+        <div class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Alcantara Association</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Alcantara • Salagmaya</span>
+          </div>
+          <span id="m-state" class="font-label text-label-md text-status-delayed-text whitespace-nowrap" data-design-text-token="label-md">Draft Roster</span>
+        </div>
+
         <div class="grid grid-cols-2 gap-gutter-md items-stretch">
-          <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Area</span>
-            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Alcantara</span>
-            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Salagmaya</span>
-          </article>
-          <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
             <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">DOLE</span>
             <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2025-0192</span>
           </article>
-          <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Assignment</span>
-            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Maria Zaragosa</span>
-          </article>
-          <article class="h-full p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-xs">
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
             <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Roster Progress</span>
             <span class="font-title text-title-sm text-status-active-text tabular-nums" data-design-text-token="title-sm">15 / 15 valid</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Maria Zaragosa</span>
           </article>
         </div>
 
-        <article class="p-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-md">
+        <article class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-md">
           <div class="flex flex-col gap-gutter-xs">
-            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Draft roster import</h2>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Member Roster (15)</h3>
             <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">alcantara_draft_roster.csv • 15 valid members (18+)</p>
+          </div>
+          <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant">
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Marisol Abellanosa</span>
+              <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">President • 45</span>
+            </div>
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Elena Reyes</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Secretary • 36</span>
+            </div>
           </div>
           <button id="m-submit-btn" type="button" class="w-full py-gutter-md rounded bg-light-primary text-light-on-primary font-label text-label-lg">Submit for Admin Review</button>
         </article>
       </section>
 
-      <!-- Roster Panel -->
-      <section id="m-roster" class="hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest divide-y divide-light-outline-variant">
-        <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
-          <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Marisol Abellanosa</span>
-          <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">President • 45</span>
+      <!-- Panel 2: Bantayan -->
+      <section id="m-panel-bantayan" class="m-assoc-panel hidden flex flex-col gap-gutter-md">
+        <div class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Bantayan Fisherfolk Assoc.</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Bantayan • Ticad</span>
+          </div>
+          <span class="font-label text-label-md text-status-active-text whitespace-nowrap" data-design-text-token="label-md">Active</span>
         </div>
-        <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
-          <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Elena Reyes</span>
-          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Secretary • 36</span>
+
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">CDA</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2024-0841</span>
+          </article>
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Roster Progress</span>
+            <span class="font-title text-title-sm text-status-active-text tabular-nums" data-design-text-token="title-sm">24 / 24 valid</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Maria Zaragosa</span>
+          </article>
         </div>
-        <div class="px-gutter-lg py-gutter-md">
-          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">+13 valid adult members (Salagmaya)</span>
+
+        <article class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
+          <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Member Roster (24)</h3>
+          <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant">
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Danilo Villarin</span>
+              <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">President • 49</span>
+            </div>
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Lorna Despi</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Treasurer • 41</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Panel 3: Moalboal -->
+      <section id="m-panel-moalboal" class="m-assoc-panel hidden flex flex-col gap-gutter-md">
+        <div class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Moalboal Coastal Guild</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Moalboal • Basdiot</span>
+          </div>
+          <span class="font-label text-label-md text-light-primary whitespace-nowrap" data-design-text-token="label-md">Planned</span>
         </div>
+
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Registration</span>
+            <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">DOLE</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">RO7-CEB-2025-0415</span>
+          </article>
+          <article class="h-full p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Roster Progress</span>
+            <span class="font-title text-title-sm text-status-active-text tabular-nums" data-design-text-token="title-sm">18 / 18 valid</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Maria Zaragosa</span>
+          </article>
+        </div>
+
+        <article class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col gap-gutter-sm">
+          <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Member Roster (18)</h3>
+          <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant">
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Ramon Caballes</span>
+              <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">President • 52</span>
+            </div>
+            <div class="py-gutter-sm flex items-center justify-between">
+              <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Teresita Gamboa</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Secretary • 38</span>
+            </div>
+          </div>
+        </article>
       </section>
     </main>
   </div>
 
   <script>
     (function () {
-      const tabs = document.querySelectorAll('.m-tab');
-      const pOver = document.getElementById('m-overview');
-      const pRos = document.getElementById('m-roster');
+      const tabs = document.querySelectorAll('.m-assoc-tab');
+      const panels = document.querySelectorAll('.m-assoc-panel');
       tabs.forEach(t => t.addEventListener('click', () => {
-        const target = t.getAttribute('data-tab');
+        const target = t.getAttribute('data-assoc');
         tabs.forEach(x => {
-          const active = x.getAttribute('data-tab') === target;
+          const active = x.getAttribute('data-assoc') === target;
+          x.setAttribute('aria-selected', active ? 'true' : 'false');
           x.className = active
-            ? 'm-tab pb-gutter-sm border-b-2 border-light-primary font-title text-title-sm text-light-primary text-center'
-            : 'm-tab pb-gutter-sm border-b-2 border-transparent font-label text-label-md text-light-on-surface-variant text-center';
+            ? 'm-assoc-tab slanted-tab inline-flex items-center gap-gutter-xs pl-gutter-md pr-gutter-xl py-gutter-sm bg-light-primary text-light-on-primary font-title text-title-sm whitespace-nowrap'
+            : 'm-assoc-tab slanted-tab inline-flex items-center gap-gutter-xs pl-gutter-md pr-gutter-xl py-gutter-sm bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md whitespace-nowrap';
+          const icon = x.querySelector('.material-symbols-outlined');
+          if (icon) icon.style.fontVariationSettings = active ? "'FILL' 1" : "'FILL' 0";
         });
-        pOver.classList.toggle('hidden', target !== 'overview');
-        pRos.classList.toggle('hidden', target !== 'roster');
+        panels.forEach(p => p.classList.toggle('hidden', p.id !== 'm-panel-' + target));
       }));
 
       const btn = document.getElementById('m-submit-btn');

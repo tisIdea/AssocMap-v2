@@ -1,3 +1,5 @@
+import { initAssociationEstablishment } from './association-establishment';
+
 const form = document.querySelector('[data-roster-selection]');
 
 if (form) {
@@ -15,3 +17,5 @@ if (form) {
         });
     });
 }
+
+initAssociationEstablishment();

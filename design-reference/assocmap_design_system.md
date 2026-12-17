@@ -181,7 +181,7 @@ typography:
 
 ## Layout & Spacing
 
-AssocMap uses a persistent **App Shell** with a collapsible grouped left sidebar (`248px` expanded, `68px` collapsed) and a `56px` sticky top header bar. Main workspace content uses a fluid grid with `24px` page margins on desktop (`1280px`+), `16px` gutters between filter controls and cards, and a **compact table density** (`44px`–`48px` row height) so field officers and administrators can scan 10+ projects without excessive scrolling.
+AssocMap uses a persistent **App Shell** with a slim, collapsible grouped left sidebar (`224px` expanded, `64px` collapsed) and a `56px` sticky top header bar. Main workspace content sits on a light neutral `#FAF9F6` canvas with `24px` page margins on desktop (`1280px`+), `16px` gutters between filter controls and cards, and a **compact table density** (`44px`–`48px` row height) so field officers and administrators can scan 10+ projects without excessive scrolling.
 
 ```yaml
 spacing:
@@ -196,7 +196,7 @@ spacing:
 
 ## Elevation & Depth
 
-Hierarchy relies on **Low-Contrast Outlines** and tonal surface stepping rather than heavy drop shadows. The warm-white `#FAF9F6` page canvas frames `#FFFFFF` (`surface-container-lowest`) cards and tables bounded by crisp `1px` `outline-variant` (`#DDDBD3`) borders. Sticky headers and dropdown popovers use a subtle `1px` bottom/perimeter border and minimal ambient shadow (`0 1px 3px rgba(25,28,30,0.06)`) to stay grounded.
+Hierarchy pairs **Low-Contrast Outlines** with subtle ambient elevation on white content surfaces. The warm-white `#FAF9F6` page canvas frames `#FFFFFF` (`surface-container-lowest`) cards and tables bounded by crisp `1px` `outline-variant` (`#DDDBD3`) borders and a light ambient shadow (`shadow-sm`). Sticky headers and dropdown popovers use a subtle `1px` bottom/perimeter border and minimal ambient shadow (`0 1px 3px rgba(25,28,30,0.06)`) to stay grounded.
 
 ## Shapes
 
@@ -247,7 +247,7 @@ Component implementations live as individual HTML sticker sheet files in
 `components/`. Each file contains the canonical, styled HTML components with
 `<!-- COMPONENT: name -->` comment markers. Read each file before use.
 
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
+- **Badge** → `@components/badge.html` — `badge-status-delayed`, `badge-status-active`, `badge-status-planned`, `badge-status-completed`
 - **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
 - **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
 - **Select** → `@components/select.html` — `select-native`, `select-custom`

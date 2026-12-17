@@ -20,9 +20,14 @@ class ProjectSiteReadiness
 
     public static function requireReady(Project $project, int|string|null $site): void
     {
-        if ($site === null || self::sites($project)->where('readiness', 'ready')->where('id', $site)->lockForUpdate()->first() === null) {
+        if (! self::isReady($project, $site)) {
             throw ValidationException::withMessages(['site_id' => 'Choose a Ready site on this project for live inputs.']);
         }
+    }
+
+    public static function isReady(Project $project, int|string|null $site): bool
+    {
+        return $site !== null && self::sites($project)->where('readiness', 'ready')->where('id', $site)->lockForUpdate()->first() !== null;
     }
 
     public function install(User $actor, Project $project, string $siteId, array $dates): void
@@ -36,7 +41,7 @@ class ProjectSiteReadiness
             $previous = (clone $site)->lockForUpdate()->firstOrFail();
             $start = $dates['installation_started_on'];
             $completion = $dates['installation_completed_on'] ?? null;
-            if ($previous->installation_started_on === $start && $previous->installation_completed_on === $completion) {
+            if ($previous->readiness !== 'returned' && $previous->installation_started_on === $start && $previous->installation_completed_on === $completion) {
                 return;
             }
             $this->checkInstallationChanges($previous, $start);
@@ -65,11 +70,16 @@ class ProjectSiteReadiness
             if ($decision['readiness'] === 'ready' && $installationInProgress) {
                 throw ValidationException::withMessages(['readiness' => 'The Secretary must record completion for an installation that has started.']);
             }
+            $verifiedOn = $decision['verified_on'] ?? now('Asia/Manila')->toDateString();
+            if ($existing->installation_completed_on !== null && $verifiedOn < $existing->installation_completed_on) {
+                throw ValidationException::withMessages(['verified_on' => 'Verification cannot precede completion of installation.']);
+            }
 
             $site->update([
                 'readiness' => $decision['readiness'],
                 'readiness_reviewed_by' => $officer->id,
                 'readiness_reviewed_at' => now(),
+                'verified_on' => $verifiedOn,
                 'readiness_reason' => $decision['readiness'] === 'returned' ? $decision['readiness_reason'] : null,
                 'updated_at' => now(),
             ]);
@@ -90,7 +100,7 @@ class ProjectSiteReadiness
     {
         return [
             'readiness' => $state, 'readiness_reviewed_by' => null,
-            'readiness_reviewed_at' => null, 'readiness_reason' => null,
+            'readiness_reviewed_at' => null, 'readiness_reason' => null, 'verified_on' => null,
         ];
     }
 }

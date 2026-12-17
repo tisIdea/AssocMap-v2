@@ -87,7 +87,7 @@ class ProjectActivityService
             ->toBase()->pluck('quantity', 'unit')->map($this->decimal(...))->all();
 
         return [
-            'status' => $project->implementation_status,
+            'status' => $project->displayStatus(),
             'income_generating' => BigDecimal::of($grossSales)->isPositive(),
             'harvested_by_unit' => (object) $harvests,
             'delivery' => $this->deliveryComparison($project),

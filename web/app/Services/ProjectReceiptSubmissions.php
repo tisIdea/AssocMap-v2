@@ -27,6 +27,7 @@ class ProjectReceiptSubmissions
                 [$secretary, $project] = $this->authorize($user, $project);
                 $plan = DB::table('project_deliveries')->where('project_id', $project->id)
                     ->whereNull('planned_delivery_id')->where('id', $planId)->firstOrFail();
+                ProjectInputBatches::requireIndividualPlan($plan);
                 $existing = DB::table('project_receipt_submissions')->where('project_id', $project->id)
                     ->where('receipt_key', $data['receipt_key'])->first();
                 if ($existing !== null) {

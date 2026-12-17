@@ -98,3 +98,188 @@ Change `association-management-workspace` on `feat/assocmap-updates`. The reques
 ### Pending checks
 
 - Production migration and deployment were outside this scope. Browser checks exercised workspace permissions with synthetic authenticated users. The sign-in and email flows were outside the walkthrough.
+
+## 2026-12-16 · Architecture documentation 1.0.0
+
+Branch `feat/assocmap-updates`, based on `b077022`.
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From the repository root, use PowerShell to check `ARCHITECTURE.md` relative links, version and changelog headings, the planned R2 entry, and trailing whitespace. Compare the documented paths with the Laravel bootstrap, routes, services, and configuration. | Local Windows PowerShell | Passed all 18 links and document checks. Source review confirmed private local file storage and the public GeoJSON route. |
+| From the repository root, extract the Mermaid block from `ARCHITECTURE.md` and render it using the installed Mermaid bundle on a temporary loopback page. Check the resulting SVG for the PostgreSQL and PostGIS label. | Node 24.22.1 and headless Microsoft Edge at 1280 × 720 CSS pixels | Node-only parser attempts failed without a browser DOM. The sandboxed Edge launch exited before returning a render result. The approved headless run produced the labeled SVG. |
+
+
+## 2026-12-16 - Documentation relocation
+
+On `feat/assocmap-updates`, used Python from the repository root on Windows to verify all four new paths, 44 local Markdown links, and the updated OpenSpec guidance path. All checks passed, including `git diff --check`.
+
+## 2026-12-16 · Project Management
+
+Change `project-management-workflow` on `feat/assocmap-updates` at base commit `b077022`. All write checks used synthetic data on disposable databases.
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From `web/`, run PHPUnit with the `ProjectManagementTest|ProjectApprovalExtractionTest` filter. | PHP 8.4.27, PHPUnit 11.5.58, guarded SQLite in memory | Baseline had three date assertions that compared date-only expectations to SQLite timestamp strings. The first implementation runs also exposed outdated intake and stocking expectations and an assertion for the quantity display. The focused rerun passed 8 tests and 178 assertions. |
+| From `web/`, run PHPUnit against project management, extraction, project workflow, association operations, admin records, core smoke, workspace navigation, and project monitoring. | Guarded SQLite in memory | The initial 42-test sweep had 3 errors and 13 failures while fixtures still used prior intake and receipt behavior. After updating the affected scenarios, 42 tests reported 1 error and 2 skips. The Area activity fixture inserts duplicate project identities that the existing unique index rejects. The final targeted run excluded that case and passed 46 tests with 3 PostgreSQL-only skips and 1,176 assertions. |
+| From `web/`, run `php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result` with `ProjectManagementTest.php`, `AssociationOperationsTest.php`, `ProjectWorkflowTest.php`, and `CoreBackendSmokeTest.php`. | Guarded native PostgreSQL 18.1, PostGIS 3.6.2, loopback | The first focused run passed 5 tests and 172 assertions. A wider rerun passed 18 tests and 601 assertions. The final clean-database run passed 26 tests and 868 assertions, including readiness loss and resumption, repeat confirmation, partial stocking, quantity and access checks, and the public pin workflow. Docker was unavailable and the sandbox blocked the first native server start. The approved native start succeeded. |
+| From `web/`, apply 36 baseline migrations to a separate disposable database, insert a synthetic historical project, live receipt and linked cycle, and apply the forward migration. | Native PostgreSQL 18.1 with PostGIS 3.6.2 and btree_gist 1.8 | The first fixture inserted its association before adding the officer assignment and hit the existing coverage check. The transactional fixture passed and preserved the project dates and status, receipt quantity and authorship, and the linked cycle dates and harvest window. |
+| From `web/storage/framework/testing/`, run the Playwright CLI Alcantara rehearsal against the loopback Laravel server and built assets. | Headless Microsoft Edge, desktop 1366 × 768, phone 390 × 844, guarded local PostGIS fixture | The package was unavailable in the offline cache and the sandbox blocked the first download and launch. Approved tooling worked. The first script needed fixture data passed without Node's `require`. The manual-PDF fallback rehearsal passed. The final rehearsal used the installed `pdftotext` and passed real PDF preview, editing, expected-end suggestion, duplicate submission, private pin then public publication, scheduled installation materials, installation and dashboard verification, confirmed fingerling receipt, and stocking on a separate date. The project showed In Preparation before stocking and Ongoing afterward while retaining the installation start date. Four protected views fit the phone viewport and returned `no-store`. Synthetic workspace sessions were used. |
+| From `web/`, run `npm.cmd run build` and Pint on changed PHP files. From the repository root, run strict OpenSpec validation and `git diff --check`. | Local Windows | Vite, focused Pint, strict OpenSpec validation, and whitespace checks passed. |
+| Close the Playwright session, stop the PHP and PostgreSQL test services, and check the two loopback listener ports from the repository root. | Local Windows | Edge and PHP stopped. The sandboxed PostgreSQL shutdown could not signal the server, and the approved retry stopped it. Both test ports were closed. OpenSpec recorded six of seven tasks complete. |
+
+### Pending checks
+
+- KD applies the forward migration in shared environments. The hosted database and deployed UI were outside this verification.
+
+## 2026-12-16 · Alcantara synthetic approval PDF
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From the repository root, generate `docs/testing/alcantara-synthetic-project-approval.pdf` with ReportLab and render the page with `pdftoppm -r 110 -png -singlefile`. | Bundled Windows Python and Poppler | The system Python lacked the PDF modules. The bundled runtime generated a 3,149-byte, one-page PDF. The renderer emitted a Symbol-font warning. Visual inspection found the text and table legible and unclipped. |
+| From `web/`, invoke `ProjectApprovalExtraction::extract()` on the generated PDF with `pdftotext.exe` on PATH. Compare the full payload and check the PDF MIME type and upload size limit. | PHP 8.4.27 and local pdftotext, without database or browser access | Passed all seven payload fields, including four planned input rows and the fingerlings classification. Prices and the planned start date were absent from the extracted payload. |
+
+## 2026-12-16 · PrinsFrank PDF parser trial
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From the repository root, use Composer with `--working-dir=web/storage/framework/testing/pdfparser-trial` to require `prinsfrank/pdfparser:4.10.0` with plugins and scripts disabled. | PHP 8.4.27, Composer 2.9.3, isolated test directory | The initial module probe had a quoting error and the sandbox blocked registry access. The corrected module check found GD, iconv and zlib. The approved download installed the parser and three dependencies. Composer found no advisories for the resolved packages and Packagist flagged the Composer executable as outdated. |
+| From the trial directory, run `php -d memory_limit=128M -d max_execution_time=10 smoke.php` and repeat with the three-page Alcantara synthetic proposal path. | Two text-based synthetic PDFs, standalone PHP, no database or browser | The repository fixture passed 11 text checks and the three-page sample passed five. Plain text from the three-page sample preserved the correct project name, commodity, production system and delivery estimate. With either plain text or Markdown, AssocMap’s current parser returned zero planned input rows for both files. The Laravel upload path was outside this trial. |
+
+## 2026-12-16 · OpenDataLoader PDF trial
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From the repository root, create an isolated virtual environment under `web/storage/framework/testing/opendataloader-trial` and install `opendataloader-pdf` with pip. | Windows, Python 3.14.0, Java 24.0.2 | The sandbox denied the initial PyPI connection. The approved retry installed OpenDataLoader PDF 2.6.0 in the virtual environment. |
+| Run the local CLI against both Alcantara PDFs with default settings, `--table-method cluster`, and cluster detection with `--keep-line-breaks`. Export Markdown and JSON to separate trial directories. The line-preserving run also exports text. | Standalone CLI and local Java, two digital PDFs, no browser or database | All three conversions succeeded for both files. The three-page sample had all three input rows in separate cells in every mode. The generated fixture had no detected table in default mode. Cluster mode detected four data rows, with quantities and units available in the text but merged into one cell alongside prices. The line-preserving run kept project labels on separate lines. |
+| From `web/`, pass the line-preserving text and Markdown outputs to `ProjectApprovalExtraction::parse()` in standalone PHP. | Existing AssocMap field parser, no Laravel HTTP request | The three-page sample returned the correct available project fields and all three input rows in both formats. The generated PDF returned its six project fields and zero structured input rows in both formats. Laravel upload and hybrid OCR were outside the trial. |
+
+## 2026-12-16 - Admin dashboard UI
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From `web/`, run `node node_modules/vite/bin/vite.js build --outDir $env:TEMP/assocmap-dashboard-vite-final`. | Vite 7.3.8, Node 24.22.1, Windows | Passed; 121 modules transformed. Build artifacts and manifest were written to the temporary directory. Vite warned that the out-of-project directory would not be emptied. |
+| From `web/`, run `php artisan view:cache`, then `php artisan view:clear`. | PHP 8.4.27, local Blade compiler, no database access | Passed after the dashboard view changes; templates compiled and generated view cache was cleared. |
+| From `web/`, run `php artisan route:list --name=admin --except-vendor`. | PHP 8.4.27, local route registry, no database access | Passed; all 49 Admin routes resolved, including every route used by the dashboard links. |
+| From `web/`, run `php vendor/bin/pint --test app/Http/Controllers/AdminDashboardController.php`. | PHP 8.4.27, Pint | Passed. |
+| From the repository root, run `.agents/skills/impeccable/scripts/impeccable.cmd detect --json --changed`. | Impeccable local detector, Windows | The first attempted invocation also supplied file arguments and was rejected because `--changed` accepts no targets. The corrected command scanned the already-dirty worktree and exited 1 with findings in existing Stitch HTML plus one pre-existing dashboard CSS accent rule. That dashboard rule was removed. A focused rerun on `web/resources/views/admin/index.blade.php` and `web/resources/css/admin/dashboard.css` returned an empty findings list and exit 0. |
+| From the repository root, run `git diff --check`. | Git on Windows | Passed with no whitespace errors. Git printed line-ending conversion warnings for existing modified files in the worktree. |
+| Render `admin.index` with synthetic view data and the shared Blade layout, then capture Edge headless screenshots at 1366×768 and 390×844. | Microsoft Edge, temporary file-based view preview, no database | Screenshots were generated and visually inspected. The temporary preview could not execute the real workspace JavaScript, so it does not verify the responsive drawer or the normal `/admin` browser path. |
+| Compare the dashboard structure and palette with `design-reference/system_admin_dashboard/`, `design-reference/system_admin_dashboard_mobile/`, and `design-reference/assocmap_design_system.md`. | Source and design-reference review | Confirmed the implementation uses the shared Admin layout, existing metric queries, existing municipality activity statuses, and registered Admin routes. |
+
+### Pending checks
+
+- Manually verify the actual `/admin` page at desktop and mobile sizes, including keyboard focus, link navigation, and overflow.
+- Run the existing `AdminDashboardTest` feature tests in the guarded isolated test environment to verify the controller query and status data at runtime.
+
+## 2026-12-16 - Administrator sign-in dashboard failure
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From `web/`, run `php vendor/bin/phpunit --do-not-cache-result --filter 'AdminDashboardTest\|AdminAuthenticationTest\|ServiceAvailabilityTest'` before and after the fix. | PHP 8.4.27, Laravel HTTP kernel, guarded SQLite in memory, synthetic fixtures | Baseline had 2 failures across 36 tests and 253 assertions. Both dashboard failures reproduced the `BelongsTo`/`Builder` type error and server fallback. After the fix, all 36 tests and 277 assertions passed, including sign-in followed by the populated dashboard, municipality activity, CSRF checks, and genuine connection-failure 503 responses. |
+| From `web/`, run `php vendor/bin/pint --test app/Http/Controllers/AdminDashboardController.php tests/Feature/AdminDashboardTest.php`. | Local PHP and Pint | Passed for both files. |
+| From the repository root, run `git diff --check -- web/app/Http/Controllers/AdminDashboardController.php web/tests/Feature/AdminDashboardTest.php docs/testing/test-results.md`. | Git on Windows | Passed. Git reported a line-ending conversion warning for the test log. |
+
+### Pending checks
+
+- Browser and hosted sign-in were outside this verification.
+
+## 2026-12-16 - Admin dashboard and navigation reference layout
+
+| Check and working directory | Environment | Result and evidence |
+| --- | --- | --- |
+| From `web/`, ran `npm.cmd run build` before and after the mobile metric correction. | Windows, Vite 7.3.8 | Passed both times. Each build transformed 121 modules. |
+| From `web/`, ran `php artisan test --filter=AdminDashboardTest`, then `php vendor/bin/phpunit --do-not-cache-result --display-warnings --filter 'AdminDashboardTest\|AdminAuthenticationTest'` and reran the same filter after adjusting the workspace header. | Guarded SQLite in memory, synthetic fixtures | The Artisan runner reported three file-read warnings and completed 45 assertions. Both direct PHPUnit runs passed 28 tests and 253 assertions. |
+| From the repository root, enabled the existing local development preview, requested `/admin`, and requested the referenced Vite assets. | Loopback Laravel server, isolated SQLite configuration and local session, no hosted service | Passed. The response was private, showed the current Dashboard link and four metrics, contained one rail toggle, and referenced six available Vite assets. Initial Node checks hit a narrow markup assertion and an HTTP parser error. The corrected PowerShell check passed. |
+| From the repository root, drove Edge through its DevTools protocol. | Edge 159, loopback development preview at 1366×900, 390×844, and 320×844 | Passed after correcting the mobile grid rule that stretched the fourth metric. Checked the desktop rail, current-page indicator, mobile drawer and Escape focus restoration, metric placement, and main content overflow. Initial browser attempts encountered an uncached Playwright CLI, Edge startup failures, or preview harness setup issues. |
+| From `web/`, ran the populated dashboard test from a temporary copy that exported its synthetic Blade response, then inspected that response with the built styles in Edge. | Guarded SQLite in memory and Edge at 1366×900 and 390×844 | Passed twice with one test and 23 assertions per run. The initial browser fixture lacked the styles suppressed by the test harness. The corrected fixture showed desktop table rows and mobile record cards and passed the mobile overflow check. |
+| From the repository root, ran a scoped `git diff --check` on the edited views, styles, and this log. | Git on Windows | Passed. Git printed line-ending conversion warnings. |
+
+### Pending checks
+
+- Authenticated browser walkthrough against live data was outside the local preview and synthetic fixture checks.
+
+## 2026-12-17 - Admin Area Management reference layout
+
+| Check and working directory | Environment | Result |
+| --- | --- | --- |
+| From `web/`, ran `npm.cmd run build`. | Windows, Vite 7.3.8 | Passed. Vite transformed 121 modules and built the updated workspace assets. |
+| From `web/`, ran `php -l app/Http/Controllers/AdminAreaController.php` and `node --check resources/js/workspace.js`. | Local PHP and Node | Both syntax checks passed. |
+| From the repository root, ran scoped `git diff --check` on the edited files. | Git on Windows | Passed with a line-ending conversion warning for workspace.css. |
+
+### Pending checks
+
+- The user reserved local UI testing. Desktop and mobile rendering, dialog keyboard behavior, filter submission, barangay creation and validation feedback, and the association wizard handoff were not exercised in a browser.
+
+## 2026-12-17 - Admin Association Management reference layout
+
+| Check and working directory | Environment | Result |
+| --- | --- | --- |
+| From `web/`, ran `npm.cmd run build`. | Windows, Vite 7.3.8 | Passed. Vite transformed 122 modules and built the directory and establishment assets. |
+| From `web/`, ran `php -l` on both changed controllers and the workspace configuration and `node --check` on all three edited JavaScript modules. | Local PHP and Node | Passed. |
+| From `web/`, compiled the directory, establishment, preview, and progress Blade templates to temporary files and linted the generated PHP. | Local Laravel Blade compiler and PHP, no database queries | An initial command lost namespace separators before compilation. The next check detected a missing separator in a template import. After correction, all four templates compiled and linted without warnings. |
+| From the repository root, ran scoped `git diff --check` on the edited files. | Git on Windows | Passed with line-ending conversion warnings. |
+
+### Pending checks
+
+- The user reserved frontend testing. Browser layouts, directory filters, wizard navigation, and both roster setup paths were not exercised end to end.
+
+## 2026-12-17 - Staff member roster and pending CSV import layout
+
+| Check and working directory | Environment | Result |
+| --- | --- | --- |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter 'AssociationWorkspaceTest\|EstablishAssociationTest'`. | Guarded SQLite in memory, synthetic fixtures and Laravel HTTP kernel | Passed 13 tests and 226 assertions. The run covered pending roster import, membership edit scope, replay and rollback safeguards, and establishment. |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter test_staff_roster_filters_preserve_association_scope_and_membership_dates`. | Guarded SQLite in memory, synthetic fixtures and Laravel HTTP kernel | Passed 1 test and 11 assertions for leading-zero RSBSA search, Manila-date status and joined-month filters, scoped association selection, and Admin switching. |
+| From `web/`, ran `php -l` on the two changed controllers and the roster feature test. | Local PHP | Passed. |
+| From the repository root, ran scoped `git diff --check`. | Git on Windows | Passed with line-ending conversion warnings. |
+
+### Pending checks
+
+- The user reserved frontend checks. Browser layout, mobile cards, roster filtering controls, member editing, and CSV preview interactions remain for local UI verification.
+
+## 2026-12-17 - Admin association detail reference layout
+
+| Check and working directory | Environment | Result |
+| --- | --- | --- |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter 'test_association_overview_scopes\|test_association_register_uses\|test_staff_roster_filters'`. | Guarded SQLite in memory, synthetic fixtures and Laravel HTTP kernel | The first run hit a duplicate project identity in the new fixture. With distinct names for the fixture projects, all 3 tests passed with 39 assertions. Covered the private overview response, association-scoped role search, active project count and list, existing register, and roster filtering. |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter 'AdminRecordsTest\|AssociationWorkspaceTest'`. | Guarded SQLite in memory, synthetic fixtures and Laravel HTTP kernel | 22 of 23 tests passed with 477 assertions. The existing area activity test failed before making a request because its fixture inserts repeated project identities into the same association under `projects_identity_unique`. |
+| From `web/`, ran `php -l` on the changed controllers and Membership model. | Local PHP | Passed. |
+| From the repository root, ran scoped `git diff --check` on the edited files. | Git on Windows | Passed with line-ending conversion warnings. |
+
+### Pending checks
+
+- The user reserved frontend tests. Desktop and mobile layout, registration disclosure navigation, and member search and project link interactions remain for local browser verification.
+
+## 2026-12-17 - Staff member roster sorting
+
+From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter test_staff_roster_filters_preserve_association_scope_and_membership_dates` on guarded in-memory SQLite. Passed 1 test and 15 assertions covering association scope, RSBSA search, date filters, and role and newest-joined ordering. Scoped `git diff --check` passed. Frontend testing was left to the user.
+
+## 2026-12-17 - Admin sidebar reference order
+
+From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter WorkspaceNavigationTest` on guarded in-memory SQLite. The first run expected the sidebar's singular Schedule label in the calendar page heading, which remains Schedules. After correcting the assertion, all 4 tests passed with 81 assertions, including the admin menu order, Audit Log route, retained Issues route, and role separation. Scoped `git diff --check` passed. Browser checks were not run.
+
+## 2026-12-17 · Role dashboard sign-in
+
+Run from `web/` with guarded SQLite in memory, synthetic accounts, and the Laravel HTTP kernel.
+
+- `php vendor/bin/phpunit --do-not-cache-result --filter 'workspace_sign_in_routes_each_role|ServiceAvailabilityTest'` passed 11 tests and 42 assertions on the migrated schema before the controller change.
+- `php vendor/bin/phpunit --do-not-cache-result --filter test_field_officer_can_open_dashboard_before_site_readiness_migration` reproduced the post-sign-in HTTP 500 with the site readiness columns absent (1 test, 3 assertions, 1 failure).
+- `php vendor/bin/phpunit --do-not-cache-result --filter 'AdminAuthenticationTest|ServiceAvailabilityTest|AssociationWorkspaceTest|WorkspaceNavigationTest'` passed 47 tests and 489 assertions, including each role's dashboard, the missing-column regression, and simulated database connection failures.
+- Scoped `git diff --check` passed. Hosted database and browser sign-in remain unverified. The local log identified the Field Officer query failure and provided no matching Association dashboard exception.
+
+## 2026-12-17 · Clean PostgreSQL/PostGIS rebuild verification
+
+Checkout `feat/assocmap-updates` at `b07702236203e52e90012df294ae7c136b778d39` plus the existing dirty working tree. Windows native PostgreSQL 18.1, PostGIS 3.6.2, btree_gist 1.8, PHP 8.4.27, Laravel 12.74.0, Composer 2.9.3, Node 24.22.1, npm 11.19.1, and PHPUnit 11.5.58. Database target was the new private cluster `assocmap-rebuild-e7af6487` at `127.0.0.1:55433`, database and disposable role `assocmap_roster_test`, application schema `assocmap`. Application commands ran from `web/` with isolated Laravel configuration, synthetic data, array mail, and private local or mocked storage. Evidence and command wrappers are in the local temporary directory `assocmap-rebuild-e7af6487`.
+
+| Run | Result |
+| --- | --- |
+| From the repository root, check Git state, dependency versions, Docker, loopback port, and migration hashes. Initialize and start native PostgreSQL with `initdb` and `pg_ctl`. | Docker daemon unavailable. Sandboxed initdb failed on the Windows restricted token. The approved native initialization and loopback startup succeeded. PostgreSQL and Laravel both verified the disposable target. |
+| Create a pristine database from `template0`, verify zero user tables, and provision `assocmap`, `extensions`, `btree_gist`, and PostGIS. Run `migrate --force`, `migrate:status`, and compare the ledger to migration basenames in order. Run named `db:seed` commands for `CebuGeographySeeder`, `CebuBarangaySeeder`, and `CommoditySeeder`. | All 37 migrations ran in batch 1 and matched the source order. Seeds produced 1 region, 1 province, 44 municipalities, 66 barangays, and 3 commodities. No orphan barangays. Users, associations, and projects were empty after reference seeding. |
+| Verify catalog and run schema-only `pg_dump`; then verify the target, use `DROP DATABASE` and `CREATE DATABASE ... TEMPLATE template0`, and repeat provisioning, migration, seeding, and catalog comparison. | Passed. Identical schema dump SHA-256 `25C1F54BECD3250DD7E9F3E9E89324623B0AF1893251B969D7373C73665D4576` with owners and grants excluded. Matched seed counts. The catalog reported 48 tables, 48 PKs, 95 FKs, 57 checks, 52 unique constraints, 3 exclusions, 275 NOT NULL constraints, 177 indexes, 39 sequences, 6 application triggers, 5 functions, and 38 RLS-enabled tables. No invalid indexes, unvalidated constraints, or tables without PKs. Generated `project_sites.geom` is a PostGIS Point with SRID 4326. |
+| Run guarded `migrate:fresh --seed --force --no-interaction` against the populated disposable database. | Failed with SQLSTATE 42723 after the table wipe. Five functions remained, including `assocmap.lock_assignment_parents`, which blocked the assignment migration. The ledger contained 8 entries and the default seeder was never reached. Recovered through a verified full database drop and recreation, which matched the original schema and seed counts. |
+| Run `php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result` for the temporary first-admin harness and then for `tests/Feature` against the seeded rebuild. | Synthetic first-admin setup and database-backed sign-in passed, 1 test and 17 assertions. Feature sweep executed 178 tests and 989 assertions with 90 errors, 3 failures, 1 risky test, and zero skips. 88 errors were reference fixture duplicates and 2 failures assumed an empty barangay table. One additional seeded-suite case was flagged risky by PHPUnit. |
+| Recreate from `template0` and reapply the same 37 migrations with the reference seeders omitted. Rerun `tests/Feature` using test-owned fixtures. | The schema hash matched again. 178 tests and 2,759 assertions, 174 passed, 2 errors, 2 failures, 0 skips. Remaining errors were the duplicate project identity in `AdminRecordsTest.php:90` and the missing Flysystem S3 adapter in `PrivateR2StorageTest.php:27`. The two failures showed an eight-hour timestamp offset in invitation expiry and application tracking. |
+| Read the disposable database TimeZone, then set that database alone to UTC and rerun the two timestamp tests. Run PHPUnit against `tests/Unit` with the PostgreSQL test configuration. | Original setting was Asia/Kuala_Lumpur. Both UTC cases passed, 2 tests and 50 assertions. Unit tests passed, 10 tests and 19 assertions. |
+| From `web/`, run `npm.cmd run build -- --outDir <audit>\vite-build`. | Passed using Vite 7.3.8, 122 modules transformed. The prebuild refreshed ignored scanning assets under `web/public/vendor/id-processing`. Vite warned that the external output directory would not be automatically emptied. Browser checks and viewport coverage were outside this run. |
+| Stop native PostgreSQL with `pg_ctl -m fast -w stop` and verify the loopback port closed. Compare migration hashes and working tree status. | Server stopped and port 55433 closed. All migration hashes matched. Existing tracked and untracked status was preserved. This test-log entry was appended to the already modified log. |
+
+**Verdict: PARTIAL PASS.** The full disposable reconstruction and reference seeding passed. Laravel's table-level fresh command and the complete Feature suite have outstanding failures. Hosted Supabase, deployed browser checks, and live email/R2 remained outside the run. Existing BIGINT keys are the verified baseline for planning, with UUIDv7 conversion pending.

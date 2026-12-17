@@ -13,6 +13,46 @@
     <h1>Production monitoring</h1>
     <p>{{ $project->project_name }}</p>
     <x-admin.feedback />
+    @if ($canStock)
+        <section class="workspace-card admin-record-panel">
+            <h2>Record actual stocking</h2>
+            @if ($stockingReceipts->isEmpty())
+                <p>No confirmed live inputs with pending stocking at a Ready site.</p>
+            @else
+                <form class="admin-project-form" method="POST" action="{{ route('projects.production.stocking', $project) }}">
+                    @csrf
+                    <input name="stocking_key" type="hidden" value="{{ old('stocking_key', (string) Illuminate\Support\Str::uuid()) }}">
+                    <x-admin.project-field name="delivery_id" label="Confirmed live input" type="select" required>
+                        <option value="">Select a receipt item</option>
+                        @foreach ($stockingReceipts as $receipt)
+                            <option value="{{ $receipt->id }}" @selected(old('delivery_id') == $receipt->id)>
+                                {{ $receipt->item }} · {{ $receipt->site_name }} · received {{ $receipt->delivered_on }} · {{ $receipt->remaining }} {{ $receipt->unit }} available
+                            </option>
+                        @endforeach
+                    </x-admin.project-field>
+                    <x-admin.project-field name="stocked_on" label="Actual stocking date" type="date" :max="now('Asia/Manila')->toDateString()" required />
+                    <x-admin.project-field name="quantity" label="Quantity stocked (in receipt units)" type="number" min="0.01" step="0.01" required />
+                    <x-admin.project-field name="cycle_selection" label="Production cycle" type="select" required>
+                        <option value="new">Start a new cycle</option>
+                        @foreach ($stockingCycles as $cycle)
+                            <option value="{{ $cycle->id }}" @selected(old('cycle_selection') == $cycle->id)>Cycle {{ $cycle->id }} · {{ $cycle->started_on }}</option>
+                        @endforeach
+                    </x-admin.project-field>
+                    <button class="workspace-button">Save stocking</button>
+                </form>
+            @endif
+            @if ($recentStocking->isNotEmpty() || $recentStocking->hasPages())
+                <h3>Stocking records</h3>
+                <ul>
+                    @foreach ($recentStocking as $stock)
+                        <li>{{ $stock->stocked_on }} · {{ $stock->item }} · {{ $stock->quantity }} {{ $stock->unit }} · Cycle {{ $stock->cycle_id }}</li>
+                    @endforeach
+                </ul>
+                <x-admin.record-pagination :records="$recentStocking" label="Stocking records" />
+            @endif
+        </section>
+    @endif
+    @if ($canReadHarvest)
     @forelse ($cycles as $cycle)
         <section class="workspace-card admin-record-panel">
             <h2>Cycle {{ $cycle->id }} &middot; {{ $cycle->started_on }}</h2>
@@ -91,7 +131,8 @@
             @endforelse
         </section>
     @empty
-        <p>No production cycles. Confirm a delivery of stocking material to start a cycle.</p>
+        <p>No production cycles. Record actual stocking to start a cycle.</p>
     @endforelse
     <x-admin.record-pagination :records="$cycles" label="Production cycle pages" />
+    @endif
 @endsection

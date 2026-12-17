@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -47,7 +48,8 @@ class MembershipApplicationSubmissionTest extends TestCase
 
     public function test_submission_encrypts_details_and_supporting_document_for_later_review(): void
     {
-        Storage::fake('local');
+        config(['filesystems.private_uploads' => 'r2']);
+        $storage = Storage::fake('r2');
         $association = $this->association();
         $payload = $this->application($association);
         $payload['documents'][] = UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example');
@@ -61,10 +63,10 @@ class MembershipApplicationSubmissionTest extends TestCase
         $details = json_decode(Crypt::decryptString($row->encrypted_details), true);
         $this->assertSame('Maria', $details['first_name']);
         $documents = json_decode(Crypt::decryptString($row->encrypted_documents), true);
-        Storage::disk('local')->assertExists($documents[0]['path']);
+        $storage->assertExists($documents[0]['path']);
         $this->assertSame('2x2 ID photo', $documents[0]['type']);
         $this->assertNotNull($row->photo_uploaded_at);
-        $this->assertSame('%PDF-1.4 example', Crypt::decryptString(Storage::disk('local')->get($documents[1]['path'])));
+        $this->assertSame('%PDF-1.4 example', Crypt::decryptString($storage->get($documents[1]['path'])));
         $this->assertSame('FishR registration proof', $documents[1]['type']);
     }
 
@@ -78,6 +80,25 @@ class MembershipApplicationSubmissionTest extends TestCase
         $payload['documents'] = [UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example')];
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable();
         $this->assertDatabaseCount('membership_applications', 0);
+    }
+
+    public function test_partial_storage_failure_removes_already_written_documents(): void
+    {
+        config(['filesystems.private_uploads' => 'r2']);
+        $storage = Storage::fake('r2');
+        $failingDisk = \Mockery::mock(FilesystemAdapter::class);
+        $failingDisk->shouldReceive('put')->once()->ordered()->andReturnUsing($storage->put(...));
+        $failingDisk->shouldReceive('put')->once()->ordered()->andReturnFalse();
+        $failingDisk->shouldReceive('deleteDirectory')->once()->andReturnUsing($storage->deleteDirectory(...));
+        Storage::set('r2', $failingDisk);
+
+        $payload = $this->application($this->association());
+        $payload['documents'][] = UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example');
+        $payload['document_types'][] = 'FishR registration proof';
+
+        $this->postJson(route('public.application.store'), $payload)->assertInternalServerError();
+        $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], $storage->allFiles());
     }
 
     public function test_all_applicant_details_are_preserved_in_the_encrypted_database_record(): void
@@ -121,12 +142,14 @@ class MembershipApplicationSubmissionTest extends TestCase
 
     public function test_duplicate_email_for_an_association_is_rejected(): void
     {
-        Storage::fake('local');
+        config(['filesystems.private_uploads' => 'r2']);
+        $storage = Storage::fake('r2');
         $payload = $this->application($this->association());
         $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $payload['email'] = 'MARIA@example.test';
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->assertDatabaseCount('membership_applications', 1);
+        $this->assertCount(1, $storage->allFiles());
     }
 
     public function test_base_migration_preserves_an_existing_review_table(): void

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Association;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\ProductionCycles;
 use App\Services\ProjectInputs;
 use App\Services\ProjectReceiptSubmissions;
 use App\Services\ProjectSiteReadiness;
@@ -13,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class FieldOfficerWorkspaceController extends Controller
@@ -23,9 +23,21 @@ class FieldOfficerWorkspaceController extends Controller
             ->with(['barangay.municipality', 'projects' => fn (HasMany $projects) => $projects->whereNull('archived_at')->orderBy('project_name')])
             ->orderBy('name')->get();
 
-        $title = $request->routeIs('field-officer.index') ? 'Dashboard' : 'Assigned Associations';
+        $isDashboard = $request->routeIs('field-officer.index');
+        $title = $isDashboard ? 'Dashboard' : 'Assigned Associations';
+        // The verification panel is available after the site readiness migration.
+        $showVerification = $isDashboard && Schema::hasColumns('project_sites', ['readiness', 'installation_completed_on']);
+        $pendingSites = $showVerification ? DB::table('project_sites as site')
+            ->join('projects as project', 'project.id', '=', 'site.project_id')
+            ->whereIn('project.association_id', $associations->pluck('id'))
+            ->whereNull('site.archived_at')->whereNull('project.archived_at')
+            ->whereNotIn('project.implementation_status', ['Completed', 'Cancelled'])
+            ->whereIn('site.readiness', ['pending', 'unverified'])->whereNotNull('site.installation_completed_on')
+            ->orderBy('site.installation_completed_on')->orderBy('site.id')
+            ->paginate(15, ['site.name', 'site.project_id', 'site.installation_completed_on', 'project.project_name'], 'verification_page')
+            : null;
 
-        return view('field-officer.index', compact('associations', 'title'));
+        return view('field-officer.index', compact('associations', 'title', 'pendingSites'));
     }
 
     public function show(Request $request, string $project): View
@@ -38,7 +50,7 @@ class FieldOfficerWorkspaceController extends Controller
         return view('field-officer.project', compact('project', 'visits'));
     }
 
-    public function schedule(Request $request, string $project, ProductionCycles $cycles, ProjectInputs $inputs): View
+    public function schedule(Request $request, string $project, ProjectInputs $inputs): View
     {
         $project = Project::query()->whereNull('archived_at')
             ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
@@ -47,7 +59,7 @@ class FieldOfficerWorkspaceController extends Controller
             'submission' => ['nullable', 'integer', 'min:1'],
         ]);
         if ($request->query('type') !== 'trainings') {
-            return $this->inputs($project, $activity, $cycles, $inputs);
+            return $this->inputs($project, $activity, $inputs);
         }
 
         $activities = DB::table('project_trainings')->where('project_id', $project->id)->select('project_trainings.*')
@@ -58,7 +70,7 @@ class FieldOfficerWorkspaceController extends Controller
         return view('field-officer.schedule', compact('project', 'selected', 'records'));
     }
 
-    private function inputs(Project $project, array $activity, ProductionCycles $cycles, ProjectInputs $inputs): View
+    private function inputs(Project $project, array $activity, ProjectInputs $inputs): View
     {
         $plans = $inputs->records($project);
         $selected = isset($activity['activity'])
@@ -72,12 +84,10 @@ class FieldOfficerWorkspaceController extends Controller
         $evidence = $submission ? ProjectReceiptSubmissions::photos($submission->id)->orderBy('position')->get(['id', 'position']) : collect();
         $editReceipt = isset($activity['receipt']) ? $receipts->firstWhere('id', $activity['receipt']) : null;
         abort_if(isset($activity['receipt']) && $editReceipt === null, 404);
-        $cycleOptions = $selected?->status === 'scheduled' && $project->acceptsMonitoring() && $selected->stock_type !== null
-            ? $cycles->deliveryOptions($project) : collect();
         $readySites = ProjectSiteReadiness::sites($project)->where('readiness', 'ready')->orderBy('name')->get(['id', 'name']);
 
         return view('field-officer.inputs', compact(
-            'project', 'selected', 'records', 'receipts', 'editReceipt', 'cycleOptions', 'readySites', 'submissions', 'submission', 'evidence'
+            'project', 'selected', 'records', 'receipts', 'editReceipt', 'readySites', 'submissions', 'submission', 'evidence'
         ));
     }
 

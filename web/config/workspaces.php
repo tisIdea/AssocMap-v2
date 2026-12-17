@@ -2,30 +2,29 @@
 
 return [
     'admin' => [
-        'Overview' => [
+        '' => [
             ['Dashboard', 'layout-dashboard', 'admin'],
         ],
-        'Areas & Associations' => [
+        'Area & Association' => [
             ['Area Management', 'map-pin', 'admin.areas.index', 'admin.areas.*'],
-            ['Associations', 'building', 'admin.associations.index', ['admin.associations.*', 'admin.workspace.members']],
-            ['Member Applications', 'users', 'admin.workspace.member-applications'],
+            ['Association Management', 'building', 'admin.associations.index', ['admin.associations.*', 'admin.workspace.members']],
+            ['Membership Applications', 'users', 'admin.workspace.member-applications'],
         ],
         'Projects & Activities' => [
-            ['Projects', 'folder-kanban', 'admin.projects.index', ['admin.projects.*', 'admin.workspace.trainings', 'admin.workspace.program-activities', 'gis.*']],
-            ['Schedules', 'calendar', 'admin.workspace.schedules'],
-            ['Timeline', 'layers', 'admin.workspace.timeline'],
+            ['Projects', 'folder-kanban', 'admin.projects.index', ['admin.projects.*', 'admin.workspace.trainings', 'admin.workspace.program-activities', 'admin.workspace.issues', 'projects.issues.index', 'projects.production', 'admin.commodities.*', 'gis.*']],
+            ['Schedule', 'calendar', 'admin.workspace.schedules'],
+            ['Timeline', 'trend', 'admin.workspace.timeline'],
         ],
         'Monitoring' => [
-            ['Project Monitoring', 'clipboard-check', 'admin.workspace.monitoring', ['admin.workspace.monitoring', 'projects.production', 'admin.commodities.*']],
-            ['Issues', 'bell', 'admin.workspace.issues', ['admin.workspace.issues', 'projects.issues.index']],
-            ['Project Map', 'map-pinned', 'project-map.index', 'project-map.*'],
+            ['Project Map', 'map', 'project-map.index', 'project-map.*'],
+            ['Project Site Status', 'clipboard-check', 'admin.workspace.monitoring', ['admin.workspace.monitoring', 'projects.site-readiness']],
         ],
         'Insights' => [
-            ['Reports & Analytics', 'chart', 'admin.workspace.reports'],
+            ['Reports and Analytics', 'chart', 'admin.workspace.reports'],
         ],
-        'Administration' => [
+        'Administrator' => [
             ['System Users', 'user', 'admin.workspace.users', ['admin.workspace.users', 'admin.invitations.*']],
-            ['Membership Claims', 'users-round', 'admin.claims.index', 'admin.claims.*'],
+            ['Association Account Claims', 'users-round', 'admin.claims.index', 'admin.claims.*'],
             ['Audit Log', 'receipt', 'admin.workspace.audit-log'],
         ],
     ],

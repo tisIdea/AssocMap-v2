@@ -24,7 +24,7 @@ class ProjectReceiptPhotos
                 }
                 $key = 'project-delivery-photos/'.Str::uuid().'.'.$upload->guessExtension();
                 $staged[$hash] = ['storage_key' => $key, 'mime_type' => $upload->getMimeType(), 'sha256' => $hash];
-                if (! Storage::disk('local')->putFileAs(dirname($key), $upload, basename($key), 'private')) {
+                if (! Storage::disk(config('filesystems.private_uploads'))->putFileAs(dirname($key), $upload, basename($key), 'private')) {
                     throw ValidationException::withMessages(['photos' => 'A proof photo could not be stored. Please try again.']);
                 }
             }
@@ -58,7 +58,7 @@ class ProjectReceiptPhotos
     {
         try {
             // Keep a file if a failed commit response left its database reference intact.
-            if ($this->hasReference($path) || Storage::disk('local')->delete($path)) {
+            if ($this->hasReference($path) || Storage::disk(config('filesystems.private_uploads'))->delete($path)) {
                 return;
             }
         } catch (Throwable) {
@@ -71,6 +71,7 @@ class ProjectReceiptPhotos
     private function hasReference(string $path): bool
     {
         return DB::table('project_delivery_photos')->useWritePdo()->where('storage_key', $path)->exists()
-            || DB::table('project_receipt_submission_photos')->useWritePdo()->where('storage_key', $path)->exists();
+            || DB::table('project_receipt_submission_photos')->useWritePdo()->where('storage_key', $path)->exists()
+            || DB::table('project_batch_receipt_photos')->useWritePdo()->where('storage_key', $path)->exists();
     }
 }

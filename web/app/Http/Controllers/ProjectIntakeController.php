@@ -9,10 +9,12 @@ use App\Models\ProjectApprovalDocument;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\DuplicateProject;
 use App\Services\ProjectApprovalExtraction;
+use App\Services\ProjectDates;
 use App\Services\ProjectRegistrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -66,7 +68,7 @@ class ProjectIntakeController extends Controller
                 ->withInput($request->safe()->except('approval_pdf'))->with('existing_project_url', $url);
         }
 
-        $url = $this->projectUrl($admin, $project);
+        $url = route('projects.inputs', $project);
 
         return $request->expectsJson() ? response()->json(['id' => $project->id, 'url' => $url], 201)
             : redirect()->to($url)->with('status', 'Project created.');
@@ -84,9 +86,9 @@ class ProjectIntakeController extends Controller
             return $project->approvalDocument()->firstOrFail();
         }, 3);
 
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('filesystems.private_uploads'));
         $key = $document->storage_key;
-        abort_unless($disk->exists($key) && is_file($disk->path($key)), 404);
+        abort_unless($disk->fileExists($key), 404);
         $filename = preg_replace('/[\x00-\x1f\x7f]/', '', str_replace(['/', '\\'], '_', $document->original_filename));
         $fallback = preg_match('/\A[\x20-\x7e]+\z/', $filename) ? str_replace('%', '_', $filename) : 'project-approval.pdf';
         $stream = $disk->readStream($key);
@@ -105,6 +107,21 @@ class ProjectIntakeController extends Controller
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function dates(Request $request, Project $project, ProjectDates $dates): RedirectResponse|Response
+    {
+        abort_unless($request->user('web')->staff_role === 'system_admin', 403);
+        $date = ['date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
+        $data = $request->validate([
+            'start_date' => ['sometimes', 'nullable', ...$date],
+            'expected_end_date' => ['sometimes', 'nullable', ...$date],
+            'actual_start_date' => ['sometimes', 'required', ...$date, 'before_or_equal:'.now('Asia/Manila')->toDateString()],
+            'reason' => ['required_with:actual_start_date', 'string', 'max:2000'],
+        ]);
+        $dates->update($request->user('web'), $project, $data);
+
+        return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Project dates saved.');
     }
 
     private function projectUrl(bool $admin, Project $project): string

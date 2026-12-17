@@ -39,6 +39,8 @@ class AssociationEstablishmentController extends Controller
             })->groupBy('field_officer_id')->havingRaw('COUNT(DISTINCT capacity_slot) >= ?', [4]);
 
         $officers = User::query()->select('id', 'first_name', 'last_name')
+            ->selectSub(FieldAssignment::query()->currentOn($today)->selectRaw('COUNT(*)')
+                ->whereColumn('field_officer_id', 'users.id'), 'current_assignments_count')
             ->where('is_active', true)->where('staff_role', 'field_officer')
             ->whereNotIn('id', $fullOfficers)->orderBy('last_name')->orderBy('id')->get();
         $municipalities = Municipality::query()->inCebu()->has('barangays')
@@ -282,7 +284,9 @@ class AssociationEstablishmentController extends Controller
         }
         $data['errors'] = (new ViewErrorBag)->put('default', new MessageBag($validationErrors));
 
-        return response()->view('admin.associations.preview', $data, $status)
+        $view = $association === null ? 'admin.associations.preview' : 'field-officer.preview-roster';
+
+        return response()->view($view, $data, $status)
             ->header('Cache-Control', 'no-store, private');
     }
 
