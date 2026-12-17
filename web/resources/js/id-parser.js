@@ -31,30 +31,35 @@ export function parseNationalId(text, type = 'PhilSys ID') {
     const result = {};
     // The license prints the person's name together, in surname, given-name order.
     if (type === "Driver's license") {
-        const heading = lines.findIndex(line => /^last\s*name\s*[.,]\s*first\s*name\s*[.,]\s*middle\s*name/i.test(line));
-        const parts = heading < 0 ? [] : (lines[heading + 1] || '').split(',').map(value => value.trim());
+        const nameHeading = /^last\s*name\s*[.,]?\s*first\s*name\s*[.,]?\s*middle\s*name\b\s*[:.]?\s*/i;
+        const heading = lines.findIndex(line => nameHeading.test(line));
+        const name = heading < 0 ? '' : lines[heading].replace(nameHeading, '') || lines[heading + 1] || '';
+        const parts = name.split(',').map(value => value.trim());
         if (parts.length === 2 && parts.every(value => /^[\p{L} .'’\-]{2,100}$/u.test(value))) {
             result.last_name = parts[0];
             result.first_name = parts[1];
         } else if (parts.length === 3 && parts.every(value => /^[\p{L} .'’\-]{2,100}$/u.test(value))) {
             [result.last_name, result.first_name, result.middle_name] = parts;
         }
-        // Some licenses place nationality, gender and birth date in one row.
-        const details = lines.findIndex(line => /nationality/i.test(line) && /gender/i.test(line) && /date\s+of\s+birth/i.test(line));
+        // Read sex only from the columns before the birth date, so later marks cannot be mistaken for sex.
+        const details = lines.findIndex(line => /\bnationality\b.*\b(?:sex|gender)\b.*\bdate\s+of\s+birth\b/i.test(line));
         if (details >= 0) {
             const row = lines[details + 1] || '';
-            const dates = [...row.matchAll(/\b\d{4}[-/]\d{2}[-/]\d{2}\b/g)];
-            if (dates.length === 1) result.birth_date = parseNationalId(`Date of Birth\n${dates[0][0]}`).birth_date;
-            const sexes = [...row.toUpperCase().matchAll(/\b(?:MALE|FEMALE|M|F)\b/g)].map(match => match[0]);
+            const dates = [...row.matchAll(/\b\d{4}\s*[-/]\s*\d{2}\s*[-/]\s*\d{2}\b/g)];
+            if (dates.length === 1) {
+                const birthDate = parseBirthDate(dates[0][0].replace(/\s/g, ''));
+                if (birthDate) result.birth_date = birthDate;
+            }
+            const beforeDate = dates.length === 1 ? row.slice(0, dates[0].index) : row;
+            const sexes = [...beforeDate.toUpperCase().matchAll(/\b(?:MALE|FEMALE|M|F)\b/g)].map(match => match[0]);
             if (sexes.length === 1) result.sex = /^(?:F|FEMALE)$/.test(sexes[0]) ? 'Female' : 'Male';
-            if (!result.birth_date) delete result.birth_date;
         }
     }
     const isLabel = line => Object.values(patterns).some(pattern => pattern.test(line));
     for (let index = 0; index < lines.length; index++) {
         for (const [key, pattern] of Object.entries(patterns)) {
             if (result[key] || !pattern.test(lines[index])) continue;
-            if (type === "Driver's license" && /^last\s*name\s*[.,]\s*first\s*name/i.test(lines[index])) continue;
+            if (type === "Driver's license" && /^last\s*name\s*[.,]?\s*first\s*name\b/i.test(lines[index])) continue;
             let value = lines[index].replace(pattern, '').replace(/^\s*[/|]\s*(?:apelyido|pangalan|mga pangalan|gitnang apelyido|petsa ng kapanganakan|last name|surname|given names?|first name|middle name|date of birth|birth date|sex|kasarian|gender)\b\s*[:\-]?\s*/i, '').replace(/^\([^)]*\)\s*/, '').trim();
             // On voter IDs decorative marks beside a label can be recognized as text.
             // Use the following line for names instead of accepting those marks as names.
