@@ -17,7 +17,7 @@ class MemberWorkspaceController extends Controller
     public function index(Request $request, AssociationAccountAccess $access): View
     {
         $user = $request->user('web');
-        abort_unless($user->is_active && $user->email_verified_at, 403);
+        abort_unless($user->is_active && $user->hasVerifiedAssociationIdentity(), 403);
         $memberships = $access->memberships($user)->with('association')->orderBy('association_id')->get();
 
         return view('member.index', compact('memberships'));
@@ -68,7 +68,7 @@ class MemberWorkspaceController extends Controller
     private function currentMembership(Request $request, string $association, AssociationAccountAccess $access): Membership
     {
         $user = $request->user('web');
-        abort_unless($user->is_active && $user->email_verified_at, 403);
+        abort_unless($user->is_active && $user->hasVerifiedAssociationIdentity(), 403);
 
         return $access->memberships($user)->where('association_id', $association)->with('association')->firstOrFail();
     }

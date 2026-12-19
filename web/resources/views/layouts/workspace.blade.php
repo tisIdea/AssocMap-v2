@@ -21,6 +21,7 @@
     @php
         $currentRoute = $__env->yieldContent('workspace-current-route', request()->route()->getName());
         $account = auth('web')->user();
+        $showNavBadges = isset($workspaceBadgeEndpoint) && $account->exists && $account->role === \App\Models\AccountRole::Admin;
         $compactShell = $__env->hasSection('workspace-mobile-brand');
         $shortcuts = [
             ['My Profile', 'user', 'account.security'],
@@ -77,9 +78,9 @@
                 <button class="workspace-drawer-close" type="button" hidden>Close menu</button>
             </div>
 
-            <nav aria-label="Main navigation">
+            <nav aria-label="Main navigation" @if ($showNavBadges) data-nav-badge-url="{{ $workspaceBadgeEndpoint }}" @endif>
                 <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation"
-                    :route-parameters="$workspaceNavigationParameters ?? []" />
+                    :route-parameters="$workspaceNavigationParameters ?? []" :show-badges="$showNavBadges" />
             </nav>
             @if (!$compactShell && ($showWorkspaceShortcuts ?? true))
                 <nav aria-label="Account and public links">

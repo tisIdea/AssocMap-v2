@@ -26,7 +26,7 @@ class WorkspaceDirectoryController extends Controller
 
         $data = DB::transaction(function () use ($request, $access, $directory, $events, $role, $page, $associationId): array {
             $actor = $access->lockActor($request->user('web'), $role);
-            abort_if($role === null && ! $actor->email_verified_at, 403);
+            abort_if($role === null && ! $actor->hasVerifiedAssociationIdentity(), 403);
 
             return match ($page) {
                 'schedules' => $events->schedule($actor, $directory->associationIds($actor), $request->query('view'), $request->query('date')),

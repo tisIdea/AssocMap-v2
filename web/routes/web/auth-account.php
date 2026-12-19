@@ -29,9 +29,11 @@ Route::get('/account/signup', [MembershipClaimController::class, 'create'])->blo
 Route::post('/account/signup', [MembershipClaimController::class, 'store'])->block()->middleware('throttle:member-activation')->name('account.signup.store');
 Route::middleware('guest:web')->group(function () {
     Route::post('/account/signup/code', [MembershipClaimController::class, 'sendCode'])
-        ->block()->middleware('throttle:member-otp-send')->name('account.signup.code.send');
+        ->block(30)->middleware('throttle:member-otp-send')->name('account.signup.code.send');
     Route::post('/account/signup/verify', [MembershipClaimController::class, 'verifyCode'])
         ->block()->middleware('throttle:member-otp-verify')->name('account.signup.code.verify');
+    Route::post('/account/signup/review', [MembershipClaimController::class, 'requestApproval'])
+        ->block()->middleware('throttle:member-otp-send')->name('account.signup.manual');
 });
 Route::get('/account/claims/{token}', [MembershipClaimController::class, 'confirm'])
     ->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1')->name('account.claim.confirm');

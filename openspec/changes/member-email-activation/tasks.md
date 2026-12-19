@@ -1,4 +1,4 @@
-# Member email activation tasks
+# Member activation tasks
 
 - Add the session-bound code flow, queued delivery, send limits, and audit events.
 - Preserve the imported position and reconcile approval, rejection, and final delivery failure with the activation state.
@@ -29,11 +29,19 @@ The deployment owner runs the migration and backend tests.
 ## Roster identity and signup review
 
 - [x] 4.1 Match the canonical name, suffix, and birthdate and report invalid birthdates in roster import.
-- [x] 4.2 Verify the signup mailbox first and activate immediately for blank or matching roster email.
-- [x] 4.3 Verify the old mailbox for differing email and reserve admin approval or rejection for that branch.
+- [x] 4.2 Implement the original signup mailbox verification path (superseded by 5.1).
+- [x] 4.3 Implement original dual-mailbox approval (superseded by 5.2 and 5.3).
 - [x] 4.4 Invalidate a failed OTP and release the resend cooldown on final delivery failure.
 
 ## Staff roster account status
 
 - [x] 3.1 Display the linked account status in the scoped staff roster and verify the status mapping in a migration-free backend test.
 - [ ] 3.2 Verify the new column on desktop and mobile. Reserved for KD.
+
+## Multi-channel roster activation
+
+- [x] 5.1 Show masked roster contacts, issue an OTP to the roster mailbox, and sign the verified member in.
+- [x] 5.2 Issue SMS OTPs through TextBee and atomically activate, sync the email, and retain encrypted audit evidence.
+- [x] 5.3 Reuse the pending sign-up approval and rejection workflow and preserve existing member and officer authorization.
+- [x] 5.4 Verify the channel endpoints, rate limits, failures, and manual approval using guarded synthetic tests.
+- [ ] 5.5 Verify hosted PostgreSQL rollout and live TextBee delivery using an approved test device.

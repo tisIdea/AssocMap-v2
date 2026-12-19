@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MembershipActivationRequest;
 use App\Models\Association;
 use App\Models\MembershipClaim;
-use App\Services\AccountPasswords;
 use App\Services\MembershipClaims;
+use App\Services\MembershipDemographics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -24,8 +25,17 @@ class MembershipClaimController extends Controller
         return view('auth.member-signup', [
             'associations' => Association::query()->whereNull('archived_at')->orderBy('name')->get(['id', 'name']),
             'actor' => $request->user('web'),
-            'activation' => $activation,
-            'activationDeliveryFailed' => isset($activation['stage']) && MembershipClaims::deliveryFailed($activation),
+            'latestEligibleBirthDate' => MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString()),
+            'activation' => $activation ? [
+                'has_email' => $activation['has_roster_email'],
+                'has_phone' => $activation['has_roster_phone'],
+                'email' => $this->maskRosterEmail($activation['roster_email']),
+                'phone' => $activation['roster_phone']
+                    ? substr($activation['roster_phone'], 0, 6).'***'.substr($activation['roster_phone'], -4)
+                    : null,
+                'channel' => $activation['channel'] ?? null,
+            ] : null,
+            'activationDeliveryFailed' => isset($activation['channel']) && MembershipClaims::deliveryFailed($activation),
         ]);
     }
 
@@ -42,7 +52,9 @@ class MembershipClaimController extends Controller
             $request->session()->forget('membership_activation');
             $request->session()->put('membership_activation', $claims->matchActivation($request->validate($rules + [
                 'suffix' => ['nullable', 'string', 'max:30'],
-                'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+                'birth_date' => MembershipDemographics::adultBirthDateRules(now('Asia/Manila')->toDateString()),
+            ], [
+                'birth_date.before_or_equal' => 'You must be at least 18 years old to activate an account.',
             ])));
 
             return redirect()->route('account.signup');
@@ -53,52 +65,74 @@ class MembershipClaimController extends Controller
         return redirect()->route('account.signup')->with('status', 'If your details match an eligible roster entry, a verification link will be sent to your email. If it does not arrive, contact your association.');
     }
 
-    public function sendCode(Request $request, MembershipClaims $claims): RedirectResponse
+    public function sendCode(MembershipActivationRequest $request, MembershipClaims $claims): RedirectResponse
     {
         $activation = $this->requireActivation($request);
-        if (! isset($activation['stage'])) {
-            $data = $request->validate([
-                'email' => ['required', 'string', 'email:rfc', 'max:255'],
-                'password' => AccountPasswords::rules(),
-            ]);
-            $activation['email'] = Str::lower(trim($data['email']));
-            $activation['password_hash'] = Hash::make($data['password']);
-            $activation['stage'] = 'new';
-            $request->session()->put('membership_activation', $activation);
+        $data = $request->validated();
+        if (isset($data['password'])) {
+            $activation = $this->activationCredentials($activation, $data, $data['channel']);
         }
 
         $claims->sendActivationCode($activation, $request->ip() ?? '');
-        $request->session()->put('membership_activation.code_requested', true);
+        $request->session()->put('membership_activation', $activation);
+        if (MembershipClaims::deliveryFailed($activation)) {
+            throw ValidationException::withMessages(['activation' => 'Could not send the code. Try again.']);
+        }
 
-        return redirect()->route('account.signup')->with('status', 'If the code can be delivered, it will arrive by email.');
+        return redirect()->route('account.signup')->with('status', 'Code requested. Check your '.($data['channel'] === 'email' ? 'email.' : 'text messages.'));
     }
 
     public function verifyCode(Request $request, MembershipClaims $claims): RedirectResponse
     {
-        $activation = $this->activation($request);
-        if (! isset($activation['stage'])) {
-            Log::info('Membership activation verification_failed', ['membership_id' => $activation['membership_id'] ?? null]);
-            throw ValidationException::withMessages(['activation' => 'Start sign-up again to verify your email.']);
-        }
-        $outcome = $claims->verifyActivationCode($activation, $request->input('code'));
-        if ($outcome === 'roster') {
-            $request->session()->put('membership_activation.stage', 'roster');
-            $request->session()->forget('membership_activation.code_requested');
-
-            return redirect()->route('account.signup')->with('status', 'Sign-up email verified. Request a code for your roster email.');
+        $activation = $this->requireActivation($request);
+        if (! isset($activation['channel'])) {
+            throw ValidationException::withMessages(['activation' => 'Request a verification code first.']);
         }
 
+        $owner = $claims->verifyActivationCode($activation, $request->input('code'));
+        $request->session()->forget('membership_activation');
+        Auth::guard('web')->login($owner);
+        $request->session()->regenerate();
+
+        return redirect()->route('member.index');
+    }
+
+    public function requestApproval(MembershipActivationRequest $request, MembershipClaims $claims): RedirectResponse
+    {
+        $activation = $this->activationCredentials($this->requireActivation($request), $request->validated(), 'manual');
+        $claims->requestManualActivation($activation, $request->boolean('contacts_unavailable'));
         $request->session()->forget('membership_activation');
 
-        return redirect()->route('account.login')->with('status', $outcome === 'pending'
-            ? 'Email verified. Your account is awaiting administrator approval.'
-            : 'Email verified. You can now sign in.');
+        return redirect()->route('account.login')->with('status', 'Your request was submitted for administrator review. Check the email address you entered for a notification when your account is approved.');
+    }
+
+    private function activationCredentials(array $activation, array $data, string $channel): array
+    {
+        $activation['channel'] = $channel;
+        $activation['request_id'] = (string) Str::uuid7();
+        $activation['email'] = $channel === 'email' ? $activation['roster_email'] : Str::lower(trim($data['email']));
+        $activation['password_hash'] = Hash::make($data['password']);
+
+        return $activation;
+    }
+
+    private function maskRosterEmail(?string $email): ?string
+    {
+        if ($email === null) {
+            return null;
+        }
+
+        $separator = strrpos($email, '@');
+        $local = substr($email, 0, $separator);
+        $domain = substr($email, $separator + 1);
+
+        return Str::substr($local, 0, min(2, Str::length($local) - 1)).'***@'.$domain;
     }
 
     private function activation(Request $request): ?array
     {
         $activation = $request->session()->get('membership_activation');
-        if ($activation && (($activation['identity_version'] ?? null) !== 1
+        if ($activation && (($activation['identity_version'] ?? null) !== 2
             || now()->timestamp - $activation['started_at'] >= 3600)) {
             $request->session()->forget('membership_activation');
 
@@ -111,23 +145,19 @@ class MembershipClaimController extends Controller
     private function requireActivation(Request $request): array
     {
         return $this->activation($request) ?? throw ValidationException::withMessages([
-            'activation' => 'Start sign-up again to verify your email.',
+            'activation' => 'Start sign-up again to verify your roster identity.',
         ]);
     }
 
     public function index(Request $request, MembershipClaims $service): View
     {
         $state = $request->query('state');
-        $claims = MembershipClaim::query()->join('associations', 'associations.id', '=', 'membership_claims.association_id')
-            ->whereNull('completed_at')->whereNull('associations.archived_at')
-            ->where('membership_claims.review_reason', '<>', 'Automatic roster match')
-            ->when($state === 'needs-review', fn ($claims) => $claims->whereNull('approved_by'))
-            ->when($state === 'awaiting-confirmation', fn ($claims) => $claims->whereNotNull('approved_by'))
+        $claims = $service->adminQueueClaims(is_string($state) ? $state : null)
             ->select('membership_claims.id', 'membership_claims.first_name', 'membership_claims.middle_name', 'membership_claims.last_name', 'email', 'review_reason', 'approved_by', 'associations.name as association_name')
             ->orderByDesc('membership_claims.id')->paginate(25)->withQueryString();
 
         $pendingActivations = $service->pendingActivations()->orderBy('memberships.id')
-            ->paginate(25, ['memberships.id', 'users.email', 'users.first_name', 'users.last_name', 'associations.name as association_name'], 'activations')
+            ->paginate(25, ['memberships.id', 'membership_activations.stage', 'users.email', 'users.first_name', 'users.last_name', 'associations.name as association_name'], 'activations')
             ->withQueryString();
 
         return view('admin.membership-claims.index', compact('claims', 'state', 'pendingActivations'));

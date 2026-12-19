@@ -1,4 +1,4 @@
-@props(['groups', 'currentRoute', 'routeParameters' => []])
+@props(['groups', 'currentRoute', 'routeParameters' => [], 'showBadges' => false])
 
 @foreach ($groups as $group => $links)
     @php
@@ -13,6 +13,9 @@
                 @if ($isActive($link)) aria-current="page" @endif>
                 <x-icon :name="$link[1]" class="workspace-icon" width="20" height="20" />
                 <span class="workspace-nav-text">{{ $link[0] }}</span>
+                @if ($showBadges && isset($link[4]))
+                    <span class="workspace-nav-badge" data-nav-badge="{{ $link[4] }}" aria-hidden="true" hidden></span>
+                @endif
             </a>
         @endforeach
     @if ($group !== '')

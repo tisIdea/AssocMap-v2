@@ -42,6 +42,11 @@ class User extends Authenticatable
 
     protected $attributes = ['role' => AccountRole::AssociationMember->value, 'status' => AccountStatus::Active->value];
 
+    public function hasVerifiedAssociationIdentity(): bool
+    {
+        return $this->email_verified_at !== null || $this->roster_identity_verified_at !== null;
+    }
+
     protected function role(): Attribute
     {
         return Attribute::set(function (AccountRole|string $value): array {
@@ -85,6 +90,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'roster_identity_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => AccountRole::class,
             'status' => AccountStatus::class,

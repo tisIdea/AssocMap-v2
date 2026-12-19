@@ -18,7 +18,7 @@ class AssociationAccountAccess
         $memberships = Membership::query()->where('user_id', $user->id)->currentOn(now('Asia/Manila')->toDateString())
             ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'));
 
-        if ($user->role !== AccountRole::AssociationMember || $user->status !== AccountStatus::Active || ! $user->email_verified_at) {
+        if ($user->role !== AccountRole::AssociationMember || $user->status !== AccountStatus::Active || ! $user->hasVerifiedAssociationIdentity()) {
             return $memberships->whereRaw('1 = 0');
         }
 
@@ -70,7 +70,7 @@ class AssociationAccountAccess
         return match (true) {
             $user === null || $user->role !== AccountRole::AssociationMember => 'Inactive',
             $user->status === AccountStatus::Suspended => 'Deactivated',
-            $user->status === AccountStatus::Active && $user->email_verified_at !== null => 'Activated',
+            $user->status === AccountStatus::Active && $user->hasVerifiedAssociationIdentity() => 'Activated',
             default => 'Inactive',
         };
     }

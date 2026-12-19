@@ -88,7 +88,7 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
     {
         if ($this->activation !== null && ! DB::table('membership_activations')
             ->where('membership_id', $this->activation['membership_id'])->where('request_id', $this->activation['request_id'])->where('code_hash', $this->activation['code_hash'])
-            ->whereNull('delivery_failed_at')->where('expires_at', '>', now())->exists()) {
+            ->whereNull('delivery_failed_at')->where('expires_at', '>', now()->format('Y-m-d H:i:sP'))->exists()) {
             return;
         }
 

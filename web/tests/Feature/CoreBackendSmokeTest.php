@@ -198,13 +198,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
             'association_id' => $association->id, 'first_name' => 'Public', 'last_name' => 'Applicant', 'birth_date' => '1990-01-20',
         ])->assertRedirect(route('account.signup'));
         $this->post(route('account.signup.code.send'), [
-            'email' => 'public-applicant@example.test', 'password' => 'local-password-123', 'password_confirmation' => 'local-password-123',
+            'channel' => 'email', 'password' => 'local-password-123', 'password_confirmation' => 'local-password-123',
         ])->assertRedirect(route('account.signup'));
         $message = Mail::sent(AccountMessage::class)->sole();
         $this->assertSame(1, preg_match('/\b\d{6}\b/', $message->messageText, $matches));
-        $this->post(route('account.signup.code.verify'), ['code' => $matches[0]])->assertRedirect(route('account.login'));
+        $this->post(route('account.signup.code.verify'), ['code' => $matches[0]])->assertRedirect(route('member.index'));
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
             ->assertOk()->assertJsonPath('account_linked', true);
+        $this->post('/logout');
         $this->post(route('account.login.store'), ['email' => 'public-applicant@example.test', 'password' => 'local-password-123'])
             ->assertRedirect(route('member.index'));
     }

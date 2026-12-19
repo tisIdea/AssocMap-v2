@@ -17,15 +17,15 @@
             <div class="dashboard-section-heading dashboard-metrics-heading">
                 <h2 id="dashboard-metrics-heading">Admin Dashboard</h2>
             </div>
-            <div class="dashboard-metrics" aria-label="Registration overview">
+            <div class="dashboard-metrics" aria-label="System overview">
                 @foreach ([
                     ['Registered associations', 'Associations', 'associations', 'association', route('admin.associations.index')],
-                    ['Roster memberships', 'Memberships', 'memberships', 'members', route('admin.workspace.members')],
+                    ['Total System Users', 'Total System Users', 'users', 'members', route('admin.workspace.users')],
                     ['Active Field Officers', 'Field Officers', 'field_officers', 'officer', route('admin.workspace.users')],
-                    ['Cebu municipalities', 'Municipalities', 'municipalities', 'area', route('admin.areas.index')],
+                    ['Number of Projects', 'Number of Projects', 'projects', 'project', route('admin.projects.index')],
                 ] as [$label, $shortLabel, $metric, $icon, $url])
                     <article class="workspace-card dashboard-metric">
-                        <p class="dashboard-metric-value">{{ number_format($metric === 'municipalities' ? $municipalityCount : ($counts[$metric] ?? 0)) }}</p>
+                        <p class="dashboard-metric-value">{{ number_format($counts[$metric] ?? 0) }}</p>
                         <h3 class="dashboard-metric-label"><a href="{{ $url }}" aria-label="{{ $label }}"><span>{{ $label }}</span><span>{{ $shortLabel }}</span></a></h3>
                         <span class="workspace-icon-tile"><x-workspace-icon :name="$icon" /></span>
                     </article>
@@ -34,24 +34,25 @@
         </section>
 
         <div class="dashboard-overview-grid">
-            <section class="workspace-card admin-record-panel dashboard-attention" aria-labelledby="attention-heading">
+            @php
+                $otherAttentionCount = ($attention['issues'] ?? 0) + ($attention['invitations'] ?? 0);
+                $reviewNeeded = ($attention['claims'] ?? 0) + $otherAttentionCount > 0;
+            @endphp
+            <section class="workspace-card admin-record-panel dashboard-attention" aria-labelledby="attention-heading"
+                data-other-attention-count="{{ $otherAttentionCount }}">
                 <div class="admin-record-panel-heading">
                     <h2 id="attention-heading">Needs attention</h2>
-                    @if (($attention['claims'] ?? 0) + ($attention['issues'] ?? 0) + ($attention['invitations'] ?? 0) === 0)
-                        <span class="dashboard-clear-state">All clear</span>
-                    @else
-                        <span class="dashboard-review-state">Review needed</span>
-                    @endif
+                    <span class="{{ $reviewNeeded ? 'dashboard-review-state' : 'dashboard-clear-state' }}" data-attention-status>{{ $reviewNeeded ? 'Review needed' : 'All clear' }}</span>
                 </div>
                 <div class="dashboard-attention-labels" aria-hidden="true"><span>Queue item</span><span>Scope</span><span>Count</span><span>Action</span></div>
                 <ul class="admin-dashboard-links" role="list">
                     @foreach ([
-                        ['claims', 'Membership claims awaiting review', 'Association accounts', 'Open claims', route('admin.claims.index', ['state' => 'needs-review'])],
+                        ['claims', 'Association Account Requests', 'Claim reviews and account approvals', 'Open requests', route('admin.claims.index', ['state' => 'needs-review'])],
                         ['issues', 'Projects with open issues', 'Site monitoring', 'Review projects', route('admin.projects.index', ['attention' => 'open-issues'])],
                         ['invitations', 'Expired Field Officer invitations', 'System users', 'Manage users', route('admin.invitations.index', ['state' => 'expired'])],
                         ['municipalities', 'Municipalities without association', 'Cebu coverage', 'Area management', route('admin.areas.index', ['municipalities' => 'all', 'coverage' => 'no-association'])],
                     ] as [$key, $label, $scope, $action, $url])
-                        <li><a href="{{ $url }}"><span>{{ $label }}</span><small>{{ $scope }}</small><strong>{{ number_format($attention[$key] ?? 0) }}</strong><small>{{ $action }}</small></a></li>
+                        <li><a href="{{ $url }}"><span>{{ $label }}</span><small>{{ $scope }}</small><strong @if ($key === 'claims') data-account-request-count @endif>{{ number_format($attention[$key] ?? 0) }}</strong><small>{{ $action }}</small></a></li>
                     @endforeach
                 </ul>
             </section>

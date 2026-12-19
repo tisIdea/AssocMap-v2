@@ -26,7 +26,7 @@ return [
         ],
         'Administrator' => [
             ['System Users', 'user', 'admin.workspace.users', ['admin.workspace.users', 'admin.invitations.*']],
-            ['Association Account Claims', 'users-round', 'admin.claims.index', 'admin.claims.*'],
+            ['Association Account Requests', 'users-round', 'admin.claims.index', 'admin.claims.*', 'claims'],
             ['Audit Log', 'receipt', 'admin.workspace.audit-log'],
         ],
     ],

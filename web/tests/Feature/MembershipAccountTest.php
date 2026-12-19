@@ -2,16 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendAccountMail;
 use App\Mail\AccountMessage;
 use App\Models\AccountStatus;
+use App\Models\AssociationPosition;
 use App\Models\Membership;
 use App\Models\User;
-use App\Jobs\SendAccountMail;
-use Illuminate\Support\Facades\Bus;
 use App\Support\UuidRecord;
-use Database\Seeders\CebuBarangaySeeder;
-use Database\Seeders\CebuGeographySeeder;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Process\Process;
 use Tests\Support\RefreshAssocMapDatabase;
@@ -28,12 +31,30 @@ class MembershipAccountTest extends TestCase
 
     private User $officer;
 
+    private array $geography;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->withoutVite();
         Mail::fake();
-        $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
+        Http::preventStrayRequests();
+        config([
+            'services.textbee.base_url' => 'https://textbee.example.test/api/v1',
+            'services.textbee.key' => 'synthetic-key',
+            'services.textbee.device_id' => 'synthetic-device',
+        ]);
+        $region = DB::table('regions')->insertGetId(['name' => 'Activation Region', 'psgc_code' => '9900000000']);
+        $province = DB::table('provinces')->insertGetId([
+            'region_id' => $region, 'name' => 'Activation Province', 'psgc_code' => '9901000000',
+        ]);
+        $municipality = DB::table('municipalities')->insertGetId([
+            'province_id' => $province, 'name' => 'Activation Municipality', 'psgc_code' => '9901001000',
+        ]);
+        $barangay = DB::table('barangays')->insertGetId([
+            'municipality_id' => $municipality, 'name' => 'Activation Barangay', 'psgc_code' => '9901001001',
+        ]);
+        $this->geography = ['barangays' => $barangay, 'municipalities' => $municipality, 'provinces' => $province, 'regions' => $region];
         $this->admin = User::factory()->create(['staff_role' => 'system_admin']);
         $this->officer = User::factory()->create(['staff_role' => 'field_officer']);
         $this->today = now('Asia/Manila')->toDateString();
@@ -48,66 +69,195 @@ class MembershipAccountTest extends TestCase
     {
         [$association, $member] = $this->roster('Matching association', 1, ' JANE@example.test ');
         $this->lookup($association)->assertRedirect(route('account.signup'));
+        $this->get(route('account.signup'))->assertOk()->assertSee('ja***@example.test')->assertDontSee(self::EMAIL);
         $this->sendCode()->assertRedirect(route('account.signup'));
         $code = $this->code(self::EMAIL);
-        $this->verify($code)->assertRedirect(route('account.login'));
+        $this->verify($code)->assertRedirect(route('member.index'));
         $owner = User::query()->where('email', self::EMAIL)->sole();
         $this->assertSame(AccountStatus::Active, $owner->status);
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => $owner->id, 'contact_email' => self::EMAIL]);
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNotNull($owner->email_verified_at);
+        $this->get(route('member.index'))->assertOk();
+        $this->post('/logout');
         $this->verify($code)->assertSessionHasErrors('activation');
         $this->lookup($association)->assertSessionHasErrors('activation');
         $this->post(route('account.login.store'), ['email' => self::EMAIL, 'password' => self::PASSWORD])
             ->assertRedirect(route('member.index'));
     }
 
-    public function test_missing_roster_email_activates_and_sets_roster_email(): void
+    public function test_sms_updates_the_roster_and_signs_in_without_marking_the_mailbox_verified(): void
     {
-        [$association, $member] = $this->roster('No email', 1, null);
+        [$association, $member] = $this->roster('SMS activation', 1, self::OLD, '0917 123 4567');
+        DB::table('memberships')->where('id', $member)->update(['association_role_id' => AssociationPosition::Treasurer->id()]);
+        Http::fake(['*' => Http::response(['data' => ['smsBatchId' => 'synthetic-batch']], 201)]);
         $this->lookup($association);
-        $this->sendCode();
-        $this->verify($this->code(self::EMAIL))->assertRedirect(route('account.login'));
-        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL]);
-        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => false]);
-        $this->assertSame(AccountStatus::Active, User::query()->where('email', self::EMAIL)->sole()->status);
+        $this->get(route('account.signup'))->assertOk()->assertSee('+63917***4567')
+            ->assertDontSee('0917 123 4567')->assertDontSee(self::OLD);
+        $this->sendCode('sms')->assertRedirect(route('account.signup'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && $request->url() === 'https://textbee.example.test/api/v1/gateway/send-sms'
+            && $request->hasHeader('x-api-key', 'synthetic-key')
+            && $request['recipients'] === ['+639171234567']
+            && $request['deviceId'] === 'synthetic-device'
+            && preg_match('/\b[0-9]{6}\b/', $request['message']) === 1);
+        Mail::assertNothingSent();
+        $code = $this->smsCode();
+        $challenge = DB::table('membership_activations')->where('membership_id', $member)->first();
+        $this->assertSame('sms', $challenge->stage);
+        $this->assertNotSame($code, $challenge->code_hash);
+        $this->verify($code)->assertRedirect(route('member.index'));
+
+        $owner = User::query()->where('email', self::EMAIL)->sole();
+        $this->assertAuthenticatedAs($owner);
+        $this->assertSame(AccountStatus::Active, $owner->status);
+        $this->assertNull($owner->email_verified_at);
+        $this->assertNotNull($owner->roster_identity_verified_at);
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL, 'user_id' => $owner->id]);
+        $this->assertTrue(Gate::forUser($owner)->allows('act-as-association-officer', [$association, AssociationPosition::Treasurer->value]));
+        $this->assertFalse(Gate::forUser($owner)->allows('act-as-association-officer', [$association, AssociationPosition::President->value]));
+        $this->get(route('member.index'))->assertOk()->assertSee('SMS activation');
+        $audit = DB::table('membership_activations')->where('membership_id', $member)->value('email_change_audit');
+        $this->assertStringNotContainsString(self::OLD, $audit);
+        $evidence = json_decode(Crypt::decryptString($audit), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame($member, $evidence['membership_id']);
+        $this->assertSame(self::OLD, $evidence['old_email']);
+        $this->assertSame(self::EMAIL, $evidence['new_email']);
+        $this->assertNotEmpty($evidence['verified_at']);
+        $this->post('/logout');
+        $this->post(route('account.login.store'), ['email' => self::EMAIL, 'password' => self::PASSWORD])
+            ->assertRedirect(route('member.index'));
     }
 
-    public function test_changed_email_requires_both_mailboxes_and_admin_approval(): void
+    public function test_missing_roster_email_can_use_sms_and_omit_the_optional_device(): void
     {
-        [$association, $member] = $this->roster('Approval', 1, self::OLD);
-        $this->pending($association, $member);
+        [$association, $member] = $this->roster('SMS only', 1, null, '+63 (917) 123-4567');
+        config(['services.textbee.device_id' => null]);
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->lookup($association);
+        $this->sendCode()->assertSessionHasErrors('activation');
+        $this->sendCode('sms')->assertSessionHasNoErrors();
+        Http::assertSent(fn (Request $request) => $request['recipients'] === ['+639171234567'] && ! isset($request['deviceId']));
+        $this->verify($this->smsCode())->assertRedirect(route('member.index'));
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL]);
+    }
+
+    public function test_manual_approval_when_neither_roster_channel_is_available(): void
+    {
+        config(['queue.default' => 'database']);
+        [$association, $member] = $this->roster('Approval', 1, null, '032 123 4567');
+        $this->lookup($association);
+        $this->get(route('account.signup'))->assertOk()->assertSee('None on file')->assertDontSee('032 123 4567');
+        $this->sendCode('sms')->assertSessionHasErrors('activation');
+        $this->manual()->assertRedirect(route('account.login'));
+        $this->get(route('account.login'))->assertOk()
+            ->assertSee('Check the email address you entered for a notification when your account is approved.');
+        $this->assertDatabaseCount('jobs', 0);
+        Mail::assertNothingSent();
+        Http::assertNothingSent();
         $owner = User::query()->where('email', self::EMAIL)->sole();
         $this->assertSame(AccountStatus::Invited, $owner->status);
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => true]);
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => null, 'user_id' => $owner->id]);
         $this->post(route('account.login.store'), ['email' => self::EMAIL, 'password' => self::PASSWORD])
             ->assertSessionHasErrors();
         $this->assertGuest();
+        $this->lookup($association)->assertSessionHasErrors('activation');
         $this->actingAs($this->officer)->post(route('admin.claims.activations.approve', $member))->assertForbidden();
         $this->post(route('admin.claims.activations.reject', $member))->assertForbidden();
-        $this->actingAs($this->admin)->get(route('admin.claims.index'))->assertOk()->assertSee('Approve sign-up');
+        $this->actingAs($this->admin)->get(route('admin.claims.index', ['state' => 'needs-review']))
+            ->assertOk()->assertSee('Association Account Requests')->assertSee('Account approval')->assertSee('Approve sign-up');
+        $this->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 1]);
+        $this->get('/admin')->assertOk()
+            ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 1)
+            ->assertSee('Review needed')->assertDontSee('All clear');
         $this->post(route('admin.claims.activations.approve', $member))->assertRedirect(route('admin.claims.index'));
+        $this->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 0]);
+        $this->get('/admin')->assertOk()
+            ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 0)
+            ->assertSee('All clear');
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL, 'user_id' => $owner->id]);
         $this->assertSame(AccountStatus::Active, $owner->fresh()->status);
+        $this->assertNull($owner->fresh()->email_verified_at);
+        $this->post(route('admin.claims.activations.approve', $member))->assertNotFound();
+        $this->assertDatabaseCount('jobs', 1);
+        Mail::assertNothingSent();
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
+        $mail = Mail::sent(AccountMessage::class)->sole();
+        $this->assertTrue($mail->hasTo(self::EMAIL));
+        $this->assertSame('Your AssocMap account has been approved', $mail->heading);
+        $this->assertSame(route('account.login'), $mail->link);
+        $this->assertSame('Sign in', $mail->buttonLabel);
+        $this->post('/logout');
+        $this->post(route('account.login.store'), ['email' => self::EMAIL, 'password' => self::PASSWORD])
+            ->assertRedirect(route('member.index'));
     }
 
-    public function test_an_old_mailbox_code_cannot_verify_a_new_signup_email_challenge(): void
+    public function test_a_code_from_a_different_channel_cannot_activate_the_account(): void
     {
-        [$association] = $this->roster('Cross-stage replay', 1, self::OLD);
+        [$association] = $this->roster('Cross-channel replay', 1, self::OLD, '09171234567');
+        Http::fake(['*' => Http::response([], 201)]);
         $this->lookup($association);
         $this->sendCode();
-        $this->verify($this->code(self::EMAIL))->assertRedirect(route('account.signup'));
-        $this->sendCode();
-        $oldCode = $this->code(self::OLD);
-
+        $emailCode = $this->code(self::OLD);
         $this->travel(61)->seconds();
-        $this->lookup($association);
-        $this->sendCode()->assertSessionHasNoErrors();
-        $this->verify($oldCode)->assertSessionHasErrors('activation');
+        $this->sendCode('sms')->assertSessionHasNoErrors();
+        $this->verify($emailCode)->assertSessionHasErrors('activation');
         $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+    }
+
+    public function test_existing_dual_mailbox_pending_activation_can_still_be_approved(): void
+    {
+        [, $member] = $this->roster('Legacy pending sign-up', 1, self::OLD);
+        $owner = User::factory()->create([
+            'email' => self::EMAIL, 'status' => AccountStatus::Invited, 'email_verified_at' => now(),
+        ]);
+        DB::table('memberships')->where('id', $member)->update(['user_id' => $owner->id]);
+        DB::table('membership_activations')->insert([
+            'membership_id' => $member, 'user_id' => $owner->id, 'stage' => 'roster',
+            'request_id' => (string) \Illuminate\Support\Str::uuid7(), 'pending_approval' => true,
+            'sent_at' => now(), 'expires_at' => now(), 'roster_email_before_approval' => self::OLD,
+        ]);
+
+        $underageBirthDate = now('Asia/Manila')->subYearsNoOverflow(17)->toDateString();
+        DB::table('memberships')->where('id', $member)->update(['birth_date' => $underageBirthDate]);
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member))
+            ->assertSessionHasErrors('birth_date');
+        $this->assertSame(AccountStatus::Invited, $owner->fresh()->status);
+
+        DB::table('memberships')->where('id', $member)->update(['birth_date' => self::BIRTH]);
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member))
+            ->assertRedirect(route('admin.claims.index'));
+        $this->assertSame(AccountStatus::Active, $owner->fresh()->status);
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => $owner->id, 'contact_email' => self::EMAIL]);
+    }
+
+    public function test_activation_opens_on_the_eighteenth_birthday_in_manila(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-20 00:15:00', 'Asia/Manila'));
+        $this->today = '2026-12-20';
+        [$association, $member] = $this->roster('Age cutoff', 1, self::EMAIL);
+        DB::table('memberships')->where('id', $member)->update(['birth_date' => '2008-12-21']);
+
+        $this->get(route('account.signup'))->assertOk()->assertSee('max="2008-12-20"', false);
+        $this->lookup($association, ['birth_date' => '2008-12-21'])
+            ->assertSessionHasErrors(['birth_date' => 'You must be at least 18 years old to activate an account.'])
+            ->assertSessionMissing('membership_activation');
+        Mail::assertNothingSent();
+
+        $this->travel(1)->day();
+        $this->get(route('account.signup'))->assertOk()->assertSee('max="2008-12-21"', false);
+        $this->lookup($association, ['birth_date' => '2008-12-21'])
+            ->assertRedirect(route('account.signup'))->assertSessionHasNoErrors()
+            ->assertSessionHas('membership_activation.membership_id', $member);
     }
 
     public function test_admin_rejection_releases_the_roster_and_signup_email(): void
     {
         [$association, $member] = $this->roster('Rejection', 1, self::OLD);
-        $this->pending($association, $member);
+        $this->lookup($association);
+        $this->manual()->assertSessionHasErrors('activation');
+        $this->manual(unavailable: true)->assertRedirect(route('account.login'));
         $owner = User::query()->where('email', self::EMAIL)->sole();
         $this->actingAs($this->admin)->post(route('admin.claims.activations.reject', $member))->assertRedirect(route('admin.claims.index'));
         $this->assertNotNull($owner->fresh()->activation_rejected_at);
@@ -141,14 +291,14 @@ class MembershipAccountTest extends TestCase
     {
         $this->sendCode()->assertSessionHasErrors('activation');
         $this->verify('000000')->assertSessionHasErrors('activation');
-        [$association, $member] = $this->roster('Changed roster', 1, null);
+        [$association, $member] = $this->roster('Changed roster', 1, self::EMAIL);
         $this->lookup($association);
         $this->sendCode();
         $code = $this->code(self::EMAIL);
         DB::table('memberships')->where('id', $member)->update(['contact_email' => self::OLD]);
         $this->verify($code)->assertSessionHasErrors('activation');
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD, 'user_id' => null]);
-        DB::table('memberships')->where('id', $member)->update(['ended_on' => now()->addDay()->toDateString()]);
+        DB::table('memberships')->where('id', $member)->update(['ended_on' => now('Asia/Manila')->addDay()->toDateString()]);
         $this->travel(2)->days();
         $this->lookup($association)->assertSessionHasErrors('activation');
     }
@@ -172,6 +322,66 @@ class MembershipAccountTest extends TestCase
         $this->travel(11)->minutes();
         $this->verify($new)->assertSessionHasErrors('activation');
         $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+    }
+
+    public function test_sms_expiry_attempt_limit_and_send_throttling(): void
+    {
+        [$association, $member] = $this->roster('SMS limits', 1, null, '639171234567');
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->lookup($association);
+        $this->sendCode('sms')->assertSessionHasNoErrors();
+        $code = $this->smsCode();
+        $this->sendCode('sms', resend: true)->assertStatus(429)->assertHeader('Retry-After');
+        $wrong = $code === '000000' ? '000001' : '000000';
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->verify($wrong)->assertSessionHasErrors('activation');
+        }
+        $this->verify($code)->assertSessionHasErrors('activation');
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'attempts' => 5]);
+        $this->travel(61)->seconds();
+        $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
+        $newCode = $this->smsCode();
+        $this->travel(10)->minutes();
+        $this->verify($newCode)->assertSessionHasErrors('activation');
+        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+
+        for ($send = 0; $send < 3; $send++) {
+            $this->travel(61)->seconds();
+            $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
+        }
+        $this->travel(61)->seconds();
+        $this->sendCode('sms', resend: true)->assertStatus(429);
+        Http::assertSentCount(5);
+    }
+
+    public function test_textbee_device_error_invalidates_the_code_and_allows_retry(): void
+    {
+        [$association, $member] = $this->roster('Gateway failure', 1, null, '09171234567');
+        Http::fake(['*' => Http::sequence()
+            ->push(['message' => 'Device not found', 'debug' => 'synthetic-key'], 404)
+            ->push([], 201)]);
+        $this->lookup($association);
+        $this->sendCode('sms')->assertSessionHasErrors(['activation' => 'Could not send the code. Try again.']);
+        $this->get(route('account.signup'))->assertOk()->assertSee('Could not send the code. Try again.')
+            ->assertDontSee('Device not found')->assertDontSee('synthetic-key');
+        $failedCode = $this->smsCode();
+        $this->assertNotNull(DB::table('membership_activations')->where('membership_id', $member)->value('delivery_failed_at'));
+        $this->verify($failedCode)->assertSessionHasErrors('activation');
+        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+        $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
+        $this->verify($failedCode)->assertSessionHasErrors('activation');
+        $this->verify($this->smsCode())->assertRedirect(route('member.index'));
+    }
+
+    public function test_roster_phone_change_after_send_prevents_sms_activation(): void
+    {
+        [$association, $member] = $this->roster('Phone changed', 1, self::OLD, '09171234567');
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->lookup($association);
+        $this->sendCode('sms')->assertSessionHasNoErrors();
+        DB::table('memberships')->where('id', $member)->update(['contact_number' => '09171234568']);
+        $this->verify($this->smsCode())->assertSessionHasErrors('activation');
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD, 'user_id' => null]);
     }
 
     public function test_failed_queued_otp_releases_cooldown_and_invalidates_code(): void
@@ -198,7 +408,7 @@ class MembershipAccountTest extends TestCase
         Mail::assertNothingSent();
         $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
         $this->assertDatabaseCount('jobs', 0);
-        $this->verify($this->code(self::EMAIL))->assertRedirect(route('account.login'));
+        $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL]);
     }
 
@@ -213,7 +423,7 @@ class MembershipAccountTest extends TestCase
 
         config(['mail.default' => 'array']);
         $this->sendCode()->assertSessionHasNoErrors();
-        $this->verify($this->code(self::EMAIL))->assertRedirect(route('account.login'));
+        $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
     }
 
     public function test_archiving_the_association_after_send_prevents_activation(): void
@@ -283,7 +493,7 @@ class MembershipAccountTest extends TestCase
             $this->markTestSkipped('Requires PostgreSQL row locking.');
         }
 
-        [$association, $member] = $this->roster('Concurrent activation', 1, self::EMAIL);
+        [$association, $member] = DB::transaction(fn () => $this->roster('Concurrent activation', 1, self::EMAIL));
         $this->lookup($association);
         $this->sendCode();
         $payload = base64_encode(json_encode([session('membership_activation'), $this->code(self::EMAIL)], JSON_THROW_ON_ERROR));
@@ -294,7 +504,8 @@ class MembershipAccountTest extends TestCase
             [$activation, $code] = json_decode(base64_decode($argv[1]), true, flags: JSON_THROW_ON_ERROR);
             echo 'ready', PHP_EOL;
             try {
-                echo $app->make(\App\Services\MembershipClaims::class)->verifyActivationCode($activation, $code);
+                $app->make(\App\Services\MembershipClaims::class)->verifyActivationCode($activation, $code);
+                echo 'activated';
             } catch (\Illuminate\Validation\ValidationException) {
                 echo 'refused';
             }
@@ -333,12 +544,17 @@ class MembershipAccountTest extends TestCase
             foreach ($workers as $process) {
                 $process->stop(1);
             }
-            DB::table('membership_activations')->where('membership_id', $member)->delete();
-            DB::table('memberships')->where('id', $member)->delete();
-            DB::table('field_assignments')->where('association_id', $association)->delete();
-            DB::table('associations')->where('id', $association)->delete();
-            DB::table('users')->where('email', self::EMAIL)->delete();
-            DB::table('users')->whereIn('id', [$this->admin->id, $this->officer->id])->delete();
+            DB::transaction(function () use ($association, $member): void {
+                DB::table('membership_activations')->where('membership_id', $member)->delete();
+                DB::table('memberships')->where('id', $member)->delete();
+                DB::table('field_assignments')->where('association_id', $association)->delete();
+                DB::table('associations')->where('id', $association)->delete();
+                DB::table('users')->where('email', self::EMAIL)->delete();
+                DB::table('users')->whereIn('id', [$this->admin->id, $this->officer->id])->delete();
+                foreach ($this->geography as $table => $id) {
+                    DB::table($table)->where('id', $id)->delete();
+                }
+            });
         }
     }
 
@@ -348,20 +564,19 @@ class MembershipAccountTest extends TestCase
             ? [] : [config('database.default')];
     }
 
-    private function pending(string $association, string $member): void
+    private function manual(bool $unavailable = false)
     {
-        $this->lookup($association);
-        $this->sendCode();
-        Mail::assertNotSent(AccountMessage::class, fn (AccountMessage $message) => $message->hasTo(self::OLD));
-        $newCode = $this->code(self::EMAIL);
-        $this->verify($newCode)->assertRedirect(route('account.signup'));
-        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
-        $this->sendCode();
-        $oldCode = $this->code(self::OLD);
-        $this->verify($newCode)->assertSessionHasErrors('activation');
-        $this->verify($oldCode)->assertRedirect(route('account.login'));
-        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD]);
-        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => true]);
+        return $this->from(route('account.signup'))->post(route('account.signup.manual'), [
+            'email' => self::EMAIL, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ] + ($unavailable ? ['contacts_unavailable' => '1'] : []));
+    }
+
+    private function smsCode(): string
+    {
+        [$request] = Http::recorded()->last();
+        $this->assertSame(1, preg_match('/\b[0-9]{6}\b/', $request['message'], $match));
+
+        return $match[0];
     }
 
     private function lookup(string $association, array $details = [])
@@ -371,11 +586,11 @@ class MembershipAccountTest extends TestCase
         ]);
     }
 
-    private function sendCode()
+    private function sendCode(string $channel = 'email', bool $resend = false)
     {
-        return $this->from(route('account.signup'))->post(route('account.signup.code.send'), [
-            'email' => self::EMAIL, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-        ]);
+        return $this->from(route('account.signup'))->post(route('account.signup.code.send'), ['channel' => $channel] + ($resend ? [] : [
+            'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ] + ($channel === 'sms' ? ['email' => self::EMAIL] : [])));
     }
 
     private function verify(string $code)
@@ -392,10 +607,10 @@ class MembershipAccountTest extends TestCase
         return $match[0];
     }
 
-    private function roster(string $name, int $slot, ?string $email): array
+    private function roster(string $name, int $slot, ?string $email, ?string $phone = null): array
     {
         $association = UuidRecord::insert(DB::table('associations'), [
-            'name' => $name, 'barangay_id' => DB::table('barangays')->orderBy('id')->value('id'),
+            'name' => $name, 'barangay_id' => $this->geography['barangays'],
             'coverage_from' => $this->today, 'created_by' => $this->admin->id,
         ]);
         UuidFixtures::insert(DB::table('field_assignments'), [
@@ -405,7 +620,7 @@ class MembershipAccountTest extends TestCase
 
         return [$association, UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association, 'first_name' => 'Jane', 'last_name' => 'Roe',
-            'joined_on' => $this->today, 'contact_email' => $email, 'birth_date' => self::BIRTH,
+            'joined_on' => $this->today, 'contact_email' => $email, 'contact_number' => $phone, 'birth_date' => self::BIRTH,
             'identity_key' => \App\Support\RosterIdentity::key(['first_name' => 'Jane', 'last_name' => 'Roe']),
         ])];
     }

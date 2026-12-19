@@ -1,4 +1,8 @@
-@extends('layouts.workspace', ['workspaceNavigation' => config('workspaces.admin')])
+@extends('layouts.workspace', [
+    'workspaceNavigation' => config('workspaces.admin'),
+    'workspaceNavigationParameters' => ['admin.claims.index' => ['state' => 'needs-review']],
+    'workspaceBadgeEndpoint' => route('admin.navigation-badges'),
+])
 
 @section('body-class', 'workspace-page workspace-admin workspace-compact')
 @section('workspace-label', 'Administration')

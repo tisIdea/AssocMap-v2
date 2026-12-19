@@ -18,8 +18,10 @@ class WorkspaceNavigationTest extends AssociationTestCase
                 'Dashboard', 'Area & Association', 'Area Management', 'Association Management', 'Membership Applications',
                 'Projects & Activities', 'Projects', 'Schedule', 'Timeline',
                 'Monitoring', 'Project Map', 'Project Site Status',
-                'Insights', 'Reports and Analytics', 'Administrator', 'System Users', 'Association Account Claims', 'Audit Log',
+                'Insights', 'Reports and Analytics', 'Administrator', 'System Users', 'Association Account Requests', 'Audit Log',
             ])
+            ->assertSee(route('admin.claims.index', ['state' => 'needs-review']))
+            ->assertSee('data-nav-badge="claims"', false)
             ->assertDontSee('aria-label="Issues"', false)
             ->assertDontSee('admin-record-list', false);
         $this->get('/admin/users')->assertOk()->assertSee(route('admin.invitations.index'));

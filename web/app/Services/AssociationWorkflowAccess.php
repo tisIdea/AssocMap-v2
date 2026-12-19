@@ -86,7 +86,7 @@ class AssociationWorkflowAccess
 
     public function requireMember(User $actor, string $associationId): void
     {
-        abort_unless($actor->email_verified_at, 403);
+        abort_unless($actor->hasVerifiedAssociationIdentity(), 403);
         abort_unless($this->accounts->memberships($actor)->where('association_id', $associationId)->exists(), 404);
     }
 

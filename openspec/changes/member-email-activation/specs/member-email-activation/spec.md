@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: Verify member sign-up mailboxes
+### Requirement: Verify member sign-up through roster contacts
 
 Guest sign-up SHALL collect credentials only after a unique, current, unlinked roster match for the selected association, names, suffix, and birthdate. Signup and CSV import SHALL share the same PHP canonical identity rules. The server SHALL retain the matched roster ID in session and recheck eligibility before sending or accepting codes.
 
@@ -10,37 +10,59 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 - **When** they submit the identity
 - **Then** the system SHALL return a generic failure before collecting credentials or sending a code.
 
+#### Scenario: Minimum age for activation
+
+- **Given** a guest opens the account activation form
+- **When** they choose a birthdate
+- **Then** the calendar SHALL limit selection to birthdates that meet the minimum age in Asia/Manila.
+- **Given** an otherwise eligible guest whose 18th birthday has yet to occur in Asia/Manila
+- **When** they submit their birthdate
+- **Then** the system SHALL reject the activation before showing contact options or allowing a review request.
+- **When** the guest has reached their 18th birthday
+- **Then** the system SHALL allow the usual roster and verification checks to proceed.
+- **When** an administrator approves a pending activation
+- **Then** the system SHALL also require the member's recorded birthdate to show they are at least 18.
+
 #### Scenario: Equivalent name spellings
 
 - **Given** names or suffixes with differences in Unicode form, case, diacritics, punctuation, or spacing
 - **When** the importer and signup canonicalize the identity
 - **Then** they SHALL apply Unicode NFKC, lowercase, fold diacritics, remove punctuation, collapse whitespace, and require a blank middle name or suffix to match a blank field.
 
-#### Scenario: Sign-up email matches the roster
+#### Scenario: The roster identity is eligible for sign-up
 
-- **Given** an eligible roster match with the same email as the sign-up email
-- **When** the guest verifies the code sent to that mailbox
-- **Then** the system SHALL create an active verified account, link it, and update the roster email in one transaction.
+- **Given** a unique current membership with the matching name and birthdate
+- **When** the guest completes the identity step
+- **Then** the application SHALL show roster contact presence and masked destinations, and SHALL refuse activation when the roster is already linked to an account.
 
-#### Scenario: Sign-up email differs from the roster
+#### Scenario: Verify a roster mailbox
 
-- **Given** an eligible roster match with a different roster email
-- **When** the guest verifies the sign-up mailbox code and then a separate code sent to the old roster mailbox
-- **Then** the system SHALL link a pending user, prevent sign-in, and preserve the old roster email until administrator approval.
+- **Given** an eligible member with a roster email address
+- **When** the guest sets a password and verifies the code sent to the roster mailbox
+- **Then** the system SHALL create and link an active account with the verified roster email and sign the member in immediately.
 
-#### Scenario: An administrator reviews a pending signup
+#### Scenario: Verify a roster mobile number and update the email
 
-- **Given** a pending account and both mailbox verifications
-- **When** a system administrator approves the request
-- **Then** the system SHALL recheck the roster identity and old email, replace the roster email, activate the account, and audit the decision with masked mailboxes.
-- **When** a system administrator rejects the request
-- **Then** the system SHALL release the roster membership and signup address, preserve the old roster email, keep the user suspended with a rejection timestamp, and audit the decision.
+- **Given** an eligible member with a Philippine mobile number on the roster who chooses SMS because the roster email is missing or inaccessible
+- **When** the guest supplies a new login email and password and verifies the code dispatched to the normalized E.164 roster number through TextBee
+- **Then** the system SHALL create and link an active account, sync the login and roster email, and record the member, previous email, new email, and timestamp in an encrypted audit record before signing in the member.
+- **AND** the application SHALL record proof of roster identity without recording the new mailbox as verified.
 
-#### Scenario: Roster email is missing
+#### Scenario: Request manual administrator review
 
-- **Given** an eligible roster entry without an email
-- **When** the guest verifies the sign-up mailbox code
-- **Then** the system SHALL recheck that the roster email is still blank, set it to the verified address, create and link an active user in one transaction, and audit the roster email being set.
+- **Given** an eligible member with no usable roster contacts or who declares they cannot access any available roster contact
+- **When** the guest supplies a new login email and password and requests review
+- **Then** the system SHALL link a pending account, leave roster contact information in place, and block sign-in pending administrator approval.
+- **And** it SHALL confirm submission and tell the guest to check the email address they entered for an approval notification.
+
+#### Scenario: An administrator reviews a pending sign-up
+
+- **Given** a pending account and a system administrator who has verified the member and requested address with the association
+- **When** the administrator approves the request
+- **Then** the system SHALL recheck the current roster identity and contacts, sync the new email, activate the account, and audit the administrator and decision.
+- **And** after the approval transaction commits, it SHALL queue a notification to the approved login email with a link to sign in.
+- **When** the administrator rejects the request
+- **Then** the system SHALL release the roster membership and signup address, preserve the original roster email, keep the user suspended with a rejection timestamp, and audit the decision.
 
 #### Scenario: Code is expired, exhausted, or superseded
 
@@ -48,15 +70,15 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 - **When** the code is older than ten minutes, has reached five attempts, has been consumed, or has been replaced by a new send
 - **Then** verification SHALL fail and SHALL leave the account uncreated for that request.
 
-#### Scenario: A queued code cannot be delivered
+#### Scenario: A code cannot be dispatched
 
-- **Given** the current OTP job exhausts its delivery attempts
-- **When** the job records its final failure
+- **Given** the email job exhausts its delivery attempts or TextBee reports a gateway or device error
+- **When** the current challenge records the dispatch failure
 - **Then** the system SHALL invalidate that challenge, release its resend cooldown, and show clean retry guidance while preserving the hourly limits.
 
 #### Scenario: Requests exceed send limits
 
-- **Given** a resend within 60 seconds, five sends for the roster member in the hourly window, or twenty sends for the IP in the hourly window
+- **Given** a resend within 60 seconds, five sends for the roster member in the hourly window, five sends to the same destination in the hourly window, or twenty sends for the IP in the hourly window
 - **When** a guest requests a code
 - **Then** the system SHALL decline the request.
 
@@ -76,7 +98,7 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 
 - **Given** a code send, verification outcome, activation, or administrator approval
 - **When** the operation is recorded
-- **Then** the application SHALL log the event with any email masked and omit codes and birthdates.
+- **Then** the application SHALL log the event with any email masked and omit codes, phone numbers, and birthdates. The full before-and-after email values for an SMS update SHALL be kept in the encrypted activation audit field.
 
 ### Requirement: Account status on the staff member roster
 

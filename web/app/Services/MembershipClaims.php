@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendAccountMail;
+use App\Mail\AccountMessage;
 use App\Models\AccountRole;
 use App\Models\AccountStatus;
 use App\Models\Association;
@@ -15,6 +16,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -45,10 +47,13 @@ class MembershipClaims
         }
 
         return [
-            'identity_version' => 1,
+            'identity_version' => 2,
             'match' => $details,
             'membership_id' => $member->id,
             'roster_email' => $this->rosterEmail($member),
+            'has_roster_email' => filled($member->contact_email),
+            'roster_phone' => TextBeeSms::normalizeMobile($member->contact_number),
+            'has_roster_phone' => filled($member->contact_number),
             'request_id' => (string) Str::uuid7(),
             'started_at' => now()->timestamp,
         ];
@@ -56,86 +61,109 @@ class MembershipClaims
 
     public function sendActivationCode(array $activation, string $ip): void
     {
+        $recipient = match ($activation['channel']) {
+            'email' => $activation['roster_email'],
+            'sms' => $activation['roster_phone'],
+        };
+        if ($recipient === null) {
+            throw $this->activationUnavailable();
+        }
         $memberKey = 'membership-activation:member:'.$activation['membership_id'];
         $ipKey = 'membership-activation:ip:'.hash('sha256', $ip);
-        $recipient = $this->activationRecipient($activation);
+        $recipientKey = 'membership-activation:destination:'.hash('sha256', $recipient);
 
         try {
-            Cache::lock($ipKey.':lock', 30)->block(3, function () use ($activation, $memberKey, $ipKey, $recipient): void {
-                DB::transaction(function () use ($activation, $memberKey, $ipKey, $recipient): void {
-                    $member = $this->lockActivationMember($activation);
-                    $challenge = DB::table('membership_activations')->where('membership_id', $member->id)->first();
-                    $firstRosterCode = $challenge && $challenge->request_id === $activation['request_id']
-                        && $challenge->stage === 'new' && $activation['stage'] === 'roster'
-                        && (int) $challenge->attempts === self::CODE_ATTEMPT_LIMIT;
-                    if ($activation['stage'] === 'roster' && ! $firstRosterCode
-                        && (! $challenge || $challenge->request_id !== $activation['request_id'] || $challenge->stage !== 'roster')) {
-                        throw $this->activationUnavailable();
-                    }
-                    $retryAfter = $challenge && ! $firstRosterCode && $challenge->delivery_failed_at === null
-                        ? Carbon::parse($challenge->sent_at)->addMinute()->timestamp - now()->timestamp : 0;
-                    foreach ([$memberKey => self::MEMBER_SEND_LIMIT, $ipKey => self::IP_SEND_LIMIT] as $key => $limit) {
-                        if (RateLimiter::tooManyAttempts($key, $limit)) {
-                            $retryAfter = max($retryAfter, RateLimiter::availableIn($key));
-                        }
-                    }
-                    if ($retryAfter > 0) {
-                        throw new TooManyRequestsHttpException($retryAfter);
-                    }
-
-                    do {
-                        $code = sprintf('%06d', random_int(0, 999999));
-                    } while ($challenge && $this->activationCodeHash($challenge->request_id, $code) === $challenge->code_hash);
-
-                    RateLimiter::hit($memberKey, 3600);
-                    RateLimiter::hit($ipKey, 3600);
-                    DB::table('membership_activations')->updateOrInsert(['membership_id' => $member->id], [
-                        'request_id' => $activation['request_id'], 'stage' => $activation['stage'],
-                        'code_hash' => $this->activationCodeHash($activation['request_id'], $code), 'attempts' => 0,
-                        'sent_at' => now(), 'expires_at' => now()->addMinutes(10), 'delivery_failed_at' => null,
-                    ]);
-                    DB::afterCommit(fn () => $this->auditActivation('code_requested', $activation, $recipient));
-                    SendAccountMail::deliver($recipient, 'Your AssocMap verification code',
-                        "Your verification code is {$code}. It expires in 10 minutes. If you did not request it, ignore this message.",
-                        sensitive: true, activation: [
-                            'membership_id' => $member->id,
-                            'request_id' => $activation['request_id'],
-                            'code_hash' => $this->activationCodeHash($activation['request_id'], $code),
-                        ]);
-                });
-            });
+            $delivery = Cache::lock($ipKey.':lock', 30)->block(3, fn () =>
+                Cache::lock($recipientKey.':lock', 30)->block(3, fn () =>
+                    $this->issueActivationCode($activation, $recipient, [
+                        $memberKey => self::MEMBER_SEND_LIMIT, $ipKey => self::IP_SEND_LIMIT,
+                        $recipientKey => self::MEMBER_SEND_LIMIT,
+                    ])
+                )
+            );
         } catch (LockTimeoutException|TooManyRequestsHttpException $exception) {
-            $this->auditActivation('throttled', $activation, $recipient);
+            $this->auditActivation('throttled', $activation);
             throw $exception instanceof LockTimeoutException ? new TooManyRequestsHttpException(3) : $exception;
         }
-        if (self::deliveryFailed($activation)) {
-            throw ValidationException::withMessages(['activation' => 'Could not send the code. Try again.']);
+
+        if ($activation['channel'] === 'sms') {
+            if (app(TextBeeSms::class)->send($recipient, $delivery['message'])) {
+                $this->auditActivation('code_requested', $activation);
+            } else {
+                self::challenge($activation)->where('code_hash', $delivery['code_hash'])
+                    ->update(['delivery_failed_at' => now()]);
+                $this->auditActivation('delivery_failed', $activation);
+            }
         }
     }
 
-    public function verifyActivationCode(array $activation, mixed $code): string
+    private function issueActivationCode(array $activation, string $recipient, array $limits): array
     {
-        $recipient = $this->activationRecipient($activation);
+        return DB::transaction(function () use ($activation, $recipient, $limits): array {
+            $member = $this->lockActivationMember($activation);
+            $challenge = DB::table('membership_activations')->where('membership_id', $member->id)->first();
+            $retryAfter = $challenge && $challenge->delivery_failed_at === null
+                ? Carbon::parse($challenge->sent_at)->addMinute()->timestamp - now()->timestamp : 0;
+            foreach ($limits as $key => $limit) {
+                if (RateLimiter::tooManyAttempts($key, $limit)) {
+                    $retryAfter = max($retryAfter, RateLimiter::availableIn($key));
+                }
+            }
+            if ($retryAfter > 0) {
+                throw new TooManyRequestsHttpException($retryAfter);
+            }
+
+            if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
+                throw $this->activationUnavailable();
+            }
+
+            do {
+                $code = sprintf('%06d', random_int(0, 999999));
+            } while ($challenge && $this->activationCodeHash($challenge->request_id, $code) === $challenge->code_hash);
+
+            foreach ($limits as $key => $limit) {
+                RateLimiter::hit($key, 3600);
+            }
+            $codeHash = $this->activationCodeHash($activation['request_id'], $code);
+            $sentAt = now();
+            DB::table('membership_activations')->updateOrInsert(['membership_id' => $member->id], [
+                'request_id' => $activation['request_id'], 'stage' => $activation['channel'],
+                'code_hash' => $codeHash, 'attempts' => 0,
+                'sent_at' => $sentAt->format('Y-m-d H:i:sP'),
+                'expires_at' => $sentAt->copy()->addMinutes(10)->format('Y-m-d H:i:sP'),
+                'delivery_failed_at' => null,
+            ]);
+            $message = "Your AssocMap verification code is {$code}. It expires in 10 minutes. If you did not request it, ignore this message.";
+            if ($activation['channel'] === 'email') {
+                DB::afterCommit(fn () => $this->auditActivation('code_requested', $activation));
+                SendAccountMail::deliver($recipient, 'Your AssocMap verification code', $message, sensitive: true, activation: [
+                    'membership_id' => $member->id, 'request_id' => $activation['request_id'], 'code_hash' => $codeHash,
+                ]);
+            }
+
+            return ['message' => $message, 'code_hash' => $codeHash];
+        });
+    }
+
+    public function verifyActivationCode(array $activation, mixed $code): User
+    {
         if (self::deliveryFailed($activation)) {
             throw ValidationException::withMessages(['activation' => 'Could not send the code. Try again.']);
         }
 
         try {
-            $outcome = DB::transaction(function () use ($activation, $code): ?string {
+            $owner = DB::transaction(function () use ($activation, $code): ?User {
                 $member = $this->lockActivationMember($activation);
-                $challenge = DB::table('membership_activations')->where('membership_id', $member->id);
-                $current = (clone $challenge)->where('request_id', $activation['request_id'])->where('stage', $activation['stage'])
-                    ->whereNotNull('code_hash')->whereNull('delivery_failed_at')->first();
-                if (! $current) {
+                $challenge = self::challenge($activation)->whereNotNull('code_hash')->whereNull('delivery_failed_at');
+                $current = $challenge->first();
+                if (! $current || $current->attempts >= self::CODE_ATTEMPT_LIMIT) {
                     return null;
                 }
                 if (Carbon::parse($current->expires_at)->lte(now())) {
-                    return 'expired';
-                }
-                if ($current->attempts >= self::CODE_ATTEMPT_LIMIT) {
+                    $this->auditActivation('otp_expired', $activation);
+
                     return null;
                 }
-
                 if (! is_string($code) || ! preg_match('/\A[0-9]{6}\z/', $code)
                     || ! hash_equals($current->code_hash, $this->activationCodeHash($activation['request_id'], $code))) {
                     $challenge->increment('attempts');
@@ -143,55 +171,84 @@ class MembershipClaims
                     return null;
                 }
 
-                if ($activation['stage'] === 'new' && $activation['roster_email'] !== null
-                    && $activation['roster_email'] !== $activation['email']) {
-                    $challenge->update(['attempts' => self::CODE_ATTEMPT_LIMIT]);
-
-                    return 'roster';
+                $owner = $this->linkActivationAccount($activation, $member);
+                $audit = null;
+                if ($activation['channel'] === 'sms') {
+                    $verifiedAt = now()->toIso8601String();
+                    $audit = Crypt::encryptString(json_encode([
+                        'membership_id' => $member->id, 'old_email' => $member->contact_email,
+                        'new_email' => $owner->email, 'verified_at' => $verifiedAt,
+                    ], JSON_THROW_ON_ERROR));
+                    app(AccountAudit::class)->record('roster_email_updated_via_sms', $owner->id, [
+                        'membership_id' => $member->id, 'request_id' => $activation['request_id'],
+                        'old_email' => AccountAudit::maskEmail($activation['roster_email']),
+                        'new_email' => AccountAudit::maskEmail($owner->email), 'verified_at' => $verifiedAt,
+                    ]);
                 }
+                $member->forceFill(['contact_email' => $owner->email])->save();
+                $challenge->update(['code_hash' => null, 'user_id' => $owner->id, 'email_change_audit' => $audit]);
 
-                $pending = $activation['stage'] === 'roster';
-                $this->lockRegistryMatches($member, null);
-                if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
-                    $challenge->update(['attempts' => self::CODE_ATTEMPT_LIMIT]);
-
-                    return null;
-                }
-                $owner = $this->createAccount($activation['email'], $member, $activation['password_hash'], ! $pending);
-                $member->forceFill(['user_id' => $owner->id] + ($pending ? [] : ['contact_email' => $activation['email']]))->save();
-                $challenge->update([
-                    'code_hash' => null, 'user_id' => $owner->id, 'pending_approval' => $pending,
-                    'roster_email_before_approval' => $pending ? $activation['roster_email'] : null,
-                    'roster_identity_at_verification' => $pending ? $this->rosterIdentitySnapshot($member) : null,
-                ]);
-                if ($activation['roster_email'] === null) {
-                    DB::afterCommit(fn () => $this->auditActivation('roster_email_set', $activation, $activation['email']));
-                }
-
-                return $pending ? 'pending' : 'activated';
+                return $owner;
             }, 3);
         } catch (UniqueConstraintViolationException|ValidationException) {
-            $outcome = null;
+            $owner = null;
         }
 
-        if ($outcome === 'expired') {
-            $this->auditActivation('otp_expired', $activation, $recipient);
-            $outcome = null;
-        }
-        $this->auditActivation($outcome ? 'verification_succeeded' : 'verification_failed', $activation, $recipient);
-        if (! $outcome) {
+        $this->auditActivation($owner ? 'verification_succeeded' : 'verification_failed', $activation);
+        if (! $owner) {
             throw ValidationException::withMessages(['activation' => 'The code or sign-up could not be verified. Request another code or contact your association.']);
         }
-        if ($outcome !== 'roster') {
-            $this->auditActivation($outcome === 'pending' ? 'activated_pending_approval' : 'activated', $activation, $recipient);
+
+        $this->auditActivation('activated', $activation);
+
+        return $owner;
+    }
+
+    public function requestManualActivation(array $activation, bool $contactsUnavailable): void
+    {
+        try {
+            DB::transaction(function () use ($activation, $contactsUnavailable): void {
+                $member = $this->lockActivationMember($activation);
+                if (($activation['roster_email'] !== null || $activation['roster_phone'] !== null) && ! $contactsUnavailable) {
+                    throw ValidationException::withMessages(['activation' => 'Confirm that you cannot access either available roster contact.']);
+                }
+
+                $owner = $this->linkActivationAccount($activation, $member);
+                DB::table('membership_activations')->updateOrInsert(['membership_id' => $member->id], [
+                    'request_id' => $activation['request_id'], 'stage' => 'manual', 'user_id' => $owner->id,
+                    'code_hash' => null, 'attempts' => 0, 'sent_at' => now(), 'expires_at' => now(),
+                    'delivery_failed_at' => null, 'pending_approval' => true,
+                    'roster_email_before_approval' => $activation['roster_email'],
+                    'roster_phone_at_review' => $activation['roster_phone'],
+                    'roster_identity_at_verification' => $this->rosterIdentitySnapshot($member),
+                ]);
+                DB::afterCommit(fn () => $this->auditActivation('activated_pending_approval', $activation));
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw $this->activationUnavailable();
+        }
+    }
+
+    private function linkActivationAccount(array $activation, Membership $member): User
+    {
+        $this->lockRegistryMatches($member, null);
+        if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
+            throw $this->activationUnavailable();
         }
 
-        return $outcome;
+        $owner = $this->createAccount($activation['email'], $member, $activation['password_hash'], $activation['channel']);
+        $member->forceFill(['user_id' => $owner->id])->save();
+
+        return $owner;
     }
 
     private function lockActivationMember(array $activation): Membership
     {
         $details = $activation['match'];
+        if ($details['birth_date'] > MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString())) {
+            throw $this->activationUnavailable();
+        }
+
         Association::query()->whereNull('archived_at')->sharedLock()->find($details['association_id'])
             ?? throw $this->activationUnavailable();
         $members = $this->activationMatches($details)->orderBy('id')->lockForUpdate()->limit(2)->get();
@@ -199,6 +256,7 @@ class MembershipClaims
         if ($members->count() !== 1 || $member->id !== $activation['membership_id'] || $member->user_id !== null
             || \App\Support\RosterIdentity::key($member->getAttributes()) !== $member->identity_key
             || $this->rosterEmail($member) !== $activation['roster_email']
+            || TextBeeSms::normalizeMobile($member->contact_number) !== $activation['roster_phone']
             || DB::table('membership_activations')->where('membership_id', $member->id)->whereNotNull('user_id')->exists()) {
             throw $this->activationUnavailable();
         }
@@ -223,7 +281,7 @@ class MembershipClaims
     {
         $email = Str::lower(trim($member->contact_email ?? ''));
 
-        return $email === '' ? null : $email;
+        return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
     }
 
     private function activationUnavailable(): ValidationException
@@ -231,31 +289,56 @@ class MembershipClaims
         return ValidationException::withMessages(['activation' => 'Sign-up is unavailable for these details. Contact your association.']);
     }
 
-    private function activationRecipient(array $activation): string
-    {
-        return $activation['stage'] === 'roster' ? $activation['roster_email'] : $activation['email'];
-    }
-
     private function activationCodeHash(string $requestId, string $code): string
     {
         return hash_hmac('sha256', $requestId.':'.$code, config('app.key'));
     }
 
-    public static function deliveryFailed(array $activation): bool
+    private static function challenge(array $activation): QueryBuilder
     {
         return DB::table('membership_activations')->where('membership_id', $activation['membership_id'])
-            ->where('request_id', $activation['request_id'])->where('stage', $activation['stage'])
-            ->whereNotNull('delivery_failed_at')->exists();
+            ->where('request_id', $activation['request_id'])->where('stage', $activation['channel']);
     }
 
-    private function auditActivation(string $event, array $activation, string $email): void
+    public static function deliveryFailed(array $activation): bool
+    {
+        return self::challenge($activation)->whereNotNull('delivery_failed_at')->exists();
+    }
+
+    private function auditActivation(string $event, array $activation): void
     {
         rescue(fn () => Log::info('Membership activation '.$event, [
             'membership_id' => $activation['membership_id'],
-            'stage' => $activation['stage'] ?? null,
-            'request_id' => $activation['request_id'] ?? null,
-            'email' => AccountAudit::maskEmail($email),
+            'channel' => $activation['channel'],
+            'request_id' => $activation['request_id'],
+            'email' => AccountAudit::maskEmail($activation['email']),
         ]), report: false);
+    }
+
+    public function adminQueueClaims(?string $state): Builder
+    {
+        $claims = MembershipClaim::query()->openForAdmin();
+        if ($state === 'awaiting-confirmation') {
+            return $claims->whereNotNull('membership_claims.approved_by');
+        }
+
+        // Show an overlapping request in the account approval list while approval is pending.
+        $matchingApproval = $this->pendingActivations()->select('membership_activations.user_id')
+            ->where(function (QueryBuilder $match): void {
+                $match->whereColumn('membership_claims.requested_by', 'membership_activations.user_id')
+                    ->orWhere(function (QueryBuilder $guestClaim): void {
+                        $guestClaim->whereNull('membership_claims.requested_by')
+                            ->whereColumn('membership_claims.association_id', 'memberships.association_id')
+                            ->whereRaw('LOWER(membership_claims.email) = LOWER(users.email)');
+                    });
+            });
+
+        if ($state === 'needs-review') {
+            return $claims->needsReview()->whereNotExists($matchingApproval);
+        }
+
+        return $claims->where(fn (Builder $claim) => $claim->whereNotNull('membership_claims.approved_by')
+            ->orWhereNotExists($matchingApproval));
     }
 
     public function pendingActivations(): QueryBuilder
@@ -267,7 +350,7 @@ class MembershipClaims
             })
             ->join('associations', 'associations.id', '=', 'memberships.association_id')
             ->whereIn('memberships.id', Membership::query()->currentOn(now('Asia/Manila')->toDateString())->select('memberships.id'))
-            ->whereNull('associations.archived_at')->where('pending_approval', true);
+            ->whereNull('associations.archived_at')->where('membership_activations.pending_approval', true);
     }
 
     public function reviewActivation(User $actor, string $membershipId, bool $approve): void
@@ -284,7 +367,8 @@ class MembershipClaims
                 ->where('user_id', $member->user_id)->where('pending_approval', true);
             $activation = $pending->first() ?? abort(404);
             $owner = User::query()->lockForUpdate()->findOrFail($member->user_id);
-            abort_unless($owner->email_verified_at && $owner->status === AccountStatus::Invited
+            $manual = $activation->stage === 'manual';
+            abort_unless(($manual || $owner->email_verified_at) && $owner->status === AccountStatus::Invited
                 && $owner->role === AccountRole::AssociationMember, 409);
             $old = $activation->roster_email_before_approval;
             $new = $owner->email;
@@ -294,15 +378,27 @@ class MembershipClaims
             ];
 
             if ($approve) {
-                abort_unless(($old ?? $new) === $this->rosterEmail($member)
+                $birthDate = $member->birth_date?->toDateString();
+                if ($birthDate === null || $birthDate > MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString())) {
+                    throw ValidationException::withMessages(['birth_date' => 'The member must be at least 18 years old to activate an account.']);
+                }
+
+                abort_unless(($manual ? $old : ($old ?? $new)) === $this->rosterEmail($member)
+                    && (! $manual || $activation->roster_phone_at_review === TextBeeSms::normalizeMobile($member->contact_number))
                     && ($activation->roster_identity_at_verification === null
                         || $activation->roster_identity_at_verification === $this->rosterIdentitySnapshot($member)), 409);
                 $member->forceFill(['contact_email' => $new])->save();
-                $owner->forceFill(['status' => AccountStatus::Active])->save();
+                $owner->forceFill(['status' => AccountStatus::Active] + ($manual ? ['roster_identity_verified_at' => now()] : []))->save();
                 $pending->update([
                     'pending_approval' => false, 'approved_by' => $admin->id,
-                    'roster_email_before_approval' => null, 'roster_identity_at_verification' => null,
+                    'roster_email_before_approval' => null, 'roster_identity_at_verification' => null, 'roster_phone_at_review' => null,
                 ]);
+                SendAccountMail::deliverMessage($new, new AccountMessage(
+                    'Your AssocMap account has been approved',
+                    'Your Association Account is active. You can now sign in with this email address and the password you chose at sign-up.',
+                    SendAccountMail::linkTo('account.login', []),
+                    'Sign in',
+                ));
             } else {
                 $member->forceFill(['user_id' => null])->save();
                 $owner->forceFill([
@@ -487,13 +583,15 @@ class MembershipClaims
         }
     }
 
-    private function createAccount(string $email, Membership $member, string $password, bool $active): User
+    private function createAccount(string $email, Membership $member, string $password, string $channel): User
     {
         $owner = new User;
         $owner->forceFill([
             'first_name' => $member->first_name, 'middle_name' => $member->middle_name, 'last_name' => $member->last_name,
-            'email' => $email, 'password' => $password, 'email_verified_at' => now(),
-            'role' => AccountRole::AssociationMember, 'status' => $active ? AccountStatus::Active : AccountStatus::Invited,
+            'email' => $email, 'password' => $password,
+            'email_verified_at' => $channel === 'email' ? now() : null,
+            'roster_identity_verified_at' => $channel === 'sms' ? now() : null,
+            'role' => AccountRole::AssociationMember, 'status' => $channel === 'manual' ? AccountStatus::Invited : AccountStatus::Active,
         ])->save();
 
         return $owner;

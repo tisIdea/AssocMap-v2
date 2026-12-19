@@ -75,7 +75,7 @@ class Membership extends Model
     public function scopeForStaffRoster(Builder $query): void
     {
         $query->select('id', 'user_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'fishr_number', 'joined_on', 'ended_on')
-            ->with('user:id,role,status,email_verified_at');
+            ->with('user:id,role,status,email_verified_at,roster_identity_verified_at');
     }
 
     public function scopeMatchingRosterName(Builder $query, string $search): void

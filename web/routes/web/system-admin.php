@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin->value])->group(function () {
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
+    Route::get('/admin/navigation-badges', [AdminDashboardController::class, 'navigationBadges'])
+        ->middleware('throttle:60,1,admin-navigation')->name('admin.navigation-badges');
 
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
     Route::post('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'store'])->middleware('throttle:10,1')->name('admin.invitations.store');

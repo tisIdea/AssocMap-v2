@@ -24,7 +24,7 @@
                 <span class="activation-emblem" aria-hidden="true"><x-workspace-icon name="members" /></span>
                 <h1 id="activation-title">{{ $actor ? 'Claim an association membership' : 'Activate your Association Account' }}</h1>
                 @if ($hasActivation)
-                    <p>Verify your email to continue activating your account.</p>
+                    <p>Choose how to verify your roster identity.</p>
                 @else
                     <p>Choose your association first, then enter your details as they appear on the current association roster.</p>
                 @endif
@@ -45,41 +45,69 @@
                 @endif
 
                 @if ($hasActivation)
-                    @if (! empty($activation['code_requested']) && ! $activationDeliveryFailed)
-                        <form class="activation-form" method="POST" action="{{ route('account.signup.code.verify') }}">
+                    <div class="activation-form">
+                        <p>Roster email<br><strong>{{ $activation['email'] ?? ($activation['has_email'] ? 'On file, unavailable for verification' : 'None on file') }}</strong></p>
+                        <p>Roster phone<br><strong>{{ $activation['phone'] ?? ($activation['has_phone'] ? 'On file, unavailable for SMS' : 'None on file') }}</strong></p>
+                    </div>
+
+                    @if ($activation['channel'])
+                        @if (! $activationDeliveryFailed)
+                            <form class="activation-form" method="POST" action="{{ route('account.signup.code.verify') }}">
+                                @csrf
+                                <div class="activation-field">
+                                    <label for="code">Verification code</label>
+                                    <p id="activation-code-help">Enter the six-digit code sent to {{ $activation[$activation['channel'] === 'sms' ? 'phone' : 'email'] }}.</p>
+                                    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="activation-code-help" required>
+                                </div>
+                                <button class="activation-button" type="submit">Verify code and sign in</button>
+                            </form>
+                        @endif
+                        <form class="activation-form" method="POST" action="{{ route('account.signup.code.send') }}">
                             @csrf
-                            <div class="activation-field">
-                                <label for="code">Six-digit verification code</label>
-                                <p id="activation-code-help">Enter the code sent to {{ $activation['stage'] === 'roster' ? 'the email on your roster' : 'your sign-up email' }}.</p>
-                                <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="activation-code-help" required>
-                            </div>
-                            <button class="activation-button" type="submit">Verify code</button>
+                            <input type="hidden" name="channel" value="{{ $activation['channel'] }}">
+                            <button class="activation-button activation-button-secondary" type="submit">
+                                Resend {{ $activation['channel'] === 'sms' ? 'SMS' : 'email' }} code
+                            </button>
                         </form>
                     @endif
 
-                    <form class="activation-form" method="POST" action="{{ route('account.signup.code.send') }}">
-                        @csrf
-                        @if (! isset($activation['stage']))
-                            <div class="activation-field">
-                                <label for="email">Email address</label>
-                                <input id="email" name="email" type="email" maxlength="255" autocomplete="email" required>
-                            </div>
-                            <div class="activation-field">
-                                <label for="password">Password</label>
-                                <input id="password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="activation-password-help" required>
-                                <p id="activation-password-help">Use at least 12 characters.</p>
-                            </div>
-                            <div class="activation-field">
-                                <label for="password_confirmation">Confirm password</label>
-                                <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
-                            </div>
-                        @elseif (empty($activation['code_requested']) || $activationDeliveryFailed)
-                            <p>{{ $activation['stage'] === 'roster' ? 'Request a code for the email already on your roster.' : 'Request a code for the email you entered for sign-up.' }}</p>
-                        @endif
-                        <button class="activation-button @if (! empty($activation['code_requested']) && ! $activationDeliveryFailed) activation-button-secondary @endif" type="submit">
-                            {{ empty($activation['code_requested']) ? 'Send verification code' : 'Resend verification code' }}
-                        </button>
-                    </form>
+                    @if ($activation['email'])
+                        <details class="activation-restart" name="activation-channel" @if (! $activation['channel'] && old('channel', 'email') === 'email' && old('activation_path') !== 'manual') open @endif>
+                            <summary>Verify via roster email</summary>
+                            <form class="activation-form" method="POST" action="{{ route('account.signup.code.send') }}">
+                                @csrf
+                                <input type="hidden" name="channel" value="email">
+                                @include('auth.partials.activation-credentials', ['path' => 'email'])
+                                <button class="activation-button" type="submit">Send Email OTP</button>
+                            </form>
+                        </details>
+                    @endif
+
+                    @if ($activation['phone'])
+                        <details class="activation-restart" name="activation-channel" @if (old('channel') === 'sms' || (! $activation['channel'] && ! $activation['email'] && old('activation_path') !== 'manual')) open @endif>
+                            <summary>{{ $activation['email'] ? 'I cannot access my roster email. Use SMS to update it' : 'Verify via roster SMS and add an email' }}</summary>
+                            <form class="activation-form" method="POST" action="{{ route('account.signup.code.send') }}">
+                                @csrf
+                                <input type="hidden" name="channel" value="sms">
+                                @include('auth.partials.activation-credentials', ['path' => 'sms'])
+                                <button class="activation-button" type="submit">Send SMS OTP</button>
+                            </form>
+                        </details>
+                    @endif
+
+                    <details class="activation-restart" name="activation-channel" @if ((! $activation['email'] && ! $activation['phone']) || old('activation_path') === 'manual') open @endif>
+                        <summary>Request admin review if you cannot access either roster contact</summary>
+                        <form class="activation-form" method="POST" action="{{ route('account.signup.manual') }}">
+                            @csrf
+                            <input type="hidden" name="activation_path" value="manual">
+                            <p>Your account will be pending until a system administrator reviews your request.</p>
+                            @if ($activation['email'] || $activation['phone'])
+                                <label><input type="checkbox" name="contacts_unavailable" value="1" required> I cannot access any of my roster contacts.</label>
+                            @endif
+                            @include('auth.partials.activation-credentials', ['path' => 'manual'])
+                            <button class="activation-button" type="submit">Submit for admin review</button>
+                        </form>
+                    </details>
 
                     <details class="activation-restart">
                         <summary>Start sign-up again</summary>
@@ -126,7 +154,9 @@
                     @else
                         <div class="activation-field">
                             <label for="birth_date">Birthdate <span aria-hidden="true">*</span></label>
-                            <input id="birth_date" name="birth_date" type="date" value="{{ old('birth_date') }}" autocomplete="bday" required>
+                            <input id="birth_date" name="birth_date" type="date" value="{{ old('birth_date') }}"
+                                max="{{ $latestEligibleBirthDate }}" autocomplete="bday" aria-describedby="activation-age-help" required>
+                            <p id="activation-age-help">  </p>
                         </div>
                     @endif
                     <button class="activation-button" type="submit">

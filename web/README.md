@@ -31,6 +31,12 @@ Staff can browse project pins in the read-only Project Map. Map Locations is ava
 
 Schedules opens to the current month in Asia/Manila and offers Month and Week views. It links planned dates to their source records. Timeline shows actual dates for recorded receipts, completed training, and production milestones visible to the signed-in role. Reports & Analytics, administrator Member Applications and Audit Log, and member Project Map keep their navigation while their content is pending.
 
+## Association account activation
+
+Guest sign-up matches a current roster entry before showing masked contact options. Email codes use the existing account mail worker. For SMS, configure `TEXTBEE_API_KEY`, leave `TEXTBEE_BASE_URL` at `https://api.textbee.dev/api/v1` unless you use another TextBee instance, and set `TEXTBEE_DEVICE_ID` only to select a specific registered sending device. Store credentials in the deployment environment. The system administrator reviews manual requests under **Membership claims** after confirming the member and requested login address with the association.
+
+Deploy the forward Laravel migration before enabling the updated code. Manual sign-up approval queues a sign-in notification to the approved login email after the account is activated. Run the account mail worker to send it when using the database queue. A successful TextBee API response means the gateway accepted the request. Confirm actual delivery using an approved test device and synthetic roster entry.
+
 ## Core backend smoke tests
 
 From `C:\AssocMap v2\web`, run this in PowerShell:

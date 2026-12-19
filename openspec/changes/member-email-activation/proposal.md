@@ -1,6 +1,6 @@
-# Member email activation
+# Multi-channel member activation
 
-Require mailbox verification before creating a roster-linked member account. Preserve the signed-in claim flow for existing accounts and use the existing membership claims workspace to approve sign-ups from roster entries without an email.
+Activate a roster-linked account after proof of access to the roster email or Philippine mobile number. TextBee delivers SMS codes for members updating their login email. Reuse the membership claims workspace for manual review when the member cannot access either roster contact. Preserve the signed-in claim flow for existing accounts.
 
 Extend account access with shared sign-in, invitation-only staff provisioning, role and status checks, association and position authorization, and credential-safe audit records.
 

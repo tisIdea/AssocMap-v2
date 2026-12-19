@@ -29,7 +29,7 @@ class AdminSessionController extends Controller
             fn (Builder $query) => $query->useWritePdo()->whereRaw('LOWER(email) = ?', [$request->validated('email')]),
         ];
         if (! $guard->attemptWhen($credentials, fn (User $user) => $user->status === AccountStatus::Active
-            && ($user->role !== AccountRole::AssociationMember || $user->email_verified_at !== null))) {
+            && ($user->role !== AccountRole::AssociationMember || $user->hasVerifiedAssociationIdentity()))) {
             return $request->failureResponse();
         }
 

@@ -1,17 +1,23 @@
 @extends('layouts.admin')
-@section('title', 'Membership claims')
+@section('title', 'Association Account Requests')
 @section('content')
-    <x-admin.page-header title="Membership claims" />
+    <x-admin.page-header title="Association Account Requests" />
     <x-admin.feedback />
     @if ($pendingActivations->total())
         <section class="workspace-card admin-record-panel" aria-labelledby="pending-activation-heading">
-            <h2 id="pending-activation-heading">Sign-ups awaiting approval</h2>
+            <h2 id="pending-activation-heading">Account approvals</h2>
             <ul class="admin-record-list" role="list">
                 @foreach ($pendingActivations as $activation)
                     <li class="admin-record-row">
                         <div>
                             <p>{{ $activation->first_name }} {{ $activation->last_name }} &middot; {{ $activation->association_name }}</p>
-                            <p>{{ \App\Services\AccountAudit::maskEmail($activation->email) }}</p>
+                            <p class="admin-record-note">Account approval</p>
+                            @if ($activation->stage === 'manual')
+                                <p>Requested email: {{ $activation->email }}</p>
+                                <p>Confirm the identity and requested email with the association before approving.</p>
+                            @else
+                                <p>{{ \App\Services\AccountAudit::maskEmail($activation->email) }}</p>
+                            @endif
                         </div>
                         <form method="POST" action="{{ route('admin.claims.activations.approve', $activation->id) }}">
                             @csrf
@@ -24,11 +30,12 @@
                     </li>
                 @endforeach
             </ul>
-            <x-admin.record-pagination :records="$pendingActivations" label="Pending sign-up pages" />
+            <x-admin.record-pagination :records="$pendingActivations" label="Account approval pages" />
         </section>
     @endif
     @if ($claims->total() || in_array($state, ['needs-review', 'awaiting-confirmation'], true))
-    <div class="workspace-card admin-record-panel">
+    <section class="workspace-card admin-record-panel" aria-labelledby="claim-review-heading">
+        <h2 id="claim-review-heading">Claim reviews</h2>
         <form class="admin-inline-form" method="GET" action="{{ route('admin.claims.index') }}">
             <div class="admin-field">
                 <label for="state">Claim state</label>
@@ -44,17 +51,17 @@
             @forelse ($claims as $claim)
                 <li class="admin-record-row">
                     <div><a class="admin-record-name" href="{{ route('admin.claims.review', $claim->id) }}">{{ $claim->full_name }}</a>
-                        <p class="admin-record-note">{{ $claim->association_name }}</p></div>
+                        <p class="admin-record-note">{{ $claim->association_name }} &middot; Claim review</p></div>
                     <div>
                         <x-admin.status :active="$claim->approved_by !== null">{{ $claim->approved_by ? 'Awaiting mailbox confirmation' : 'Awaiting review' }}</x-admin.status>
                         <p class="admin-record-note">{{ $claim->review_reason }}</p>
                     </div>
                 </li>
             @empty
-                <li class="admin-record-empty">No membership claims match this state.</li>
+                <li class="admin-record-empty">No association account claims match this state.</li>
             @endforelse
         </ul>
-        <x-admin.record-pagination :records="$claims" label="Membership claim pages" />
-    </div>
+        <x-admin.record-pagination :records="$claims" label="Association account claim pages" />
+    </section>
     @endif
 @endsection

@@ -1,8 +1,8 @@
 @extends('layouts.admin')
-@section('title', 'Review membership claim')
+@section('title', 'Review association account claim')
 @section('content')
-    <p><a href="{{ route('admin.claims.index') }}">Back to membership claims</a></p>
-    <h1>Review membership claim</h1>
+    <p><a href="{{ route('admin.claims.index') }}">Back to Association Account Requests</a></p>
+    <h1>Review association account claim</h1>
     <p>{{ $claim->full_name }} &middot; {{ $claim->email }} &middot; {{ $claim->review_reason }}</p>
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
     @if ($candidates->isEmpty())

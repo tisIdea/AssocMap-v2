@@ -133,11 +133,11 @@ class AssociationRolesTest extends AssociationEstablishmentTestCase
             'association_id' => $association->id, 'first_name' => 'Roster', 'last_name' => 'Person', 'birth_date' => '1990-01-20',
         ])->assertRedirect(route('account.signup'));
         $this->post(route('account.signup.code.send'), $forgedRole + [
-            'email' => $email, 'password' => $password, 'password_confirmation' => $password,
+            'channel' => 'email', 'password' => $password, 'password_confirmation' => $password,
         ])->assertRedirect(route('account.signup'));
         $message = Mail::sent(AccountMessage::class)->sole();
         $this->assertSame(1, preg_match('/\b\d{6}\b/', $message->messageText, $match));
-        $this->post(route('account.signup.code.verify'), $forgedRole + ['code' => $match[0]])->assertRedirect(route('account.login'));
+        $this->post(route('account.signup.code.verify'), $forgedRole + ['code' => $match[0]])->assertRedirect(route('member.index'));
 
         $user = User::query()->where('email', $email)->sole();
         $this->assertSame(AccountRole::AssociationMember, $user->role);

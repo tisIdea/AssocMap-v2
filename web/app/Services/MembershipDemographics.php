@@ -27,12 +27,20 @@ class MembershipDemographics
 
     public static function approvalRules(string $approvalDate): array
     {
-        $latestBirthDate = CarbonImmutable::parse($approvalDate, 'Asia/Manila')->subYearsNoOverflow(18)->toDateString();
-
         return [
-            'birth_date' => self::birthDateRules('required', $latestBirthDate),
+            'birth_date' => self::adultBirthDateRules($approvalDate),
             'sex' => self::sexRules(),
         ];
+    }
+
+    public static function adultBirthDateRules(string $date): array
+    {
+        return self::birthDateRules('required', self::latestAdultBirthDate($date));
+    }
+
+    public static function latestAdultBirthDate(string $date): string
+    {
+        return CarbonImmutable::parse($date, 'Asia/Manila')->subYearsNoOverflow(18)->toDateString();
     }
 
     private static function birthDateRules(string $presence, string $latestBirthDate): array

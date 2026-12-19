@@ -493,3 +493,45 @@ Rendered the actual Blade template and built CSS using a temporary loopback fixt
 From `web/`, reviewed the configured Supabase PostgreSQL database through read-only PDO transactions. The default sandbox blocked the connection and the Supabase connector lacked project access. The approved direct connection succeeded. It confirmed one active and verified President account, one unlinked current roster entry for each of Vice President, Secretary, and Treasurer in the same association, and zero existing accounts with the requested emails. The schema includes a case-insensitive unique user email index.
 
 From the repository root, `php -l web/database/seeders/AssociationOfficerAccountSeeder.php` passed. Seeder execution and sign-in verification are pending. No migrations or database writes ran.
+
+
+## 2026-12-20 Multi-channel association account activation
+
+From web/, the guarded SQLite account and activation regression run finished with 55 passes, two PostgreSQL-specific skips, and 728 assertions. From the same directory, the selected phpunit.pgsql.xml tests ran against a fresh loopback PostgreSQL 17 database from template0. The activation suite, roster-position regression, and public application activation smoke test passed all 23 cases with 323 assertions, including the two-process activation test. A read-only catalog query confirmed the three nullable columns and row-level security on membership_activations. Email and TextBee used synthetic fixtures and fake transports.
+
+The first SQLite activation run had 16 passes and one skip. An interim regression run found a test that still posted the old OTP form and an unrelated member navigation expectation. The OTP test now posts the channel explicitly. Baseline auth and directory code reproduced the navigation failure for the outdated Member Applications menu expectation. The first disposable PostgreSQL run exposed the local server's non-UTC time zone and fixture issues with coverage dates and seeded geography. The OTP timestamps now include offsets. The concurrent test creates its association and assignment in one transaction, uses synthetic geography, and cleans up its fixtures. An earlier combined run against the first disposable database encountered a duplicate region left by the original fixture. The final regression runs used the updated fixtures and a clean PostgreSQL target.
+
+npm.cmd run build passed with 123 modules. PHP syntax checks, git diff --check, and strict OpenSpec validation passed. The Playwright CLI could not write its sandboxed daemon files. A guarded Laravel fixture rendered four signup states and cached Playwright with Edge verified them at 320, 390, and 1440 pixels. Keyboard interaction, masked contacts, channel actions, and horizontal overflow were checked. Visual inspection found a punctuation issue in the first render. The fixture rerun after the copy fix passed all 12 state and viewport combinations.
+
+Shared migrations and live Resend, TextBee, and handset delivery are pending.
+
+
+## 2026-12-20 Minimum age for association account activation
+
+From web/, guarded SQLite ran the MembershipAccountTest, AssociationRosterImportTest, and AssociationRolesTest suites. 41 passed, two PostgreSQL-only tests were skipped, and 520 assertions ran. Coverage includes a matched roster member rejected one day before their 18th birthday and accepted on their birthday in Asia/Manila, plus an underage pending activation refused at administrator approval. Strict OpenSpec validation and git diff --check passed.
+
+
+## 2026-12-20 Signup birthday calendar cutoff
+
+The guarded SQLite MembershipAccountTest run passed 21 cases with 270 assertions and one PostgreSQL-only skip. The birthday boundary test confirmed the rendered calendar maximum advances at midnight in Asia/Manila. A temporary guarded Laravel fixture rendered four signup states. Edge verified the date input rejects underage and future dates and accepts the cutoff at 390 and 1440 pixels. Strict OpenSpec validation and git diff --check passed.
+
+
+## 2026-12-20 Manual sign-up approval notification
+
+The guarded SQLite MembershipAccountTest run passed 21 cases with 281 assertions and one PostgreSQL-only skip. It verified the confirmation visible on the login page, no mail before approval, one database job after approval, and delivery to the requested address with a sign-in link using the isolated worker and fake mail. Strict OpenSpec validation and git diff --check passed.
+
+The first migration-ledger probe was blocked at the database connection. An approved read-only transaction on the configured Supabase database confirmed that the multichannel activation migration was absent from the Laravel ledger and all three of its columns were absent. No hosted schema changes, queue processing, or live Resend delivery were performed.
+
+## 2026-12-20 Admin dashboard and account review badge
+
+From web/, guarded SQLite ran the AdminDashboardTest and MembershipAccountTest suites and the administrator menu test. The final run passed 27 tests with one PostgreSQL-only skip and 427 assertions. Checks covered all user and project rows, parity with the awaiting-review filter, an updated count after a claim left the queue, exact JSON, private cache headers, 403 responses for signed-in non-admins, and HTTP 429 on the 61st request. The first run showed that the new project fixture made the test municipality active. The corrected expectation passed. The pre-change baseline reproduced the unrelated association-member navigation test failure for the Member Applications link.
+
+The Vite build passed with 123 modules. The initial browser fixture lacked a user table and returned HTTP 500. A guarded in-memory Laravel fixture then rendered the dashboard with the built assets. Edge used synthetic badge responses to verify both card labels, the review link, 1, 99+, a hidden badge at zero, and clearing the badge after HTTP 403 at 320, 390, and 1440 pixels. The desktop check also covered the collapsed sidebar. Strict OpenSpec validation and the Git whitespace check passed.
+
+The target-environment walkthrough with a real test claim is pending.
+
+## 2026-12-20 Include pending association account approvals in admin requests
+
+From web/, the guarded SQLite baseline passed 27 tests with one PostgreSQL-only skip. The first revised run found that the overlap fixture set the display name on the roster row, while the approval list displays the user account name. With the corrected fixture, the final AdminDashboardTest and MembershipAccountTest suites and administrator menu test passed 28 tests with one PostgreSQL-only skip and 459 assertions. Tests exercised the manual submission and approval workflow, combined queue counts, requester and guest overlaps, distinct claims, private admin access, and rate limiting.
+
+The Vite build passed with 123 modules. A guarded Laravel dashboard fixture in Edge verified the badge, dashboard row, and attention pill update together without navigation at 320, 390, and 1440 pixels. Synthetic polling responses exercised 1, 100 (displayed as 99+ on the badge), and 0. Strict OpenSpec validation and the Git whitespace check passed. The target-environment request is pending manual verification.

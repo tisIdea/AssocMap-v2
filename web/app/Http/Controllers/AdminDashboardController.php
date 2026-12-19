@@ -6,22 +6,21 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
-use App\Models\Membership;
 use App\Models\Municipality;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\AdminNavigationBadges;
 use App\Services\FieldOfficerInvitations;
 use App\Support\ProjectSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
 {
-    public function index(Request $request, FieldOfficerInvitations $invitations): Response
+    public function index(Request $request, FieldOfficerInvitations $invitations, AdminNavigationBadges $badges): Response
     {
         $updatedAt = now('Asia/Manila');
         if ($request->attributes->has(DevelopmentPreview::class)) {
@@ -29,38 +28,40 @@ class AdminDashboardController extends Controller
                 'updatedAt' => $updatedAt,
                 'counts' => [],
                 'coverage' => collect(),
-                'municipalityCount' => 0,
                 'attention' => [],
             ])->header('Cache-Control', 'no-store, private');
         }
 
         $today = $updatedAt->toDateString();
-        $counts = $this->overviewCounts($today);
+        $counts = $this->overviewCounts();
         $associations = $this->recentAssociations($today);
         $coverage = Municipality::query()->inCebu()->select('id')->withAssociationActivity()
             ->get()->countBy(fn (Municipality $area) => $area->activityStatus());
-        $municipalityCount = $coverage->sum();
         $attention = [
-            'claims' => DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
-                ->whereNull('completed_at')->whereNull('approved_by')->whereNull('associations.archived_at')->count(),
+            ...$badges->counts(),
             // TEMP: remove after the projects migrations are applied
             'issues' => ProjectSchema::available() ? Project::query()->withOpenIssues()->count() : 0,
             'invitations' => $invitations->pending()->where('expires_at', '<=', $updatedAt)->count(),
             'municipalities' => $coverage->get('no-association', 0),
         ];
 
-        return response()->view('admin.index', compact('counts', 'associations', 'updatedAt', 'coverage', 'municipalityCount', 'attention'))
+        return response()->view('admin.index', compact('counts', 'associations', 'updatedAt', 'coverage', 'attention'))
             ->header('Cache-Control', 'no-store, private');
     }
 
-    private function overviewCounts(string $today): array
+    public function navigationBadges(AdminNavigationBadges $badges): JsonResponse
+    {
+        return response()->json($badges->counts());
+    }
+
+    private function overviewCounts(): array
     {
         return [
             'associations' => Association::query()->whereNull('archived_at')->count(),
-            'memberships' => Membership::query()->currentOn($today)
-                ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'))->count(),
+            'users' => User::query()->count(),
             'field_officers' => User::query()->where('is_active', true)
                 ->where('staff_role', 'field_officer')->count(),
+            'projects' => ProjectSchema::available() ? Project::query()->count() : 0,
         ];
     }
 

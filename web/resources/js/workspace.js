@@ -150,6 +150,58 @@ function initWorkspaceNavigation() {
 
 initWorkspaceNavigation();
 
+function initNavigationBadges() {
+    const navigation = document.querySelector('[data-nav-badge-url]');
+    if (!navigation) return;
+    const badges = navigation.querySelectorAll('[data-nav-badge]');
+    const attention = document.querySelector('[data-other-attention-count]');
+
+    function updateDashboard(requestCount) {
+        if (!attention || !Number.isSafeInteger(requestCount)) return;
+        const status = attention.querySelector('[data-attention-status]');
+        const reviewNeeded = requestCount + Number(attention.dataset.otherAttentionCount) > 0;
+
+        attention.querySelector('[data-account-request-count]').textContent = requestCount.toLocaleString('en-US');
+        status.classList.toggle('dashboard-review-state', reviewNeeded);
+        status.classList.toggle('dashboard-clear-state', !reviewNeeded);
+        status.textContent = reviewNeeded ? 'Review needed' : 'All clear';
+    }
+
+    function showCounts(counts) {
+        badges.forEach((badge) => {
+            const count = counts[badge.dataset.navBadge];
+            const visible = Number.isSafeInteger(count) && count > 0;
+            const link = badge.closest('a');
+            badge.hidden = !visible;
+            badge.textContent = visible ? (count > 99 ? '99+' : String(count)) : '';
+            link.setAttribute('aria-label', visible ? `${link.title}, ${count} pending` : link.title);
+        });
+        updateDashboard(counts.claims);
+    }
+
+    async function refresh() {
+        try {
+            const response = await fetch(navigation.dataset.navBadgeUrl, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+                signal: AbortSignal.timeout(10_000),
+            });
+            if (response.status === 401 || response.status === 403) {
+                showCounts({});
+                return;
+            }
+            if (response.ok) showCounts(await response.json());
+        } catch {
+            // Keep the last successful count if the network is temporarily unavailable.
+        }
+        window.setTimeout(refresh, 45_000);
+    }
+
+    refresh();
+}
+
+initNavigationBadges();
+
 function initAreaManagement() {
     const trigger = document.querySelector('[data-area-dialog-trigger]');
     const dialog = document.getElementById('admin-add-area');
