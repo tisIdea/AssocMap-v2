@@ -31,14 +31,16 @@
             @endforeach
         </select>
     </div>
-    <div class="admin-field">
-        <label for="gis-publication">Publication status</label>
-        <select id="gis-publication" name="publication">
-            <option value="">All statuses</option>
-            <option value="published" @selected(($filters['publication'] ?? null) === 'published')>Published</option>
-            <option value="unpublished" @selected(($filters['publication'] ?? null) === 'unpublished')>Unpublished</option>
-        </select>
-    </div>
+    @unless ($memberMap)
+        <div class="admin-field">
+            <label for="gis-publication">Publication status</label>
+            <select id="gis-publication" name="publication">
+                <option value="">All statuses</option>
+                <option value="published" @selected(($filters['publication'] ?? null) === 'published')>Published</option>
+                <option value="unpublished" @selected(($filters['publication'] ?? null) === 'unpublished')>Unpublished</option>
+            </select>
+        </div>
+    @endunless
     <div class="admin-record-actions">
         <button class="workspace-button" type="submit">Apply filters</button>
         @if (count($filters) > 1)

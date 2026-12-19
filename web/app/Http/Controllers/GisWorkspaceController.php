@@ -14,8 +14,24 @@ class GisWorkspaceController extends Controller
     public function show(Request $request, ProjectSiteDirectory $directory, ?string $site = null): View
     {
         $filters = $this->filters($request);
-        $data = $directory->browse($request->user('web'), $filters, $site);
-        $readOnly = $request->routeIs('project-map.*');
+        $showProjectStatus = $request->routeIs('member.project-status.*');
+        $memberMap = $showProjectStatus || $request->routeIs('member.project-map.*');
+        $readOnly = $memberMap || $request->routeIs('project-map.*');
+        $routePrefix = match (true) {
+            $showProjectStatus => 'member.project-status',
+            $memberMap => 'member.project-map',
+            $readOnly => 'project-map',
+            default => 'gis',
+        };
+        $title = match (true) {
+            $showProjectStatus => 'Project Status',
+            $readOnly => 'Project Map',
+            default => 'Map Locations',
+        };
+        if ($memberMap) {
+            unset($filters['publication']);
+        }
+        $data = $directory->browse($request->user('web'), $filters, $site, $memberMap);
         $mode = match (true) {
             $readOnly => null,
             $data['selected'] && $request->query('mode') === 'edit' => 'edit',
@@ -27,7 +43,9 @@ class GisWorkspaceController extends Controller
         $barangays = $editing ? Barangay::query()->with('municipality:id,name')->orderBy('name')->get(['id', 'name', 'municipality_id'])
             ->groupBy('municipality_id')->sortBy(fn ($group) => $group->first()->municipality->name) : collect();
 
-        return view('gis.workspace', $data + compact('filters', 'areas', 'mode', 'editing', 'barangays', 'readOnly'));
+        return view('gis.workspace', $data + compact(
+            'filters', 'areas', 'mode', 'editing', 'barangays', 'readOnly', 'memberMap', 'showProjectStatus', 'routePrefix', 'title',
+        ));
     }
 
     private function filters(Request $request): array

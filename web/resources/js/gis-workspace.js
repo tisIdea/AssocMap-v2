@@ -11,7 +11,8 @@ if (workspace?.querySelector('[data-gis-map]')) {
         const point = coordinate(link.dataset.latitude, link.dataset.longitude);
         if (!point || (editor && link.getAttribute('aria-current') === 'location')) return;
         const published = link.dataset.published === 'true';
-        const label = `${link.textContent.trim()} (${published ? 'Published' : 'Unpublished'})`;
+        const status = link.dataset.projectStatus || (published ? 'Published' : 'Unpublished');
+        const label = `${link.textContent.trim()} (${status})`;
         addPin(map, point, {
             label,
             type: published ? 'published' : 'unpublished',

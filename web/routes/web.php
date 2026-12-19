@@ -19,10 +19,11 @@ require __DIR__.'/web/shared.php';
 $contextPages = [
     'admin' => ['members' => 'Registered Members', 'issues' => 'Issues'],
     'field-officer' => ['association-officers' => 'Association Officers', 'members' => 'Member Management'],
-    'member' => [],
+    'member' => ['member-applications' => 'Member Applications', 'monitoring' => 'Project Records', 'gis' => 'Project Map'],
 ];
 
-foreach (config('workspaces') as $workspace => $groups) {
+foreach (array_keys($contextPages) as $workspace) {
+    $groups = config('workspaces.'.$workspace);
     $role = match ($workspace) {
         'admin' => AccountRole::Admin,
         'field-officer' => AccountRole::FieldOfficer,

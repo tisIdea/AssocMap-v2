@@ -4,11 +4,16 @@
             <div>
                 <a class="admin-record-name" data-location-pin data-latitude="{{ $record->latitude }}" data-longitude="{{ $record->longitude }}"
                     data-published="{{ $record->published_at !== null ? 'true' : 'false' }}"
+                    @if ($showProjectStatus) data-project-status="{{ $projectStatus($record) }}" @endif
                     href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details"
                     @if ($selected?->id === $record->id) aria-current="location" @endif>{{ $record->name }}</a>
                 <p class="admin-record-note">{{ $record->project_name }} · {{ $record->barangay }}, {{ $record->municipality }}</p>
             </div>
-            <x-admin.status :active="$record->published_at !== null">{{ $record->published_at ? 'Published' : 'Unpublished' }}</x-admin.status>
+            @if ($showProjectStatus)
+                <span class="admin-record-badge">{{ $projectStatus($record) }}</span>
+            @else
+                <x-admin.status :active="$record->published_at !== null">{{ $record->published_at ? 'Published' : 'Unpublished' }}</x-admin.status>
+            @endif
         </li>
     @empty
         <li class="admin-record-empty">

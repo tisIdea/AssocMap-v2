@@ -5,6 +5,9 @@
     </div>
     <dl class="admin-record-facts gis-location-facts">
         <div><dt>Project</dt><dd>{{ $selected->project_name }}</dd></div>
+        @if ($showProjectStatus)
+            <div><dt>Project status</dt><dd>{{ $projectStatus($selected) }}</dd></div>
+        @endif
         <div><dt>Association</dt><dd>{{ $selected->association_name }}</dd></div>
         <div><dt>Site barangay</dt><dd>{{ $selected->barangay }}, {{ $selected->municipality }}</dd></div>
         <div><dt>Latitude</dt><dd>{{ $selected->latitude }}</dd></div>

@@ -8,17 +8,26 @@ use Illuminate\Support\Facades\DB;
 
 class ProjectSiteDirectory
 {
-    public function __construct(private AssociationWorkflowAccess $access, private ProjectSites $sites) {}
+    public function __construct(
+        private AssociationWorkflowAccess $access,
+        private ProjectSites $sites,
+        private AssociationAccountAccess $accounts,
+    ) {}
 
-    public function browse(User $actor, array $filters, ?string $site): array
+    public function browse(User $actor, array $filters, ?string $site, bool $memberMap = false): array
     {
         abort_unless(DB::getDriverName() === 'pgsql', 503);
 
-        return DB::transaction(function () use ($actor, $filters, $site): array {
-            $staff = $this->access->lockActor($actor, 'system_admin', 'field_officer');
-            $scope = $this->sites->eligibleProjects()
-                ->when($staff->staff_role === 'field_officer', fn (Builder $projects) => $projects
-                    ->whereIn('projects.association_id', $this->access->currentAssignments($staff)->select('association_id')));
+        return DB::transaction(function () use ($actor, $filters, $site, $memberMap): array {
+            $actor = $memberMap ? $this->access->lockActor($actor, null) : $this->access->lockActor($actor, 'system_admin', 'field_officer');
+            $scope = $this->sites->eligibleProjects();
+            if ($memberMap) {
+                $associationId = $this->accounts->memberships($actor)->value('association_id');
+                abort_if($associationId === null, 403);
+                $scope->where('projects.association_id', $associationId);
+            } elseif ($actor->staff_role === 'field_officer') {
+                $scope->whereIn('projects.association_id', $this->access->currentAssignments($actor)->select('association_id'));
+            }
             $projects = (clone $scope)->orderBy('associations.name')->orderBy('projects.project_name')->orderBy('projects.id')
                 ->get(['projects.id', 'projects.project_name', 'projects.project_code', 'projects.association_id',
                     'associations.name as association_name', 'associations.barangay_id as home_barangay_id']);
@@ -26,11 +35,15 @@ class ProjectSiteDirectory
             abort_if(isset($filters['project']) && $project === null, 404);
 
             $locations = $this->locations($scope);
+            if ($memberMap) {
+                $locations->whereNotNull('project_sites.published_at')
+                    ->addSelect('projects.implementation_status', 'projects.actual_start_date');
+            }
             $selected = $site === null ? null : (clone $locations)->where('project_sites.id', $site)->firstOrFail();
             $records = $this->filter($locations, $filters)->orderBy('project_sites.name')->orderBy('project_sites.id')
                 ->paginate(40)->appends($filters);
 
-            return compact('staff', 'projects', 'project', 'selected', 'records');
+            return ['staff' => $actor] + compact('projects', 'project', 'selected', 'records');
         }, 3);
     }
 

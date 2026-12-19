@@ -114,11 +114,21 @@ class MembershipApplications
             $this->requireReviewer($viewer, $association);
 
             return MembershipApplication::query()->where('association_id', $association->id)
-                ->orderByDesc('id')->paginate(25)->through(function (MembershipApplication $application): MembershipApplication {
-                    $application->attendance_streak = $this->attendanceStreak($application);
+                ->orderByDesc('id')->paginate(25)->through($this->withAttendanceStreak(...))->withQueryString();
+        }, 3);
+    }
 
-                    return $application;
-                })->withQueryString();
+    public function attendanceQueue(User $actor, string $associationId): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        return DB::transaction(function () use ($actor, $associationId) {
+            $secretary = $this->access->lockActor($actor, null);
+            $association = $this->access->lockAssociation($associationId);
+            $this->access->requireOfficer($secretary, $association->id, 'secretary');
+
+            return MembershipApplication::query()->where('association_id', $association->id)
+                ->whereIn('status', ['submitted', 'verified'])->orderByDesc('id')
+                ->paginate(25, ['id', 'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status', 'consented_at', 'decided_at'])
+                ->through($this->withAttendanceStreak(...));
         }, 3);
     }
 
@@ -179,6 +189,13 @@ class MembershipApplications
     private function eligible(MembershipApplication $application): bool
     {
         return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
+    }
+
+    private function withAttendanceStreak(MembershipApplication $application): MembershipApplication
+    {
+        $application->attendance_streak = $this->attendanceStreak($application);
+
+        return $application;
     }
 
     private function attendanceStreak(MembershipApplication $application): int

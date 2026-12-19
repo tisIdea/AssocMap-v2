@@ -1,5 +1,7 @@
 <?php
 
+$associationWorkspaces = require __DIR__.'/workspaces-association.php';
+
 return [
     'admin' => [
         '' => [
@@ -50,25 +52,4 @@ return [
             ['Reports & Analytics', 'chart', 'field-officer.workspace.reports'],
         ],
     ],
-    'member' => [
-        'Overview' => [
-            ['Dashboard', 'layout-dashboard', 'member.index', ['member.index', 'member.associations.show']],
-        ],
-        'Areas & Associations' => [
-            ['Member Applications', 'users', 'member.workspace.member-applications', ['member.workspace.member-applications', 'membership-applications.index']],
-        ],
-        'Projects & Activities' => [
-            ['Projects', 'folder-kanban', 'member.workspace.projects', ['member.workspace.projects', 'member.workspace.trainings', 'member.workspace.program-activities', 'member.training-attendance', 'member.activities']],
-            ['Schedules', 'calendar', 'member.workspace.schedules', ['member.workspace.schedules', 'member.meetings']],
-            ['Timeline', 'layers', 'member.workspace.timeline'],
-        ],
-        'Monitoring' => [
-            ['Project Production', 'clipboard-check', 'member.workspace.monitoring', ['member.workspace.monitoring', 'projects.production']],
-            ['Issues', 'bell', 'member.workspace.issues', ['member.workspace.issues', 'projects.issues.index']],
-            ['Project Map', 'map-pinned', 'member.workspace.gis'],
-        ],
-        'Insights' => [
-            ['Reports & Analytics', 'chart', 'member.workspace.reports'],
-        ],
-    ],
-];
+] + $associationWorkspaces;

@@ -5,6 +5,7 @@
     <h1>Association meetings</h1>
     <x-admin.feedback />
     @if ($canSchedule)
+    <p><a href="{{ route('member.workspace.schedules') }}">View schedule calendar</a></p>
     <form method="POST" action="{{ route('member.meetings.schedule', $association) }}" class="workspace-card admin-record-panel admin-project-form">
         @csrf
         <h2>Schedule a meeting</h2>

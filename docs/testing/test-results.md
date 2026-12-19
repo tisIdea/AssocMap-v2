@@ -487,3 +487,9 @@ An offline Laravel PostgreSQL connection compiled the migration with pretend mod
 From web/, `npm.cmd run build` passed on both runs with 123 modules. Guarded SQLite `php vendor/bin/phpunit --do-not-cache-result --filter 'MembershipAccountTest|AssociationRolesTest'` reported 21 passes, zero failures, two PostgreSQL-only skips, and 225 assertions with array mail and sync defaults.
 
 Rendered the actual Blade template and built CSS using a temporary loopback fixture with synthetic association and OTP state. The cached Playwright CLI failed with sandbox write permission errors. Retried with the cached Playwright library and installed Edge. Captured and inspected desktop 1440 × 900 and mobile 390 × 844 views and checked 320 × 700 for horizontal overflow. Verified the required birthdate and the verify, resend, and restart forms in the OTP view. The first mobile capture found the local development testing control over the CTA. Moved that control into normal document flow at narrow widths, rebuilt, and verified no overlap or horizontal overflow at all three widths. No live Supabase or mail delivery was exercised. Live manual activation remains pending.
+
+## 2026-12-19 Association officer account seeder
+
+From `web/`, reviewed the configured Supabase PostgreSQL database through read-only PDO transactions. The default sandbox blocked the connection and the Supabase connector lacked project access. The approved direct connection succeeded. It confirmed one active and verified President account, one unlinked current roster entry for each of Vice President, Secretary, and Treasurer in the same association, and zero existing accounts with the requested emails. The schema includes a case-insensitive unique user email index.
+
+From the repository root, `php -l web/database/seeders/AssociationOfficerAccountSeeder.php` passed. Seeder execution and sign-in verification are pending. No migrations or database writes ran.

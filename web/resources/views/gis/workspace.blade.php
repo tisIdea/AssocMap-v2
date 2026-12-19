@@ -1,6 +1,10 @@
-@extends($staff->staff_role === 'system_admin' ? 'layouts.admin' : 'layouts.field-officer')
+@extends(match ($staff->staff_role) {
+    'system_admin' => 'layouts.admin',
+    'field_officer' => 'layouts.field-officer',
+    default => 'layouts.member',
+})
 
-@section('title', $readOnly ? 'Project Map' : 'Map Locations')
+@section('title', $title)
 
 @push('scripts')
     @vite('resources/js/gis-workspace.js')
@@ -9,11 +13,15 @@
 @section('content')
     @php
         $browseParams = $filters + ($records->currentPage() > 1 ? ['page' => $records->currentPage()] : []);
-        $indexRoute = $readOnly ? 'project-map.index' : 'gis.index';
-        $locationRoute = $readOnly ? 'project-map.locations.show' : 'gis.locations.show';
+        $indexRoute = $routePrefix.'.index';
+        $locationRoute = $routePrefix.'.locations.show';
+        $projectStatus = fn ($location) => (new \App\Models\Project)->forceFill([
+            'implementation_status' => $location->implementation_status,
+            'actual_start_date' => $location->actual_start_date,
+        ])->displayStatus();
         $formContext = ['workspace' => 'gis', 'selected_project' => $filters['project'] ?? null] + Arr::except($browseParams, 'project');
     @endphp
-    <x-admin.page-header :title="$readOnly ? 'Project Map' : 'Map Locations'">
+    <x-admin.page-header :title="$title">
         @if (!$readOnly && $projects->isNotEmpty())
             <a class="workspace-button" href="{{ route($indexRoute, array_merge($browseParams, ['view' => 'map', 'mode' => 'add'])) }}#location-details">
                 <x-workspace-icon name="plus" /> Add location
@@ -92,5 +100,7 @@
             @endif
         </section>
     </div>
+    @elseif ($memberMap)
+        <p class="workspace-card admin-record-panel">Your association has no published project locations.</p>
     @endif
 @endsection

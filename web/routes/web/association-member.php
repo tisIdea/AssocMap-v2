@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AssociationMeetingController;
+use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MemberActivityRecordController;
 use App\Http\Controllers\MemberMeetingRecordController;
 use App\Http\Controllers\MembershipApplicationController;
@@ -13,8 +14,17 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->group(function () {
     Route::get('/association', [MemberWorkspaceController::class, 'index'])->name('member.index');
     Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.legacy');
+    Route::prefix('/member/project-map')->name('member.project-map.')->group(function () {
+        Route::get('/', [GisWorkspaceController::class, 'show'])->name('index');
+        Route::get('/locations/{site}', [GisWorkspaceController::class, 'show'])->name('locations.show');
+    });
+    Route::prefix('/member/project-status')->name('member.project-status.')->group(function () {
+        Route::get('/', [GisWorkspaceController::class, 'show'])->name('index');
+        Route::get('/locations/{site}', [GisWorkspaceController::class, 'show'])->name('locations.show');
+    });
     Route::prefix('/member/associations/{association}')->group(function () {
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
+        Route::get('/applicants', [MembershipApplicationController::class, 'attendance'])->name('membership-applications.attendance');
         Route::get('/roster', [MemberWorkspaceController::class, 'roster'])->name('member.associations.roster');
         Route::get('/meetings', [AssociationMeetingController::class, 'index'])->name('member.meetings');
         Route::post('/meetings', [AssociationMeetingController::class, 'schedule'])->name('member.meetings.schedule');

@@ -10,6 +10,9 @@
     @else
         <h1>{{ $title }}</h1>
     @endif
+    @if ($page === 'reports' && $workspace === 'member')
+        <p class="workspace-card admin-record-panel">Reports and analytics are not available in the association workspace yet.</p>
+    @endif
     @if ($page === 'projects' && $workspace === 'field-officer')
         <p><a class="workspace-button" href="{{ route('field-officer.projects.create') }}">New project</a></p>
     @endif

@@ -78,13 +78,14 @@
             </div>
 
             <nav aria-label="Main navigation">
-                <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation" />
+                <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation"
+                    :route-parameters="$workspaceNavigationParameters ?? []" />
             </nav>
-            @unless ($compactShell)
+            @if (!$compactShell && ($showWorkspaceShortcuts ?? true))
                 <nav aria-label="Account and public links">
                     <x-workspace-navigation :current-route="$currentRoute" :groups="['Account' => $shortcuts]" />
                 </nav>
-            @endunless
+            @endif
         </aside>
 
         <main class="workspace-main @yield('main-class')" id="workspace-content" tabindex="-1">

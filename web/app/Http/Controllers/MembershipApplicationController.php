@@ -16,10 +16,21 @@ class MembershipApplicationController extends Controller
 {
     public function index(Request $request, string $association, MembershipApplications $applications): JsonResponse|View
     {
-        $queue = $applications->reviewQueue($request->user('web'), $association);
+        $actor = $request->user('web');
+        $queue = $applications->reviewQueue($actor, $association);
 
         return $request->expectsJson() ? response()->json($queue)
-            : view('memberships.applications', ['queue' => $queue, 'association' => $association, 'role' => $request->user('web')->staff_role]);
+            : view('memberships.applications', [
+                'queue' => $queue, 'role' => $actor->staff_role, 'canDecide' => $actor->staff_role === null,
+            ]);
+    }
+
+    public function attendance(Request $request, string $association, MembershipApplications $applications): Response
+    {
+        $queue = $applications->attendanceQueue($request->user('web'), $association);
+
+        return response()->view('memberships.applications', ['queue' => $queue, 'role' => null, 'canDecide' => false])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function setOpen(MembershipApplicationRequest $request, string $association, MembershipApplications $applications): Response|RedirectResponse
