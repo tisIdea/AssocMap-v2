@@ -1,6 +1,7 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './schedule-calendar.css';
+@import './field-officer-dashboard.css';
 
 .workspace-page {
     --workspace-background: #f4f6f5;
@@ -588,23 +589,24 @@
     }
 }
 
-/* Administration workspace */
-.admin-mobile-brand {
+/* Compact workspace shell */
+.workspace-mobile-brand {
     display: none;
 }
 
-html:has(> body.workspace-admin),
-body.workspace-admin {
+html:has(> body.workspace-compact),
+body.workspace-compact {
     height: 100%;
     overflow: hidden;
 }
 
-.workspace-admin {
+.workspace-compact {
+    --workspace-sidebar-background: #103a56;
     --workspace-background: #f8f7f3;
     --workspace-gutter: clamp(1rem, 2vw, 1.75rem);
 }
 
-.workspace-admin .workspace-shell {
+.workspace-compact .workspace-shell {
     position: fixed;
     inset: 0;
     height: auto;
@@ -612,61 +614,61 @@ body.workspace-admin {
     overflow: hidden;
 }
 
-.workspace-admin .workspace-sidebar {
+.workspace-compact .workspace-sidebar {
     padding: .55rem .6rem 1rem;
-    background: #103a56;
-    scrollbar-color: #62859a #103a56;
+    background: var(--workspace-sidebar-background);
+    scrollbar-color: #62859a var(--workspace-sidebar-background);
     scrollbar-width: thin;
 }
 
-.workspace-admin .workspace-main {
+.workspace-compact .workspace-main {
     scrollbar-width: thin;
 }
 
-.workspace-admin .workspace-sidebar-heading {
+.workspace-compact .workspace-sidebar-heading {
     min-height: 2.75rem;
     margin-bottom: .45rem;
     padding-bottom: .45rem;
     border-bottom: 1px solid rgb(191 219 237 / 15%);
 }
 
-.workspace-admin .workspace-brand {
+.workspace-compact .workspace-brand {
     gap: .6rem;
     padding-inline: .35rem;
 }
 
-.workspace-admin .workspace-brand img {
+.workspace-compact .workspace-brand img {
     width: 2rem;
     border-radius: .35rem;
 }
 
-.workspace-admin .workspace-brand strong {
+.workspace-compact .workspace-brand strong {
     font-size: .95rem;
     letter-spacing: -.01em;
 }
 
-.workspace-admin .workspace-brand small {
+.workspace-compact .workspace-brand small {
     margin: 0;
     font-size: .72rem;
     line-height: 1.25;
 }
 
-.workspace-admin .workspace-nav-group {
+.workspace-compact .workspace-nav-group {
     margin: .55rem 0;
 }
 
-.workspace-admin .workspace-nav-label {
+.workspace-compact .workspace-nav-label {
     padding: .3rem .45rem;
     color: #bfdbed;
     font-size: .66rem;
     list-style: none;
 }
 
-.workspace-admin .workspace-nav-label::-webkit-details-marker {
+.workspace-compact .workspace-nav-label::-webkit-details-marker {
     display: none;
 }
 
-.workspace-admin .workspace-nav-link {
+.workspace-compact .workspace-nav-link {
     min-height: 2.25rem;
     padding: .4rem .55rem;
     border-radius: .35rem;
@@ -675,32 +677,32 @@ body.workspace-admin {
     font-weight: 500;
 }
 
-.workspace-admin .workspace-nav-link[aria-current="page"] {
+.workspace-compact .workspace-nav-link[aria-current="page"] {
     background: #1b557a;
     color: #fff;
     font-weight: 700;
     box-shadow: none;
 }
 
-.workspace-admin .workspace-nav-link .workspace-icon {
+.workspace-compact .workspace-nav-link .workspace-icon {
     width: 1rem;
     height: 1rem;
 }
 
-.workspace-admin .workspace-topbar {
+.workspace-compact .workspace-topbar {
     min-height: 3.25rem;
     padding-block: max(.25rem, env(safe-area-inset-top)) .25rem;
     border-bottom-color: #e5e3dc;
 }
 
-.workspace-admin .workspace-avatar {
+.workspace-compact .workspace-avatar {
     width: 2rem;
     height: 2rem;
     background: #dce9de;
     color: #28513e;
 }
 
-.workspace-admin .workspace-notification-bell {
+.workspace-compact .workspace-notification-bell {
     width: 2.1rem;
     height: 2.1rem;
     border: 1px solid #e5e3dc;
@@ -708,64 +710,64 @@ body.workspace-admin {
     color: var(--workspace-ink);
 }
 
-.workspace-admin .workspace-notification-bell .workspace-icon {
+.workspace-compact .workspace-notification-bell .workspace-icon {
     width: .95rem;
     height: .95rem;
 }
 
-.workspace-admin .workspace-sign-out {
+.workspace-compact .workspace-sign-out {
     min-height: 2rem;
     padding-block: .2rem;
     font-size: .76rem;
 }
 
 @media (min-width: 56.001rem) {
-    .workspace-admin .workspace-shell {
+    .workspace-compact .workspace-shell {
         grid-template-columns: clamp(12rem, 17vw, 15rem) minmax(0, 1fr);
     }
 
-    .workspace-admin.workspace-rail .workspace-shell {
+    .workspace-compact.workspace-rail .workspace-shell {
         grid-template-columns: 4.875rem minmax(0, 1fr);
     }
 
     /* The toggle controls the sidebar and stays visible when it becomes a rail. */
-    .workspace-admin .workspace-rail-toggle {
+    .workspace-compact .workspace-rail-toggle {
         width: 2rem;
         min-height: 2rem;
     }
 }
 
 @media (max-width: 56rem) {
-    .workspace-admin:not(.workspace-drawer-ready) .workspace-shell {
+    .workspace-compact:not(.workspace-drawer-ready) .workspace-shell {
         grid-template-rows: auto minmax(0, 1fr) minmax(0, 2fr);
     }
 
-    .workspace-admin.workspace-drawer-ready .workspace-topbar,
-    .workspace-admin.workspace-drawer-ready .workspace-topbar-title {
+    .workspace-compact.workspace-drawer-ready .workspace-topbar,
+    .workspace-compact.workspace-drawer-ready .workspace-topbar-title {
         display: flex;
         gap: .55rem;
     }
 
-    .workspace-admin.workspace-drawer-ready .workspace-context,
-    .workspace-admin .workspace-menu-label,
-    .workspace-admin .workspace-account-name {
+    .workspace-compact.workspace-drawer-ready .workspace-context,
+    .workspace-compact .workspace-menu-label,
+    .workspace-compact .workspace-account-name {
         display: none;
     }
 
-    .workspace-admin .workspace-menu-button,
-    .workspace-admin .workspace-profile-link,
-    .workspace-admin .workspace-sign-out {
+    .workspace-compact .workspace-menu-button,
+    .workspace-compact .workspace-profile-link,
+    .workspace-compact .workspace-sign-out {
         width: 2.75rem;
         min-height: 2.75rem;
         justify-content: center;
         padding: 0;
     }
 
-    .workspace-admin .workspace-sign-out span {
+    .workspace-compact .workspace-sign-out span {
         display: none;
     }
 
-    .workspace-admin.workspace-drawer-ready .admin-mobile-brand {
+    .workspace-compact.workspace-drawer-ready .workspace-mobile-brand {
         display: block;
         color: var(--workspace-ink);
         font-size: .85rem;
@@ -774,13 +776,13 @@ body.workspace-admin {
         text-decoration: none;
     }
 
-    .admin-mobile-brand small {
+    .workspace-mobile-brand small {
         display: block;
         font-size: .68rem;
         font-weight: 400;
     }
 
-    .workspace-admin .workspace-nav-link {
+    .workspace-compact .workspace-nav-link {
         min-height: 2.75rem;
     }
 }

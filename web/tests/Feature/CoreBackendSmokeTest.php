@@ -195,12 +195,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
             ->assertOk()->assertJsonPath('account_linked', false);
         $this->post(route('account.signup.store'), [
-            'association_id' => $association->id, 'full_name' => 'Public Applicant', 'email' => 'public-applicant@example.test',
+            'association_id' => $association->id, 'first_name' => 'Public', 'last_name' => 'Applicant', 'birth_date' => '1990-01-20',
         ])->assertRedirect(route('account.signup'));
-        Mail::assertSent(AccountMessage::class);
-        $link = Mail::sent(AccountMessage::class)->last()->link;
-        $this->post($link, ['password' => 'local-password-123', 'password_confirmation' => 'local-password-123'])
-            ->assertRedirect(route('account.login'));
+        $this->post(route('account.signup.code.send'), [
+            'email' => 'public-applicant@example.test', 'password' => 'local-password-123', 'password_confirmation' => 'local-password-123',
+        ])->assertRedirect(route('account.signup'));
+        $message = Mail::sent(AccountMessage::class)->sole();
+        $this->assertSame(1, preg_match('/\b\d{6}\b/', $message->messageText, $matches));
+        $this->post(route('account.signup.code.verify'), ['code' => $matches[0]])->assertRedirect(route('account.login'));
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
             ->assertOk()->assertJsonPath('account_linked', true);
         $this->post(route('account.login.store'), ['email' => 'public-applicant@example.test', 'password' => 'local-password-123'])
@@ -238,8 +240,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $project = $this->registerProject($association->id);
         // Historical targets remain visible for records created before project registration changed.
         $project->forceFill([
-            'target_units' => '100', 'unit_label' => 'pieces', 'expected_production' => '50', 'production_unit' => 'kg',
-            'expected_income' => '4000',
+            'target_units' => '100', 'unit_label' => 'pieces', 'production_unit' => 'kg',
         ])->save();
         [, $member] = $this->president($association->id);
         $otherOfficer = $this->otherOfficer();
@@ -263,7 +264,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($this->officer)->putJson($url, $attendance)->assertNoContent();
         $this->putJson($url, $attendance)->assertNoContent();
         $this->assertDatabaseCount('training_attendance', 1);
-        $this->postJson("$base/visits", $this->visit('Regular'))->assertCreated();
+        $this->postJson("$base/visits", $this->visit())->assertCreated();
         $harvest = $this->postJson("$base/harvests", [
             'cycle_id' => DB::table('project_production_cycles')->where('project_id', $project->id)->value('id'),
             'harvest_date' => self::DAY, 'quantity' => '40', 'unit' => 'kg',
@@ -273,10 +274,10 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($otherOfficer)->postJson($sales, $sale)->assertNotFound();
         $this->actingAs($this->officer)->postJson($sales, $sale)->assertCreated();
         $this->postJson($sales, array_replace($sale, ['quantity_sold' => '20.01']))->assertUnprocessable()->assertJsonValidationErrors('quantity_sold');
-        $this->getJson("/projects/{$project->id}/monitoring-summary")->assertOk()
+        $this->getJson("/projects/{$project->id}/activity-summary")->assertOk()
             ->assertJsonPath('delivery.expected', '100.00')->assertJsonPath('delivery.actual', '80.00')
-            ->assertJsonPath('production.expected', '50.00')->assertJsonPath('production.actual', '40.00')
-            ->assertJsonPath('income.expected', '4000.00')->assertJsonPath('income.actual', '3000.00')
+            ->assertJsonPath('production.actual', '40.00')
+            ->assertJsonPath('income.actual', '3000.00')
             ->assertJsonPath('income_generating', true)->assertJsonPath('status', 'Ongoing');
     }
 
@@ -299,7 +300,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $memberProject = "/member/projects/{$project->id}";
         $fieldProject = "/field-officer/projects/{$project->id}";
         $close = "/admin/projects/{$project->id}/close";
-        $summary = "/projects/{$project->id}/monitoring-summary";
+        $summary = "/projects/{$project->id}/activity-summary";
         $body = ['title' => 'Torn net', 'description' => 'A net needs repair.'];
         $outsider = User::factory()->create(['staff_role' => null]);
         $this->actingAs($outsider)->postJson("$memberProject/issues", $body)->assertNotFound();
@@ -323,7 +324,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->postJson("$fieldProject/issues/$issue/investigate", ['corrective_action' => 'Replace damaged net.'])->assertOk();
         $this->getJson($summary)->assertJsonFragment(['Resolve all open official issues.']);
         $this->postJson("$fieldProject/issues/$issue/resolve", ['resolution' => 'Net repaired.'])->assertOk();
-        $this->postJson("$fieldProject/visits", $this->visit('Final'))->assertCreated();
+        $this->postJson("$fieldProject/visits", $this->visit())->assertCreated();
         $plan = $this->scheduleTestInput($project->id, ['item' => 'Nets', 'quantity' => '2', 'unit' => 'pieces', 'scheduled_on' => self::DAY]);
         $this->confirmTestReceipt($project->id, $plan, [
             'submission_id' => $this->submitTestProof($project->id, $plan), 'delivered_on' => self::DAY, 'quantity' => '2',
@@ -334,7 +335,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($this->admin)->get(route('admin.projects.show', $project))->assertOk()
             ->assertSee('An approved income stability rule is required.')->assertDontSee('Confirm project closure');
         $this->postJson($close)->assertUnprocessable();
-        $this->assertNull($project->fresh()->actual_end_date);
+        $this->assertNull($project->fresh()->end_date);
         $this->actingAs($member)->get("/projects/{$project->id}/issues")->assertOk()->assertSee('resolved')->assertSee('Outside project scope.');
     }
 
@@ -497,9 +498,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
         return $other;
     }
 
-    private function visit(string $type): array
+    private function visit(): array
     {
-        return ['visit_date' => self::DAY, 'visit_type' => $type, 'observations' => 'Visited site', 'recommendations' => 'Continue monitoring'];
+        return ['visit_date' => self::DAY, 'observations' => 'Visited site', 'recommendations' => 'Continue monitoring'];
     }
 
     private function skipIfNotPostgres(): void

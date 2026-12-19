@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendAccountMail;
+use App\Models\AccountStatus;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class AccountPasswords
 {
+    public function __construct(private AccountAudit $audit) {}
+
     public static function rules(): array
     {
         return ['bail', 'required', 'string', 'confirmed', Password::min(12), 'regex:/\A[^\x00]{12,72}\z/'];
@@ -23,7 +26,8 @@ class AccountPasswords
     {
         DB::transaction(function () use ($email): void {
             $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
-            Broker::sendResetLink(['email' => $user?->email ?? $email, 'is_active' => true], function (User $owner, string $token): void {
+            $this->audit->record('password_reset_requested', $user?->id);
+            Broker::sendResetLink(['email' => $user?->email ?? $email, 'status' => AccountStatus::Active->value], function (User $owner, string $token): void {
                 SendAccountMail::deliver($owner->email, 'Reset your AssocMap password',
                     'Use this link to reset your password. It expires in '.config('auth.passwords.users.expire').' minutes. If you did not request this, ignore this message.',
                     SendAccountMail::linkTo('account.password.reset', ['token' => $token, 'email' => $owner->email]));
@@ -36,7 +40,7 @@ class AccountPasswords
         return DB::transaction(function () use ($credentials): bool {
             $user = User::query()->whereRaw('LOWER(email) = ?', [$credentials['email']])->lockForUpdate()->first();
             $credentials['email'] = $user?->email ?? $credentials['email'];
-            $status = Broker::reset($credentials + ['is_active' => true], function (User $owner, string $password): void {
+            $status = Broker::reset($credentials + ['status' => AccountStatus::Active->value], function (User $owner, string $password): void {
                 $this->savePassword($owner, $password);
                 DB::afterCommit(fn () => event(new PasswordReset($owner)));
             });

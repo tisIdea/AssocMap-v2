@@ -21,7 +21,7 @@ class ProjectActivityService
             $this->access->requireStaffScope($viewer, $project->association_id);
             $review = $this->closureReview($project);
 
-            return $this->monitoringFigures($project) + [
+            return $this->activityFigures($project) + [
                 'closure_eligible' => $review['blockers'] === [],
                 'closure' => $includeClosureReview ? $review : ['blockers' => $review['blockers']],
             ];
@@ -33,7 +33,7 @@ class ProjectActivityService
         return DB::transaction(function () use ($actor, $project): array {
             $this->access->lockActor($actor, 'system_admin');
 
-            return $this->monitoringFigures($project);
+            return $this->activityFigures($project);
         }, 3);
     }
 
@@ -52,8 +52,8 @@ class ProjectActivityService
             }
 
             $project->forceFill([
-                'implementation_status' => 'Completed', 'actual_end_date' => now('Asia/Manila')->toDateString(),
-                'closed_by' => $admin->id, 'closed_at' => now(), 'final_visit_id' => $review['final_visit']->id,
+                'implementation_status' => 'Completed', 'end_date' => now('Asia/Manila')->toDateString(),
+                'closed_by' => $admin->id, 'closed_at' => now(), 'closure_visit_id' => $review['closure_visit']->id,
                 'updated_by' => $admin->id,
             ])->save();
         }, 3);
@@ -61,7 +61,7 @@ class ProjectActivityService
 
     private function closureReview(Project $project): array
     {
-        $visit = $project->monitoringVisits()->where('visit_type', 'Final')
+        $visit = $project->visits()
             ->when($project->start_date, fn ($visits, $start) => $visits->where('visit_date', '>=', $start->toDateString()))
             ->orderByDesc('visit_date')->orderByDesc('id')->first();
         $openIssues = DB::table('project_issues')->where('project_id', $project->id)->whereNull('resolved_at')->exists();
@@ -69,7 +69,7 @@ class ProjectActivityService
 
         $blockers = array_values(array_filter([
             ! $project->acceptsMonitoring() ? 'The project is no longer open.' : null,
-            $visit === null ? 'Record a final visit on or after the project start date.' : null,
+            $visit === null ? 'Record a project visit on or after the project start date.' : null,
             ProjectSchedule::hasIncompleteRequirements($project, ProjectActivityType::Delivery) ? 'Complete the required deliveries.' : null,
             ProjectSchedule::hasIncompleteRequirements($project, ProjectActivityType::Training) ? 'Complete the required trainings.' : null,
             $openIssues ? 'Resolve all open official issues.' : null,
@@ -77,10 +77,10 @@ class ProjectActivityService
             'An approved income stability rule is required.',
         ]));
 
-        return ['final_visit' => $visit, 'open_issues' => $openIssues, 'blockers' => $blockers];
+        return ['closure_visit' => $visit, 'open_issues' => $openIssues, 'blockers' => $blockers];
     }
 
-    private function monitoringFigures(Project $project): array
+    private function activityFigures(Project $project): array
     {
         $grossSales = $this->decimal($project->harvestSales()->sum('gross_revenue'));
         $harvests = $project->harvests()->select('unit')->selectRaw('SUM(quantity) AS quantity')->groupBy('unit')->orderBy('unit')
@@ -92,10 +92,10 @@ class ProjectActivityService
             'harvested_by_unit' => (object) $harvests,
             'delivery' => $this->deliveryComparison($project),
             'production' => [
-                'expected' => $project->expected_production, 'unit' => $project->production_unit,
+                'unit' => $project->production_unit,
                 'actual' => $project->production_unit === null ? null : ($harvests[$project->production_unit] ?? '0.00'),
             ],
-            'income' => ['expected' => $project->expected_income, 'actual' => $grossSales],
+            'income' => ['actual' => $grossSales],
         ];
     }
 

@@ -41,6 +41,39 @@ class TestEnvironmentGuardTest extends TestCase
         ];
     }
 
+    public function test_postgres_target_requires_an_explicit_test_name_and_direct_host(): void
+    {
+        $environment = [
+            'DB_TEST_DATABASE_NAME' => 'assocmap_activation_test',
+            'DB_TEST_HOST' => 'db.synthetic.supabase.co',
+        ];
+        $original = array_intersect_key($_ENV, $environment);
+        $_ENV = $environment + $_ENV;
+        $connection = [
+            'driver' => 'pgsql', 'host' => 'db.synthetic.supabase.co', 'port' => '5432',
+            'database' => 'assocmap_activation_test', 'search_path' => 'assocmap', 'sslmode' => 'require',
+        ];
+
+        try {
+            \App\Support\TestDatabaseTarget::assertDisposable($connection);
+            foreach ([
+                ['database' => 'postgres'],
+                ['host' => 'aws.synthetic.pooler.supabase.com'],
+                ['port' => '6543'],
+                ['url' => 'pgsql://synthetic.invalid/postgres'],
+            ] as $override) {
+                try {
+                    \App\Support\TestDatabaseTarget::assertDisposable($override + $connection);
+                    $this->fail('The guard accepted an unsafe connection.');
+                } catch (\RuntimeException $error) {
+                    $this->assertStringContainsString('database', $error->getMessage());
+                }
+            }
+        } finally {
+            $_ENV = $original + array_diff_key($_ENV, $environment);
+        }
+    }
+
     private function sqliteConfiguration(): Repository
     {
         $config = new Repository;

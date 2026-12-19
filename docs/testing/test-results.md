@@ -342,3 +342,148 @@ Baseline commit `2b72517`, safety branch `backup/feat-assocmap-updates-pre-uuidv
 | From the repository root, ran PHP syntax checks, `openspec.cmd validate --all --strict`, `git diff --check`, and verified the safety branch. | PHP syntax passed for 110 files. All five OpenSpec changes passed strict validation. The UUID change has five completed local tasks. The verified temporary PostgreSQL process stopped and port 55433 closed. |
 
 **Verdict: PASS for the local UUIDv7 baseline and migration rehearsal.** Hosted execution is manual and remains pending. Browser, physical camera, live email, and live R2 acceptance were outside this run.
+
+## 2026-12-18 Account login and access control
+
+Branch `feat/assocmap-normalization`, PHP 8.4.27 and PHPUnit 11.5.58. The tests used synthetic inputs and the guarded PHPUnit configuration.
+
+| Check | Result |
+| --- | --- |
+| Before editing, from `web/`, ran `php vendor/bin/phpunit --do-not-cache-result`. | Interrupted when the user requested no migration execution. The isolated in-memory baseline had already applied the existing migrations. The new account migration had not been written. No complete baseline result. |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --testsuite Unit`. | Passed 10 tests with 19 assertions. No migrations. |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result tests/Feature/WorkspaceLoginValidationTest.php`. | Passed one test with 16 assertions. No migrations. |
+| From `web/`, ran `php vendor/bin/phpunit --do-not-cache-result --filter 'WorkspaceLoginValidationTest\|TestEnvironmentGuardTest\|ProjectApprovalExtractionTest\|Tests.Unit.ExampleTest'`. | Passed 11 tests with 35 assertions. No migrations. |
+| From the repository root, ran `php -l` on the 42 changed PHP files, `openspec.cmd validate member-email-activation --strict`, and `git diff --check`. | Passed. OpenSpec records five completed implementation and test-authoring tasks. |
+
+Pending checks include the new migration, database-backed PHPUnit feature tests, and live Resend delivery. No frontend, browser, or JavaScript tests were run.
+
+## 2026-12-18 Association roster position lookup
+
+Branch `feat/assocmap-normalization`. Reviewed the migration, CSV parser and commit transaction, roster-linked access, audit payload, route signatures, and backend feature fixtures by reading the source. No tests or migrations were executed. The guarded PostgreSQL upgrade rehearsal and the backend feature suite remain pending for the deployment owner.
+
+## 2026-12-18 Association officer handovers
+
+Branch `feat/assocmap-normalization`. Reviewed the new PostgreSQL constraints, transaction ordering, policy and request bindings, audit persistence, and handover fixtures by reading the source. No tests, migrations, Artisan commands, or PHPUnit commands were executed. The handover and upgrade feature tests remain pending on guarded PostgreSQL.
+
+## 2026-12-18 Roster import positions
+
+OpenSpec change `roster-import-positions` on `feat/assocmap-normalization`, PHP 8.4.27 and PHPUnit 11.5.58. All fixtures were synthetic. The PostgreSQL runs used a temporary PostgreSQL 18/PostGIS cluster on `127.0.0.1:55433` with the guarded PHPUnit database. No shared or hosted migration ran.
+
+| Check | Result |
+| --- | --- |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result --filter 'AssociationRosterImportTest\|AssociationRosterApprovalTest\|AssociationWorkspaceTest\|EstablishAssociationTest\|AssociationOfficerHandoverTest\|AssociationRolesTest'` | Initial SQLite run had 44 tests and 560 assertions with three assertions tied to the former CSV alias and full-file rejection behavior failing, one registration-reference test failing, and one PostgreSQL-only skip. After updating the roster expectations, the same selection had 44 tests and 581 assertions with one registration-reference failure and one PostgreSQL-only skip. The reference test expected a 403 for an inactive actor and received a 302 at `AssociationWorkspaceTest.php:250`. |
+| From the repository root, check loopback port 55433 and initialize a disposable PostgreSQL cluster with `initdb`. | Port was unused. Native initialization in the sandbox failed on the Windows restricted token. An approved retry initialized the cluster and started it on loopback. Verified the data directory before creating the guarded database and installing PostGIS and btree_gist. |
+| From `web/`, `php -d date.timezone=UTC vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result` with the paths for `AssociationRosterImportTest`, `AssociationRosterApprovalTest`, `EstablishAssociationTest`, `AssociationRolesTest`, and `AssociationOfficerHandoverTest`. | Passed 35 tests and 428 assertions. Stopped the temporary server. |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result tests/Feature/AssociationRosterImportTest.php` after adding the overlong-position check. | SQLite passed 11 tests and 171 assertions. |
+| Restart the verified disposable cluster and rerun the PostgreSQL command with the same test files plus `tests/Feature/AssociationWorkspaceTest.php`, using `--filter '/^(?!.*test_assigned_officer_can_maintain_private_reference_and_loses_access_on_reassignment)/'`. | Passed 43 tests and 561 assertions. The filter excluded the registration-reference failure described above. Stopped the temporary server. |
+| From the repository root, run `php -l` on the changed PHP files, `git diff --check`, and `openspec.cmd validate roster-import-positions --strict`. | Passed. `openspec.cmd` worked after PowerShell blocked the `.ps1` shim. |
+
+Pending checks include the unrelated registration-reference failure and reconciling the newer import rule with the older active workspace spec before archiving. No browser or frontend tests were run.
+
+## 2026-12-18 Roster import suffix
+
+OpenSpec change `roster-import-positions` on `feat/assocmap-normalization`, PHP 8.4.27 and PHPUnit 11.5.58. Tests used guarded in-memory SQLite and synthetic fixtures.
+
+| Check | Result |
+| --- | --- |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result tests/Feature/AssociationRosterImportTest.php tests/Feature/AssociationRosterApprovalTest.php tests/Feature/EstablishAssociationTest.php tests/Feature/AssociationRolesTest.php` | 28 passed, 1 PostgreSQL-only migration test skipped, 366 assertions. Covered the downloaded header, a trimmed suffix, blank and omitted suffixes, and a suffix over 30 characters. |
+| From the repository root, run `php -l` on the three changed PHP files, `git diff --check`, and `openspec.cmd validate roster-import-positions --strict`. | Passed. |
+
+The suffix follow-up used SQLite. No PostgreSQL, browser, or frontend run was performed for this follow-up.
+
+## 2026-12-18 Roster CSV upload and preview guidance
+
+OpenSpec change `roster-import-positions` on `feat/assocmap-normalization`.
+
+| Check | Result |
+| --- | --- |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result --filter 'AssociationRosterImportTest\|EstablishAssociationTest\|test_admin_hands_off_initial_roster_and_assigned_officer_imports_it_once'`. | Guarded in-memory SQLite. Passed 18 existing feature tests and 288 assertions, including the Admin download header and both staff upload and preview routes. |
+| From the repository root, run `git diff --check` and `openspec.cmd validate roster-import-positions --strict`. | Passed. |
+
+Browser viewport verification remains pending. The checks exercised Laravel's HTTP responses with synthetic fixtures.
+
+### 2026-12-18 Synthetic roster CSV fixture
+
+From `web/`, ran a PHP stdin check using the Laravel test bootstrap, guarded in-memory SQLite, and an empty membership lookup. Compared `docs/testing/synthetic-roster.csv` with the current CSV header and ran the roster preview and approval validation. All 18 rows passed with one holder for each of the four officer positions and 14 Members. Nine email fields and 14 suffix fields normalized to null. The check did not submit an HTTP import or write roster records.
+
+### 2026-12-18 Responsive roster preview
+
+From `web/`, built the local assets with `npm.cmd run build -- --emptyOutDir=false` (Vite 7.3.8). The build produced CSS, JavaScript and the local manifest. From the repository root, PHP syntax passed for `AssociationEstablishmentController.php`. Desktop and mobile frontend checks are reserved for KD. No browser, UI interaction, or automated frontend tests were run.
+
+After replacing the one-sided alert border flagged by the design hook, rebuilt the local assets from `web/` with the same command. The build passed. Browser verification remains reserved for KD.
+
+### 2026-12-18 Field Officer roster import database failure
+
+Matched the reported request reference in the local Laravel log to `field-officer.associations.roster.store` and PostgreSQL SQLSTATE `42703`. From `web/`, opened a read-only transaction against the configured Supabase connection. The sandboxed connection attempt returned `08006`, and the approved read-only retry confirmed that `assocmap.memberships.association_role_starts_on` and `assocmap.association_position_audits` were absent. The Laravel ledger contains the account-access and association-role migrations in batch 4 and does not contain `2026_12_18_000003_support_atomic_officer_handover`. The import writes the missing column before clearing the pending marker. No migration, import retry, or frontend test ran during this diagnosis.
+
+### 2026-12-18 Staff roster account status
+
+From `web/`, `php vendor/bin/phpunit --do-not-cache-result tests/Unit/AssociationAccountStatusTest.php` passed one backend test with six assertions and no database connection. Covered an unlinked roster entry, pending approval, unverified and verified active accounts, suspension, and a non-member account. `npm.cmd run build -- --emptyOutDir=false` built the local Vite assets. From the repository root, PHP syntax, `git diff --check`, and strict OpenSpec validation for `member-email-activation` passed. No frontend tests or migrations ran. Browser verification remains reserved for KD.
+
+### 2026-12-18 Shared staff roster table
+
+From `web/`, `php vendor/bin/phpunit --do-not-cache-result --filter 'test_overview_and_staff_roster_share_account_and_position_data\|test_staff_roster_filters_preserve_association_scope_and_membership_dates\|test_association_overview_scopes_member_search_and_active_project_links\|AssociationAccountStatusTest'` passed four tests with 39 assertions using guarded in-memory SQLite. Covered the staff roster projection, association scope, lookup and legacy officer search, and activation labels. `npm.cmd run build -- --emptyOutDir=false` rebuilt the local assets. PHP syntax checks, `git diff --check`, and strict OpenSpec validation for `association-management-workspace` passed. No browser or frontend tests were run.
+
+## 2026-12-18 Field Officer dashboard
+
+OpenSpec change `field-officer-dashboard` on `feat/assocmap-normalization`. The backend checks used guarded in-memory SQLite and synthetic fixtures.
+
+| Check | Result |
+| --- | --- |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result --no-progress tests/Feature/FieldOfficerDashboardTest.php tests/Feature/WorkspaceNavigationTest.php tests/Feature/AdminAuthenticationTest.php tests/Feature/FieldOfficerAccountTest.php` | 39 passed, 421 assertions. Verified assignment isolation, the three review sources, confirmed delivery progress, the seven-day window, empty results, role guards, and sign-in. |
+| From `web/`, `php vendor/bin/phpunit --do-not-cache-result --no-progress tests/Feature/ProjectManagementTest.php` | 2 passed and 3 errored, 48 assertions. The three errors occurred in `AssociationTestCase::projectSecretary()` before the dashboard check. Both joined tables contain `position` and the fixture query leaves it unqualified. |
+| Initial focused run of `FieldOfficerDashboardTest.php` with `WorkspaceNavigationTest.php` | 7 passed and 1 failed, 117 assertions. The dashboard fixture expected a different order for activities on the same date. The final focused run passed with the correct ordering. |
+| Combined focused and project-management runs | Initial run recorded three fixture errors and two failures. One failure came from removing a site readiness import still used by the project schedule, which was restored. The other came from the authentication test expecting the previous dashboard template, which was updated. The final runs above confirm the fixes. |
+| From `web/`, `npm.cmd run build -- --outDir '../.field-dashboard-preview/build'` | Vite built 123 modules successfully. The temporary output directory was removed. |
+| From `web/`, Pint on the dashboard service and test, and PHP syntax checks on the Field Officer controller and route file | Passed. |
+| From the repository root, `openspec.cmd validate field-officer-dashboard --strict` and `git diff --check` | Passed. |
+
+Desktop and mobile browser verification is pending the user's manual check. PostgreSQL execution was outside these runs.
+
+## 2026-12-18 Field Officer Association Management UI
+
+From web/, guarded SQLite feature run of WorkspaceNavigationTest, AdminRecordsTest, and EstablishAssociationTest. 22 passed and 1 failed (468 assertions). The AdminRecordsTest role loop retained the Field Officer session when a later request expected a guest redirect. The next targeted run initially failed on the new unassigned-overview assertion because the existing policy correctly returns 403 rather than 404. After correcting the assertion, php vendor/bin/phpunit --do-not-cache-result --filter 'WorkspaceNavigationTest|EstablishAssociationTest|test_association_overview_scopes_member_search_and_active_project_links' passed 10 tests with 174 assertions.
+
+Vite build from web/ passed with 123 modules. PHP syntax checks passed for both Field Officer controllers and the workspace configuration. Desktop and mobile browser verification is pending the user's manual check.
+
+## 2026-12-18 Field Officer All Associations columns
+
+From web/, php vendor/bin/phpunit --do-not-cache-result tests/Feature/WorkspaceNavigationTest.php passed 4 tests and 89 assertions using guarded in-memory SQLite. Scoped git diff --check passed. Desktop and mobile browser checks were not run.
+
+## 2026-12-18 Field Officer focused association member count
+
+From web/, php vendor/bin/phpunit --do-not-cache-result --filter 'WorkspaceNavigationTest|test_association_overview_scopes_member_search_and_active_project_links' passed 5 tests and 101 assertions using guarded in-memory SQLite. The Field Officer overview rendered the current member count and the Admin overview regression passed. Browser verification was not run.
+
+## 2026-12-18 Field Officer association roster preview
+
+From web/, php vendor/bin/phpunit --do-not-cache-result --filter 'WorkspaceNavigationTest|EstablishAssociationTest|test_association_overview_scopes_member_search_and_active_project_links' passed 11 tests and 187 assertions with guarded in-memory SQLite. Covered five-member pagination, search scope, existing Admin preview behavior, and the initial roster workflow. PHP syntax for the shared query and git diff --check passed. From the repository root, openspec.cmd validate association-management-workspace --strict checked the updated spec. Browser verification is pending.
+
+## 2026-12-18 Full roster identity and staged membership activation
+
+From `web/`, PHP 8.4.27 and PHPUnit 11.5.58 ran with guarded SQLite `:memory:`, array mail, and sync dispatch unless a test selected the database worker. The first focused run of MembershipAccountTest, AssociationRolesTest, AssociationRosterImportTest and CoreBackendSmokeTest had 34 passes and three skips (532 assertions). The focused MembershipAccountTest run had 11 passes and one skip (140 assertions). The expanded activation, roster, access, account security and smoke run had 62 passes and four skips (883 assertions), including the database queue worker. Commands used `php vendor/bin/phpunit --do-not-cache-result` with the corresponding test file or class filter.
+
+Full-suite iterations reported 235 tests with five backend areas failing (10 setup errors, eight assertion failures and six skips), then 235 tests with eight failures and seven skips after correcting the in-memory test connection selector. The 1,000-row approval fixture was updated to preserve distinct birthdates while retaining the same-name review scenario. The next full runs reported 237 tests and 239 tests, each with seven failures and seven skips.
+
+Final command from `web/` was `php vendor/bin/phpunit --do-not-cache-result --display-skipped`. Result was 226 passed, seven failed, seven skipped, zero errors and 3,200 assertions. The remaining failures were AdminRecordsTest administrator route access, AssociationOperationsTest attendance application view, AssociationRecordsTest SQLite sex constraint, two AssociationWorkspaceTest expectations (roster link text and reassignment status), ProjectManagementTest project view text, and ProjectVisitTest harvest view text. The skips were two association PostgreSQL integrity cases, the officer-role PostgreSQL migration rehearsal, two PostGIS cases, the PostgreSQL concurrent activation case, and the PostgreSQL monitoring integrity case.
+
+Scoped `git diff --check` and PHP syntax checks for the identity helper and migration passed. Port 55433 on loopback was closed. PostgreSQL upgrade and contention evidence, real Resend delivery, and manual browser testing remain pending. No hosted or shared migrations were run.
+
+## 2026-12-18 Activation follow-up and backend regression triage
+
+From the isolated detached checkout at commit 1a2bac8, guarded SQLite ran the seven named failures using PHPUnit's test-method filter. All seven passed with 281 assertions. The first current-worktree focused run had 22 passes, two failures, and one skip (466 assertions). The next run had 23 passes, one migration-rehearsal fixture error, and one skip (302 assertions). The fixture then used the UUID-returning insert helper.
+
+From web/, with array mail and sync queue as defaults, `php vendor/bin/phpunit --do-not-cache-result --display-skipped` finished with 237 passed, zero failures or errors, seven skips, and 3,329 assertions. Covered server-side admin and contact-editor access, birthdate and position CSV validation, SQLite migration rollback and retry, and PostgreSQL target-guard rejection using synthetic configuration. Seven skips require PostgreSQL/PostGIS, including concurrent signup.
+
+The effective local configuration was inspected without opening a database connection. Web, worker, and default migration connection resolved to the Supabase session pooler on port 5432 and database postgres. An explicit test database was absent. No hosted PostgreSQL commands, migrations, EXPLAIN, or RLS changes were run. Strict OpenSpec validation passed after moving canonicalization details into a scenario. Browser checks are pending.
+
+## 2026-12-18 PostgreSQL duplicate-check projection
+
+From web/, the guarded SQLite suite ran with array mail and sync queue defaults using `php vendor/bin/phpunit --do-not-cache-result --display-skipped`. Result was 238 passed, zero failures or errors, seven PostgreSQL/PostGIS skips, and 3,330 assertions. The new offline PostgreSQL-grammar test compiles migration 000004 and checks that the duplicate query uses SELECT 1 inside EXISTS while retaining GROUP BY and HAVING. The SQLite duplicate and rollback rehearsal passed.
+
+An offline Laravel PostgreSQL connection compiled the migration with pretend mode and a PDO factory that throws on connection. The preview included nullable JSON, varchar and time-zone-aware timestamp additions, the lookup index, the backfill read, the duplicate check, and the open-membership partial unique index. No backfill updates were emitted because pretend mode returns no rows. Laravel's PostgreSQL grammar and the migration both enabled schema transactions. PHP syntax checks passed for the migration and new test. No Supabase connection was opened. Live PostgreSQL execution, data-specific collisions, and browser verification remain pending.
+
+## 2026-12-18 Association account activation layout
+
+From web/, `npm.cmd run build` passed on both runs with 123 modules. Guarded SQLite `php vendor/bin/phpunit --do-not-cache-result --filter 'MembershipAccountTest|AssociationRolesTest'` reported 21 passes, zero failures, two PostgreSQL-only skips, and 225 assertions with array mail and sync defaults.
+
+Rendered the actual Blade template and built CSS using a temporary loopback fixture with synthetic association and OTP state. The cached Playwright CLI failed with sandbox write permission errors. Retried with the cached Playwright library and installed Edge. Captured and inspected desktop 1440 × 900 and mobile 390 × 844 views and checked 320 × 700 for horizontal overflow. Verified the required birthdate and the verify, resend, and restart forms in the OTP view. The first mobile capture found the local development testing control over the CTA. Moved that control into normal document flow at narrow widths, rebuilt, and verified no overlap or horizontal overflow at all three widths. No live Supabase or mail delivery was exercised. Live manual activation remains pending.

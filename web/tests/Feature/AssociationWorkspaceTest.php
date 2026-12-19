@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Association;
+use App\Models\AssociationPosition;
 use App\Models\User;
 use App\Support\UuidRecord;
 use Illuminate\Database\Events\QueryExecuted;
@@ -14,6 +15,33 @@ use Tests\Support\UuidFixtures;
 
 class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
 {
+    public function test_overview_and_staff_roster_share_account_and_position_data(): void
+    {
+        $association = $this->existingAssociation(1);
+        $treasurer = $this->member($association, 'Elena', User::factory()->create());
+        $member = $this->member($association, 'Marco');
+        DB::table('memberships')->where('id', $treasurer)->update([
+            'last_name' => 'Santos', 'suffix' => 'III', 'fishr_number' => 'TEST-FISHR-001',
+            'association_role_id' => AssociationPosition::Treasurer->id(), 'association_role_set' => true,
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.associations.show', [$association, 'member_search' => 'treasurer']))
+            ->assertOk()
+            ->assertViewHas('members', fn ($members) => $members->pluck('id')->all() === [$treasurer]
+                && $members->first()->suffix === 'III' && $members->first()->fishr_number === 'TEST-FISHR-001')
+            ->assertViewHas('roles', fn ($roles) => $roles->get($treasurer) === 'Treasurer')
+            ->assertViewHas('accountStatuses', fn ($statuses) => $statuses->all() === [$treasurer => 'Activated']);
+
+        $this->get(route('admin.associations.show', [$association, 'member_search' => 'member']))
+            ->assertOk()->assertViewHas('members', fn ($members) => $members->pluck('id')->all() === [$member]);
+
+        $this->actingAs($this->officer)->get(route('field-officer.associations.members.index', $association))
+            ->assertOk()
+            ->assertViewHas('roles', fn ($roles) => $roles->get($treasurer) === 'Treasurer')
+            ->assertViewHas('accountStatuses', fn ($statuses) => $statuses->get($treasurer) === 'Activated'
+                && $statuses->get($member) === 'Inactive');
+    }
+
     public function test_staff_roster_filters_preserve_association_scope_and_membership_dates(): void
     {
         $association = $this->existingAssociation(1);
@@ -97,7 +125,8 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         $this->assertDatabaseCount('memberships', 15);
         $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('officer_terms', 0);
-        $this->get($overview)->assertSee('View roster and edit members');
+        $this->get($overview)->assertSee('Manage Member Roster')
+            ->assertSee(route('field-officer.associations.members.index', $association));
     }
 
     public function test_pending_setup_rejects_invalid_details_without_partial_records(): void
@@ -145,11 +174,11 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         $edit = route('field-officer.associations.members.update', [$legacy, $localMember]);
 
         $this->actingAs($this->officer)->get(route('field-officer.associations.roster.create', $legacy))->assertConflict();
-        $this->get(route('field-officer.associations.show', $another))->assertNotFound();
-        $this->get(route('field-officer.associations.show', $archived))->assertNotFound();
+        $this->get(route('field-officer.associations.show', $another))->assertForbidden();
+        $this->get(route('field-officer.associations.show', $archived))->assertForbidden();
         $this->get(route('field-officer.associations.members.index', $archived))->assertNotFound();
         $this->travel(-2)->days();
-        $this->get(route('field-officer.associations.show', $legacy))->assertNotFound();
+        $this->get(route('field-officer.associations.show', $legacy))->assertForbidden();
         $this->travel(2)->days();
         $this->patch(route('field-officer.associations.members.update', [$legacy, $foreignMember]), ['contact_email' => 'test@example.test'])->assertNotFound();
         $this->patch($edit, ['contact_email' => 'invalid'])->assertSessionHasErrors('contact_email');
@@ -247,7 +276,9 @@ class AssociationWorkspaceTest extends AssociationEstablishmentTestCase
         $this->patch($update, $original)->assertForbidden();
         $outOfScope->forceFill(['is_active' => false])->save();
         $this->actingAs($outOfScope)->get($download)->assertForbidden();
-        $this->patch($update, $original)->assertForbidden();
+        $this->patch($update, $original)->assertRedirect(route('account.login'));
+        $this->assertGuest('web');
+        $this->actingAs($outOfScope)->patch($update, $original)->assertForbidden();
         $this->actingAs($this->officer);
         $this->travelTo(now('Asia/Manila')->addDay());
         $this->reassign($association, User::factory()->create(['staff_role' => 'field_officer']));

@@ -115,7 +115,7 @@ class ProjectIntakeController extends Controller
         $date = ['date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
         $data = $request->validate([
             'start_date' => ['sometimes', 'nullable', ...$date],
-            'expected_end_date' => ['sometimes', 'nullable', ...$date],
+            'end_date' => ['sometimes', 'nullable', ...$date],
             'actual_start_date' => ['sometimes', 'required', ...$date, 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'reason' => ['required_with:actual_start_date', 'string', 'max:2000'],
         ]);

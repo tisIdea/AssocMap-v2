@@ -135,7 +135,7 @@ test('login, admin records and APIs always use the network without caching', asy
         'admin/associations/7', 'admin/associations/7/president', 'admin/projects', 'admin/projects/create',
         'admin/projects/4', 'admin/projects/4/approval-document', 'admin/projects/4/sites',
         'gis', 'gis?view=list&q=cage&publication=unpublished', 'gis/locations/4?mode=edit',
-        'projects/4/sites', 'projects/4/monitoring-summary', 'api/members?association=7',
+        'projects/4/sites', 'projects/4/activity-summary', 'api/members?association=7',
         'projects/4/production', 'projects/4/issues', 'member/associations/7/activities',
         'member/associations/7/meetings', 'associations/7/membership-applications',
     ]) {

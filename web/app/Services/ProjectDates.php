@@ -22,18 +22,18 @@ class ProjectDates
                 throw ValidationException::withMessages(['actual_start_date' => 'Record installation or stocking before correcting the actual start.']);
             }
             $start = array_key_exists('start_date', $dates) ? $dates['start_date'] : $project->start_date?->toDateString();
-            $end = array_key_exists('expected_end_date', $dates) ? $dates['expected_end_date'] : $project->expected_end_date?->toDateString();
+            $end = array_key_exists('end_date', $dates) ? $dates['end_date'] : $project->end_date?->toDateString();
             if ($start !== null && $end !== null && $end < $start) {
-                throw ValidationException::withMessages(['expected_end_date' => 'The expected end cannot precede the planned start.']);
+                throw ValidationException::withMessages(['end_date' => 'The end date cannot precede the start date.']);
             }
 
-            foreach (['start_date', 'actual_start_date'] as $field) {
+            foreach (['start_date', 'end_date', 'actual_start_date'] as $field) {
                 if (array_key_exists($field, $dates)) {
                     $reason = $field === 'actual_start_date' ? $dates['reason'] : null;
                     self::audit($project, $actor, $field, $project->{$field}?->toDateString(), $dates[$field], $reason);
                 }
             }
-            $project->forceFill(collect($dates)->only(['start_date', 'expected_end_date', 'actual_start_date'])->all())->save();
+            $project->forceFill(collect($dates)->only(['start_date', 'end_date', 'actual_start_date'])->all())->save();
         }, 3);
     }
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use Database\Seeders\TestAssociationSeeder;
+use Database\Seeders\TestAreaSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -10,16 +10,17 @@ use Tests\Support\AssociationTestCase;
 
 class AssociationDiscoveryTest extends AssociationTestCase
 {
-    public function test_test_seed_can_be_repeated_without_changing_existing_associations(): void
+    public function test_test_area_seed_can_be_repeated_without_changing_existing_associations(): void
     {
         $association = $this->existingAssociation(1);
-        $this->seed(TestAssociationSeeder::class);
-        $this->seed(TestAssociationSeeder::class);
+        $this->seed(TestAreaSeeder::class);
+        $this->seed(TestAreaSeeder::class);
 
-        $this->assertDatabaseCount('associations', 2);
+        $this->assertDatabaseCount('associations', 1);
         $this->assertFalse((bool) $association->fresh()->membership_applications_open);
-        $this->assertDatabaseHas('associations', ['name' => 'TEST Aquaculture Association', 'membership_applications_open' => true]);
-        $this->get('/application')->assertOk()->assertSee('TEST Municipality');
+        $municipality = DB::table('municipalities')->where('psgc_code', '9999999990')->sole();
+        $this->assertSame('Cebu City', $municipality->name);
+        $this->assertDatabaseHas('barangays', ['psgc_code' => '9999999991', 'name' => 'Kani', 'municipality_id' => $municipality->id]);
     }
 
     public function test_only_admin_approved_project_photos_are_public(): void

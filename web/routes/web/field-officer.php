@@ -8,10 +8,11 @@ use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectInputReceiptController;
 use App\Http\Controllers\ProjectIntakeController;
-use App\Http\Controllers\ProjectMonitoringController;
+use App\Http\Controllers\ProjectVisitController;
+use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('auth:web')->prefix('/field-officer/projects/{project}')->name('field-officer.projects.')->group(function () {
+Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->prefix('/field-officer/projects/{project}')->name('field-officer.projects.')->group(function () {
         Route::get('/schedule', [FieldOfficerWorkspaceController::class, 'schedule'])->name('schedule');
         Route::put('/deliveries/{delivery}', [ProjectActivityController::class, 'updateDelivery'])->name('deliveries.update');
         Route::patch('/deliveries/{delivery}/deferral', [ProjectActivityController::class, 'deliveryDeferral'])->name('deliveries.deferral');
@@ -20,17 +21,18 @@ Route::middleware('auth:web')->prefix('/field-officer/projects/{project}')->name
             ->name('receipts.update');
         Route::put('/trainings/{training}', [ProjectActivityController::class, 'updateTraining'])->name('trainings.update');
         Route::post('/issues/{issue}/investigate', [ProjectActivityController::class, 'investigateIssue'])->name('issues.investigate');
-        Route::post('/visits', [ProjectMonitoringController::class, 'storeVisit'])->name('visits.store');
+        Route::post('/visits', [ProjectVisitController::class, 'storeVisit'])->name('visits.store');
         Route::post('/deliveries', [ProjectActivityController::class, 'storeDelivery'])->name('deliveries.store');
         Route::post('/trainings', [ProjectActivityController::class, 'storeTraining'])->name('trainings.store');
         Route::put('/trainings/{training}/attendance', [ProjectActivityController::class, 'storeAttendance'])->name('trainings.attendance');
-        Route::post('/harvests', [ProjectMonitoringController::class, 'storeHarvest'])->name('harvests.store');
-        Route::post('/harvests/{harvest}/sales', [ProjectMonitoringController::class, 'storeSale'])->name('harvests.sales.store');
+        Route::post('/harvests', [ProjectVisitController::class, 'storeHarvest'])->name('harvests.store');
+        Route::post('/harvests/{harvest}/sales', [ProjectVisitController::class, 'storeSale'])->name('harvests.sales.store');
         Route::post('/issues/{issue}/resolve', [ProjectActivityController::class, 'resolveIssue'])->name('issues.resolve');
     });
 
-Route::middleware('auth:web')->group(function () {
-    Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.index');
+Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->group(function () {
+    Route::get('/field', [FieldOfficerWorkspaceController::class, 'dashboard'])->name('field-officer.index');
+    Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'dashboard'])->name('field-officer.legacy');
     Route::get('/field-officer/associations', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.associations.index');
     Route::prefix('/field-officer/associations/{association}')->name('field-officer.associations.')->group(function () {
             Route::get('/', [FieldOfficerAssociationController::class, 'show'])->name('show');

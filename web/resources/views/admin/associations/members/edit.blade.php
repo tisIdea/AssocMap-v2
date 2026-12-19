@@ -7,7 +7,7 @@
 @section('content')
     @php
         $associationRoutes = $fieldOfficer ? 'field-officer.associations' : 'admin.associations';
-        $name = implode(' ', array_filter([$membership->first_name, $membership->middle_name, $membership->last_name]));
+        $name = $membership->full_name;
         $ended = $membership->ended_on && $membership->ended_on->toDateString() <= $today;
         $active = ! $ended && $membership->joined_on->toDateString() <= $today;
     @endphp

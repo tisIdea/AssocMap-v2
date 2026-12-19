@@ -130,7 +130,7 @@
                 <div data-roster-option="import">
                     <p><a href="{{ route('admin.associations.template') }}">Download the CSV template</a></p>
                     <x-admin.project-field name="members_csv" label="Existing members CSV" type="file" accept=".csv,text/csv"
-                        help="Upload a UTF-8 CSV up to 2 MB and 1,000 rows. Select the file again if you return after a validation error." />
+                        help="Use the suffix column for name endings such as Jr. or III. Leave it blank if the member has no suffix. Upload a UTF-8 CSV up to 2 MB and 1,000 rows. Select the file again after a validation error." />
                     <details class="admin-confirmation">
                         <summary>CSV formatting rules</summary>
                         <ul>
@@ -138,6 +138,7 @@
                             <li>Contact number, email, and address are optional. Format phone numbers as text to preserve 0 or +63.</li>
                             <li>Use YYYY-MM-DD for birth dates. Each approved member must be 18 or older. You can correct missing birth dates in the preview.</li>
                             <li>For sex, enter male or female, or leave it blank.</li>
+                            <li>For position, enter President, Vice President, Secretary, Treasurer, or Member. A blank position defaults to Member.</li>
                         </ul>
                     </details>
                 </div>

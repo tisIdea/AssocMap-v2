@@ -15,6 +15,8 @@ return new class extends Migration
         Schema::table('project_sites', function (Blueprint $table) {
             $table->date('verified_on')->nullable();
         });
+        $this->createBatches();
+        $this->createStocking();
         Schema::create('project_date_changes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
@@ -26,8 +28,6 @@ return new class extends Migration
             $table->timestampTz('changed_at')->useCurrent();
             $table->index(['project_id', 'id']);
         });
-        $this->createBatches();
-        $this->createStocking();
         if (DB::getDriverName() === 'pgsql') {
             foreach (['project_date_changes', 'project_input_batches', 'project_batch_receipts', 'project_batch_receipt_lines', 'project_batch_receipt_photos', 'project_stockings'] as $table) {
                 DB::statement("ALTER TABLE assocmap.{$table} ENABLE ROW LEVEL SECURITY");
@@ -111,6 +111,25 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup to preserve project workflow records.');
+        Schema::dropIfExists('project_date_changes');
+        Schema::dropIfExists('project_stockings');
+        Schema::table('project_production_cycles', function (Blueprint $table) {
+            $table->uuid('delivery_id')->nullable(false)->change();
+        });
+
+        Schema::dropIfExists('project_batch_receipt_photos');
+        Schema::dropIfExists('project_batch_receipt_lines');
+        Schema::dropIfExists('project_batch_receipts');
+        Schema::table('project_deliveries', function (Blueprint $table) {
+            $table->dropForeign(['project_id', 'approval_input_id']);
+            $table->dropForeign(['project_id', 'input_batch_id']);
+            $table->dropUnique(['input_batch_id', 'approval_input_id']);
+            $table->dropIndex('project_deliveries_approval_input_id_index');
+            $table->dropColumn(['approval_input_id', 'input_batch_id']);
+        });
+        Schema::dropIfExists('project_input_batches');
+
+        Schema::table('project_sites', fn (Blueprint $table) => $table->dropColumn('verified_on'));
+        Schema::table('projects', fn (Blueprint $table) => $table->dropColumn('project_acronym'));
     }
 };

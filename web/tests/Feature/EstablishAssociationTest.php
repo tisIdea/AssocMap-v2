@@ -19,7 +19,24 @@ class EstablishAssociationTest extends AssociationEstablishmentTestCase
         $this->actingAs($this->officer, 'web')->get('/admin/associations/create')->assertForbidden();
         $this->actingAs($this->admin, 'web')->get('/admin/associations/create')->assertOk();
         $this->get('/admin/associations/members-template')->assertOk()
-            ->assertStreamedContent("first_name,middle_name,last_name,rsbsa_number,fishr_number,contact_number,contact_email,residential_address,birth_date,sex\n");
+            ->assertStreamedContent("first_name,middle_name,last_name,suffix,rsbsa_number,fishr_number,contact_number,contact_email,residential_address,birth_date,sex,position\n");
+    }
+
+    public function test_template_position_column_matches_import_validation(): void
+    {
+        $this->actingAs($this->admin, 'web');
+        $template = $this->get(route('admin.associations.template'))->assertOk()->streamedContent();
+        $headings = str_getcsv(trim($template), ',', '"', '');
+        $this->assertContains('birth_date', $headings);
+        $this->assertSame(1, count(array_keys($headings, 'position', true)));
+
+        $rows = $this->roster();
+        $rows[0]['position'] = 'Vice President';
+        $rows[1]['position'] = 'Chairperson';
+        $preview = $this->preview($rows);
+        $this->assertTrue($preview['rows'][0]['valid']);
+        $this->assertFalse($preview['rows'][1]['valid']);
+        $this->assertStringContainsString('Unknown position', implode(' ', $preview['rows'][1]['errors']));
     }
 
     public function test_registration_saves_officer_roster_and_selected_president_without_creating_accounts(): void

@@ -129,7 +129,7 @@ class WorkspaceProjectEvents
             default => $date->lt($today) ? 'Awaiting completion' : 'Scheduled',
         };
         $event->url = match ($actor->staff_role) {
-            'system_admin' => route('admin.projects.show', ['project' => $event->project_id, 'records' => $event->kind, 'activity' => $event->id]).'#monitoring-records',
+            'system_admin' => route('admin.projects.show', ['project' => $event->project_id, 'records' => $event->kind, 'activity' => $event->id]).'#activity-records',
             'field_officer' => route('field-officer.projects.schedule', ['project' => $event->project_id, 'type' => $event->kind, 'activity' => $event->id]),
             default => $meeting
                 ? route('member.meeting-record', [$event->association_id, $event->id])

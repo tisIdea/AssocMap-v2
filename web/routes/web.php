@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\WorkspaceDirectoryController;
+use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
 foreach (['activity', 'application', 'association', 'batch', 'claim', 'cycle', 'delivery', 'harvest', 'invitation', 'issue', 'meeting', 'membership', 'photo', 'project', 'receipt', 'report', 'sale', 'site', 'training', 'use'] as $parameter) {
@@ -22,7 +23,12 @@ $contextPages = [
 ];
 
 foreach (config('workspaces') as $workspace => $groups) {
-    $middleware = $workspace === 'admin' ? ['auth:web', 'system-admin'] : ['auth:web'];
+    $role = match ($workspace) {
+        'admin' => AccountRole::Admin,
+        'field-officer' => AccountRole::FieldOfficer,
+        'member' => AccountRole::AssociationMember,
+    };
+    $middleware = ['auth:web', 'role:'.$role->value];
     $pages = $contextPages[$workspace] + ['trainings' => 'Trainings', 'program-activities' => 'Program Activities'];
     Route::prefix($workspace)->middleware($middleware)->group(function () use ($workspace, $groups, $pages): void {
         $namePrefix = $workspace.'.workspace.';

@@ -232,7 +232,7 @@ class AssociationOperationsTest extends AssociationTestCase
         DB::table('associations')->where('id', $association->id)->update(['membership_applications_open' => true]);
         $applicant = ['first_name' => 'New', 'last_name' => 'Applicant', 'contact_email' => 'new@example.test', 'birth_date' => '1990-01-01', 'consent' => true];
         $application = app(MembershipApplications::class)->submit((string) $association->id, $applicant)['id'];
-        $verified = app(MembershipApplications::class)->submit((string) $association->id, array_replace($applicant, ['contact_email' => 'verified@example.test']))['id'];
+        $verified = app(MembershipApplications::class)->submit((string) $association->id, array_replace($applicant, ['first_name' => 'Verified', 'contact_email' => 'verified@example.test']))['id'];
         $this->travelTo(Carbon::parse('2026-12-10 00:30', 'Asia/Manila'));
         $verify = "/field-officer/membership-applications/$application/verify";
         $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$verified/verify", ['verified' => true])->assertOk();

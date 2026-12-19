@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class WorkspaceDirectory
 {
-    public function __construct(private AssociationWorkflowAccess $staff, private AssociationAccountAccess $accounts) {}
+    public function __construct(private AssociationAccountAccess $accounts) {}
 
     public function records(User $actor, string $page, ?string $associationId = null): ?LengthAwarePaginator
     {
@@ -31,7 +31,7 @@ class WorkspaceDirectory
             'members' => $this->members($associations, $actor->staff_role === 'system_admin'),
             'association-officers' => $this->officers($associations),
             'member-applications' => $actor->staff_role === 'system_admin' ? null : $this->applications($actor, $associations),
-            'projects', 'monitoring', 'issues' => $this->projects($actor, $associations, $page),
+            'projects', 'monitoring', 'visits', 'issues' => $this->projects($actor, $associations, $page),
             'trainings', 'program-activities' => $this->activities($actor, $associations, $page === 'trainings'),
         };
 
@@ -44,13 +44,7 @@ class WorkspaceDirectory
 
     public function associationIds(User $actor): Builder
     {
-        $query = Association::query()->whereNull('archived_at')->select('id');
-
-        return match ($actor->staff_role) {
-            'system_admin' => $query,
-            'field_officer' => $query->whereIn('id', $this->staff->currentAssignments($actor)->select('association_id')),
-            default => $query->whereIn('id', $this->accounts->memberships($actor)->select('association_id')),
-        };
+        return Association::query()->visibleTo($actor)->select('associations.id');
     }
 
     public function productionAssociations(User $actor, Builder $associations): Builder
@@ -62,7 +56,7 @@ class WorkspaceDirectory
     private function users(): LengthAwarePaginator
     {
         return User::query()->orderBy('last_name')->orderBy('first_name')->orderBy('id')
-            ->paginate(25, ['id', 'first_name', 'last_name', 'staff_role', 'is_active'])
+            ->paginate(25, ['id', 'first_name', 'last_name', 'role', 'status'])
             ->through(fn (User $user) => [
                 'title' => trim($user->first_name.' '.$user->last_name),
                 'detail' => match ($user->staff_role) {
@@ -70,7 +64,7 @@ class WorkspaceDirectory
                     'field_officer' => 'Field Officer',
                     default => 'Association Member',
                 },
-                'status' => $user->is_active ? 'Active' : 'Inactive',
+                'status' => ucfirst($user->status->value),
             ]);
     }
 
@@ -123,6 +117,7 @@ class WorkspaceDirectory
         }
         $route = match ($page) {
             'monitoring' => $actor->staff_role === 'system_admin' ? 'projects.site-readiness' : 'projects.production',
+            'visits' => 'field-officer.projects.show',
             'issues' => 'projects.issues.index',
             default => $actor->staff_role === 'field_officer' ? 'field-officer.projects.show' : 'projects.issues.index',
         };
@@ -140,11 +135,7 @@ class WorkspaceDirectory
 
     private function officerAssociations(User $actor, array $positions): Builder
     {
-        return $this->accounts->memberships($actor)->whereExists(
-            OfficerTerm::query()->currentOn(now('Asia/Manila')->toDateString())->whereIn('position', $positions)
-                ->whereColumn('membership_id', 'memberships.id')->whereColumn('officer_terms.association_id', 'memberships.association_id')
-                ->selectRaw('1')->toBase(),
-        )->select('association_id');
+        return $this->accounts->memberships($actor)->holdingPositions($positions)->select('memberships.association_id');
     }
 
     private function activities(User $actor, Builder $associations, bool $trainingsOnly): LengthAwarePaginator
@@ -194,7 +185,7 @@ class WorkspaceDirectory
     private function activityUrl(User $actor, object $activity): string
     {
         return match ($actor->staff_role) {
-            'system_admin' => route('admin.projects.show', ['project' => $activity->project_id, 'records' => $activity->kind]).'#monitoring-records',
+            'system_admin' => route('admin.projects.show', ['project' => $activity->project_id, 'records' => $activity->kind]).'#activity-records',
             'field_officer' => route('field-officer.projects.schedule', [
                 'project' => $activity->project_id, 'type' => $activity->kind, 'activity' => $activity->id,
             ]),

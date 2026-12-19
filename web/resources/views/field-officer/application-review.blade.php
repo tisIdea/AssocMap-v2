@@ -2,7 +2,7 @@
 @section('title', 'Review membership application')
 @section('content')
     <p><a href="{{ route('membership-applications.index', $record->association_id) }}">Back to applications</a></p>
-    <h1>{{ $record->first_name }} {{ $record->middle_name }} {{ $record->last_name }}</h1>
+    <h1>{{ $record->full_name }}</h1>
     <p>{{ $record->tracking_number ?? 'Application #'.$record->id }} &middot; {{ ucfirst($record->status) }} &middot; {{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</p>
     <x-admin.feedback />
     <section class="workspace-card admin-record-panel">

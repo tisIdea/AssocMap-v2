@@ -12,11 +12,12 @@ use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectIntakeController;
-use App\Http\Controllers\ProjectMonitoringController;
+use App\Http\Controllers\ProjectVisitController;
 use App\Http\Controllers\ProjectSiteController;
+use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(function () {
+Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin->value])->group(function () {
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
 
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
@@ -30,6 +31,10 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
     Route::get('/admin/membership-claims/{claim}', [MembershipClaimController::class, 'review'])->name('admin.claims.review');
     Route::post('/admin/membership-claims/{claim}/approve', [MembershipClaimController::class, 'approve'])
         ->middleware('throttle:15,1')->name('admin.claims.approve');
+    Route::post('/admin/membership-activations/{membership}/approve', [MembershipClaimController::class, 'approveActivation'])
+        ->whereUuid('membership')->middleware('throttle:15,1')->name('admin.claims.activations.approve');
+    Route::post('/admin/membership-activations/{membership}/reject', [MembershipClaimController::class, 'rejectActivation'])
+        ->whereUuid('membership')->middleware('throttle:15,1')->name('admin.claims.activations.reject');
 
     Route::get('/admin/areas', [AdminAreaController::class, 'index'])->name('admin.areas.index');
     Route::get('/admin/areas/barangays/create', [AdminAreaController::class, 'createBarangay'])->name('admin.areas.barangays.create');
@@ -49,6 +54,7 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
         });
     Route::get('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'editPresident'])->name('admin.associations.president.edit');
     Route::patch('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'updatePresident'])->name('admin.associations.president.update');
+    Route::patch('/admin/associations/{association}/officers/swap', [AssociationEstablishmentController::class, 'swapPositions'])->name('admin.associations.officers.swap');
     Route::patch('/admin/associations/{association}/registration-reference', [AdminAssociationController::class, 'updateRegistrationReference'])
         ->name('admin.associations.registration-reference.update');
     Route::get('/admin/associations/{association}/registration-reference/attachment', [AdminAssociationController::class, 'downloadRegistrationReference'])
@@ -72,9 +78,9 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
         ->name('admin.projects.sites');
     Route::get('/admin/projects/{project}/approval-document', [ProjectIntakeController::class, 'download'])
         ->name('admin.projects.approval.download');
-    Route::post('/admin/projects/{project}/harvests', [ProjectMonitoringController::class, 'storeHarvest'])
+    Route::post('/admin/projects/{project}/harvests', [ProjectVisitController::class, 'storeHarvest'])
         ->name('admin.projects.harvests.store');
-    Route::post('/admin/projects/{project}/harvests/{harvest}/sales', [ProjectMonitoringController::class, 'storeSale'])
+    Route::post('/admin/projects/{project}/harvests/{harvest}/sales', [ProjectVisitController::class, 'storeSale'])
         ->name('admin.projects.harvests.sales.store');
 
     Route::get('/admin/commodities/harvest-windows', [ProductionCycleController::class, 'windows'])->name('admin.commodities.harvest-windows');

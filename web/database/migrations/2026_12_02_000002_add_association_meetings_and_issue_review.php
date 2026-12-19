@@ -137,6 +137,29 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup if this data-bearing migration must be reversed.');
+        Schema::dropIfExists('project_issue_reports');
+        Schema::table('project_issues', function (Blueprint $table) {
+            $table->dropForeign(['investigated_by']);
+            $table->dropUnique(['project_id', 'id']);
+            $table->dropColumn(['title', 'corrective_action', 'investigated_by', 'investigated_at']);
+        });
+
+        Schema::dropIfExists('meeting_attendance');
+        Schema::dropIfExists('association_meetings');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::unprepared(<<<'SQL'
+                ALTER TABLE assocmap.membership_applications
+                    DROP CONSTRAINT membership_application_acceptance_method_check,
+                    DROP CONSTRAINT membership_application_verification_check,
+                    ADD CONSTRAINT membership_application_verification_check CHECK (
+                        (status = 'submitted' AND verified_by IS NULL AND verified_at IS NULL)
+                        OR (status <> 'submitted' AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
+                    );
+                SQL);
+        }
+        Schema::table('membership_applications', function (Blueprint $table) {
+            $table->dropUnique(['association_id', 'id']);
+            $table->dropColumn('acceptance_method');
+        });
     }
 };

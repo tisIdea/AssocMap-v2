@@ -4,47 +4,55 @@ namespace App\Http\Controllers;
 
 use App\Models\Association;
 use App\Models\Project;
-use App\Models\User;
+use App\Services\FieldOfficerDashboard;
 use App\Services\ProjectInputs;
 use App\Services\ProjectReceiptSubmissions;
 use App\Services\ProjectSiteReadiness;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\ProjectSchema;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 class FieldOfficerWorkspaceController extends Controller
 {
+    public function dashboard(Request $request, FieldOfficerDashboard $dashboard): Response
+    {
+        try {
+            $data = $dashboard->forOfficer($request->user('web'), $request->query('attention') === 'all');
+        } catch (Throwable $error) {
+            Log::error('Field Officer dashboard could not load.', [
+                'exception' => $error::class,
+                'code' => $error->getCode(),
+                'location' => $error->getFile().':'.$error->getLine(),
+            ]);
+
+            return response()->view('field-officer.dashboard', ['dashboardUnavailable' => true], 500);
+        }
+
+        return response()->view('field-officer.dashboard', $data);
+    }
+
     public function index(Request $request): View
     {
-        $associations = $this->assignedAssociations($request->user('web'))
-            ->with(['barangay.municipality', 'projects' => fn (HasMany $projects) => $projects->whereNull('archived_at')->orderBy('project_name')])
-            ->orderBy('name')->get();
+        $officer = $request->user('web');
+        $today = now('Asia/Manila')->toDateString();
+        $query = Association::query()->visibleTo($officer)->with('barangay.municipality', 'currentPresidentTerm.membership')
+            ->withCount(['memberships as member_count' => fn ($members) => $members->currentOn($today)]);
+        if (ProjectSchema::available()) {
+            $query->withCount(['projects as active_projects_count' => fn ($projects) => $projects->activeForMonitoring()]);
+        }
+        $associations = $query->orderBy('name')->orderBy('id')->get();
 
-        $isDashboard = $request->routeIs('field-officer.index');
-        $title = $isDashboard ? 'Dashboard' : 'Assigned Associations';
-        // The verification panel is available after the site readiness migration.
-        $showVerification = $isDashboard && Schema::hasColumns('project_sites', ['readiness', 'installation_completed_on']);
-        $pendingSites = $showVerification ? DB::table('project_sites as site')
-            ->join('projects as project', 'project.id', '=', 'site.project_id')
-            ->whereIn('project.association_id', $associations->pluck('id'))
-            ->whereNull('site.archived_at')->whereNull('project.archived_at')
-            ->whereNotIn('project.implementation_status', ['Completed', 'Cancelled'])
-            ->whereIn('site.readiness', ['pending', 'unverified'])->whereNotNull('site.installation_completed_on')
-            ->orderBy('site.installation_completed_on')->orderBy('site.id')
-            ->paginate(15, ['site.name', 'site.project_id', 'site.installation_completed_on', 'project.project_name'], 'verification_page')
-            : null;
-
-        return view('field-officer.index', compact('associations', 'title', 'pendingSites'));
+        return view('field-officer.index', compact('associations', 'officer'));
     }
 
     public function show(Request $request, string $project): View
     {
-        $project = Project::query()->whereNull('archived_at')->with('association')
-            ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
-        $visits = $project->monitoringVisits()->where('field_officer_id', $request->user('web')->id)
+        $project = Project::query()->visibleTo($request->user('web'))->with('association')->findOrFail($project);
+        $visits = $project->visits()->where('field_officer_id', $request->user('web')->id)
             ->orderByDesc('visit_date')->orderByDesc('id')->paginate(15);
 
         return view('field-officer.project', compact('project', 'visits'));
@@ -52,8 +60,7 @@ class FieldOfficerWorkspaceController extends Controller
 
     public function schedule(Request $request, string $project, ProjectInputs $inputs): View
     {
-        $project = Project::query()->whereNull('archived_at')
-            ->whereIn('association_id', $this->assignedAssociations($request->user('web'))->select('id'))->findOrFail($project);
+        $project = Project::query()->visibleTo($request->user('web'))->findOrFail($project);
         $activity = $request->validate([
             'activity' => ['nullable', 'uuid'], 'receipt' => ['nullable', 'uuid'],
             'submission' => ['nullable', 'uuid'],
@@ -89,13 +96,5 @@ class FieldOfficerWorkspaceController extends Controller
         return view('field-officer.inputs', compact(
             'project', 'selected', 'records', 'receipts', 'editReceipt', 'readySites', 'submissions', 'submission', 'evidence'
         ));
-    }
-
-    private function assignedAssociations(User $user): Builder
-    {
-        abort_unless($user->is_active && $user->staff_role === 'field_officer', 403);
-
-        return Association::query()->whereNull('archived_at')->whereHas('fieldAssignments', fn (Builder $query) => $query
-            ->where('field_officer_id', $user->id)->currentOn(now('Asia/Manila')->toDateString()));
     }
 }

@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Models\Association;
+use App\Models\AssociationPosition;
+use App\Models\AssociationRole;
 use App\Models\Barangay;
 use App\Models\FieldAssignment;
-use App\Models\Membership;
-use App\Models\OfficerTerm;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +19,7 @@ class AssociationRegistrationService
         private AssociationRosterService $roster,
         private AssociationRegistrationReferences $references,
         private AssociationWorkflowAccess $access,
+        private AccountAudit $audit,
     ) {}
 
     /**
@@ -45,9 +46,9 @@ class AssociationRegistrationService
         return $this->persistRegistration($actor, $data, null);
     }
 
-    public function importPending(User $actor, string $associationId, array $rows, array $selection): void
+    public function importPending(User $actor, string $associationId, array $rows, array $selection): array
     {
-        DB::transaction(function () use ($actor, $associationId, $rows, $selection): void {
+        return DB::transaction(function () use ($actor, $associationId, $rows, $selection): array {
             $current = $this->access->lockActor($actor, 'field_officer');
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->lockStaffAssignment($current, $associationId);
@@ -55,10 +56,12 @@ class AssociationRegistrationService
 
             $this->serializeRosterImports();
             $today = now('Asia/Manila')->toDateString();
-            $members = $this->roster->approvedMembers($rows, $selection['approved_rows'], $selection['reviewed_rows'] ?? [], $today);
-            $this->saveApprovedRoster($association, $members, null, $today);
+            $approval = $this->roster->approvedMembers($rows, $selection['approved_rows'], $selection['reviewed_rows'] ?? [], $today, $association->id);
+            $this->saveApprovedRoster($association, $current, $approval['members'], count($rows), $today);
             $association->initial_roster_pending = false;
             $association->save();
+
+            return $approval['position_errors'];
         }, 3);
     }
 
@@ -82,8 +85,8 @@ class AssociationRegistrationService
         $presidentRow = $approval?->presidentRow;
         if ($approval !== null) {
             $this->serializeRosterImports();
-            $members = $this->roster->approvedMembers($approval->previewRows, $approval->approvedRows, $approval->reviewedRows, $today);
-            $this->requireApprovedPresident($members, $presidentRow);
+            $result = $this->roster->approvedMembers($approval->previewRows, $approval->approvedRows, $approval->reviewedRows, $today);
+            $members = $this->applyPresidentSelection($result['members'], $presidentRow);
         }
 
         $slot = $this->availableOfficerSlot($officer, $today);
@@ -92,8 +95,7 @@ class AssociationRegistrationService
         $this->createFirstAssignment($association, $officer, $slot, $today);
 
         if ($approval !== null) {
-            $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
-            $this->appointInitialPresident($association, $president, $currentActor, $today);
+            $this->saveApprovedRoster($association, $currentActor, $members, count($approval->previewRows), $today);
         }
 
         return $association;
@@ -149,16 +151,28 @@ class AssociationRegistrationService
         DB::select('SELECT pg_catalog.pg_advisory_xact_lock(?, ?)', [1095978320, 1]);
     }
 
-    private function requireApprovedPresident(array $members, int|string|null $presidentRow): void
+    private function applyPresidentSelection(array $members, int|string|null $presidentRow): array
     {
         if ($presidentRow === null) {
-            return;
+            return $members;
         }
 
         $approvedRows = array_map('strval', array_column($members, 'row'));
-        if (! in_array((string) $presidentRow, $approvedRows, true)) {
+        $index = array_search((string) $presidentRow, $approvedRows, true);
+        if ($index === false) {
             throw ValidationException::withMessages(['president_row' => 'The President must be in the approved roster.']);
         }
+        $current = AssociationPosition::from($members[$index]['position_code']);
+        if ($current === AssociationPosition::President) {
+            return $members;
+        }
+        if ($current !== AssociationPosition::Member || in_array(AssociationPosition::President->value, array_column($members, 'position_code'), true)) {
+            throw ValidationException::withMessages(['president_row' => 'The President selection conflicts with positions specified in the CSV.']);
+        }
+
+        $members[$index]['position_code'] = AssociationPosition::President->value;
+
+        return $members;
     }
 
     private function availableOfficerSlot(User $officer, string $today): int
@@ -208,62 +222,67 @@ class AssociationRegistrationService
 
     private function saveApprovedRoster(
         Association $association,
+        User $actor,
         array $members,
-        int|string|null $presidentRow,
+        int $rowCount,
         string $today,
-    ): ?Membership {
-        [$rows, $presidentData] = $this->prepareRosterRows($association, $members, $presidentRow, $today);
+    ): void {
+        $roles = AssociationRole::query()->pluck('id', 'code')->all();
+        $rows = $this->prepareRosterRows($association, $members, $roles, $today);
 
         foreach (array_chunk($rows, 250) as $chunk) {
-            DB::table('memberships')->insert(array_map(fn (array $row) => ['id' => (string) Str::uuid7()] + $row, $chunk));
+            DB::table('memberships')->insert($chunk);
         }
 
-        if ($presidentData === null) {
-            return null;
-        }
-
-        $membership = new Membership;
-        $membership->forceFill($presidentData)->save();
-
-        return $membership;
+        $terms = $this->recordOfficerTerms($rows, $actor, $today);
+        $this->audit->record('roster_imported', $actor->id, [
+            'actor_id' => $actor->id,
+            'association_id' => $association->id,
+            'rows_created' => count($rows),
+            'rows_updated' => 0,
+            'rows_skipped' => $rowCount - count($rows),
+            'position_assignments' => array_count_values(array_column($terms, 'position')),
+        ]);
     }
 
     private function prepareRosterRows(
         Association $association,
         array $members,
-        int|string|null $presidentRow,
+        array $roles,
         string $today,
     ): array {
         $rows = [];
-        $presidentData = null;
+        $fields = array_diff_key(AssociationRosterService::COLUMNS, ['position' => true]);
         foreach ($members as $member) {
-            $memberData = array_intersect_key($member['data'], AssociationRosterService::COLUMNS)
-                + ['association_id' => $association->id, 'user_id' => null, 'joined_on' => $today];
-
-            if ((string) $member['row'] === (string) $presidentRow) {
-                $presidentData = $memberData;
-
-                continue;
-            }
-
-            $rows[] = $memberData;
+            $id = (string) Str::uuid7();
+            $position = $member['position_code'];
+            $rows[] = array_intersect_key($member['data'], $fields) + \App\Support\RosterIdentity::columns($member['data']) + [
+                'id' => $id, 'association_id' => $association->id, 'joined_on' => $today,
+                'association_role_id' => $roles[$position], 'association_role_set' => true,
+                'position' => $position,
+                'association_role_starts_on' => $position === AssociationPosition::Member->value ? null : $today,
+            ];
         }
 
-        return [$rows, $presidentData];
+        return $rows;
     }
 
-    private function appointInitialPresident(Association $association, ?Membership $membership, User $actor, string $today): void
+    private function recordOfficerTerms(array $rows, User $actor, string $today): array
     {
-        if ($membership === null) {
-            return;
+        $officers = array_filter($rows, fn (array $row) => $row['position'] !== AssociationPosition::Member->value);
+        $terms = array_map(fn (array $row) => [
+            'id' => (string) Str::uuid7(),
+            'association_id' => $row['association_id'],
+            'membership_id' => $row['id'],
+            'position' => $row['position'],
+            'starts_on' => $today,
+            'appointed_by' => $actor->id,
+        ], $officers);
+
+        if ($terms !== []) {
+            DB::table('officer_terms')->insert($terms);
         }
 
-        $term = new OfficerTerm;
-        $term->association_id = $association->id;
-        $term->membership_id = $membership->id;
-        $term->position = 'president';
-        $term->setAttribute('starts_on', $today);
-        $term->appointed_by = $actor->id;
-        $term->save();
+        return $terms;
     }
 }

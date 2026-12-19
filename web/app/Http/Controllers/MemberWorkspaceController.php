@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Membership;
-use App\Models\OfficerTerm;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationActivities;
+use App\Support\ProjectSchema;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -42,8 +43,10 @@ class MemberWorkspaceController extends Controller
     {
         $membership = $this->currentMembership($request, $association, $access);
         $positions = $access->positions($membership);
-        $projects = $membership->association->projects()->whereNull('archived_at')
-            ->orderBy('project_name')->paginate(20);
+        // TEMP: remove after the projects migrations are applied
+        $projects = ProjectSchema::available()
+            ? $membership->association->projects()->whereNull('archived_at')->orderBy('project_name')->paginate(20)
+            : new LengthAwarePaginator([], 0, 20);
 
         return view('member.association', compact('membership', 'positions', 'projects'));
     }
@@ -54,12 +57,9 @@ class MemberWorkspaceController extends Controller
         $record = $membership->association;
         $today = now('Asia/Manila')->toDateString();
         $members = $record->memberships()->currentOn($today)
-            ->select('id', 'first_name', 'middle_name', 'last_name')
+            ->select('id', 'first_name', 'middle_name', 'last_name', 'suffix')
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25);
-        $positions = OfficerTerm::query()->where('association_id', $record->id)->currentOn($today)
-            ->whereIn('membership_id', $members->getCollection()->modelKeys())
-            ->orderBy('position')->get(['membership_id', 'position'])->groupBy('membership_id')
-            ->map(fn ($terms) => $terms->pluck('position')->map(fn (string $position) => str($position)->replace('_', ' ')->title()->toString())->implode(', '));
+        $positions = $access->rosterLabels($record->id, $members->getCollection()->modelKeys());
 
         return response()->view('member.roster', ['association' => $record, 'members' => $members, 'positions' => $positions])
             ->header('Cache-Control', 'no-store, private');

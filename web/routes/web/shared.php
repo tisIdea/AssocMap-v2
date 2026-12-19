@@ -7,7 +7,7 @@ use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectInputBatchController;
 use App\Http\Controllers\ProjectInputReceiptController;
 use App\Http\Controllers\ProjectIntakeController;
-use App\Http\Controllers\ProjectMonitoringController;
+use App\Http\Controllers\ProjectVisitController;
 use App\Http\Controllers\ProjectSiteController;
 use App\Http\Controllers\ProjectSiteReadinessController;
 use Illuminate\Support\Facades\Route;
@@ -25,18 +25,18 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
         Route::get('/production', [ProductionCycleController::class, 'index'])->name('projects.production');
         Route::post('/production/stocking', [ProductionCycleController::class, 'stock'])->name('projects.production.stocking');
         Route::put('/production/{cycle}/target', [ProductionCycleController::class, 'target'])->name('projects.production.target');
-        Route::post('/production/harvests', [ProjectMonitoringController::class, 'storeHarvest'])->name('projects.production.harvests');
-        Route::put('/production/harvests/{harvest}', [ProjectMonitoringController::class, 'storeHarvest'])
+        Route::post('/production/harvests', [ProjectVisitController::class, 'storeHarvest'])->name('projects.production.harvests');
+        Route::put('/production/harvests/{harvest}', [ProjectVisitController::class, 'storeHarvest'])
             ->name('projects.production.harvests.update');
-        Route::post('/production/harvests/{harvest}/sales', [ProjectMonitoringController::class, 'storeSale'])
+        Route::post('/production/harvests/{harvest}/sales', [ProjectVisitController::class, 'storeSale'])
             ->name('projects.production.sales');
-        Route::put('/production/harvests/{harvest}/sales/{sale}', [ProjectMonitoringController::class, 'storeSale'])
+        Route::put('/production/harvests/{harvest}/sales/{sale}', [ProjectVisitController::class, 'storeSale'])
             ->name('projects.production.sales.update');
-        Route::post('/production/harvests/{harvest}/uses', [ProjectMonitoringController::class, 'storeUse'])
+        Route::post('/production/harvests/{harvest}/uses', [ProjectVisitController::class, 'storeUse'])
             ->name('projects.production.uses');
-        Route::put('/production/harvests/{harvest}/uses/{use}', [ProjectMonitoringController::class, 'storeUse'])
+        Route::put('/production/harvests/{harvest}/uses/{use}', [ProjectVisitController::class, 'storeUse'])
             ->name('projects.production.uses.update');
-        Route::get('/monitoring-summary', [ProjectActivityController::class, 'summary'])->name('projects.monitoring-summary');
+        Route::get('/activity-summary', [ProjectActivityController::class, 'summary'])->name('projects.activity-summary');
         Route::get('/delivery-photos/{photo}', [ProjectInputReceiptController::class, 'photo'])
             ->name('projects.delivery-photos.show');
         Route::get('/receipt-submission-photos/{photo}', [ProjectInputReceiptController::class, 'submissionPhoto'])

@@ -9,7 +9,31 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (DB::getDriverName() !== 'pgsql') {
+        $postgres = DB::getDriverName() === 'pgsql';
+
+        Schema::create('project_sites', function (Blueprint $table) use ($postgres) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
+            $barangay = $table->foreignId('barangay_id');
+            if ($postgres) {
+                $barangay->index();
+            }
+            $barangay->constrained()->restrictOnDelete();
+            $table->string('name', 150);
+            $table->double('longitude');
+            $table->double('latitude');
+            $publisher = $table->foreignUuid('published_by')->nullable();
+            if ($postgres) {
+                $publisher->index();
+            }
+            $publisher->constrained('users')->restrictOnDelete();
+            $table->timestampTz('published_at')->nullable();
+            $table->timestampTz('archived_at')->nullable();
+            $table->timestampTz('created_at')->useCurrent();
+            $table->timestampTz('updated_at')->useCurrent();
+        });
+
+        if (! $postgres) {
             return;
         }
 
@@ -19,20 +43,6 @@ return new class extends Migration
             JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'postgis'
             SQL);
         $schema = DB::connection()->getQueryGrammar()->wrap($extension->nspname);
-
-        Schema::create('project_sites', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
-            $table->foreignId('barangay_id')->index()->constrained()->restrictOnDelete();
-            $table->string('name', 150);
-            $table->double('longitude');
-            $table->double('latitude');
-            $table->foreignUuid('published_by')->nullable()->index()->constrained('users')->restrictOnDelete();
-            $table->timestampTz('published_at')->nullable();
-            $table->timestampTz('archived_at')->nullable();
-            $table->timestampTz('created_at')->useCurrent();
-            $table->timestampTz('updated_at')->useCurrent();
-        });
 
         DB::unprepared(<<<SQL
             ALTER TABLE assocmap.project_sites
@@ -50,8 +60,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::getDriverName() === 'pgsql') {
-            Schema::dropIfExists('project_sites');
-        }
+        Schema::dropIfExists('project_sites');
     }
 };

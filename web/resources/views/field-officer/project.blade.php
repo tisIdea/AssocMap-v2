@@ -25,11 +25,6 @@
         @csrf
         <h2>Record a visit</h2>
         <x-admin.project-field name="visit_date" label="Visit date" type="date" required />
-        <x-admin.project-field name="visit_type" label="Visit type" type="select" required>
-            @foreach (['Initial', 'Regular', 'Follow-up', 'Supplemental', 'Final'] as $type)
-                <option @selected(old('visit_type') === $type)>{{ $type }}</option>
-            @endforeach
-        </x-admin.project-field>
         <x-admin.project-field name="observations" label="Observations" type="textarea" required />
         <x-admin.project-field name="recommendations" label="Recommendations" type="textarea" required />
         <x-admin.project-field name="follow_up_date" label="Follow-up date" type="date" />
@@ -39,7 +34,7 @@
     <section class="workspace-card admin-record-panel">
         <h2>Your visit reports</h2>
         @foreach ($visits as $visit)
-            <article><h3>{{ $visit->visit_date->toDateString() }} &middot; {{ $visit->visit_type }}</h3><p>{{ $visit->observations }}</p><p>{{ $visit->recommendations }}</p></article>
+            <article><h3>{{ $visit->visit_date->toDateString() }}</h3><p>{{ $visit->observations }}</p><p>{{ $visit->recommendations }}</p></article>
         @endforeach
         <x-admin.record-pagination :records="$visits" label="Visit pages" />
     </section>

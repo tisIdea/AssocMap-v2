@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Support\TestDatabaseTarget;
 use Illuminate\Config\Repository;
 use Illuminate\Foundation\Application;
 use RuntimeException;
@@ -43,42 +44,28 @@ final class TestEnvironmentGuard
         }
 
         $name = $config->get('database.default');
-        $expected = self::allowedConnection($name);
+        if (! in_array($name, ['sqlite', 'pgsql'], true)) {
+            self::reject('database.default');
+        }
         $connection = $config->get("database.connections.{$name}");
         if (! is_array($connection)) {
             self::reject('database.connections');
         }
 
-        self::assertConnection($connection, $expected);
+        if ($name === 'sqlite') {
+            foreach (['driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true] as $key => $expected) {
+                if (($connection[$key] ?? null) !== $expected) {
+                    self::reject("database connection {$key}");
+                }
+            }
+        }
         self::assertNoConnectionOverrides($connection);
+        TestDatabaseTarget::assertDisposable($connection);
 
         // An explicit connection name must also stay inside the selected test database.
         $config->set('database.connections', [$name => $connection]);
         $config->set('filesystems.private_uploads', 'local');
         $config->set('filesystems.disks.r2', ['driver' => 'r2']);
-    }
-
-    private static function allowedConnection(mixed $name): array
-    {
-        return match ($name) {
-            'sqlite' => ['driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true],
-            'pgsql' => [
-                'driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => '55433',
-                'database' => 'assocmap_roster_test', 'username' => 'assocmap_roster_test',
-                'password' => 'assocmap_roster_test',
-                'search_path' => 'assocmap', 'sslmode' => 'disable',
-            ],
-            default => self::reject('database.default'),
-        };
-    }
-
-    private static function assertConnection(#[\SensitiveParameter] array $connection, array $expected): void
-    {
-        foreach ($expected as $key => $value) {
-            if (($connection[$key] ?? null) !== $value) {
-                self::reject("database connection {$key}");
-            }
-        }
     }
 
     private static function assertNoConnectionOverrides(#[\SensitiveParameter] array $connection): void

@@ -18,13 +18,28 @@ use Illuminate\Support\Facades\DB;
  */
 class Membership extends Model
 {
-    use HasUuids;
+    use HasFullName, HasUuids;
+
+    public const MEMBER = AssociationPosition::Member->value;
+
+    public const OFFICER_POSITIONS = AssociationPosition::OFFICER_CODES;
 
     public $timestamps = false;
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $membership): void {
+            if (! $membership->exists || $membership->isDirty(['first_name', 'middle_name', 'last_name', 'suffix'])) {
+                $membership->forceFill(\App\Support\RosterIdentity::columns($membership->getAttributes()));
+            }
+        });
+    }
+
+    protected $fillable = ['first_name', 'middle_name', 'last_name', 'suffix'];
+
     protected $dateFormat = 'Y-m-d';
 
-    protected $hidden = ['contact_number', 'contact_email', 'residential_address', 'birth_date', 'sex'];
+    protected $hidden = ['contact_number', 'contact_email', 'residential_address', 'birth_date', 'sex', 'identity_key', 'canonical_identity'];
 
     protected function casts(): array
     {
@@ -32,6 +47,8 @@ class Membership extends Model
             'joined_on' => 'date',
             'ended_on' => 'date',
             'birth_date' => 'date',
+            'association_role_set' => 'boolean',
+            'association_role_starts_on' => 'date',
         ];
     }
 
@@ -45,9 +62,20 @@ class Membership extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function associationRole(): BelongsTo
+    {
+        return $this->belongsTo(AssociationRole::class);
+    }
+
     public function officerTerms(): HasMany
     {
         return $this->hasMany(OfficerTerm::class);
+    }
+
+    public function scopeForStaffRoster(Builder $query): void
+    {
+        $query->select('id', 'user_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'fishr_number', 'joined_on', 'ended_on')
+            ->with('user:id,role,status,email_verified_at');
     }
 
     public function scopeMatchingRosterName(Builder $query, string $search): void
@@ -62,5 +90,27 @@ class Membership extends Model
             ->where(function (Builder $query) use ($date): void {
                 $query->whereNull('memberships.ended_on')->orWhere('memberships.ended_on', '>', $date);
             });
+    }
+
+    public function scopeHoldingPositions(Builder $query, array $positions): void
+    {
+        $query->where(function (Builder $memberships) use ($positions): void {
+            $memberships->whereHas('associationRole', fn (Builder $role) => $role->whereIn('code', $positions))
+                ->orWhere(fn (Builder $legacy) => $legacy->where('memberships.association_role_set', false)
+                    ->whereHas('associationRole', fn (Builder $role) => $role->where('code', AssociationPosition::Member->value))
+                    ->holdingLegacyPositions($positions));
+        });
+    }
+
+    public function scopeHoldingLegacyPositions(Builder $query, array $positions): void
+    {
+        $sameAssociation = fn (Builder $terms) => $terms->whereColumn('officer_terms.association_id', 'memberships.association_id');
+        $query->where(function (Builder $memberships) use ($positions, $sameAssociation): void {
+            $memberships->whereHas('officerTerms', fn (Builder $terms) => $sameAssociation($terms)
+                ->currentOn(now('Asia/Manila')->toDateString())->whereIn('officer_terms.position', $positions))
+                ->orWhere(fn (Builder $roster) => $roster->whereIn('memberships.position', $positions)
+                    ->whereDoesntHave('officerTerms', fn (Builder $terms) => $sameAssociation($terms)
+                        ->whereColumn('officer_terms.position', 'memberships.position')));
+        });
     }
 }

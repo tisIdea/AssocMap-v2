@@ -153,7 +153,7 @@ class PublicMembershipApplicationController extends Controller
         // Reuse the existing workflow's duplicate checks and association lock.
         $application = app(MembershipApplications::class)->submit((string) $association->id, [
             'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
-            'last_name' => $data['last_name'], 'birth_date' => $data['birth_date'],
+            'last_name' => $data['last_name'], 'suffix' => $data['suffix'] ?? null, 'birth_date' => $data['birth_date'],
             'contact_email' => $email, 'contact_number' => $data['mobile'],
             'consent' => true,
         ]);

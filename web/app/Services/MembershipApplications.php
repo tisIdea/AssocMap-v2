@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Association;
 use App\Models\Membership;
+use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Support\UuidRecord;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,13 +64,13 @@ class MembershipApplications
                 throw ValidationException::withMessages(['application' => 'The application is not at the required review step.']);
             }
 
-            $registration = Arr::only($details, self::REGISTRY) + Arr::only((array) $application, self::REGISTRY);
+            $registration = Arr::only($details, self::REGISTRY) + Arr::only($application->getAttributes(), self::REGISTRY);
             $this->requireNewMember($application, $registration);
             DB::table('membership_applications')->where('id', $id)->update($registration + [
                 'status' => 'verified', 'verified_by' => $officer->id, 'verified_at' => now(),
             ]);
 
-            $application = DB::table('membership_applications')->where('id', $id)->firstOrFail();
+            $application = MembershipApplication::query()->findOrFail($id);
             $accepted = $this->acceptIfEligible($application, $officer);
 
             return ['id' => $application->id, 'status' => $accepted ? 'approved' : 'verified'];
@@ -105,25 +106,25 @@ class MembershipApplications
         }, 3);
     }
 
-    public function reviewQueue(User $actor, string $associationId): array
+    public function reviewQueue(User $actor, string $associationId): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
-        return DB::transaction(function () use ($actor, $associationId): array {
+        return DB::transaction(function () use ($actor, $associationId) {
             $viewer = $this->access->lockActor($actor, 'field_officer', null);
             $association = $this->access->lockAssociation($associationId);
             $this->requireReviewer($viewer, $association);
 
-            return DB::table('membership_applications')->where('association_id', $association->id)
-                ->orderByDesc('id')->paginate(25)->through(function (stdClass $application): stdClass {
+            return MembershipApplication::query()->where('association_id', $association->id)
+                ->orderByDesc('id')->paginate(25)->through(function (MembershipApplication $application): MembershipApplication {
                     $application->attendance_streak = $this->attendanceStreak($application);
 
                     return $application;
-                })->toArray();
+                })->withQueryString();
         }, 3);
     }
 
-    public function fieldOfficerReview(User $actor, string $id): stdClass
+    public function fieldOfficerReview(User $actor, string $id): MembershipApplication
     {
-        return DB::transaction(function () use ($actor, $id): stdClass {
+        return DB::transaction(function () use ($actor, $id): MembershipApplication {
             $officer = $this->access->lockActor($actor, 'field_officer');
             $application = $this->lockApplication($id, $officer);
             $application->attendance_streak = $this->attendanceStreak($application);
@@ -132,14 +133,14 @@ class MembershipApplications
         }, 3);
     }
 
-    private function lockApplication(string $id, User $actor): stdClass
+    private function lockApplication(string $id, User $actor): MembershipApplication
     {
         $associationId = DB::table('membership_applications')->where('id', $id)->firstOrFail(['association_id'])->association_id;
         $association = $this->access->lockAssociation($associationId, exclusive: true);
         $this->requireReviewer($actor, $association);
 
-        return DB::table('membership_applications')->where('association_id', $associationId)
-            ->where('id', $id)->lockForUpdate()->firstOrFail();
+        return MembershipApplication::query()->where('association_id', $associationId)
+            ->lockForUpdate()->findOrFail($id);
     }
 
     private function requireReviewer(User $actor, Association $association): void
@@ -156,7 +157,7 @@ class MembershipApplications
     public function recheckVerified(string $associationId, User $actor): void
     {
         // Call while holding the association lock, also taken by submission, verification and decision.
-        DB::table('membership_applications')->where('association_id', $associationId)->where('status', 'verified')
+        MembershipApplication::query()->where('association_id', $associationId)->where('status', 'verified')
             ->orderBy('id')->lockForUpdate()->chunkById(100, function ($applications) use ($actor): void {
                 foreach ($applications as $application) {
                     $this->acceptIfEligible($application, $actor);
@@ -164,9 +165,9 @@ class MembershipApplications
             });
     }
 
-    private function acceptIfEligible(stdClass $application, User $trigger): bool
+    private function acceptIfEligible(MembershipApplication $application, User $trigger): bool
     {
-        if (! $this->eligible($application) || $this->existingMember($application->association_id, (array) $application)) {
+        if (! $this->eligible($application) || $this->existingMember($application->association_id, $application->getAttributes())) {
             return false;
         }
 
@@ -175,12 +176,12 @@ class MembershipApplications
         return true;
     }
 
-    private function eligible(stdClass $application): bool
+    private function eligible(MembershipApplication $application): bool
     {
         return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
     }
 
-    private function attendanceStreak(stdClass $application): int
+    private function attendanceStreak(MembershipApplication $application): int
     {
         $cutoff = $application->decided_at ?? AssociationMeetings::databaseInstant(now());
         $meetings = DB::table('association_meetings as meeting')
@@ -217,7 +218,7 @@ class MembershipApplications
         return Carbon::parse($meeting->finalized_at)->lte($cutoff);
     }
 
-    private function accept(stdClass $application, User $actor, MembershipAcceptance $method): void
+    private function accept(MembershipApplication $application, User $actor, MembershipAcceptance $method): void
     {
         $membership = $this->createMembership($application);
         DB::table('membership_applications')->where('id', $application->id)->update([
@@ -226,20 +227,22 @@ class MembershipApplications
         ]);
     }
 
-    private function createMembership(stdClass $application): string
+    private function createMembership(MembershipApplication $application): string
     {
         $this->requireNewMember($application);
-        $fields = Arr::only((array) $application, [
-            'association_id', 'first_name', 'middle_name', 'last_name', 'birth_date', 'contact_email',
+        $fields = Arr::only($application->getAttributes(), [
+            'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'birth_date', 'contact_email',
             'contact_number', ...self::REGISTRY,
         ]);
 
-        return UuidRecord::insert(DB::table('memberships'), $fields + ['joined_on' => now('Asia/Manila')->toDateString()]);
+        return UuidRecord::insert(DB::table('memberships'), $fields + \App\Support\RosterIdentity::columns($fields) + [
+            'joined_on' => now('Asia/Manila')->toDateString(),
+        ]);
     }
 
-    private function requireNewMember(stdClass $application, array $registration = []): void
+    private function requireNewMember(MembershipApplication $application, array $registration = []): void
     {
-        if ($this->existingMember($application->association_id, $registration + (array) $application)) {
+        if ($this->existingMember($application->association_id, $registration + $application->getAttributes())) {
             throw ValidationException::withMessages(['application' => 'This application matches an existing roster entry.']);
         }
     }
@@ -250,6 +253,11 @@ class MembershipApplications
             ->where(function (Builder $query) use ($details): void {
                 $query->whereRaw('LOWER(contact_email) = ?', [$details['contact_email']])
                     ->orWhereHas('user', fn (Builder $user) => $user->whereRaw('LOWER(email) = ?', [$details['contact_email']]));
+                if (! empty($details['birth_date'])) {
+                    $query->orWhere(fn (Builder $identity) => $identity->whereNull('ended_on')
+                        ->where('identity_key', \App\Support\RosterIdentity::key($details))
+                        ->where('birth_date', $details['birth_date']));
+                }
                 foreach (self::REGISTRY as $column) {
                     if (($details[$column] ?? null) !== null) {
                         $query->orWhere($column, $details[$column]);

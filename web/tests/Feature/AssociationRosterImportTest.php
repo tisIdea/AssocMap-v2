@@ -3,13 +3,175 @@
 namespace Tests\Feature;
 
 use App\Models\Association;
+use App\Models\AssociationPosition;
 use App\Models\Membership;
+use App\Models\User;
+use App\Services\AssociationRosterService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\Support\AssociationEstablishmentTestCase;
 use Tests\Support\UuidFixtures;
 
 class AssociationRosterImportTest extends AssociationEstablishmentTestCase
 {
+    public function test_csv_assigns_officers_and_audits_the_committed_roster(): void
+    {
+        Log::spy();
+        $rows = $this->roster();
+        foreach (['  PRESIDENT ', 'vice PRESIDENT', 'Secretary', 'Treasurer', ' member ', '   '] as $index => $position) {
+            $rows[$index]['position'] = $position;
+        }
+        $rows[0]['suffix'] = '  Jr.  ';
+        $rows[5]['suffix'] = '  ';
+        $roles = User::query()->pluck('role', 'id')->all();
+
+        $preview = $this->preview($rows);
+        $this->submitRoster($preview['token'], $preview['approved'])->assertRedirectContains('/admin/associations/');
+
+        $association = Association::query()->sole();
+        foreach (AssociationPosition::cases() as $index => $position) {
+            $this->assertDatabaseHas('memberships', [
+                'association_id' => $association->id, 'first_name' => 'Member'.($index + 1),
+                'position' => $position->value, 'association_role_id' => $position->id(),
+            ]);
+        }
+        $this->assertDatabaseHas('memberships', ['first_name' => 'Member6', 'position' => 'member']);
+        $this->assertSame('Jr.', $association->currentPresidentTerm->membership->suffix);
+        $this->assertDatabaseHas('memberships', ['first_name' => 'Member6', 'suffix' => null]);
+        $this->assertSame($roles, User::query()->pluck('role', 'id')->all());
+        $this->assertSame('Member1', $association->currentPresidentTerm->membership->first_name);
+        $this->assertDatabaseCount('officer_terms', 4);
+        Log::shouldHaveReceived('info')->once()->with('Account access roster_imported', [
+            'user_id' => $this->admin->id, 'actor_id' => $this->admin->id, 'association_id' => $association->id,
+            'rows_created' => 15, 'rows_updated' => 0, 'rows_skipped' => 0,
+            'position_assignments' => array_fill_keys(AssociationPosition::OFFICER_CODES, 1),
+        ]);
+    }
+
+    public function test_roster_rejects_a_suffix_longer_than_the_membership_field(): void
+    {
+        $rows = $this->roster();
+        $rows[0]['suffix'] = str_repeat('a', 31);
+        $preview = $this->preview($rows);
+
+        $this->assertFalse($preview['rows'][0]['valid']);
+        $this->postJson('/admin/associations', [
+            'draft' => $preview['token'], 'selection' => $this->selectionPayload($preview['approved'], [], null),
+        ])->assertUnprocessable()->assertJsonValidationErrors('rows.2');
+        $this->assertNothingEstablished();
+    }
+
+    public function test_missing_and_unparseable_birthdates_are_row_errors(): void
+    {
+        $rows = $this->roster();
+        $rows[0]['birth_date'] = ' ';
+        $rows[1]['birth_date'] = '2000-02-30';
+
+        $preview = $this->preview($rows);
+        $this->assertSame(['Enter the member?s birthdate in YYYY-MM-DD format.'], $preview['rows'][0]['demographic_errors']);
+        $this->assertSame(['Enter a valid birthdate in YYYY-MM-DD format.'], $preview['rows'][1]['demographic_errors']);
+        $this->assertNotContains(2, $preview['approved']);
+        $this->assertNotContains(3, $preview['approved']);
+        $this->submitRoster($preview['token'], range(2, 16))->assertUnprocessable();
+        $this->assertNothingEstablished();
+    }
+
+    public function test_duplicate_and_unknown_positions_fail_by_row_and_the_remaining_roster_is_saved(): void
+    {
+        Log::spy();
+        $rows = $this->roster(19);
+        $rows[15]['position'] = 'President';
+        $rows[16]['position'] = ' PRESIDENT ';
+        $rows[17]['position'] = 'Chairperson';
+        $rows[18]['position'] = 'Treasurer'.str_repeat(' ', 255).'and Chairperson';
+        $preview = $this->preview($rows);
+
+        $this->assertCount(15, $preview['approved']);
+        $this->assertSame(['Row 17: President is repeated in this file.'], $preview['rows'][15]['errors']);
+        $this->assertSame(['Row 18: President is repeated in this file.'], $preview['rows'][16]['errors']);
+        $this->assertStringContainsString('Row 19: Unknown position', $preview['rows'][17]['errors'][0]);
+        $this->assertStringContainsString('Row 20: Unknown position', $preview['rows'][18]['errors'][0]);
+        $this->submitRoster($preview['token'], [...array_slice($preview['approved'], 0, 14), 17])->assertUnprocessable();
+        $this->assertNothingEstablished();
+
+        $this->submitRoster($preview['token'], [...$preview['approved'], 17, 18, 19, 20])
+            ->assertRedirectContains('/admin/associations/');
+        $this->assertDatabaseCount('memberships', 15);
+        $this->assertDatabaseMissing('memberships', ['first_name' => 'Member16']);
+        $this->assertDatabaseMissing('memberships', ['first_name' => 'Member17']);
+        $this->assertDatabaseMissing('memberships', ['first_name' => 'Member18']);
+        $this->assertDatabaseCount('officer_terms', 0);
+        Log::shouldHaveReceived('info')->once()->with('Account access roster_imported', [
+            'user_id' => $this->admin->id, 'actor_id' => $this->admin->id, 'association_id' => Association::query()->sole()->id,
+            'rows_created' => 15, 'rows_updated' => 0, 'rows_skipped' => 4, 'position_assignments' => [],
+        ]);
+    }
+
+    public function test_pending_import_rechecks_scope_and_skips_an_officer_conflict_found_at_commit(): void
+    {
+        $association = $this->pendingAssociation();
+        $rows = $this->roster(16);
+        $rows[0]['position'] = 'President';
+        $rows[1]['position'] = 'Secretary';
+        $preview = route('field-officer.associations.roster.preview', $association);
+        $store = route('field-officer.associations.roster.store', $association);
+        $token = $this->actingAs($this->officer)->post($preview, ['members_csv' => $this->csv($rows)])
+            ->assertOk()->viewData('draftToken');
+        $submission = ['draft' => $token, 'selection' => $this->selectionPayload(range(2, 17), [], null)];
+
+        $unassigned = User::factory()->create(['staff_role' => 'field_officer']);
+        $this->actingAs($unassigned)->post($store, $submission)->assertNotFound();
+        $this->assertDatabaseCount('memberships', 0);
+
+        UuidFixtures::insert(DB::table('memberships'), [
+            'association_id' => $association->id, 'first_name' => 'Existing', 'last_name' => 'President',
+            'position' => 'president', 'association_role_id' => AssociationPosition::President->id(),
+            'association_role_set' => true, 'joined_on' => '2026-11-27',
+        ]);
+
+        $this->actingAs($this->officer)->post($store, $submission)->assertRedirect()
+            ->assertSessionHas('status', 'Initial roster imported. Row 2: President already has a current or scheduled holder in this association.');
+        $this->assertDatabaseMissing('memberships', ['first_name' => 'Member1']);
+        $this->assertDatabaseCount('memberships', 16);
+        $this->assertDatabaseHas('officer_terms', ['position' => 'secretary', 'appointed_by' => $this->officer->id]);
+        $this->assertFalse($association->fresh()->initial_roster_pending);
+    }
+
+    public function test_write_failure_rolls_back_memberships_and_officer_terms_without_a_success_audit(): void
+    {
+        Log::spy();
+        $association = $this->pendingAssociation();
+        $rows = $this->roster();
+        $rows[0]['position'] = 'Secretary';
+        $token = $this->actingAs($this->officer)
+            ->post(route('field-officer.associations.roster.preview', $association), ['members_csv' => $this->csv($rows)])
+            ->assertOk()->viewData('draftToken');
+        DB::listen(function (QueryExecuted $query): void {
+            if (str_starts_with($query->sql, 'update "associations" set "initial_roster_pending"')) {
+                throw new \RuntimeException('Synthetic import failure.');
+            }
+        });
+
+        $this->postJson(route('field-officer.associations.roster.store', $association), [
+            'draft' => $token, 'selection' => $this->selectionPayload(range(2, 16), [], null),
+        ])->assertInternalServerError()->assertExactJson(['message' => 'Something went wrong. Please try again later.']);
+
+        $this->assertDatabaseCount('memberships', 0);
+        $this->assertDatabaseCount('officer_terms', 0);
+        $this->assertTrue($association->fresh()->initial_roster_pending);
+        Log::shouldNotHaveReceived('info');
+    }
+
+    private function pendingAssociation(): Association
+    {
+        $association = $this->existingAssociation(1);
+        $association->initial_roster_pending = true;
+        $association->save();
+
+        return $association;
+    }
+
     public function test_contact_csv_previews_and_saves_optional_fields_for_members_and_the_president(): void
     {
         $blankContact = ['contact_number' => '', 'contact_email' => '', 'residential_address' => ''];
@@ -27,7 +189,12 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->assertSame($rows[0]['residential_address'], $preview['rows'][0]['data']['residential_address']);
         $this->assertFalse($preview['rows'][15]['valid']);
         $this->assertCount(2, $preview['rows'][15]['errors']);
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertUnprocessable();
+        $this->assertNothingEstablished();
 
+        unset($rows[15]);
+        $previousTemplate = array_values(array_diff(array_keys(AssociationRosterService::COLUMNS), ['suffix']));
+        $preview = $this->preview($rows, $previousTemplate);
         $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
 
         $association = Association::query()->firstOrFail();
@@ -35,6 +202,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->assertSame($rows[0]['contact_number'], $president->contact_number);
         $this->assertSame($rows[0]['contact_email'], $president->contact_email);
         $this->assertSame($rows[0]['residential_address'], $president->residential_address);
+        $this->assertNull($president->suffix);
         $this->assertDatabaseHas('memberships', ['first_name' => 'Member2', 'contact_number' => '09175550101']);
         $this->assertDatabaseCount('memberships', 15);
         $this->get('/admin')->assertOk()->assertDontSee($president->contact_email);
@@ -121,6 +289,19 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->assertNothingEstablished();
     }
 
+    public function test_import_rejects_duplicate_canonical_identity_as_row_errors(): void
+    {
+        $rows = $this->roster();
+        $rows[0]['first_name'] = "Jos\u{00E9}";
+        $rows[1]['first_name'] = "JOSE\u{0301}";
+        $rows[1]['last_name'] = $rows[0]['last_name'];
+        $rows[1]['birth_date'] = $rows[0]['birth_date'];
+        $preview = $this->preview($rows);
+        $this->assertStringContainsString('duplicate a roster identity', implode(' ', $preview['rows'][0]['errors']));
+        $this->assertStringContainsString('duplicate a roster identity', implode(' ', $preview['rows'][1]['errors']));
+        $this->assertNothingEstablished();
+    }
+
     public function test_matching_names_without_identifiers_need_review_and_are_not_merged(): void
     {
         $rows = $this->roster();
@@ -130,6 +311,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         unset($row);
         $rows[1]['first_name'] = $rows[0]['first_name'];
         $rows[1]['last_name'] = $rows[0]['last_name'];
+        $rows[1]['birth_date'] = '1989-01-01';
         $preview = $this->preview($rows);
         $this->assertTrue($preview['rows'][0]['requires_review']);
         $this->assertCount(15, $preview['approved']);

@@ -49,7 +49,7 @@ class StoreProjectRequest extends FormRequest
             'approval_issue_date' => ['exclude_without:approval_pdf', ...$optionalDate],
             'production_system' => ['required', 'string', 'max:100', 'not_regex:/[,;\/]|\s+(?:and|or)\s+/i'],
             'start_date' => $admin ? $optionalDate : ['prohibited'],
-            'expected_end_date' => $admin ? [...$optionalDate, Rule::when($this->filled('start_date'), 'after_or_equal:start_date')] : ['prohibited'],
+            'end_date' => $admin ? [...$optionalDate, Rule::when($this->filled('start_date'), 'after_or_equal:start_date')] : ['prohibited'],
             'estimated_delivery_duration' => ['nullable', 'string', 'max:100', 'not_regex:/[\x00-\x1f\x7f]/'],
             'planned_inputs' => ['sometimes', 'array', 'max:50'],
             'planned_inputs.*' => ['required', 'array:item,quantity,unit,stock_type'],

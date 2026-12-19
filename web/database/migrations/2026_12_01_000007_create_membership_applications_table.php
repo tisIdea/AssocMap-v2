@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('first_name');
             $table->string('middle_name')->nullable();
             $table->string('last_name');
+            $table->string('suffix', 30)->nullable();
             $table->date('birth_date');
             $table->string('contact_email', 254);
             $table->string('contact_number', 30)->nullable();

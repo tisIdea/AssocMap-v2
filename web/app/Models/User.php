@@ -5,6 +5,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -39,6 +40,42 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected $attributes = ['role' => AccountRole::AssociationMember->value, 'status' => AccountStatus::Active->value];
+
+    protected function role(): Attribute
+    {
+        return Attribute::set(function (AccountRole|string $value): array {
+            $role = $value instanceof AccountRole ? $value : AccountRole::from($value);
+
+            return ['role' => $role->value, 'staff_role' => $role->legacy()];
+        });
+    }
+
+    protected function status(): Attribute
+    {
+        return Attribute::set(function (AccountStatus|string $value): array {
+            $status = $value instanceof AccountStatus ? $value : AccountStatus::from($value);
+
+            return ['status' => $status->value, 'is_active' => $status === AccountStatus::Active];
+        });
+    }
+
+    protected function staffRole(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value, array $attributes) => isset($attributes['role']) ? $this->role->legacy() : $value,
+            set: fn (?string $value) => ['staff_role' => $value, 'role' => AccountRole::fromLegacy($value)->value],
+        );
+    }
+
+    protected function isActive(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, array $attributes) => isset($attributes['status']) ? $this->status === AccountStatus::Active : (bool) $value,
+            set: fn (bool $value) => ['is_active' => $value, 'status' => ($value ? AccountStatus::Active : AccountStatus::Suspended)->value],
+        );
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -49,7 +86,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'is_active' => 'boolean',
+            'role' => AccountRole::class,
+            'status' => AccountStatus::class,
         ];
     }
 }

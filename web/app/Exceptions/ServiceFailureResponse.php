@@ -6,6 +6,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use PDOException;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,6 +16,22 @@ use Throwable;
 // Render unexpected server failures without requiring sessions or exposing details.
 class ServiceFailureResponse
 {
+    public static function reportAccountFailure(Throwable $exception): ?bool
+    {
+        $request = request();
+        if (! self::isAccountRoute($request)) {
+            return null;
+        }
+
+        Log::error('Account request failed.', [
+            'route' => $request->route()->getName(),
+            'exception' => $exception::class,
+            'location' => $exception->getFile().':'.$exception->getLine(),
+        ]);
+
+        return false;
+    }
+
     public static function render(Throwable $exception, Request $request): ?Response
     {
         // Preserve Laravel's normal authentication, validation, and client errors.
@@ -24,6 +41,13 @@ class ServiceFailureResponse
 
         $connectionFailure = self::isConnectionFailure($exception);
         $status = $connectionFailure ? 503 : ($exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : 500);
+        if (self::isPositionRoute($request) && $exception instanceof HttpExceptionInterface && $status < 500) {
+            $message = $exception->getMessage() ?: (Response::$statusTexts[$status] ?? 'The request was rejected.');
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], $status, $exception->getHeaders())
+                : response($message, $status, $exception->getHeaders() + ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
         if ($status < 500 || $status > 599) {
             return null;
         }
@@ -75,7 +99,10 @@ class ServiceFailureResponse
 
     private static function showDeveloperDetails(Request $request): bool
     {
-        return config('app.env') === 'local'
+        return ! self::isAccountRoute($request)
+            && ! self::isPositionRoute($request)
+            && ! $request->routeIs('admin.associations.preview*', 'admin.associations.store', 'field-officer.associations.roster.*')
+            && config('app.env') === 'local'
             && config('app.debug') === true
             && in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
             && in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true)
@@ -83,6 +110,16 @@ class ServiceFailureResponse
             && ! $request->headers->has('X-Forwarded-Host')
             && ! $request->headers->has('X-Real-IP')
             && ! $request->headers->has('Forwarded');
+    }
+
+    private static function isAccountRoute(Request $request): bool
+    {
+        return $request->routeIs('login', 'login.store', 'logout', 'account.*', 'admin.invitations.*', 'admin.claims.*');
+    }
+
+    private static function isPositionRoute(Request $request): bool
+    {
+        return $request->routeIs('admin.associations.president.update', 'admin.associations.officers.swap');
     }
 
     private static function isConnectionFailure(Throwable $exception): bool

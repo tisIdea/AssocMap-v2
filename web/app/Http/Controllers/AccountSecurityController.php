@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PasswordRecoveryRequest;
 use App\Services\AccountEmailChanges;
 use App\Services\AccountPasswords;
 use Illuminate\Http\RedirectResponse;
@@ -17,10 +18,9 @@ class AccountSecurityController extends Controller
         return view('auth.forgot-password');
     }
 
-    public function requestReset(Request $request, AccountPasswords $passwords): RedirectResponse
+    public function requestReset(PasswordRecoveryRequest $request, AccountPasswords $passwords): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:255']]);
-        $passwords->requestReset(Str::lower(trim($data['email'])));
+        $passwords->requestReset(Str::lower(trim($request->validated('email'))));
 
         return redirect()->route('account.password.forgot')->with('status', 'If an eligible account exists, a password reset email will be sent.');
     }
@@ -33,11 +33,9 @@ class AccountSecurityController extends Controller
             ->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function reset(Request $request, string $token, AccountPasswords $passwords): RedirectResponse
+    public function reset(PasswordRecoveryRequest $request, string $token, AccountPasswords $passwords): RedirectResponse
     {
-        $data = $request->validate([
-            'email' => ['required', 'string', 'email:rfc', 'max:255'], 'password' => AccountPasswords::rules(),
-        ]);
+        $data = $request->validated();
         $data['email'] = Str::lower(trim($data['email']));
         if (! $passwords->reset($data + ['token' => $token])) {
             return redirect()->route('account.password.forgot')->withErrors(['email' => 'This password reset link is no longer valid.']);

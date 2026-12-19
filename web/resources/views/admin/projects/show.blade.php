@@ -75,10 +75,7 @@
             @include('projects.start-status')
             <dl class="admin-record-facts">
                 <div><dt>Estimated delivery duration</dt><dd>{{ $project->estimated_delivery_duration ?? '—' }}</dd></div>
-                <div><dt>Expected end date</dt><dd>{{ $project->expected_end_date?->format('M j, Y') ?? '—' }}</dd></div>
-                @if ($project->actual_end_date)
-                    <div><dt>Actual end date</dt><dd>{{ $project->actual_end_date->format('M j, Y') }}</dd></div>
-                @endif
+                <div><dt>End date</dt><dd>{{ $project->end_date?->format('M j, Y') ?? '—' }}</dd></div>
             </dl>
             @if ($canRecord)
                 <details>
@@ -87,7 +84,7 @@
                         @csrf
                         @method('PATCH')
                         <x-admin.project-field name="start_date" label="Planned start date" type="date" :value="$project->start_date?->toDateString()" />
-                        <x-admin.project-field name="expected_end_date" label="Expected end date" type="date" :value="$project->expected_end_date?->toDateString()" />
+                        <x-admin.project-field name="end_date" label="End date" type="date" :value="$project->end_date?->toDateString()" />
                         <button class="workspace-button">Save planned dates</button>
                     </form>
                 </details>
@@ -114,7 +111,7 @@
                 <a href="{{ route('projects.issues.index', $project) }}">Issues and member reports</a>
             </nav>
         @endif
-        @include('admin.projects.monitoring-summary')
-        @include('admin.projects.monitoring-records')
+        @include('admin.projects.activity-summary')
+        @include('admin.projects.activity-records')
     </div>
 @endsection

@@ -59,7 +59,7 @@ class AdminProjectController extends Controller
             : null;
         $selected = in_array($section, ['deliveries', 'trainings'], true)
             ? $request->validate(['activity' => ['nullable', 'uuid']])['activity'] ?? null : null;
-        $records = $this->monitoringRecords($project, $section, $inputs, $selected);
+        $records = $this->activityRecords($project, $section, $inputs, $selected);
         $receipts = collect();
         if ($section === 'deliveries') {
             $records->through($inputs->progress(...));
@@ -74,10 +74,10 @@ class AdminProjectController extends Controller
         return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'photosAvailable', 'saleFor', 'canRecord', 'selected', 'receipts'));
     }
 
-    private function monitoringRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected): LengthAwarePaginator
+    private function activityRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected): LengthAwarePaginator
     {
         $records = match ($section) {
-            'visits' => $project->monitoringVisits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),
+            'visits' => $project->visits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),
             'deliveries' => $inputs->records($project),
             'trainings' => DB::table('project_trainings')->where('project_id', $project->id)->orderByDesc('held_on')
                 ->select('project_trainings.*')->selectSub(fn ($attendance) => $attendance->from('training_attendance')
@@ -92,6 +92,6 @@ class AdminProjectController extends Controller
         }
 
         return $records->orderByDesc($section === 'sales' ? 'project_harvest_sales.id' : 'id')->paginate(10, page: $selected === null ? null : 1)->withQueryString()
-            ->fragment('monitoring-records');
+            ->fragment('activity-records');
     }
 }

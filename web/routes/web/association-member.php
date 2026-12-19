@@ -7,10 +7,12 @@ use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\MemberWorkspaceController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectInputReceiptController;
+use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('auth:web')->group(function () {
-    Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.index');
+Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->group(function () {
+    Route::get('/association', [MemberWorkspaceController::class, 'index'])->name('member.index');
+    Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.legacy');
     Route::prefix('/member/associations/{association}')->group(function () {
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
         Route::get('/roster', [MemberWorkspaceController::class, 'roster'])->name('member.associations.roster');

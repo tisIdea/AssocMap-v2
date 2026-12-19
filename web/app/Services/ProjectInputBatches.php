@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssociationPosition;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\UuidRecord;
@@ -243,7 +244,7 @@ class ProjectInputBatches
         $actor = $this->access->lockActor($user, ...$roles);
         $project = $this->access->lockProject($project, exclusive: $write);
         if ($actor->staff_role === null) {
-            $this->access->requireOfficer($actor, $project->association_id, 'secretary');
+            $this->access->requireOfficer($actor, $project->association_id, AssociationPosition::Secretary->value);
         } else {
             $this->access->lockStaffAssignment($actor, $project->association_id);
         }

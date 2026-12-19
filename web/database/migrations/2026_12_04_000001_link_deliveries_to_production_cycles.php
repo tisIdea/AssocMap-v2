@@ -31,6 +31,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup to preserve the original production and delivery records.');
+        Schema::table('project_deliveries', function (Blueprint $table) {
+            $table->dropForeign(['project_id', 'cycle_id']);
+            $table->dropIndex(['project_id', 'cycle_id']);
+            $table->dropColumn('cycle_id');
+        });
+        Schema::table('project_production_cycles', fn (Blueprint $table) => $table->dropConstrainedForeignId('commodity_id'));
     }
 };

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssociationPosition;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\UuidRecord;
@@ -83,7 +84,7 @@ class ProjectReceiptSubmissions
     {
         $secretary = $this->access->lockActor($actor, null);
         $project = $this->access->lockProject($project, exclusive: true);
-        $this->access->requireOfficer($secretary, $project->association_id, 'secretary');
+        $this->access->requireOfficer($secretary, $project->association_id, AssociationPosition::Secretary->value);
 
         return [$secretary, $project];
     }

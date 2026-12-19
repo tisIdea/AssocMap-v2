@@ -16,7 +16,7 @@
             <tbody>
                 @foreach ($members as $member)
                     <tr>
-                        <th scope="row">{{ implode(' ', array_filter([$member->first_name, $member->middle_name, $member->last_name])) }}</th>
+                        <th scope="row">{{ $member->full_name }}</th>
                         <td data-label="Current positions">{{ $positions->get($member->id, 'Member') }}</td>
                     </tr>
                 @endforeach

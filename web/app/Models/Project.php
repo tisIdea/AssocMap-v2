@@ -21,11 +21,8 @@ class Project extends Model
             'income_generating' => 'boolean',
             'start_date' => 'date',
             'actual_start_date' => 'date',
-            'expected_end_date' => 'date',
-            'actual_end_date' => 'date',
+            'end_date' => 'date',
             'target_units' => 'decimal:2',
-            'expected_production' => 'decimal:2',
-            'expected_income' => 'decimal:2',
             'requires_fishr' => 'boolean',
             'requires_rsbsa' => 'boolean',
             'archived_at' => 'datetime',
@@ -36,6 +33,12 @@ class Project extends Model
     public function association(): BelongsTo
     {
         return $this->belongsTo(Association::class);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        $query->whereNull('projects.archived_at')->whereIn('projects.association_id', Association::query()
+            ->visibleTo($user)->select('associations.id'));
     }
 
     public function commodity(): BelongsTo
@@ -58,9 +61,9 @@ class Project extends Model
         return $this->hasManyThrough(ProjectHarvestSale::class, ProjectHarvest::class, secondKey: 'harvest_id');
     }
 
-    public function monitoringVisits(): HasMany
+    public function visits(): HasMany
     {
-        return $this->hasMany(ProjectMonitoringVisit::class);
+        return $this->hasMany(ProjectVisit::class);
     }
 
     public function closingAdministrator(): BelongsTo

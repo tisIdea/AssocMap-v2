@@ -36,7 +36,7 @@ class WorkspaceNavigationTest extends AssociationTestCase
 
         foreach ([
             [$this->admin, '/admin/reports', 'Audit Log', '/field-officer/reports', 'Reports and Analytics'],
-            [$this->officer, '/field-officer/reports', 'Assigned Associations', '/member/reports', 'Reports &amp; Analytics'],
+            [$this->officer, '/field-officer/reports', 'Association Management', '/member/reports', 'Reports &amp; Analytics'],
             [$member, '/member/reports', 'Member Applications', '/admin/reports', 'Reports &amp; Analytics'],
         ] as [$user, $url, $roleLink, $otherWorkspace, $title]) {
             $this->actingAs($user)->get($url)->assertOk()
@@ -64,8 +64,19 @@ class WorkspaceNavigationTest extends AssociationTestCase
         $this->actingAs($this->officer)->get('/field-officer/members')->assertOk()
             ->assertSee('Visible Member')->assertDontSee('Outside Roster');
         $this->get('/field-officer/associations')->assertOk()
+            ->assertSee('Association Management')
+            ->assertDontSee($other->name)
             ->assertSee(route('field-officer.associations.show', $assigned))
             ->assertSee(route('field-officer.associations.members.index', $assigned));
+        $this->get(route('field-officer.associations.show', $assigned))->assertOk()
+            ->assertSee('Association Information')
+            ->assertSee('Number of members')
+            ->assertDontSee('Assigned Field Officer')
+            ->assertSee('<dt>Number of members</dt><dd>1</dd>', false)
+            ->assertSee('Member Roster')
+            ->assertDontSee($other->name)
+            ->assertDontSee('Appoint an officer');
+        $this->get(route('field-officer.associations.show', $other))->assertForbidden();
         $this->get(route('field-officer.associations.members.index', $assigned))->assertOk()
             ->assertSee('Visible Member')->assertDontSee('Outside Roster');
         $this->get(route('field-officer.associations.members.index', $other))->assertNotFound();
@@ -86,6 +97,28 @@ class WorkspaceNavigationTest extends AssociationTestCase
         DB::table('officer_terms')->where('membership_id', $membership)->update(['ends_on' => '2026-11-28']);
         $this->get('/member/member-applications')->assertOk()->assertDontSee($queue);
         $this->get($queue)->assertForbidden();
+    }
+
+    public function test_field_officer_roster_preview_shows_five_current_members_per_page(): void
+    {
+        [$assigned, $other] = $this->associationScopes();
+        foreach (range(1, 6) as $number) {
+            UuidRecord::insert(DB::table('memberships'), [
+                'association_id' => $assigned->id, 'first_name' => 'Roster', 'last_name' => "Member $number",
+                'joined_on' => '2026-11-27',
+            ]);
+        }
+        UuidRecord::insert(DB::table('memberships'), [
+            'association_id' => $other->id, 'first_name' => 'Outside', 'last_name' => 'Roster', 'joined_on' => '2026-11-27',
+        ]);
+
+        $this->actingAs($this->officer)->get(route('field-officer.associations.show', $assigned))
+            ->assertOk()->assertSee('5 of 6 members shown')
+            ->assertSee('Roster Member 5')->assertDontSee('Roster Member 6')->assertDontSee('Outside Roster');
+        $this->get(route('field-officer.associations.show', [$assigned, 'members_page' => 2]))
+            ->assertOk()->assertSee('Roster Member 6')->assertSee('1 of 6 members shown');
+        $this->get(route('field-officer.associations.show', [$assigned, 'member_search' => 'Outside']))
+            ->assertOk()->assertSee('No current members match this search.');
     }
 
     public function test_activity_directories_use_real_records_from_the_current_role_scope(): void

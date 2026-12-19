@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Association;
+use App\Models\AssociationPosition;
+use App\Models\AssociationRole;
 use App\Models\OfficerTerm;
+use App\Services\AssociationAccountAccess;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\MembershipContactService;
 use App\Services\MembershipDemographics;
@@ -11,11 +14,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Collection;
 
 class AssociationMembershipController extends Controller
 {
-    public function __construct(private AssociationWorkflowAccess $access) {}
+    public function __construct(private AssociationWorkflowAccess $access, private AssociationAccountAccess $accounts) {}
 
     public function index(Request $request, string $association): Response|RedirectResponse
     {
@@ -64,7 +66,7 @@ class AssociationMembershipController extends Controller
         ]);
 
         $members = $association->memberships()
-            ->select('id', 'first_name', 'middle_name', 'last_name', 'joined_on', 'ended_on')
+            ->forStaffRoster()
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
                 $query->matchingRosterName($search)->orWhereLike('rsbsa_number', "%{$search}%");
             }))
@@ -82,10 +84,11 @@ class AssociationMembershipController extends Controller
         $nameDirection = $sort === 'name-desc' ? 'desc' : 'asc';
         $memberships = $members->orderBy('last_name', $nameDirection)->orderBy('first_name', $nameDirection)
             ->orderBy('id')->paginate(25)->appends($filters);
-        $roles = $this->currentRoles($association, $memberships->getCollection()->modelKeys(), $today);
+        $roles = $this->accounts->rosterLabels($association->id, $memberships->getCollection()->modelKeys());
+        $accountStatuses = $this->accounts->rosterAccountStatuses($memberships->getCollection());
 
         return response()->view('admin.associations.members.index', compact(
-            'association', 'associations', 'memberships', 'fieldOfficer', 'search', 'status', 'joinedThisMonth', 'sort', 'sortOptions', 'roles', 'today',
+            'association', 'associations', 'memberships', 'fieldOfficer', 'search', 'status', 'joinedThisMonth', 'sort', 'sortOptions', 'roles', 'accountStatuses', 'today',
         ))->header('Cache-Control', 'no-store, private');
     }
 
@@ -102,7 +105,7 @@ class AssociationMembershipController extends Controller
             'limits' => MembershipContactService::LIMITS,
             'sexOptions' => MembershipDemographics::SEX_OPTIONS,
             'today' => $today,
-            'roles' => $this->currentRoles($association, [$membership->id], $today),
+            'roles' => $this->accounts->rosterLabels($association->id, [$membership->id]),
         ])->header('Cache-Control', 'no-store, private');
     }
 
@@ -132,16 +135,6 @@ class AssociationMembershipController extends Controller
         return Association::query()->whereNull('archived_at')->findOrFail($id);
     }
 
-    private function currentRoles(Association $association, array $membershipIds, string $today): Collection
-    {
-        return OfficerTerm::query()->currentOn($today)
-            ->where('association_id', $association->id)->whereIn('membership_id', $membershipIds)
-            ->whereHas('membership', fn (Builder $query) => $query->currentOn($today))
-            ->orderBy('position')->get(['membership_id', 'position'])
-            ->groupBy('membership_id')
-            ->map(fn (Collection $terms) => $terms->pluck('position')->map(fn (string $role) => str($role)->headline())->implode(', '));
-    }
-
     private function orderByRosterRole(Builder $members, Association $association, string $today): void
     {
         $role = OfficerTerm::query()->currentOn($today)
@@ -149,6 +142,9 @@ class AssociationMembershipController extends Controller
             ->whereHas('membership', fn (Builder $query) => $query->currentOn($today))
             ->orderBy('position')->select('position')->limit(1);
 
-        $members->orderByRaw("COALESCE(({$role->toSql()}), 'member')", $role->getBindings());
+        $lookup = AssociationRole::query()->select('code')->whereColumn('association_roles.id', 'memberships.association_role_id');
+        $member = AssociationPosition::Member->value;
+        $members->orderByRaw("CASE WHEN memberships.association_role_set OR ({$lookup->toSql()}) <> ?
+            THEN ({$lookup->toSql()}) ELSE COALESCE(({$role->toSql()}), ?) END", [$member, ...$role->getBindings(), $member]);
     }
 }

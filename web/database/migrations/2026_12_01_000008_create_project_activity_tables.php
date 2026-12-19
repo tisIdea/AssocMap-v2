@@ -53,7 +53,7 @@ return new class extends Migration
         Schema::table('projects', function (Blueprint $table) {
             $table->foreignUuid('closed_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestampTz('closed_at')->nullable();
-            $table->foreignUuid('final_visit_id')->nullable()->index()->constrained('project_monitoring_visits')->restrictOnDelete();
+            $table->foreignUuid('closure_visit_id')->nullable()->index()->constrained('project_visits')->restrictOnDelete();
         });
 
         if (DB::getDriverName() === 'pgsql') {
@@ -71,9 +71,9 @@ return new class extends Migration
                     ENABLE ROW LEVEL SECURITY;
                 ALTER TABLE assocmap.projects
                     ADD CONSTRAINT projects_closure_audit_check CHECK (
-                        (closed_at IS NULL AND closed_by IS NULL AND final_visit_id IS NULL)
-                        OR (closed_at IS NOT NULL AND closed_by IS NOT NULL AND final_visit_id IS NOT NULL
-                            AND actual_end_date IS NOT NULL AND implementation_status = 'Completed')
+                        (closed_at IS NULL AND closed_by IS NULL AND closure_visit_id IS NULL)
+                        OR (closed_at IS NOT NULL AND closed_by IS NOT NULL AND closure_visit_id IS NOT NULL
+                            AND end_date IS NOT NULL AND implementation_status = 'Completed')
                     );
                 SQL);
         }
@@ -86,7 +86,9 @@ return new class extends Migration
         }
 
         Schema::table('projects', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('final_visit_id');
+            $table->dropIndex(['closure_visit_id']);
+            $table->dropIndex(['closed_by']);
+            $table->dropConstrainedForeignId('closure_visit_id');
             $table->dropConstrainedForeignId('closed_by');
             $table->dropColumn('closed_at');
         });

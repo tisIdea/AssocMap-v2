@@ -14,7 +14,7 @@ function setUpIntake(form) {
     const template = form.querySelector('[data-project-input-template]');
     const add = form.querySelector('[data-project-add-input]');
     const startDate = element('start_date');
-    const endDate = element('expected_end_date');
+    const endDate = element('end_date');
     const endSuggestion = form.querySelector('[data-project-end-suggestion]');
     const useEnd = form.querySelector('[data-project-use-end]');
     let projectDuration;

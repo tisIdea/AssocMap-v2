@@ -128,7 +128,39 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Scheduled rows have no actual date, so the old schema cannot represent every new record.
-        throw new LogicException('Restore the pre-upgrade backup if this data-bearing migration must be reversed.');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::unprepared(<<<'SQL'
+                DROP TRIGGER projects_immutable_code ON assocmap.projects;
+                DROP FUNCTION assocmap.prevent_project_code_change();
+                ALTER TABLE assocmap.project_harvests DROP CONSTRAINT project_harvests_cycle_unit_check;
+                ALTER TABLE assocmap.project_deliveries DROP CONSTRAINT project_deliveries_status_date_check;
+                ALTER TABLE assocmap.project_trainings DROP CONSTRAINT project_trainings_status_date_check;
+                ALTER TABLE assocmap.commodities DROP CONSTRAINT commodities_harvest_window_check;
+                SQL);
+        } else {
+            DB::statement('DROP TRIGGER projects_immutable_code');
+        }
+
+        Schema::dropIfExists('project_harvest_uses');
+        Schema::table('project_harvests', function (Blueprint $table) {
+            $table->dropForeign(['project_id', 'cycle_id']);
+            $table->dropIndex(['project_id', 'cycle_id']);
+            $table->dropColumn('cycle_id');
+        });
+        Schema::dropIfExists('project_production_cycles');
+        Schema::table('project_deliveries', function (Blueprint $table) {
+            $table->dropUnique(['project_id', 'receipt_key']);
+            $table->dropUnique(['project_id', 'id']);
+            $table->dropColumn(['receipt_key', 'stock_type']);
+        });
+
+        foreach (['project_deliveries' => 'delivered_on', 'project_trainings' => 'held_on'] as $name => $actual) {
+            Schema::table($name, function (Blueprint $table) use ($actual) {
+                $table->dropIndex(['project_id', 'status', 'scheduled_on']);
+                $table->dropColumn(['scheduled_on', 'location', 'is_required', 'status']);
+                $table->date($actual)->nullable(false)->change();
+            });
+        }
+        Schema::table('commodities', fn (Blueprint $table) => $table->dropColumn(['harvest_start_days', 'harvest_end_days']));
     }
 };

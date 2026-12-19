@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AccountPasswords;
+use App\Http\Requests\AcceptStaffInvitationRequest;
+use App\Http\Requests\InviteStaffRequest;
+use App\Models\AccountRole;
 use App\Services\FieldOfficerInvitations;
 use App\Services\FieldOfficerInvitationToken;
 use Illuminate\Http\RedirectResponse;
@@ -28,10 +30,10 @@ class FieldOfficerInvitationController extends Controller
             ->select('id', 'email', 'expires_at', 'accepted_at', 'revoked_at')->orderByDesc('id')->paginate(25)->withQueryString()]);
     }
 
-    public function store(Request $request, FieldOfficerInvitations $invitations): RedirectResponse
+    public function store(InviteStaffRequest $request, FieldOfficerInvitations $invitations): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:255']]);
-        $invitations->invite($request->user('web'), Str::lower(trim($data['email'])));
+        $role = AccountRole::from($request->validated('role', AccountRole::FieldOfficer->value));
+        $invitations->invite($request->user('web'), Str::lower(trim($request->validated('email'))), $role);
 
         return redirect()->route('admin.invitations.index')->with('status', 'Invitation created.');
     }
@@ -58,14 +60,9 @@ class FieldOfficerInvitationController extends Controller
             ->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function accept(Request $request, string $token, FieldOfficerInvitations $invitations): RedirectResponse
+    public function accept(AcceptStaffInvitationRequest $request, string $token, FieldOfficerInvitations $invitations): RedirectResponse
     {
-        $data = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'password' => AccountPasswords::rules(),
-        ]);
-        $invitations->accept(new FieldOfficerInvitationToken($token), $data);
+        $invitations->accept(new FieldOfficerInvitationToken($token), $request->validated());
 
         return redirect()->route('account.login')->with('status', 'Invitation accepted. You can now sign in.');
     }

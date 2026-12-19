@@ -92,7 +92,7 @@
                 <legend>Planned schedule</legend>
                 <div class="admin-form-grid">
                     <x-admin.project-field name="start_date" label="Planned start date" type="date" min="0001-01-01" max="9999-12-31" />
-                    <x-admin.project-field name="expected_end_date" label="Expected end date" type="date" min="0001-01-01" max="9999-12-31" />
+                    <x-admin.project-field name="end_date" label="End date" type="date" min="0001-01-01" max="9999-12-31" />
                 </div>
                 <p data-project-end-suggestion role="status"></p>
                 <button type="button" class="workspace-button" data-project-use-end hidden>Use suggested end date</button>

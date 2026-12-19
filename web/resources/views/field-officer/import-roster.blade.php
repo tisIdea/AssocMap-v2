@@ -16,7 +16,8 @@
         <header class="staff-roster-panel-heading"><h2>Upload Member List</h2></header>
         <div class="staff-roster-panel-body">
             <x-admin.project-field name="members_csv" label="Member roster CSV" type="file" accept=".csv,text/csv"
-                help="Use a UTF-8 CSV up to 2 MB and 1,000 rows. Preserve leading zeroes in identifiers and phone numbers. Use YYYY-MM-DD for birth dates." required />
+                help="Use the suffix column for name endings such as Jr. or III. Leave it blank if the member has no suffix. Use a UTF-8 CSV up to 2 MB and 1,000 rows. Preserve leading zeroes in identifiers and phone numbers. Use YYYY-MM-DD for birth dates." required />
+            <p class="admin-record-note">For position, enter President, Vice President, Secretary, Treasurer, or Member. A blank position defaults to Member.</p>
         </div>
         <footer class="staff-roster-footer staff-member-save">
             <button class="workspace-button" type="submit">Preview Roster</button>

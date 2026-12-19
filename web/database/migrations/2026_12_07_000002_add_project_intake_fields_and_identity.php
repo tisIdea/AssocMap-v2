@@ -58,6 +58,14 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup to preserve project intake records.');
+        $postgres = DB::getDriverName() === 'pgsql';
+        DB::statement($postgres
+            ? 'DROP INDEX assocmap.projects_identity_unique'
+            : 'DROP INDEX projects_identity_unique');
+        if ($postgres) {
+            DB::statement('DROP FUNCTION assocmap.normalize_project_name(text)');
+        }
+        Schema::table('project_deliveries', fn (Blueprint $table) => $table->dropColumn('from_approval'));
+        Schema::table('projects', fn (Blueprint $table) => $table->dropColumn('estimated_delivery_duration'));
     }
 };

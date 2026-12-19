@@ -1,0 +1,19 @@
+first_name,middle_name,last_name,suffix,rsbsa_number,fishr_number,contact_number,contact_email,residential_address,birth_date,sex,position
+Ramon,Alcoseba,Abad,Jr.,TEST-RSBSA-001,TEST-FISHR-001,0900 000 0101,ramon.abad@example.test,"Sitio Baybay, Sample Coastal Barangay, Cebu",1978-03-12,male,President
+Maribel,Labrador,Quijano,,TEST-RSBSA-002,,0900 000 0102,maribel.quijano@example.test,"Purok 2, Sample Coastal Barangay, Cebu",1985-08-24,female,Vice President
+Jessa,,Villamor,,,TEST-FISHR-003,,jessa.villamor@example.test,"Purok 1, Sample Coastal Barangay, Cebu",1992-11-06,female,Secretary
+Nestor,Canete,Rosales,III,TEST-RSBSA-004,TEST-FISHR-004,0900 000 0104,,"Sitio Baybay, Sample Coastal Barangay, Cebu",1981-01-19,male,Treasurer
+Lourdes,Neri,Sarvida,,TEST-RSBSA-005,,0900 000 0105,lourdes.sarvida@example.test,"Purok 3, Sample Coastal Barangay, Cebu",1975-04-27,female,Member
+Efren,Maribao,Tejada,,,TEST-FISHR-006,,,"Purok 3, Sample Coastal Barangay, Cebu",1969-09-15,male,
+Ana Mae,Lim,Dumlao,,TEST-RSBSA-007,,,ana.dumlao@example.test,"Purok 2, Sample Coastal Barangay, Cebu",1998-07-04,female,Member
+Ricardo,,Solas,Sr.,TEST-RSBSA-008,,0900 000 0108,,"Sitio Baybay, Sample Coastal Barangay, Cebu",1965-12-02,male,
+Mila,Labra,Dagohoy,,,TEST-FISHR-009,,,,1987-06-18,female,Member
+Joan,Yu,Mangubat,,,,0900 000 0110,joan.mangubat@example.test,"Purok 1, Sample Coastal Barangay, Cebu",2001-10-09,female,
+Roberto,Ang,Palomar,,TEST-RSBSA-011,TEST-FISHR-011,,,"Purok 2, Sample Coastal Barangay, Cebu",1972-02-16,male,Member
+Grace,,Cabigas,,,,,grace.cabigas@example.test,"Purok 1, Sample Coastal Barangay, Cebu",1990-05-30,female,Member
+Elmer,Ramos,Sumalinog,,,TEST-FISHR-013,0900 000 0113,,"Sitio Baybay, Sample Coastal Barangay, Cebu",1983-07-23,male,
+Carmina,Lopez,Andales,,TEST-RSBSA-014,,,,"Purok 3, Sample Coastal Barangay, Cebu",1996-09-11,female,Member
+Joseph,,Aranas,Jr.,,,0900 000 0115,joseph.aranas@example.test,,2003-04-08,male,Member
+Rosa,Bernaldez,Macapobre,,TEST-RSBSA-016,,0900 000 0116,,"Purok 2, Sample Coastal Barangay, Cebu",1977-01-25,,
+Lino,Alforque,Montebon,,,TEST-FISHR-017,,,"Sitio Baybay, Sample Coastal Barangay, Cebu",1994-11-29,male,Member
+Hazel,,Patalinghug,,,,,hazel.patalinghug@example.test,,2000-08-13,female,

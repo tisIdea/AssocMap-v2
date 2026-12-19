@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('first_name');
             $table->string('middle_name')->nullable();
             $table->string('last_name');
+            $table->string('suffix', 30)->nullable();
             $table->string('rsbsa_number', 100)->nullable();
             $table->string('fishr_number', 100)->nullable();
             $table->index('rsbsa_number');
@@ -38,6 +39,8 @@ return new class extends Migration
                         CHECK (rsbsa_number IS NULL OR (rsbsa_number = btrim(rsbsa_number) AND rsbsa_number <> '')),
                     ADD CONSTRAINT memberships_fishr_number_check
                         CHECK (fishr_number IS NULL OR (fishr_number = btrim(fishr_number) AND fishr_number <> ''));
+                CREATE INDEX memberships_claim_name_idx ON assocmap.memberships
+                    (association_id, LOWER(TRIM(first_name)), LOWER(TRIM(last_name)));
                 CREATE INDEX memberships_review_name_idx ON assocmap.memberships
                     ((LOWER(TRIM(first_name)) || '|' || LOWER(TRIM(last_name))));
                 ALTER TABLE assocmap.memberships ENABLE ROW LEVEL SECURITY;

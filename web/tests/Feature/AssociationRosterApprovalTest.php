@@ -16,7 +16,7 @@ class AssociationRosterApprovalTest extends AssociationEstablishmentTestCase
         $draft = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR));
 
         $this->submitRoster($draft, $preview['approved'])
-            ->assertUnprocessable()->assertSee('Resolve invalid or duplicate rows before saving.');
+            ->assertUnprocessable()->assertViewHas('errors', fn ($errors) => $errors->has('rows.2'));
         $this->assertNothingEstablished();
     }
 
@@ -54,10 +54,13 @@ class AssociationRosterApprovalTest extends AssociationEstablishmentTestCase
 
     public function test_one_selection_payload_keeps_all_approvals_reviews_and_the_last_president_choice(): void
     {
-        $rows = array_map(fn (array $row) => array_replace($row, [
-            'first_name' => 'Matching',
-            'last_name' => 'Name',
-        ]), $this->roster(1000));
+        $rows = $this->roster(1000);
+        foreach ($rows as $index => &$row) {
+            $row['first_name'] = 'Matching';
+            $row['last_name'] = 'Name';
+            $row['birth_date'] = \Illuminate\Support\Carbon::parse('1990-01-01')->addDays($index)->toDateString();
+        }
+        unset($row);
         $preview = $this->preview($rows);
         $selected = $preview['approved'];
         $this->assertCount(1000, $selected);

@@ -8,7 +8,6 @@
     @else
         <form method="POST" action="{{ route('account.claim.complete', $token) }}">
             @csrf
-            @unless ($signedIn) @include('auth.password-fields') @endunless
             <button type="submit">Confirm membership</button>
         </form>
     @endif

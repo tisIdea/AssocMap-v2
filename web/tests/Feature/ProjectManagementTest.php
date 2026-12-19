@@ -210,7 +210,9 @@ class ProjectManagementTest extends AssociationTestCase
         $this->actingAs($secretary)->putJson("$siteUrl/installation", ['installation_started_on' => '2026-11-28'])->assertNoContent();
         $this->get("/projects/$project/site-readiness")->assertOk()->assertSee('In Progress');
         $this->putJson("$siteUrl/installation", ['installation_started_on' => '2026-11-28', 'installation_completed_on' => '2026-11-29'])->assertNoContent();
-        $this->actingAs($this->officer)->get('/field-officer')->assertOk()->assertSee('Sites For Verification')->assertSee('Alcantara cage');
+        $this->actingAs($this->officer)->get('/field-officer')->assertOk()->assertSee('Site awaiting verification')
+            ->assertSee(DB::table('project_sites')->where('id', $site)->value('name'))
+            ->assertSee(route('projects.site-readiness', $project));
         $this->patchJson("$siteUrl/readiness", ['readiness' => 'ready', 'verified_on' => '2026-11-29'])->assertNoContent();
         $liveBatch = $this->postJson("$base/batches", $liveSchedule)->assertCreated()->json('id');
         $liveLine = DB::table('project_deliveries')->where('input_batch_id', $liveBatch)->value('id');
@@ -252,7 +254,7 @@ class ProjectManagementTest extends AssociationTestCase
         ]))->assertCreated();
         $this->get("/projects/$project/production")->assertOk()->assertSee('90.00 pieces');
         $this->assertSame('2026-11-28', Project::findOrFail($project)->actual_start_date->toDateString());
-        $this->assertDatabaseHas('projects', ['id' => $project, 'implementation_status' => 'Ongoing', 'actual_end_date' => null]);
+        $this->assertDatabaseHas('projects', ['id' => $project, 'implementation_status' => 'Ongoing', 'end_date' => null]);
         $this->patchJson("/projects/$project/dates", ['actual_start_date' => '2026-11-27', 'reason' => 'Correction'])->assertForbidden();
         $this->actingAs($this->admin)->patchJson("/projects/$project/dates", ['actual_start_date' => '2026-11-27'])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->patchJson("/projects/$project/dates", ['actual_start_date' => '2026-11-27', 'reason' => 'Verified installation log'])->assertNoContent();

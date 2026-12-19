@@ -12,6 +12,8 @@ class MembershipDemographics
     public const SEX_OPTIONS = ['male' => 'Male', 'female' => 'Female'];
 
     public const APPROVAL_MESSAGES = [
+        'birth_date.required' => 'Enter the member?s birthdate in YYYY-MM-DD format.',
+        'birth_date.date_format' => 'Enter a valid birthdate in YYYY-MM-DD format.',
         'birth_date.before_or_equal' => 'The birth date must show the member is at least 18 on the approval date and cannot be in the future.',
     ];
 

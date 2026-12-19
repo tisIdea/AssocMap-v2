@@ -8,7 +8,7 @@ Use the UUIDv7 branch against the new empty application schema. The BIGINT basel
 | --- | --- |
 | Users and account access | `users`, `account_email_changes`, `field_officer_invitations`, `membership_claims` |
 | Associations and membership | `associations`, `field_assignments`, `memberships`, `officer_terms`, `association_registration_references`, `membership_applications`, `association_meetings`, `meeting_attendance` |
-| Projects and monitoring | `projects`, `project_approval_documents`, `project_sites`, `project_photos`, `project_date_changes`, `project_monitoring_visits`, `project_trainings`, `project_issues`, `project_issue_reports` |
+| Projects and monitoring | `projects`, `project_approval_documents`, `project_sites`, `project_photos`, `project_date_changes`, `project_visits`, `project_trainings`, `project_issues`, `project_issue_reports` |
 | Deliveries and production | `project_deliveries`, `project_delivery_photos`, `project_input_batches`, `project_batch_receipts`, `project_receipt_submissions`, `project_receipt_submission_photos`, `project_stockings`, `project_production_cycles`, `project_harvests`, `project_harvest_sales`, `project_harvest_uses` |
 
 The geography tables and `commodities` retain numeric identifiers. `training_attendance`, `project_batch_receipt_lines`, and `project_batch_receipt_photos` retain composite keys, with UUID columns where they reference UUID parents. The application daily sequence, Laravel infrastructure keys, and public and idempotency references keep their existing formats. `sessions.user_id` is UUID and the session ID remains a string.
@@ -86,7 +86,7 @@ php artisan migrate --force `
   --path=database/migrations/2026_11_30_000003_create_projects_table.php `
   --path=database/migrations/2026_12_01_000001_create_project_harvests_table.php `
   --path=database/migrations/2026_12_01_000002_create_project_harvest_sales_table.php `
-  --path=database/migrations/2026_12_01_000003_create_project_monitoring_visits_table.php `
+  --path=database/migrations/2026_12_01_000003_create_project_visits_table.php `
   --path=database/migrations/2026_12_01_000004_create_field_officer_invitations_table.php `
   --path=database/migrations/2026_12_01_000005_create_membership_claims_table.php `
   --path=database/migrations/2026_12_01_000006_create_account_email_changes_table.php `
@@ -108,12 +108,11 @@ php artisan migrate --force `
   --path=database/migrations/2026_12_04_000001_link_deliveries_to_production_cycles.php `
   --path=database/migrations/2026_12_04_000002_add_project_input_receipts.php `
   --path=database/migrations/2026_12_07_000001_add_project_delivery_readiness.php `
-  --path=database/migrations/2026_12_07_000001_create_membership_applications_table.php `
   --path=database/migrations/2026_12_07_000002_add_project_intake_fields_and_identity.php
 php artisan migrate:status
 ```
 
-Expect 31 migrations in the ledger. Delivery and production foreign keys are in place, and the project identity uniqueness index is present.
+Expect 30 migrations in the ledger. Delivery and production foreign keys are in place, and the project identity uniqueness index is present.
 
 ### Batch 5. Public application tracking and current project workflows
 
@@ -130,7 +129,7 @@ php artisan migrate --force `
 php artisan migrate:status
 ```
 
-Expect 39 migrations in the ledger. Tracking, roster handoff, project photos, delivery batches, receipts, and stocking are present.
+Expect 38 migrations in the ledger. Tracking, roster handoff, project photos, delivery batches, receipts, and stocking are present.
 
 ## Seed and verify
 

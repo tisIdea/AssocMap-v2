@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\AccountRole;
 use App\Models\Association;
+use App\Models\AssociationPosition;
 use App\Models\FieldAssignment;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class AssociationWorkflowAccess
@@ -65,22 +68,20 @@ class AssociationWorkflowAccess
 
     public function fieldOfficerAssociation(User $actor, string $associationId): Association
     {
-        abort_unless($actor->is_active && $actor->staff_role === 'field_officer', 403);
+        abort_unless($actor->role === AccountRole::FieldOfficer, 403);
 
-        return Association::query()->whereNull('archived_at')
-            ->whereIn('id', $this->currentAssignments($actor)->select('association_id'))
-            ->findOrFail($associationId);
+        return Association::query()->visibleTo($actor)->findOrFail($associationId);
     }
 
     public function requirePresident(User $actor, string $associationId): void
     {
-        $this->requireOfficer($actor, $associationId, 'president');
+        $this->requireOfficer($actor, $associationId, AssociationPosition::President->value);
     }
 
     public function requireOfficer(User $actor, string $associationId, string ...$positions): void
     {
         $this->requireMember($actor, $associationId);
-        abort_unless(array_any($positions, fn ($position) => $this->accounts->canActAs($actor, $associationId, $position)), 403);
+        Gate::forUser($actor)->authorize('actAsOfficer', [Association::class, $associationId, ...$positions]);
     }
 
     public function requireMember(User $actor, string $associationId): void

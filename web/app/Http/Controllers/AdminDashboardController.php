@@ -11,6 +11,7 @@ use App\Models\Municipality;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\FieldOfficerInvitations;
+use App\Support\ProjectSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,8 @@ class AdminDashboardController extends Controller
         $attention = [
             'claims' => DB::table('membership_claims')->join('associations', 'associations.id', '=', 'membership_claims.association_id')
                 ->whereNull('completed_at')->whereNull('approved_by')->whereNull('associations.archived_at')->count(),
-            'issues' => Project::query()->withOpenIssues()->count(),
+            // TEMP: remove after the projects migrations are applied
+            'issues' => ProjectSchema::available() ? Project::query()->withOpenIssues()->count() : 0,
             'invitations' => $invitations->pending()->where('expires_at', '<=', $updatedAt)->count(),
             'municipalities' => $coverage->get('no-association', 0),
         ];

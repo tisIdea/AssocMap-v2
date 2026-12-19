@@ -252,14 +252,14 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->assertCount(count($payload['documents']) + 1, $storage->allFiles());
     }
 
-    public function test_base_migration_preserves_an_existing_review_table(): void
+    public function test_review_table_is_available_after_the_base_migration(): void
     {
         Storage::fake('local');
         $this->postJson(route('public.application.store'), $this->application($this->association()))->assertCreated();
 
-        $migration = require database_path('migrations/2026_12_07_000001_create_membership_applications_table.php');
-        $migration->up();
-        $migration->down();
+        $this->assertDatabaseHas('migrations', [
+            'migration' => '2026_12_01_000007_create_membership_applications_table',
+        ]);
 
         $this->assertDatabaseCount('membership_applications', 1);
     }

@@ -21,7 +21,7 @@
     @php
         $currentRoute = $__env->yieldContent('workspace-current-route', request()->route()->getName());
         $account = auth('web')->user();
-        $isAdministration = $__env->hasSection('admin-mobile-brand');
+        $compactShell = $__env->hasSection('workspace-mobile-brand');
         $shortcuts = [
             ['My Profile', 'user', 'account.security'],
             ['Public project map', 'map', 'public.map'],
@@ -34,15 +34,15 @@
                 <button class="workspace-menu-button" type="button" aria-label="Menu" aria-controls="workspace-navigation" aria-expanded="false" hidden>
                     <x-workspace-icon name="menu" /> <span class="workspace-menu-label">Menu</span>
                 </button>
-                @unless ($isAdministration)
+                @unless ($compactShell)
                     @yield('workspace-rail-control')
                 @endunless
                 <span class="workspace-context">
                     <span class="workspace-context-role">@yield('workspace-context-label', $__env->yieldContent('workspace-label', 'Workspace'))</span>
                     <span class="workspace-context-page">@yield('title', 'Workspace')</span>
                 </span>
-                @if ($isAdministration)
-                    @yield('admin-mobile-brand')
+                @if ($compactShell)
+                    @yield('workspace-mobile-brand')
                 @endif
             </div>
             <div class="workspace-account">
@@ -51,8 +51,8 @@
                 </span>
                 <a class="workspace-profile-link" href="{{ route('account.security') }}" aria-label="My Profile" title="My Profile"
                     @if (request()->routeIs('account.security')) aria-current="page" @endif>
-                    <span class="workspace-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($account->first_name, 0, 1).($isAdministration ? mb_substr($account->last_name ?? '', 0, 1) : '')) }}</span>
-                    <span class="workspace-account-name">{{ $isAdministration ? trim($account->first_name.' '.$account->last_name) : $account->first_name }}<small>@yield('workspace-role', 'Account')</small></span>
+                    <span class="workspace-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($account->first_name, 0, 1).($compactShell ? mb_substr($account->last_name ?? '', 0, 1) : '')) }}</span>
+                    <span class="workspace-account-name">{{ $compactShell ? trim($account->first_name.' '.$account->last_name) : $account->first_name }}<small>@yield('workspace-role', 'Account')</small></span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -69,9 +69,9 @@
                 <a class="workspace-brand" href="@yield('workspace-home', url('/'))"
                     aria-label="AssocMap workspace home" title="AssocMap workspace home">
                     <x-assocmap-mark />
-                    <span><strong>AssocMap</strong><small>@yield('workspace-label', 'Workspace')</small></span>
+                    <span><strong>AssocMap</strong><small>@yield('workspace-brand-label', $__env->yieldContent('workspace-label', 'Workspace'))</small></span>
                 </a>
-                @if ($isAdministration)
+                @if ($compactShell)
                     @yield('workspace-rail-control')
                 @endif
                 <button class="workspace-drawer-close" type="button" hidden>Close menu</button>
@@ -80,7 +80,7 @@
             <nav aria-label="Main navigation">
                 <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation" />
             </nav>
-            @unless ($isAdministration)
+            @unless ($compactShell)
                 <nav aria-label="Account and public links">
                     <x-workspace-navigation :current-route="$currentRoute" :groups="['Account' => $shortcuts]" />
                 </nav>

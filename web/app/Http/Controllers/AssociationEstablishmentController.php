@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AssociationReferenceRequest;
+use App\Http\Requests\ChangeAssociationPositionRequest;
+use App\Http\Requests\PreviewAssociationRosterRequest;
 use App\Http\Requests\StoreAssociationRequest;
+use App\Http\Requests\SwapAssociationPositionsRequest;
 use App\Models\Association;
+use App\Models\AssociationPosition;
 use App\Models\Barangay;
 use App\Models\FieldAssignment;
-use App\Models\Membership;
 use App\Models\Municipality;
 use App\Models\User;
 use App\Services\AssociationOfficerService;
@@ -24,7 +27,6 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -81,10 +83,9 @@ class AssociationEstablishmentController extends Controller
         return $this->startPreview($request, $roster, $details);
     }
 
-    public function previewPending(Request $request, AssociationRosterService $roster, AssociationWorkflowAccess $access, string $association): Response
+    public function previewPending(PreviewAssociationRosterRequest $request, AssociationRosterService $roster, AssociationWorkflowAccess $access, string $association): Response
     {
         $record = $this->pendingAssociation($request, $access, $association);
-        $request->validate(['members_csv' => StoreAssociationRequest::csvRules()]);
 
         return $this->startPreview($request, $roster, ['association_id' => (string) $record->getKey()], $record);
     }
@@ -104,9 +105,9 @@ class AssociationEstablishmentController extends Controller
             $correction = $request->validate(
                 ['correction_row' => ['required', 'integer', 'between:2,1001']] + MembershipDemographics::profileRules(),
             );
-            $payload['rows'] = $roster->correctDemographics($payload['rows'], (int) $correction['correction_row'], $correction);
+            $payload['rows'] = $roster->correctDemographics($payload['rows'], (int) $correction['correction_row'], $correction, $record?->id);
         } catch (ValidationException $exception) {
-            $payload['rows'] = $roster->refreshReview($payload['rows']);
+            $payload['rows'] = $roster->refreshReview($payload['rows'], $record?->id);
 
             return $this->renderPreview($payload, $record, $selection, $exception->errors(), 422);
         }
@@ -130,11 +131,14 @@ class AssociationEstablishmentController extends Controller
                 $attachment = $request->validate(AssociationReferenceRequest::attachmentRules());
                 $saved = $registration->register($request->user('web'), $payload['details'] + $attachment, $payload['rows'], $selection);
             } else {
-                $registration->importPending($request->user('web'), $record->id, $payload['rows'], $selection);
+                $positionErrors = $registration->importPending($request->user('web'), $record->id, $payload['rows'], $selection);
                 $saved = $record;
             }
         } catch (ValidationException $exception) {
-            $payload['rows'] = $roster->refreshReview($payload['rows']);
+            if ($request->expectsJson()) {
+                throw $exception;
+            }
+            $payload['rows'] = $roster->refreshReview($payload['rows'], $record?->id);
 
             return $this->renderPreview($payload, $record, $selection, $exception->errors(), 422);
         }
@@ -142,7 +146,8 @@ class AssociationEstablishmentController extends Controller
         $request->session()->forget('association_establishment_draft');
 
         if ($record !== null) {
-            return redirect()->route('field-officer.associations.show', $saved)->with('status', 'Initial roster imported.');
+            return redirect()->route('field-officer.associations.show', $saved)
+                ->with('status', implode(' ', ['Initial roster imported.', ...$positionErrors]));
         }
 
         return redirect()->route('admin.associations.show', $saved)
@@ -151,11 +156,13 @@ class AssociationEstablishmentController extends Controller
 
     private function startPreview(Request $request, AssociationRosterService $roster, array $details, ?Association $association = null): Response
     {
+        $file = $request->file('members_csv');
         $payload = [
             'actor_id' => (string) $request->user('web')->getKey(),
             'expires_at' => now()->addMinutes(30)->getTimestamp(),
             'details' => $details,
-            'rows' => $roster->parse($request->file('members_csv')->getRealPath()),
+            'filename' => Str::limit(mb_scrub($file->getClientOriginalName(), 'UTF-8'), 120),
+            'rows' => $roster->parse($file->getRealPath(), $association?->id),
         ];
 
         return $this->renderPreview($this->renewDraft($request, $payload), $association);
@@ -189,19 +196,20 @@ class AssociationEstablishmentController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function updatePresident(Request $request, Association $association, AssociationOfficerService $officers): RedirectResponse
+    public function updatePresident(ChangeAssociationPositionRequest $request, Association $association, AssociationOfficerService $officers): RedirectResponse
     {
-        $data = $request->validate([
-            'membership_id' => ['required', 'uuid'],
-            'position' => ['sometimes', 'required', Rule::in(AssociationOfficerService::POSITIONS)],
-        ]);
-        $membership = Membership::query()->where('association_id', $association->id)->findOrFail($data['membership_id']);
-        $position = $data['position'] ?? 'president';
-        $officers->appoint($request->user('web'), $association, $membership, $position);
+        $position = AssociationPosition::from($request->validated('position', AssociationPosition::President->value));
+        $outgoing = AssociationPosition::from($request->validated('outgoing_position', AssociationPosition::Member->value));
+        $officers->changePosition($request->user('web'), $association, $request->validated('membership_id'), $position, $outgoing);
 
-        $label = str($position)->replace('_', ' ')->title();
+        return redirect()->route('admin')->with('status', 'Roster position updated.');
+    }
 
-        return redirect()->route('admin')->with('status', $label.' appointed. Previous terms remain in the history.');
+    public function swapPositions(SwapAssociationPositionsRequest $request, Association $association, AssociationOfficerService $officers): RedirectResponse
+    {
+        $officers->swap($request->user('web'), $association, $request->validated('first_membership_id'), $request->validated('second_membership_id'));
+
+        return redirect()->route('admin')->with('status', 'Roster positions swapped.');
     }
 
     private function readDraft(Request $request, ?Association $association): array
@@ -276,6 +284,7 @@ class AssociationEstablishmentController extends Controller
     {
         $data = $this->rosterPreviewData($payload['rows'], $selection);
         $data['draftToken'] = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR));
+        $data['filename'] = $payload['filename'] ?? null;
         $data['association'] = $association;
         $data['columns'] = AssociationRosterService::COLUMNS;
         $data['sexOptions'] = MembershipDemographics::SEX_OPTIONS;

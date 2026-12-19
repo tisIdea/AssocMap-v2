@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssociationPosition;
 use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\User;
@@ -147,7 +148,7 @@ class ProductionCycles
             return;
         }
 
-        $this->access->requireOfficer($actor, $project->association_id, 'treasurer');
+        $this->access->requireOfficer($actor, $project->association_id, AssociationPosition::Treasurer->value);
     }
 
     public static function timing(?string $start, ?string $end, string $harvest): ?string

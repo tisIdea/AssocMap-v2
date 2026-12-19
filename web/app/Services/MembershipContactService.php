@@ -43,7 +43,15 @@ class MembershipContactService
             $currentAssociation = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->lockStaffAssignment($currentActor, $currentAssociation->id);
             $currentMembership = $currentAssociation->memberships()->lockForUpdate()->findOrFail($membershipId);
+            $oldEmail = $currentMembership->contact_email;
             $currentMembership->forceFill($contact)->save();
+            if ($oldEmail !== $currentMembership->contact_email) {
+                app(AccountAudit::class)->record('roster_email_corrected', $currentMembership->user_id, [
+                    'actor_id' => $currentActor->id, 'membership_id' => $currentMembership->id,
+                    'old_email' => AccountAudit::maskEmail($oldEmail),
+                    'new_email' => AccountAudit::maskEmail($currentMembership->contact_email),
+                ]);
+            }
         }, 3);
     }
 }

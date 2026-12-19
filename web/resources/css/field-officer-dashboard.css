@@ -1,0 +1,439 @@
+.workspace-page.field-dashboard-shell {
+    --workspace-background: #f9f8f5;
+    --workspace-ink: #192628;
+    --workspace-muted: #505d61;
+    --workspace-line: #e4e1da;
+    --workspace-primary: #104b6c;
+    --workspace-radius: .8rem;
+    --workspace-gutter: clamp(1rem, 1.9vw, 1.5rem);
+}
+
+.field-dashboard-shell.workspace-compact .workspace-topbar {
+    min-height: 2.75rem;
+}
+
+.field-dashboard-shell .workspace-notification-bell {
+    height: 2rem;
+}
+
+.field-dashboard-shell .workspace-context-role {
+    padding-right: 0;
+    border: 0;
+}
+
+.field-dashboard-shell .workspace-context-role::after {
+    content: "/";
+    margin-left: .65rem;
+}
+
+.field-dashboard {
+    display: grid;
+    align-content: start;
+    gap: 1.35rem;
+    font-size: .8125rem;
+    line-height: 1.45;
+}
+
+.field-dashboard h1,
+.field-dashboard h2 {
+    color: var(--workspace-ink);
+}
+
+.field-dashboard h2 {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -.015em;
+}
+
+.field-dashboard-mobile-heading p,
+.field-dashboard-metric-short,
+.field-dashboard-mobile-percent {
+    display: none;
+}
+
+.field-dashboard-mobile-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.field-dashboard-metrics-heading,
+.field-dashboard-panel-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.field-dashboard-metrics-heading {
+    justify-content: space-between;
+    margin-bottom: .65rem;
+}
+
+.field-dashboard-metrics-heading h2 {
+    font-size: 1.25rem;
+}
+
+.field-dashboard-metrics-heading p {
+    margin: 0;
+    color: var(--workspace-muted);
+}
+
+.field-dashboard-metrics,
+.field-dashboard-priority,
+.field-dashboard-details {
+    display: grid;
+    gap: .9rem;
+}
+
+.field-dashboard-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.field-dashboard-metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .45rem;
+    min-height: 5.5rem;
+    padding: .8rem 1rem;
+}
+
+.field-dashboard-metric strong {
+    display: block;
+    margin-bottom: .2rem;
+    font-size: 2rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.field-dashboard-metric-label,
+.field-dashboard-metric-short,
+.field-dashboard-detail {
+    color: var(--workspace-muted);
+}
+
+.field-dashboard-metric .workspace-icon-tile {
+    width: 2.75rem;
+    height: 2.75rem;
+    color: #fff;
+    background: var(--workspace-primary);
+}
+
+.field-dashboard-metric:nth-child(2) .workspace-icon-tile {
+    background: #40634e;
+}
+
+.field-dashboard-metric:nth-child(3) .workspace-icon-tile {
+    color: var(--workspace-primary);
+    background: #dceaf4;
+}
+
+.field-dashboard-metric:nth-child(4) .workspace-icon-tile {
+    color: #784500;
+    background: #fcf2e1;
+}
+
+.field-dashboard-priority {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.field-dashboard-details {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.field-dashboard-panel-heading {
+    min-height: 2.9rem;
+    padding: .65rem 1rem;
+    border-bottom: 1px solid var(--workspace-line);
+}
+
+.field-dashboard-panel-heading > span:not(.admin-record-badge) {
+    color: #365a47;
+    font-size: .73rem;
+}
+
+.field-dashboard-panel-link,
+.field-dashboard-mobile-percent,
+.field-dashboard-activities .admin-record-badge {
+    margin-inline-start: auto;
+}
+
+.field-dashboard .admin-record-badge {
+    border-radius: 1rem;
+    padding: .12rem .6rem;
+    font-size: .72rem;
+}
+
+.field-dashboard .field-dashboard-amber {
+    color: #784500;
+    background: #fcf2e1;
+}
+
+.field-dashboard .field-dashboard-blue {
+    color: #104b6c;
+    background: #e7f1fb;
+}
+
+.field-dashboard .workspace-button {
+    min-height: 1.65rem;
+    padding: .16rem .65rem;
+    font-size: .73rem;
+}
+
+.field-dashboard .workspace-button-secondary {
+    border-color: var(--workspace-line);
+}
+
+.field-dashboard .field-dashboard-table {
+    margin: 0;
+    border: 0;
+    border-radius: 0 0 var(--workspace-radius) var(--workspace-radius);
+}
+
+.field-dashboard .field-dashboard-table .association-table {
+    min-width: 0;
+    font-size: inherit;
+}
+
+.field-dashboard .field-dashboard-table .association-table :is(th, td) {
+    padding: .68rem .85rem;
+    border-bottom-color: var(--workspace-line);
+    vertical-align: middle;
+}
+
+.field-dashboard .field-dashboard-table .association-table thead th {
+    padding-block: .4rem;
+    background: #f4f2ee;
+    color: var(--workspace-muted);
+    font-size: .72rem;
+    font-weight: 500;
+}
+
+.field-dashboard-table tbody th {
+    color: var(--workspace-ink);
+    font-weight: 650;
+}
+
+.field-dashboard-table tr > :last-child {
+    text-align: right;
+}
+
+.field-dashboard-row-action a {
+    white-space: nowrap;
+}
+
+.field-dashboard-progress {
+    display: flex;
+    flex-direction: column;
+}
+
+.field-dashboard-chart {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    margin: 0;
+    padding: 1rem;
+    color: var(--workspace-primary);
+}
+
+.field-dashboard-chart svg {
+    display: block;
+    width: 100%;
+    max-height: 10rem;
+    margin: auto 0;
+}
+
+.field-dashboard-chart-grid {
+    fill: none;
+    stroke: var(--workspace-line);
+    stroke-dasharray: 3 3;
+}
+
+.field-dashboard-chart-axis {
+    fill: var(--workspace-muted);
+    font-size: 10px;
+}
+
+.field-dashboard-chart figcaption {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem .65rem;
+    margin-top: .75rem;
+    padding-top: .65rem;
+    border-top: 1px solid var(--workspace-line);
+    color: var(--workspace-muted);
+}
+
+.field-dashboard-chart figcaption strong {
+    color: #365a47;
+}
+
+.field-dashboard-activities {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.field-dashboard-activities li {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .7rem 1rem;
+}
+
+.field-dashboard-activities li + li {
+    border-top: 1px solid var(--workspace-line);
+}
+
+.field-dashboard-activities .field-dashboard-detail {
+    display: block;
+    margin-top: .2rem;
+}
+
+.field-dashboard > .admin-record-panel,
+.field-dashboard section > .admin-record-empty {
+    padding: .75rem 1rem;
+}
+
+@media (max-width: 56rem) {
+    .workspace-page.field-dashboard-shell {
+        --workspace-gutter: clamp(.4rem, 2vw, 1rem);
+    }
+
+    .field-dashboard {
+        gap: .85rem;
+    }
+
+    .field-dashboard-mobile-heading {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+    }
+
+    .field-dashboard-mobile-heading p {
+        display: block;
+        margin: 0 0 .25rem;
+        color: var(--workspace-muted);
+        font-size: .73rem;
+    }
+
+    .field-dashboard-mobile-heading h1 {
+        margin: 0;
+        font-size: 1.65rem;
+    }
+
+    .field-dashboard-metrics-heading,
+    .field-dashboard-metric-label,
+    .field-dashboard-progress-link {
+        display: none !important;
+    }
+
+    .field-dashboard-mobile-percent,
+    .field-dashboard-metric-short {
+        display: inline;
+    }
+
+    .field-dashboard-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .55rem;
+    }
+
+    .field-dashboard-metric {
+        min-height: 3.9rem;
+        padding: .55rem .65rem;
+    }
+
+    .field-dashboard-metric strong {
+        font-size: 1.45rem;
+    }
+
+    .field-dashboard-metric .workspace-icon-tile {
+        width: 2.1rem;
+        height: 2.1rem;
+    }
+
+    .field-dashboard-metric .workspace-icon-tile svg {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    .field-dashboard-priority,
+    .field-dashboard-details {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .85rem;
+    }
+
+    .field-dashboard-panel-heading {
+        padding-inline: .85rem;
+    }
+
+    .field-dashboard-panel-heading > .admin-record-badge {
+        margin-inline-start: auto;
+    }
+
+    .field-dashboard-table .association-table thead,
+    .field-dashboard-attention-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .field-dashboard .field-dashboard-table :is(.association-table, tbody) {
+        display: block;
+        width: 100%;
+    }
+
+    .field-dashboard .field-dashboard-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .2rem .6rem;
+        padding: .65rem .85rem;
+    }
+
+    .field-dashboard-table tbody tr + tr {
+        border-top: 1px solid var(--workspace-line);
+    }
+
+    .field-dashboard .field-dashboard-table .association-table :is(th, td) {
+        display: block;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .field-dashboard-table .field-dashboard-detail {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .field-dashboard-attention .field-dashboard-row-action {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+    }
+
+    .field-dashboard .field-dashboard-attention .workspace-button {
+        min-height: 2rem;
+        padding-inline: .25rem;
+        border: 0;
+        background: transparent;
+        color: var(--workspace-primary);
+    }
+
+    .field-dashboard .field-dashboard-attention .workspace-button:hover {
+        text-decoration: underline;
+    }
+
+    .field-dashboard-associations .field-dashboard-row-action {
+        justify-self: end;
+    }
+}

@@ -28,3 +28,9 @@
 ## Workflow follow-up
 
 - The two required Laravel migrations were applied and verified on the AssocMap development Supabase project on 2026-12-16. KD controls any production migration and release.
+
+## 5. Shared staff roster presentation
+
+- [x] 5.1 Reuse the staff roster table on the Admin association overview and full roster. Verify the roster data and search with isolated backend tests.
+- [ ] 5.2 Verify the shared table on desktop and mobile. Reserved for KD.
+- [x] 5.3 Reuse the searchable five-member overview preview for assigned Field Officers and verify pagination and assignment scope with isolated feature tests.

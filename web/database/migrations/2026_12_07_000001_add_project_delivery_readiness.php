@@ -18,7 +18,46 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup to preserve installation, readiness, and receipt submission records.');
+        Schema::dropIfExists('project_receipt_submission_photos');
+        Schema::dropIfExists('project_receipt_submissions');
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::unprepared(<<<'SQL'
+                ALTER TABLE assocmap.project_deliveries
+                    DROP CONSTRAINT project_deliveries_deferral_check,
+                    DROP CONSTRAINT project_deliveries_status_date_check,
+                    DROP CONSTRAINT project_deliveries_input_rows_check,
+                    ADD CONSTRAINT project_deliveries_status_date_check CHECK (
+                        (status = 'completed' AND delivered_on IS NOT NULL) OR
+                        (status <> 'completed' AND delivered_on IS NULL AND scheduled_on IS NOT NULL)
+                    ),
+                    ADD CONSTRAINT project_deliveries_input_rows_check CHECK (
+                        (NOT is_input_plan OR (planned_delivery_id IS NULL AND cycle_id IS NULL AND scheduled_on IS NOT NULL))
+                        AND (planned_delivery_id IS NULL OR (planned_delivery_id <> id AND status = 'completed'
+                            AND scheduled_on IS NULL AND NOT is_required))
+                    );
+                ALTER TABLE assocmap.project_sites
+                    DROP CONSTRAINT project_sites_readiness_review_check,
+                    DROP CONSTRAINT project_sites_installation_dates_check;
+                SQL);
+        }
+
+        Schema::table('project_deliveries', function (Blueprint $table) {
+            $table->dropForeign(['project_id', 'site_id']);
+            $table->dropIndex(['project_id', 'site_id']);
+            $table->dropUnique('project_delivery_batch_identity');
+            $table->dropColumn(['site_id', 'deferred_reason']);
+        });
+        Schema::table('project_sites', function (Blueprint $table) {
+            $table->dropForeign(['installation_recorded_by']);
+            $table->dropForeign(['readiness_reviewed_by']);
+            $table->dropUnique(['project_id', 'id']);
+            $table->dropColumn([
+                'installation_started_on', 'installation_completed_on', 'installation_recorded_by',
+                'readiness', 'readiness_reviewed_by', 'readiness_reviewed_at', 'readiness_reason',
+            ]);
+        });
+        Schema::table('projects', fn (Blueprint $table) => $table->dropColumn('actual_start_date'));
     }
 
     private function backfillActualStart(): void
@@ -36,22 +75,6 @@ return new class extends Migration
 
     private function addSiteReadiness(): void
     {
-        if (DB::getDriverName() === 'sqlite') {
-            Schema::create('project_sites', function (Blueprint $table) {
-                $table->uuid('id')->primary();
-                $table->foreignUuid('project_id')->index()->constrained()->restrictOnDelete();
-                $table->foreignId('barangay_id')->constrained()->restrictOnDelete();
-                $table->string('name', 150);
-                $table->double('longitude');
-                $table->double('latitude');
-                $table->foreignUuid('published_by')->nullable()->constrained('users')->restrictOnDelete();
-                $table->timestampTz('published_at')->nullable();
-                $table->timestampTz('archived_at')->nullable();
-                $table->timestampTz('created_at')->useCurrent();
-                $table->timestampTz('updated_at')->useCurrent();
-            });
-        }
-
         Schema::table('project_sites', function (Blueprint $table) {
             $table->unique(['project_id', 'id']);
             $table->date('installation_started_on')->nullable();

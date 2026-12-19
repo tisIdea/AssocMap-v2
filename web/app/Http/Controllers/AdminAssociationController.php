@@ -5,16 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AssociationReferenceRequest;
 use App\Models\Association;
 use App\Models\Municipality;
-use App\Services\AssociationOfficerService;
 use App\Services\AssociationRegistrationReferences;
-use App\Services\MembershipDemographics;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Services\AssociationRosterPreview;
+use App\Support\ProjectSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -32,7 +30,10 @@ class AdminAssociationController extends Controller
             : null;
 
         $associations = $this->register()
-            ->withCount(['projects as active_projects_count' => fn (Builder $projects) => $projects->activeForMonitoring()])
+            // TEMP: remove after the projects migrations are applied
+            ->when(ProjectSchema::available(),
+                fn (Builder $query) => $query->withCount(['projects as active_projects_count' => fn (Builder $projects) => $projects->activeForMonitoring()]),
+                fn (Builder $query) => $query->selectRaw('0 as active_projects_count'))
             ->when($municipalityId !== null, fn (Builder $query) => $query->whereHas(
                 'barangay', fn (Builder $barangay) => $barangay->where('municipality_id', $municipalityId),
             ))
@@ -55,7 +56,7 @@ class AdminAssociationController extends Controller
         return view('admin.associations.index', compact('associations', 'search', 'municipalities', 'municipalityId'));
     }
 
-    public function show(Request $request, string $association): Response
+    public function show(Request $request, string $association, AssociationRosterPreview $rosterPreview): Response
     {
         $today = now('Asia/Manila')->toDateString();
         $association = Association::query()->whereNull('archived_at')->withRegisterDetails($today)
@@ -64,49 +65,20 @@ class AdminAssociationController extends Controller
             ->orderByDesc('starts_on')->orderByDesc('id')->paginate(10)->withQueryString();
         $applications = DB::table('membership_applications')->where('association_id', $association->id)
             ->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
-        $activeProjects = $association->projects()->activeForMonitoring();
-        $activeProjectCount = (clone $activeProjects)->count();
-        $commodities = $activeProjects->with('commodity:id,name')->distinct()->get(['commodity_id'])
-            ->pluck('commodity.name')->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
-        $input = $request->query('member_search');
-        $memberSearch = is_string($input) ? mb_substr(trim($input), 0, 100) : '';
-        $members = $this->memberPreview($association, $today, $memberSearch);
-        $sexOptions = MembershipDemographics::SEX_OPTIONS;
+        $activeProjectCount = 0;
+        $commodities = collect();
+        // TEMP: remove after the projects migrations are applied
+        if (ProjectSchema::available()) {
+            $activeProjects = $association->projects()->activeForMonitoring();
+            $activeProjectCount = (clone $activeProjects)->count();
+            $commodities = $activeProjects->with('commodity:id,name')->distinct()->get(['commodity_id'])
+                ->pluck('commodity.name')->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
+        }
+        $roster = $rosterPreview->preview($association, $today, $request->query('member_search'));
 
         return response()->view('admin.associations.show', compact(
-            'association', 'assignments', 'applications', 'activeProjectCount', 'commodities', 'members', 'memberSearch', 'today', 'sexOptions',
-        ))->header('Cache-Control', 'no-store, private');
-    }
-
-    private function memberPreview(Association $association, string $today, string $search): LengthAwarePaginator
-    {
-        $currentTerms = fn (Builder $query) => $query->where('officer_terms.association_id', $association->id)->currentOn($today);
-
-        return $association->memberships()
-            ->currentOn($today)
-            ->with(['officerTerms' => fn ($query) => $currentTerms($query->getQuery())->orderBy('position')
-                ->select('id', 'membership_id', 'position')])
-            ->when($search !== '', function (Builder $query) use ($search, $currentTerms): void {
-                $keyword = mb_strtolower($search);
-                $positions = array_values(array_filter(
-                    AssociationOfficerService::POSITIONS,
-                    fn (string $position) => str_contains(mb_strtolower(Str::headline($position)), $keyword),
-                ));
-
-                $query->where(function (Builder $query) use ($search, $positions, $keyword, $currentTerms): void {
-                    $query->matchingRosterName($search);
-                    if ($positions !== []) {
-                        $query->orWhereHas('officerTerms', fn (Builder $terms) => $currentTerms($terms)->whereIn('position', $positions));
-                    }
-                    if (str_contains('member', $keyword)) {
-                        $query->orWhereDoesntHave('officerTerms', $currentTerms);
-                    }
-                });
-            })
-            ->orderByRaw('CASE WHEN memberships.id = ? THEN 0 ELSE 1 END', [$association->currentPresidentTerm?->membership_id])
-            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
-            ->paginate(5, ['id', 'first_name', 'middle_name', 'last_name', 'birth_date', 'sex', 'user_id', 'fishr_number'], 'members_page')
-            ->withQueryString();
+            'association', 'assignments', 'applications', 'activeProjectCount', 'commodities',
+        ) + $roster)->header('Cache-Control', 'no-store, private');
     }
 
     public function updateRegistrationReference(

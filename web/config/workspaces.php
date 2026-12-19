@@ -33,7 +33,7 @@ return [
             ['Dashboard', 'layout-dashboard', 'field-officer.index'],
         ],
         'Areas & Associations' => [
-            ['Assigned Associations', 'building', 'field-officer.associations.index', ['field-officer.associations.*', 'field-officer.workspace.association-officers', 'field-officer.workspace.members']],
+            ['Association Management', 'building', 'field-officer.associations.index', ['field-officer.associations.*', 'field-officer.workspace.association-officers', 'field-officer.workspace.members']],
             ['Member Applications', 'users', 'field-officer.workspace.member-applications', ['field-officer.workspace.member-applications', 'membership-applications.index']],
         ],
         'Projects & Activities' => [
@@ -42,7 +42,7 @@ return [
             ['Timeline', 'layers', 'field-officer.workspace.timeline'],
         ],
         'Monitoring' => [
-            ['Project Monitoring', 'clipboard-check', 'field-officer.workspace.monitoring', ['field-officer.workspace.monitoring', 'projects.production']],
+            ['Project Visits', 'clipboard-check', 'field-officer.workspace.visits', ['field-officer.workspace.visits', 'field-officer.projects.show']],
             ['Issues', 'bell', 'field-officer.workspace.issues', ['field-officer.workspace.issues', 'projects.issues.index']],
             ['Project Map', 'map-pinned', 'project-map.index', 'project-map.*'],
         ],
@@ -63,7 +63,7 @@ return [
             ['Timeline', 'layers', 'member.workspace.timeline'],
         ],
         'Monitoring' => [
-            ['Project Monitoring', 'clipboard-check', 'member.workspace.monitoring', ['member.workspace.monitoring', 'projects.production']],
+            ['Project Production', 'clipboard-check', 'member.workspace.monitoring', ['member.workspace.monitoring', 'projects.production']],
             ['Issues', 'bell', 'member.workspace.issues', ['member.workspace.issues', 'projects.issues.index']],
             ['Project Map', 'map-pinned', 'member.workspace.gis'],
         ],

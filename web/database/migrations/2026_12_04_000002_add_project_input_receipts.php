@@ -44,6 +44,14 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new LogicException('Restore the pre-upgrade backup to preserve input receipts and their proof references.');
+        Schema::dropIfExists('project_delivery_photos');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE assocmap.project_deliveries DROP CONSTRAINT project_deliveries_input_rows_check');
+        }
+        Schema::table('project_deliveries', function (Blueprint $table) {
+            $table->dropForeign(['project_id', 'planned_delivery_id']);
+            $table->dropIndex(['project_id', 'planned_delivery_id']);
+            $table->dropColumn(['planned_delivery_id', 'is_input_plan']);
+        });
     }
 };

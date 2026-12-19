@@ -4,9 +4,9 @@
     <h1>Membership applications</h1>
     <x-admin.feedback />
 
-    @foreach ($queue['data'] as $application)
+    @foreach ($queue as $application)
         <article class="workspace-card admin-record-panel">
-            <h2>{{ $application->first_name }} {{ $application->last_name }}</h2>
+            <h2>{{ $application->full_name }}</h2>
             <p>{{ ucfirst($application->status) }} &middot; Attendance streak {{ $application->attendance_streak }}</p>
             @if ($application->acceptance_method)<p>Accepted {{ $application->acceptance_method === 'automatic' ? 'automatically' : 'manually' }}</p>@endif
             @if ($application->decline_reason)<p>{{ $application->decline_reason }}</p>@endif
@@ -27,10 +27,10 @@
             @endif
         </article>
     @endforeach
-    @if ($queue['prev_page_url'] || $queue['next_page_url'])
+    @if ($queue->previousPageUrl() || $queue->nextPageUrl())
         <nav aria-label="Application pages" class="flex flex-wrap gap-4">
-            @if ($queue['prev_page_url'])<a href="{{ $queue['prev_page_url'] }}">Previous applications</a>@endif
-            @if ($queue['next_page_url'])<a href="{{ $queue['next_page_url'] }}">Next applications</a>@endif
+            @if ($queue->previousPageUrl())<a href="{{ $queue->previousPageUrl() }}">Previous applications</a>@endif
+            @if ($queue->nextPageUrl())<a href="{{ $queue->nextPageUrl() }}">Next applications</a>@endif
         </nav>
     @endif
 @endsection

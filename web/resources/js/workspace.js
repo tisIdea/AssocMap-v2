@@ -185,3 +185,42 @@ function initAreaManagement() {
 }
 
 initAreaManagement();
+
+function initAssociationTabs() {
+    const strip = document.querySelector('.field-association-tabs');
+    if (!strip) return;
+
+    const tabs = [...strip.querySelectorAll('[role="tab"]')];
+    const selected = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+    tabs.forEach((tab) => { tab.tabIndex = tab === selected ? 0 : -1; });
+    if (selected) {
+        const overflow = selected.getBoundingClientRect().right - strip.getBoundingClientRect().right;
+        if (overflow > 0) strip.scrollLeft += overflow;
+    }
+
+    strip.addEventListener('keydown', (event) => {
+        const index = tabs.indexOf(event.target);
+        if (index === -1) return;
+
+        if (event.key === ' ') {
+            event.preventDefault();
+            tabs[index].click();
+            return;
+        }
+
+        const targetIndex = {
+            ArrowLeft: (index + tabs.length - 1) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+        }[event.key];
+        if (typeof targetIndex !== 'number') return;
+
+        event.preventDefault();
+        tabs[index].tabIndex = -1;
+        tabs[targetIndex].tabIndex = 0;
+        tabs[targetIndex].focus();
+    });
+}
+
+initAssociationTabs();

@@ -4,6 +4,7 @@
 
 namespace App\Models;
 
+use App\Support\ProjectSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,12 +44,28 @@ class Municipality extends Model
 
     public function scopeWithAssociationActivity(Builder $query): void
     {
-        $query->withCount('registeredAssociations as associations_count')
-            ->withExists('associationsWithActiveProjects as has_active_projects');
+        $query->withCount('registeredAssociations as associations_count');
+        // TEMP: remove after the projects migrations are applied
+        if (ProjectSchema::available()) {
+            $query->withExists('associationsWithActiveProjects as has_active_projects');
+        } else {
+            $query->selectRaw('false as has_active_projects')->withCasts(['has_active_projects' => 'boolean']);
+        }
     }
 
     public function scopeForActivityStatus(Builder $query, string $status): void
     {
+        // TEMP: remove after the projects migrations are applied
+        if (in_array($status, ['active', 'inactive'], true) && ! ProjectSchema::available()) {
+            if ($status === 'active') {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->has('registeredAssociations');
+            }
+
+            return;
+        }
+
         match ($status) {
             'active' => $query->has('associationsWithActiveProjects'),
             'inactive' => $query->has('registeredAssociations')->doesntHave('associationsWithActiveProjects'),

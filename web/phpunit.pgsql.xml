@@ -13,7 +13,7 @@
             <file>tests/Feature/CoreBackendSmokeTest.php</file>
             <file>tests/Feature/AssociationOperationsTest.php</file>
             <file>tests/Feature/AdminRecordsTest.php</file>
-            <file>tests/Feature/ProjectMonitoringTest.php</file>
+            <file>tests/Feature/ProjectVisitTest.php</file>
             <file>tests/Feature/ProjectWorkflowTest.php</file>
             <file>tests/Feature/FieldOfficerAccountTest.php</file>
             <file>tests/Feature/MembershipAccountTest.php</file>
@@ -30,11 +30,12 @@
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="DB_CONNECTION" value="pgsql" force="true"/>
-        <env name="DB_HOST" value="127.0.0.1" force="true"/>
-        <env name="DB_PORT" value="55433" force="true"/>
-        <env name="DB_DATABASE" value="assocmap_roster_test" force="true"/>
-        <env name="DB_USERNAME" value="assocmap_roster_test" force="true"/>
-        <env name="DB_PASSWORD" value="assocmap_roster_test" force="true"/>
-        <env name="DB_SSLMODE" value="disable" force="true"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
+        <env name="DB_PORT" value="55433"/>
+        <env name="DB_DATABASE" value="assocmap_roster_test"/>
+        <env name="DB_TEST_DATABASE_NAME" value="assocmap_roster_test"/>
+        <env name="DB_USERNAME" value="assocmap_roster_test"/>
+        <env name="DB_PASSWORD" value="assocmap_roster_test"/>
+        <env name="DB_SSLMODE" value="disable"/>
     </php>
 </phpunit>

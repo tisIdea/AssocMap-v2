@@ -4,6 +4,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountStatus;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -42,7 +43,7 @@ class AdminAuthenticationTest extends TestCase
     {
         $user = User::factory()->create(['staff_role' => $role]);
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+        $this->post('/login', ['email' => $user->email, 'password' => 'password', 'role' => 'admin'])
             ->assertRedirect($destination);
         $this->assertAuthenticatedAs($user, 'web');
         $this->get($destination)->assertOk()->assertViewIs($view);
@@ -52,8 +53,8 @@ class AdminAuthenticationTest extends TestCase
     {
         return [
             'administrator' => ['system_admin', '/admin', 'admin.index'],
-            'field officer' => ['field_officer', '/field-officer', 'field-officer.index'],
-            'verified member' => [null, '/member', 'member.index'],
+            'field officer' => ['field_officer', '/field', 'field-officer.dashboard'],
+            'verified member' => [null, '/association', 'member.index'],
         ];
     }
 
@@ -66,10 +67,10 @@ class AdminAuthenticationTest extends TestCase
         $user = User::factory()->create(['staff_role' => 'field_officer']);
 
         $this->post('/account/sign-in', ['email' => $user->email, 'password' => 'password'])
-            ->assertRedirect('/field-officer');
+            ->assertRedirect('/field');
 
-        $this->get('/field-officer')->assertOk()->assertViewIs('field-officer.index')
-            ->assertViewHas('pendingSites', fn ($sites) => $sites === null);
+        $this->get('/field-officer')->assertOk()->assertViewIs('field-officer.dashboard')
+            ->assertViewHas('pendingCount', 0);
     }
 
     public function test_unverified_member_cannot_sign_in(): void
@@ -156,11 +157,11 @@ class AdminAuthenticationTest extends TestCase
             'email' => $email,
             'password' => $password,
         ])->assertRedirect('/login')->assertSessionHasErrors([
-            'email' => 'Unable to sign in with those credentials.',
+            'email' => 'Invalid email or password',
         ])->assertSessionMissing('_old_input.password');
 
         $this->assertGuest('web');
-        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.')
+        $this->get('/login')->assertOk()->assertSee('Invalid email or password')
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->get('/admin')->assertRedirect('/login');
     }
@@ -180,12 +181,11 @@ class AdminAuthenticationTest extends TestCase
             'email' => 'invalid-email',
             'password' => '',
         ])->assertRedirect('/login')->assertSessionHasErrors([
-            'email', 'password', 'login' => 'Unable to sign in with those credentials.',
+            'email' => 'Invalid email or password',
         ])->assertSessionMissing('_old_input.password');
 
         $this->assertGuest('web');
-        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.')
-            ->assertSee('The email field must be a valid email address.');
+        $this->get('/login')->assertOk()->assertSee('Invalid email or password');
     }
 
     public function test_invalid_email_type_can_return_to_the_login_form(): void
@@ -195,7 +195,7 @@ class AdminAuthenticationTest extends TestCase
             'password' => 'password',
         ])->assertRedirect('/login')->assertSessionHasErrors('email');
 
-        $this->get('/login')->assertOk()->assertSee('Unable to sign in with those credentials.');
+        $this->get('/login')->assertOk()->assertSee('Invalid email or password');
         $this->assertGuest('web');
     }
 
@@ -205,11 +205,10 @@ class AdminAuthenticationTest extends TestCase
 
         $this->actingAs($user, 'web')->get('/admin')->assertForbidden();
 
-        $this->assertGuest('web');
+        $this->assertAuthenticatedAs($user, 'web');
     }
 
-    #[DataProvider('revokedAccess')]
-    public function test_admin_access_is_rechecked_after_login(string $attribute, mixed $value): void
+    public function test_account_status_is_rechecked_on_the_next_authenticated_request(): void
     {
         $admin = User::factory()->create(['staff_role' => 'system_admin']);
 
@@ -220,19 +219,11 @@ class AdminAuthenticationTest extends TestCase
         $this->get('/admin')->assertOk();
 
         // Update the database without changing the guard's cached user instance.
-        User::query()->whereKey($admin->id)->update([$attribute => $value]);
+        User::query()->whereKey($admin->id)->update(['status' => AccountStatus::Suspended->value]);
 
-        $this->get('/admin')->assertForbidden();
+        $this->get('/account/security')->assertForbidden();
         $this->assertGuest('web');
         $this->get('/admin')->assertRedirect('/login');
-    }
-
-    public static function revokedAccess(): array
-    {
-        return [
-            'deactivated' => ['is_active', false],
-            'role changed' => ['staff_role', 'field_officer'],
-        ];
     }
 
     public function test_logout_invalidates_session_and_regenerates_csrf_token(): void
@@ -263,9 +254,11 @@ class AdminAuthenticationTest extends TestCase
         }
 
         $this->post('/login', [
-            'email' => 'another@example.test',
+            'email' => ' UNKNOWN@EXAMPLE.TEST ',
             'password' => 'incorrect',
-        ])->assertStatus(429)->assertHeader('Retry-After');
+        ])->assertStatus(429)->assertHeader('Retry-After')->assertSee('Invalid email or password');
+
+        $this->post('/login', ['email' => 'another@example.test', 'password' => 'incorrect'])->assertRedirect();
 
         $this->assertGuest('web');
     }

@@ -4,6 +4,7 @@
 
 namespace App\Models;
 
+use App\Services\AssociationAccountAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,24 @@ class Association extends Model
         return $this->hasMany(Membership::class);
     }
 
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        $query->whereNull('associations.archived_at');
+        if ($user->status !== AccountStatus::Active) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        match ($user->role) {
+            AccountRole::Admin => $query,
+            AccountRole::FieldOfficer => $query->whereHas('fieldAssignments', fn (Builder $assignments) => $assignments
+                ->where('field_officer_id', $user->id)->currentOn(now('Asia/Manila')->toDateString())),
+            AccountRole::AssociationMember => $query->whereIn('associations.id', app(AssociationAccountAccess::class)
+                ->memberships($user)->select('association_id')),
+        };
+    }
+
     public function scopeWithRegisterDetails(Builder $query, string $date): void
     {
         $query->with(['barangay.municipality', 'currentFieldAssignment.officer', 'currentPresidentTerm.membership'])
@@ -75,7 +94,9 @@ class Association extends Model
             'id',
             'id',
         )->whereColumn('officer_terms.association_id', 'memberships.association_id')
-            ->where('officer_terms.position', 'president')
+            ->where('officer_terms.position', AssociationPosition::President->value)
+            ->where(fn (Builder $query) => $query->where('memberships.association_role_set', false)
+                ->orWhereIn('memberships.association_role_id', AssociationRole::query()->where('code', AssociationPosition::President->value)->select('id')))
             ->currentOn($today)
             ->where('memberships.joined_on', '<=', $today)
             ->where(function (Builder $query) use ($today) {

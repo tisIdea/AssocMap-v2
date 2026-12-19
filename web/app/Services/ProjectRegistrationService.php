@@ -95,7 +95,7 @@ class ProjectRegistrationService
         $project = new Project;
         $project->forceFill(Arr::only($data, [
             'commodity_id', 'project_name', 'project_acronym', 'project_description', 'production_system',
-            'start_date', 'expected_end_date', 'estimated_delivery_duration',
+            'start_date', 'end_date', 'estimated_delivery_duration',
         ]));
         $project->project_code = 'AQ-'.Str::ulid();
         $project->association()->associate($association);

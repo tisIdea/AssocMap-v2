@@ -1,0 +1,316 @@
+.activation-page {
+    --activation-paper: #f8f7f4;
+    --activation-line: #e1e0db;
+    --activation-ink: #172331;
+    --activation-muted: #505b67;
+    --activation-blue: #104b70;
+    min-height: 100vh;
+    background: var(--activation-paper);
+    color: var(--activation-ink);
+    font: 1rem/1.5 "Segoe UI", Arial, sans-serif;
+}
+
+.activation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: .4rem clamp(1rem, 3vw, 2.5rem);
+    border-bottom: 1px solid var(--activation-line);
+    background: #fff;
+}
+
+.activation-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    color: var(--activation-ink);
+    line-height: 1.12;
+    text-decoration: none;
+}
+
+.activation-brand strong,
+.activation-brand span span {
+    display: block;
+}
+
+.activation-brand span span {
+    margin-top: .16rem;
+    color: var(--activation-muted);
+    font-size: .75rem;
+}
+
+.activation-brand-icon,
+.activation-emblem {
+    display: grid;
+    flex: none;
+    place-items: center;
+    border-radius: .45rem;
+}
+
+.activation-brand-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    background: var(--activation-blue);
+}
+
+.activation-brand-icon img {
+    width: 1.65rem;
+    height: 1.65rem;
+    object-fit: contain;
+}
+
+.activation-header-link,
+.activation-footer a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: .42rem;
+    color: var(--activation-blue);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.activation-header-link:hover,
+.activation-footer a:hover,
+.activation-restart summary:hover {
+    text-decoration: underline;
+    text-underline-offset: .17em;
+}
+
+.activation-page .activation-main {
+    display: grid;
+    min-height: calc(100vh - 3.5rem);
+    width: auto;
+    margin: 0;
+    padding: clamp(2rem, 11vh, 7rem) 1rem 2rem;
+    place-items: center;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.activation-card {
+    width: min(100%, 34rem);
+    overflow: hidden;
+    border: 1px solid var(--activation-line);
+    border-radius: .9rem;
+    background: #fff;
+}
+
+.activation-card-header,
+.activation-body {
+    padding: clamp(1.1rem, 4vw, 1.65rem);
+}
+
+.activation-card-header {
+    border-bottom: 1px solid var(--activation-line);
+}
+
+.activation-emblem {
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: .9rem;
+    border: 1px solid var(--activation-line);
+    background: #f3f2ed;
+    color: var(--activation-blue);
+}
+
+.activation-emblem svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.activation-card h1 {
+    margin: 0 0 .35rem;
+    color: var(--activation-ink);
+    font-size: clamp(1.55rem, 4.5vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.18;
+    text-wrap: balance;
+}
+
+.activation-card p {
+    margin: 0;
+    color: var(--activation-muted);
+    font-size: .875rem;
+}
+
+.activation-body,
+.activation-form,
+.activation-field,
+.activation-fields {
+    display: grid;
+    gap: .85rem;
+}
+
+.activation-field {
+    min-width: 0;
+    gap: .35rem;
+}
+
+.activation-given-names {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.activation-family-name {
+    grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
+}
+
+.activation-field label {
+    margin: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.activation-field label span {
+    color: #982e30;
+}
+
+.activation-field label small {
+    color: var(--activation-muted);
+    font-size: inherit;
+    font-weight: 400;
+}
+
+.activation-field input,
+.activation-field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .6rem .75rem;
+    border: 1px solid #c4c8ca;
+    border-radius: .4rem;
+    background: #fcfcfb;
+    color: var(--activation-ink);
+    font: inherit;
+}
+
+.activation-field input::placeholder {
+    color: var(--activation-muted);
+}
+
+.activation-page :focus-visible {
+    outline: 2px solid var(--activation-blue);
+    outline-offset: 2px;
+}
+
+.activation-page .activation-button {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    margin: .15rem 0 0;
+    padding: .55rem .75rem;
+    border: 1px solid var(--activation-blue);
+    border-radius: .4rem;
+    background: var(--activation-blue);
+    color: #fff;
+    font-size: .9375rem;
+    font-weight: 600;
+}
+
+.activation-page .activation-button:hover {
+    background: #0b3b58;
+}
+
+.activation-page .activation-button-secondary {
+    background: #fff;
+    color: var(--activation-blue);
+}
+
+.activation-page .activation-button-secondary:hover {
+    background: #eef4f8;
+}
+
+.activation-button svg,
+.activation-footer svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+}
+
+.activation-card .activation-feedback {
+    margin: 0;
+    padding: .75rem .85rem;
+    border: 1px solid #d2e2e9;
+    border-radius: .4rem;
+    background: #eef5f8;
+    color: #164360;
+    font-size: .875rem;
+}
+
+.activation-card ul.activation-feedback {
+    padding-inline-start: 1.9rem;
+}
+
+.activation-card .activation-feedback-error {
+    border-color: #ecc8c9;
+    background: #fff3f3;
+    color: #842b31;
+}
+
+.activation-restart {
+    border-top: 1px solid var(--activation-line);
+    padding-top: .65rem;
+}
+
+.activation-restart summary {
+    color: var(--activation-blue);
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.activation-restart[open] .activation-form {
+    margin-top: .85rem;
+}
+
+.activation-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    padding: .15rem clamp(1.1rem, 4vw, 1.65rem);
+    border-top: 1px solid var(--activation-line);
+    background: #f3f2ed;
+    color: var(--activation-muted);
+    font-size: .8125rem;
+}
+
+@media (max-width: 36rem) {
+    .activation-page .activation-main {
+        min-height: auto;
+        padding: clamp(2.5rem, 10vh, 5.5rem) .85rem 1.5rem;
+    }
+
+    .activation-given-names {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .activation-family-name {
+        grid-template-columns: minmax(0, 2fr) minmax(6.5rem, 1fr);
+    }
+
+    .activation-footer {
+        justify-content: center;
+    }
+
+    .activation-footer > span {
+        display: none;
+    }
+
+    .activation-page .development-test-panel {
+        position: static;
+        width: fit-content;
+        margin: 0 auto 1rem;
+    }
+
+    .activation-page .development-test-panel .development-test-move {
+        display: none;
+    }
+}

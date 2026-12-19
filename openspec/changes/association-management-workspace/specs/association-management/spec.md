@@ -142,3 +142,19 @@ The system SHALL provide responsive views for the association register, details,
 
 - **WHEN** an authorized user opens the appropriate register, overview, or roster at a phone viewport
 - **THEN** the available actions, state messages, and paginated records are readable and usable without horizontal page scrolling.
+
+### Requirement: Consistent staff roster and overview preview
+
+The Administrator and assigned Field Officer overview roster previews and the full staff roster SHALL share the member name, position, join date, membership status, account status and edit action. Each overview preview SHALL show only current members, offer search, and paginate at five members per page.
+
+#### Scenario: View the same member in the overview and roster
+
+- **GIVEN** a current roster member has a suffix, a recorded FishR identifier, a position and a linked account
+- **WHEN** authorized staff view that member in their overview preview or full roster
+- **THEN** the row shows the same name, FishR identifier, position and status labels, and its edit action opens the member record within the staff member's scope.
+
+#### Scenario: Preview an assigned roster with more than five members
+
+- **GIVEN** an association assigned to the Field Officer has a completed initial roster with more than five current members
+- **WHEN** the Field Officer opens that association's overview
+- **THEN** the first five current members are shown with pagination and a link to the full roster.

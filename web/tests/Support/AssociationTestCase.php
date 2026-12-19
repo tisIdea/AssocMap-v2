@@ -84,7 +84,7 @@ abstract class AssociationTestCase extends TestCase
     {
         $association = DB::table('projects')->where('id', $project)->value('association_id');
         $existing = DB::table('officer_terms')->join('memberships', 'memberships.id', '=', 'officer_terms.membership_id')
-            ->where('officer_terms.association_id', $association)->where('position', 'secretary')->value('memberships.user_id');
+            ->where('officer_terms.association_id', $association)->where('officer_terms.position', 'secretary')->value('memberships.user_id');
         if ($existing !== null) {
             return User::query()->findOrFail($existing);
         }

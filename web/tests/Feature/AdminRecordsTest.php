@@ -38,12 +38,17 @@ class AdminRecordsTest extends TestCase
     {
         $officer = User::factory()->create(['staff_role' => 'field_officer']);
         $missing = (string) Str::uuid7();
-        foreach (['/admin/areas', '/admin/areas/1', '/admin/associations', "/admin/associations/$missing", '/admin/projects', '/admin/projects/create', "/admin/projects/$missing"] as $url) {
+        $urls = ['/admin/areas', '/admin/areas/1', '/admin/associations', "/admin/associations/$missing", '/admin/projects', '/admin/projects/create', "/admin/projects/$missing"];
+        foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login')->assertHeader('Cache-Control', 'no-store, private');
-            $this->actingAs($officer, 'web')->get($url)->assertForbidden();
         }
         $this->post('/admin/projects')->assertRedirect('/login');
-        $this->actingAs($officer, 'web')->post('/admin/projects')->assertForbidden();
+
+        $this->actingAs($officer, 'web');
+        foreach ($urls as $url) {
+            $this->get($url)->assertForbidden();
+        }
+        $this->post('/admin/projects')->assertForbidden();
         $this->assertDatabaseCount('projects', 0);
     }
 
@@ -345,9 +350,9 @@ class AdminRecordsTest extends TestCase
         $commodity = DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
         $fixture = $this->approvalPdf();
         $fields = $this->projectFields($association) + [
-            'commodity_id' => $commodity, 'start_date' => '2026-12-01', 'expected_end_date' => '2026-12-31',
-            'target_units' => '12.50', 'unit_label' => 'cages', 'expected_income' => '10000.05',
-            'expected_production' => '25.50', 'production_unit' => 'kg',
+            'commodity_id' => $commodity, 'start_date' => '2026-12-01', 'end_date' => '2026-12-31',
+            'target_units' => '12.50', 'unit_label' => 'cages',
+            'production_unit' => 'kg',
             'project_type' => 'Other', 'implementation_type' => 'Individual', 'implementation_status' => 'Completed',
             'created_by' => 999, 'approved_on' => '2026-12-01', 'approved_by' => 999,
             'approval_pdf' => new UploadedFile($fixture->getPathname(), 'approval.pdf', test: true),
@@ -384,9 +389,7 @@ class AdminRecordsTest extends TestCase
         Storage::disk('local')->assertExists($document->storage_key);
         $this->get('/storage/'.$document->storage_key)->assertForbidden();
         $this->assertNull($project->target_units);
-        $this->assertNull($project->expected_income);
-        $this->assertNull($project->expected_production);
-        $this->assertSame('2026-12-31', $project->expected_end_date->toDateString());
+        $this->assertSame('2026-12-31', $project->end_date->toDateString());
         $this->assertSame('2026-12-01', $project->start_date->toDateString());
         $this->assertSame('Floating cages', $project->production_system);
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Not Started')->assertSee('Association location')
@@ -403,18 +406,17 @@ class AdminRecordsTest extends TestCase
         $association = $this->createAssociation('Coastal Growers', $barangay);
         $this->actingAs($this->admin, 'web')->get('/admin/projects/create')->assertOk()->assertDontSee('Archived Growers');
         $this->from('/admin/projects/create')->post('/admin/projects', $this->projectFields($archived) + [
-            'commodity_id' => 999999, 'start_date' => '2026-14-03', 'expected_end_date' => '2026-12-02',
-            'target_units' => '1.555', 'expected_production' => '-1',
-            'expected_income' => '1000000000000.00',
+            'commodity_id' => 999999, 'start_date' => '2026-14-03', 'end_date' => '2026-12-02',
+            'target_units' => '1.555',
         ])->assertRedirect('/admin/projects/create')->assertSessionHasErrors([
             'association_id', 'commodity_id', 'start_date',
         ]);
         $this->assertDatabaseCount('projects', 0);
         $this->get('/admin/projects/create')->assertOk()->assertSee('The project was not saved.')->assertSee('id="start_date-error"', false)
-            ->assertDontSee('name="project_code"', false)->assertSee('name="expected_end_date"', false)
+            ->assertDontSee('name="project_code"', false)->assertSee('name="end_date"', false)
             ->assertDontSee('name="target_units"', false);
 
-        $fields = $this->projectFields($association) + ['expected_end_date' => '2026-12-31', 'approval_pdf' => $this->approvalPdf()];
+        $fields = $this->projectFields($association) + ['end_date' => '2026-12-31', 'approval_pdf' => $this->approvalPdf()];
         $this->post('/admin/projects', $fields)->assertSessionHasErrors('commodity_id');
         $fields['commodity_id'] = $this->milkfish();
         $this->post('/admin/projects', $fields)->assertSessionHasNoErrors()->assertRedirect();

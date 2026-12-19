@@ -16,7 +16,9 @@ return new class extends Migration
             $table->foreign(['association_id', 'membership_id'])->references(['association_id', 'id'])->on('memberships')->restrictOnDelete();
             $table->foreignUuid('requested_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->foreignUuid('approved_by')->nullable()->index()->constrained('users')->restrictOnDelete();
-            $table->string('full_name');
+            $table->string('first_name');
+            $table->string('middle_name')->nullable();
+            $table->string('last_name');
             $table->string('email');
             $table->string('review_reason', 40);
             $table->string('token_hash', 64)->nullable()->unique();

@@ -33,6 +33,7 @@ class FieldOfficerAccountTest extends TestCase
         $admin = User::factory()->create(['staff_role' => 'system_admin']);
         $this->actingAs($admin)->get(route('admin.invitations.index'))->assertOk();
         $this->post(route('admin.invitations.store'), ['email' => 'Officer@example.test'])->assertRedirect();
+        $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'role' => 'field_officer', 'status' => 'invited']);
         $old = Mail::sent(AccountMessage::class)->sole()->link;
         $invitation = DB::table('field_officer_invitations')->sole();
         $this->assertTrue(hash('sha256', basename(parse_url($old, PHP_URL_PATH))) === $invitation->token_hash);
@@ -43,8 +44,8 @@ class FieldOfficerAccountTest extends TestCase
         $this->get($old)->assertNotFound();
         $this->get($new)->assertOk()->assertSee('officer@example.test');
         $fields = ['first_name' => 'Test', 'last_name' => 'Officer', 'password' => 'local-password-123', 'password_confirmation' => 'local-password-123'];
-        $this->post($new, $fields + ['email' => 'other@example.test', 'staff_role' => 'system_admin'])->assertRedirect(route('account.login'));
-        $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'staff_role' => 'field_officer']);
+        $this->post($new, $fields + ['email' => 'other@example.test', 'role' => 'admin'])->assertRedirect(route('account.login'));
+        $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'role' => 'field_officer', 'status' => 'active']);
         $this->post($new, $fields)->assertNotFound();
         $this->post(route('account.login.store'), ['email' => 'officer@example.test', 'password' => 'local-password-123'])->assertRedirect(route('field-officer.index'));
         $this->get(route('field-officer.index'))->assertOk()->assertSee('<h1>Dashboard</h1>', false)
@@ -84,7 +85,7 @@ class FieldOfficerAccountTest extends TestCase
         $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
         $this->assertTrue($document->getElementsByTagName('form')->item(0)?->getAttribute('action') === $link);
         $this->post($forwardedUrl, [], $forwarded)->assertSessionHasErrors(['first_name', 'last_name', 'password']);
-        $this->assertDatabaseMissing('users', ['email' => 'signed@example.test']);
+        $this->assertDatabaseHas('users', ['email' => 'signed@example.test', 'status' => 'invited']);
     }
 
     public function test_database_queue_worker_sends_the_encrypted_invitation_with_its_original_origin(): void
@@ -161,7 +162,7 @@ class FieldOfficerAccountTest extends TestCase
         $new = Mail::sent(AccountMessage::class)->last()->link;
         $this->delete(route('admin.invitations.revoke', $id))->assertRedirect();
         $this->get($new)->assertNotFound();
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', ['email' => 'expired@example.test', 'status' => 'invited']);
     }
 
     public function test_the_workspace_and_visit_form_only_open_currently_assigned_projects(): void
@@ -191,9 +192,9 @@ class FieldOfficerAccountTest extends TestCase
         $url = route('field-officer.projects.show', $projects['Assigned']);
         $this->get($url)->assertOk()->assertSee('Record a visit')->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('field-officer.projects.show', $projects['Other']))->assertNotFound();
-        $visit = ['visit_type' => 'Regular', 'visit_date' => $today, 'observations' => 'Checked the cages.', 'recommendations' => 'Monitor next week.'];
+        $visit = ['visit_date' => $today, 'observations' => 'Checked the cages.', 'recommendations' => 'Monitor next week.'];
         $this->post(route('field-officer.projects.visits.store', $projects['Other']), $visit)->assertNotFound();
         $this->post(route('field-officer.projects.visits.store', $projects['Assigned']), $visit)->assertRedirect($url);
-        $this->assertDatabaseHas('project_monitoring_visits', ['project_id' => $projects['Assigned'], 'field_officer_id' => $assigned->id]);
+        $this->assertDatabaseHas('project_visits', ['project_id' => $projects['Assigned'], 'field_officer_id' => $assigned->id]);
     }
 }

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest:web')->group(function () {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
     Route::post('/login', [AdminSessionController::class, 'store'])
-        ->middleware('throttle:5,1,workspace-sign-in')->name('login.store');
+        ->middleware('throttle:workspace-login')->name('login.store');
 });
 
 Route::post('/logout', [AdminSessionController::class, 'destroy'])
@@ -17,7 +17,7 @@ Route::post('/logout', [AdminSessionController::class, 'destroy'])
 
 Route::middleware('guest:web')->group(function () {
     Route::get('/account/sign-in', [AdminSessionController::class, 'create'])->name('account.login');
-    Route::post('/account/sign-in', [AdminSessionController::class, 'store'])->middleware('throttle:5,1,workspace-sign-in')->name('account.login.store');
+    Route::post('/account/sign-in', [AdminSessionController::class, 'store'])->middleware('throttle:workspace-login')->name('account.login.store');
 });
 
 Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'show'])
@@ -25,8 +25,14 @@ Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::cl
 Route::post('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'accept'])
     ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:5,1,invitation-accept'])->name('account.invitation.accept');
 
-Route::get('/account/signup', [MembershipClaimController::class, 'create'])->middleware('throttle:30,1')->name('account.signup');
-Route::post('/account/signup', [MembershipClaimController::class, 'store'])->middleware('throttle:5,1,membership-apply')->name('account.signup.store');
+Route::get('/account/signup', [MembershipClaimController::class, 'create'])->block()->middleware('throttle:30,1')->name('account.signup');
+Route::post('/account/signup', [MembershipClaimController::class, 'store'])->block()->middleware('throttle:member-activation')->name('account.signup.store');
+Route::middleware('guest:web')->group(function () {
+    Route::post('/account/signup/code', [MembershipClaimController::class, 'sendCode'])
+        ->block()->middleware('throttle:member-otp-send')->name('account.signup.code.send');
+    Route::post('/account/signup/verify', [MembershipClaimController::class, 'verifyCode'])
+        ->block()->middleware('throttle:member-otp-verify')->name('account.signup.code.verify');
+});
 Route::get('/account/claims/{token}', [MembershipClaimController::class, 'confirm'])
     ->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1')->name('account.claim.confirm');
 Route::post('/account/claims/{token}', [MembershipClaimController::class, 'complete'])
