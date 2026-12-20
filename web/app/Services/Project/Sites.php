@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Services\Project;
+
+use App\Models\AssociationPosition;
+use App\Models\Barangay;
+use App\Models\Project;
+use App\Models\ProjectInput;
+use App\Models\ProjectInstallation;
+use App\Models\ProjectIssue;
+use App\Models\ProjectSite;
+use App\Models\ProjectSiteDamage;
+use App\Models\User;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+
+final class Sites
+{
+    use WorkflowContext;
+
+    public function __construct(private ProjectStatusGuard $status, private FallbackContext $fallback, private AuditLogger $audit) {}
+
+    public function placePin(User $actor, Project $project, Barangay $barangay, string $name, float $longitude, float $latitude): ProjectSite
+    {
+        return DB::transaction(function () use ($actor, $project, $barangay, $name, $longitude, $latitude): ProjectSite {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $this->authorize($actor, 'manageSite', $project);
+            $this->status->ensure($actor, $project, 'site');
+            if (! is_finite($longitude) || ! is_finite($latitude) || $longitude < 123.30 || $longitude > 124.67
+                || $latitude < 9.41 || $latitude > 11.35) {
+                throw new DomainRuleException('Place the actual site pin within Cebu bounds.');
+            }
+            $barangay = Barangay::query()->whereHas('municipality', fn ($query) => $query->inCebu())
+                ->find($barangay->getRawOriginal('id')) ?? throw new DomainRuleException('Select a Cebu barangay.');
+            $site = new ProjectSite;
+            $site->forceFill([
+                'project_id' => $project->id, 'barangay_id' => $barangay->id,
+                'name' => $this->text($name, 'site name', 150),
+                'longitude' => $longitude, 'latitude' => $latitude,
+            ])->save();
+            $this->audit->write($actor, $project, 'site_pin_placed', $site, now('Asia/Manila')->toDateString(),
+                new: $site->only(['longitude', 'latitude', 'barangay_id']));
+
+            return $site;
+        });
+    }
+
+    public function publish(User $actor, Project $project, ProjectSite $site, string $checkedOn): void
+    {
+        DB::transaction(function () use ($actor, $project, $site, $checkedOn): void {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $this->authorize($actor, 'publishSite', $project);
+            $this->status->ensure($actor, $project, 'site');
+            $site = $this->site($project, $site);
+            $checkedOn = $this->date($checkedOn);
+            if ($site->published_at !== null || ! ProjectInput::query()->where('project_id', $project->id)
+                ->whereNotNull('approval_document_id')->whereNull('voided_at')->exists()) {
+                throw new DomainRuleException('Only an unpublished pin on an approved project can be published.');
+            }
+
+            $site->forceFill([
+                'verified_by' => $actor->id, 'verified_on' => $checkedOn,
+                'published_by' => $actor->id,
+            ]);
+            $this->stamp($site, 'published_at');
+            $site->save();
+            $this->audit->write($actor, $project, 'site_published', $site, $checkedOn, old: ['published' => false],
+                new: ['published' => true, 'verified_by' => $actor->id]);
+        });
+    }
+
+    public function withdraw(User $actor, Project $project, ProjectSite $site): void
+    {
+        DB::transaction(function () use ($actor, $project, $site): void {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $this->authorize($actor, 'publishSite', $project);
+            $this->status->ensure($actor, $project, 'withdraw_site');
+            $site = $this->site($project, $site);
+            if ($site->published_at === null) {
+                throw new DomainRuleException('This site pin is already private.');
+            }
+            $site->forceFill(['published_by' => null, 'published_at' => null])->save();
+            $this->audit->write($actor, $project, 'site_withdrawn', $site, now('Asia/Manila')->toDateString(),
+                old: ['published' => true], new: ['published' => false]);
+        });
+    }
+
+    public function recordInstallation(User $actor, Project $project, ProjectSite $site, string $eventOn,
+        bool $complete, ?string $fallbackReason = null): ProjectInstallation
+    {
+        return DB::transaction(function () use ($actor, $project, $site, $eventOn, $complete, $fallbackReason): ProjectInstallation {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $eventOn, $fallbackReason);
+            $this->status->ensure($actor, $project, 'installation');
+            $site = $this->site($project, $site);
+
+            return $this->saveInstallation($actor, $project, $site, $context, $complete);
+        });
+    }
+
+    public function flagDamage(User $actor, Project $project, ProjectSite $site, ProjectIssue $issue, string $incidentOn, string $findings): ProjectSiteDamage
+    {
+        return DB::transaction(function () use ($actor, $project, $site, $issue, $incidentOn, $findings): ProjectSiteDamage {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $this->authorize($actor, 'manageSite', $project);
+            $this->status->ensure($actor, $project, 'unit_or_damage');
+            $site = $this->site($project, $site);
+            $incidentOn = $this->date($incidentOn);
+
+            $issue = ProjectIssue::query()->where('project_id', $project->id)->where('site_id', $site->id)
+                ->lockForUpdate()->find($this->recordId($issue));
+            if ($issue === null || $issue->incident_on->toDateString() !== $incidentOn || ProjectSiteDamage::query()->where('issue_id', $issue->id)->exists()) {
+                throw new DomainRuleException('Select an unused issue for this site and incident date.');
+            }
+            if ($this->openDamage($site)->exists()) {
+                throw new DomainRuleException('This site already has an open damage flag.');
+            }
+
+            $damage = new ProjectSiteDamage;
+            $damage->forceFill([
+                'project_id' => $project->id, 'site_id' => $site->id, 'issue_id' => $issue->id,
+                'recorded_by' => $actor->id, 'incident_on' => $incidentOn,
+                'findings' => $this->text($findings, 'damage findings'),
+            ])->save();
+            $this->audit->write($actor, $project, 'site_damage_flagged', $damage, $incidentOn,
+                new: $damage->only(['site_id', 'issue_id', 'findings']));
+
+            return $damage;
+        });
+    }
+
+    public function clearDamage(User $actor, Project $project, ProjectSite $site, string $inspectedOn, string $findings): void
+    {
+        DB::transaction(function () use ($actor, $project, $site, $inspectedOn, $findings): void {
+            $actor = $this->actor($actor);
+            $project = $this->project($project);
+            $this->authorize($actor, 'manageSite', $project);
+            $this->status->ensure($actor, $project, 'unit_or_damage');
+            $site = $this->site($project, $site);
+
+            $inspectedOn = $this->date($inspectedOn);
+            $damage = $this->openDamage($site)->lockForUpdate()->first();
+            if ($damage === null || $inspectedOn < $damage->incident_on->toDateString()) {
+                throw new DomainRuleException('Record a satisfactory inspection on or after the damage incident.');
+            }
+            $findings = $this->text($findings, 'clearance inspection findings');
+            $damage->forceFill(['cleared_by' => $actor->id, 'clearance_findings' => $findings]);
+            $this->stamp($damage, 'cleared_at');
+            $damage->save();
+            $this->audit->write($actor, $project, 'site_damage_cleared', $damage, $inspectedOn,
+                old: ['cleared' => false], new: ['cleared' => true, 'findings' => $findings]);
+        });
+    }
+
+    private function saveInstallation(User $actor, Project $project, ProjectSite $site, array $context, bool $complete): ProjectInstallation
+    {
+        $eventOn = $context['event_on'];
+        $start = ProjectInstallation::query()->where('site_id', $site->id)->whereNull('completed_on')->value('started_on')?->toDateString();
+        $finished = ProjectInstallation::query()->where('site_id', $site->id)->whereNotNull('completed_on')->exists();
+        if ($finished || ($complete && ($start === null || $eventOn < $start)) || (! $complete && $start !== null)) {
+            throw new DomainRuleException('Installation can start once and completion must follow its recorded start.');
+        }
+
+        $installation = new ProjectInstallation;
+        $installation->forceFill($context + [
+            'project_id' => $project->id, 'site_id' => $site->id,
+            'started_on' => $start ?? $eventOn, 'completed_on' => $complete ? $eventOn : null,
+        ])->save();
+        if (! $complete && ($project->actual_start_date === null || $eventOn < $project->actual_start_date->toDateString())) {
+            $project->actual_start_date = $eventOn;
+            $project->save();
+        }
+        $this->audit->write($actor, $project, $complete ? 'installation_completed' : 'installation_started',
+            $installation, $eventOn, $context['fallback_reason'],
+            new: Arr::only($installation->attributesToArray(), ['started_on', 'completed_on', 'covered_role']));
+
+        return $installation;
+    }
+}

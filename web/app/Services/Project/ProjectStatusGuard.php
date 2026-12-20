@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Services\Project;
+
+use App\Models\AccountStatus;
+use App\Models\ProductionCycleStatus;
+use App\Models\Project;
+use App\Models\ProjectExpense;
+use App\Models\ProjectProductionCycle;
+use App\Models\User;
+
+final class ProjectStatusGuard
+{
+    private const MATRIX = [
+        'Not Started' => [
+            'append_approval' => true, 'void_approval' => true, 'input' => true, 'installation' => true,
+            'site' => true, 'withdraw_site' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
+            'finance' => 'preparation', 'issue' => true, 'history' => true, 'suspend' => true,
+        ],
+        'Ongoing' => [
+            'append_approval' => true, 'void_approval' => true, 'input' => true, 'installation' => true,
+            'site' => true, 'withdraw_site' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
+            'harvest_or_loss' => true, 'finance' => true, 'issue' => true, 'history' => true,
+            'suspend' => true, 'complete' => true,
+        ],
+        'Suspended' => [
+            'withdraw_site' => true, 'unit_or_damage' => true, 'harvest_or_loss' => 'existing_cycle', 'finance' => true,
+            'issue' => true, 'history' => true, 'resume' => true,
+        ],
+        'Completed' => ['history' => true],
+    ];
+
+    public function ensure(User $actor, Project $project, string $action, ProjectProductionCycle|ProjectExpense|null $record = null): void
+    {
+        $rule = self::MATRIX[$project->workflow_status->value][$action] ?? false;
+        $allowed = match ($rule) {
+            'preparation' => $record instanceof ProjectExpense && $record->project_id === $project->id
+                && $record->input_id !== null && $record->cycle_id === null,
+            'existing_cycle' => $record instanceof ProjectProductionCycle && $record->exists
+                && $record->project_id === $project->id && $record->status === ProductionCycleStatus::Growing,
+            default => $rule,
+        };
+        if ($actor->status !== AccountStatus::Active || ! $allowed) {
+            throw new DomainRuleException('This action is unavailable at the current project status.');
+        }
+    }
+}

@@ -553,3 +553,20 @@ Follow-up removed the project acronym from the pending schema and model. PHP syn
 | From web/, run `php -d log_errors=0 vendor/bin/phpunit -c phpunit.xml --do-not-cache-result tests/Feature/ProjectWorkflowAccessTest.php`. | Guarded SQLite SELECT fixtures, array cache and sessions | The first run passed 12 tests and 47 assertions. After adding signed-in photo policy controls, the final run passed 13 tests and 50 assertions. |
 | PHP lint, Pint and Pint check mode on the 39 changed PHP files. Check migration timestamps and Git whitespace. | Local source checks | Passed. Migration timestamps are unique. |
 | Disposable PostgreSQL/PostGIS apply and rollback, plus SQLite schema guards. | Pending owner-run verification | The access fixtures do not execute schema changes. |
+
+
+## 2026-12-20 Project workflow Phase 2A
+
+Branch project-rebuild. Each database run loaded DB_* settings from web/.env.disposable in the same PowerShell process, cleared DB_URL, forced DB_SSLMODE=disable, and verified the target with php artisan db:show --env=disposable --database=pgsql. The verified target was 127.0.0.1:55433, assocmap_phase1_test. The tests additionally require DB_TEST_DATABASE_NAME=assocmap_phase1_test and reject any other resolved connection before Laravel providers boot. Fixtures ran inside rolled-back PostgreSQL transactions. Private upload operations used synthetic PDFs and the local fake disk.
+
+| Check | Result |
+| --- | --- |
+| From web/, run php artisan test --env=disposable -c phpunit.pgsql.xml --do-not-cache-result --no-ansi tests/ProjectPhase2A/ProjectPhase2ATest.php after the target checks. | Final run passed all 8 tests with 108 assertions. Covered private approval storage, replay and atomic rejection, active-project supplements, dependent and used receipts, wrong association and role, ended assignments and terms, fallback reason, Cebu geometry, installation and damage dates, unit history, conditional status rules, completion blockers, and review eligibility. |
+| Interim runs of the same new suite | The first run stopped at the environment guard. Subsequent runs exposed installation date casting, a missing input link in the expense fixture, and a damage lookup that depended on ambient authentication. Those were corrected. The assertions then passed with bootstrap warnings. A no-configuration retry stopped at the target guard because Artisan still selected its default XML. The PostgreSQL profile via -c passed cleanly. A later Windows disk visibility check failed because the local adapter reports mode bits on Windows. The final test verified the private parameter at the storage call and checked the file on the fake disk. |
+| PHP syntax, Pint, strict OpenSpec validation, and Git whitespace | Passed. |
+
+### Pending checks
+
+- Phase 2B stocking, harvest, finance, and issue writes and Phase 3 HTTP authorization, public output, and private downloads.
+- Confirm the BFAR self-funded review threshold. The service currently disables the flag until a threshold is configured.
+- The last-resort administrator path was exercised during a temporary coverage gap within a rolled-back transaction. The committed schema requires continuous Field Officer coverage for active associations.
