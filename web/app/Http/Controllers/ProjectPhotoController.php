@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\ProjectPhoto;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -17,7 +18,8 @@ class ProjectPhotoController extends Controller
     public function index(Project $project): View
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
-        $photos = ProjectPhoto::query()->where('project_id', $project->id)->latest('id')->paginate(20);
+        Gate::authorize('view', $project);
+        $photos = ProjectPhoto::query()->visibleTo(auth()->user())->where('project_id', $project->id)->latest('id')->paginate(20);
 
         return view('admin.projects.photos', compact('project', 'photos'));
     }
@@ -25,6 +27,7 @@ class ProjectPhotoController extends Controller
     public function store(Request $request, Project $project): RedirectResponse
     {
         abort_if($project->archived_at || ! Schema::hasTable('project_photos'), 404);
+        Gate::authorize('view', $project);
         $validated = $request->validate([
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'caption' => ['required', 'string', 'max:160'],
@@ -50,6 +53,8 @@ class ProjectPhotoController extends Controller
         abort_unless(Schema::hasTable('project_photos'), 404);
         $request->validate(['published' => ['required', 'boolean']]);
         $record = ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo);
+        Gate::authorize('view', $record);
+        abort_if($record->issue_id !== null && $request->boolean('published'), 403);
         abort_if($request->boolean('published') && ($project->archived_at || $project->association->archived_at), 404);
         $record->forceFill(['published_at' => $request->boolean('published') ? now() : null])->save();
 
@@ -60,14 +65,10 @@ class ProjectPhotoController extends Controller
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
 
-        return $this->image(ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo));
-    }
+        $record = ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo);
+        Gate::authorize('view', $record);
 
-    public function show(string $photo): StreamedResponse
-    {
-        abort_unless(Schema::hasTable('project_photos'), 404);
-
-        return $this->image(ProjectPhoto::query()->publiclyVisible()->findOrFail($photo));
+        return $this->image($record);
     }
 
     private function image(ProjectPhoto $photo): StreamedResponse
@@ -75,7 +76,6 @@ class ProjectPhotoController extends Controller
         $disk = Storage::disk('local');
         abort_unless($disk->exists($photo->path), 404);
 
-        // The server checks visibility on every request, including after an admin unpublishes a photo.
-        return $disk->response($photo->path, headers: ['Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return $disk->response($photo->path, headers: ['Cache-Control' => 'no-store, private', 'Content-Disposition' => 'inline', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

@@ -2,23 +2,23 @@
 
 ## Why
 
-AssocMap needs to distinguish approved plans, confirmed receipts, site readiness, and actual stocking so that the project and production cycle reflect what happened on site.
+AssocMap needs to track what BFAR approved, what each association received, and what each production unit actually produced. The approved workflow also defines who can record, review, and correct those events.
 
 ## What Changes
 
-- Review and save approved projects with scoped access, date history, and duplicate protection.
-- Schedule approved inputs in batches and confirm actual receipts with readiness checks.
-- Track installation and Field Officer verification in Site Progress.
-- Start production from recorded stocking. Continue monitoring after stocking and preserve existing closure checks.
+- Match approved interventions by association, commodity, and production system and retain each provision's source.
+- Store dated receipt lines and per-unit production cycles. Track harvests, verified finances, issues and site damage independently.
+- Enforce current assignment and membership scope. Keep actor identity and history through assignments and officer handovers.
+- **BREAKING** Replace the pending delivery-batch and meeting-attendance schema. Existing consumers need to be aligned before deploying the revised workflow.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `project-management` covers project intake through actual stocking.
+- `project-management` covers approval, receipts, production, finance, issues, and project status.
 
 ### Modified Capabilities
 
 ## Impact
 
-Laravel project intake, inputs, site progress, Field Officer dashboard, and Monitoring. A forward migration preserves existing project, receipt, and cycle history.
+The pending Laravel migrations, Eloquent models and policies establish the backend foundation. The phased follow-up covers workflow services, HTTP entry points, integration tests, and the interface. The approved requirements are in [project-workflow.md](../../../docs/project-workflow.md).

@@ -24,3 +24,5 @@ Homestead.yaml
 Thumbs.db
 AGENTS.md
 /public/vendor/id-processing
+/.env.disposable
+/.env.supabase

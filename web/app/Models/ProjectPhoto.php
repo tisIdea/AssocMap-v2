@@ -2,26 +2,48 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
+use App\Policies\ProjectRecordPolicy;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectPhoto extends Model
 {
-    use HasUuids;
+    use HasUuids, ScopesProjectRecords;
+
+    protected const PROJECT_RELATION = 'project';
+
+    protected const STAFF_ONLY = true;
+
+    protected const ADMIN_ONLY = false;
+
+    protected const MEMBER_POSITION = null;
+
+    protected $fillable = ['caption'];
+
+    protected $hidden = ['path'];
+
+    protected function casts(): array
+    {
+        return [
+            'published_at' => 'datetime',
+        ];
+    }
 
     public function project(): BelongsTo
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(Project::class, 'project_id');
     }
 
-    public function scopePubliclyVisible(Builder $query): void
+    public function issue(): BelongsTo
     {
-        $query->whereNotNull('published_at')->whereHas('project', function (Builder $project): void {
-            $project->whereNull('archived_at')->whereHas('association', function (Builder $association): void {
-                $association->whereNull('archived_at')->whereHas('barangay.municipality', fn (Builder $municipality) => $municipality->where('is_active', true));
-            });
-        });
+        return $this->belongsTo(ProjectIssue::class, 'issue_id');
+    }
+
+    public function uploadedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 }

@@ -24,8 +24,8 @@ class ProjectSiteRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150', 'not_regex:/[\x00-\x1f\x7f]/'],
             'barangay_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists('barangays', 'id')],
-            'longitude' => ['bail', 'required', 'numeric', 'between:-180,180'],
-            'latitude' => ['bail', 'required', 'numeric', 'between:-90,90'],
+            'longitude' => ['bail', 'required', 'numeric', 'between:123.30,124.67'],
+            'latitude' => ['bail', 'required', 'numeric', 'between:9.41,11.35'],
         ];
     }
 

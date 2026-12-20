@@ -4,15 +4,20 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+require_once __DIR__.'/../ProjectWorkflowConstraints.php';
+
 return new class extends Migration
 {
     public function up(): void
     {
+        ProjectWorkflowConstraints::driver();
+
         Schema::create('project_visits', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
             $table->foreignUuid('field_officer_id')->index()->constrained('users')->restrictOnDelete();
             $table->date('visit_date');
+            $table->timestampTz('submitted_at')->useCurrent();
             $table->text('observations');
             $table->text('recommendations');
             $table->date('follow_up_date')->nullable();
@@ -23,7 +28,7 @@ return new class extends Migration
 
         $connection = Schema::getConnection();
 
-        if ($connection->getDriverName() === 'pgsql') {
+        if (ProjectWorkflowConstraints::driver() === 'pgsql') {
             $connection->unprepared(<<<'SQL'
                 ALTER TABLE assocmap.project_visits
                     ADD CONSTRAINT project_visits_dates_check CHECK (
@@ -40,6 +45,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        ProjectWorkflowConstraints::driver();
+
         Schema::dropIfExists('project_visits');
     }
 };

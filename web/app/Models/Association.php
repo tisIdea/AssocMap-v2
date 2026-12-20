@@ -61,13 +61,14 @@ class Association extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         $query->whereNull('associations.archived_at');
-        if ($user->status !== AccountStatus::Active) {
+        $role = $user->recognizedRole();
+        if (! $user->exists || $role === null || $user->status !== AccountStatus::Active) {
             $query->whereRaw('1 = 0');
 
             return;
         }
 
-        match ($user->role) {
+        match ($role) {
             AccountRole::Admin => $query,
             AccountRole::FieldOfficer => $query->whereHas('fieldAssignments', fn (Builder $assignments) => $assignments
                 ->where('field_officer_id', $user->id)->currentOn(now('Asia/Manila')->toDateString())),

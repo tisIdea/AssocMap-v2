@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\AccountRole;
+use App\Models\AccountStatus;
+use App\Models\Association;
+use App\Models\AssociationPosition;
+use App\Models\Project;
+use App\Models\User;
+
+class ProjectPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->exists && $user->status === AccountStatus::Active
+            && ($user->recognizedRole() === AccountRole::Admin || Association::query()->visibleTo($user)->exists());
+    }
+
+    public function view(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project);
+    }
+
+    public function create(User $user, Association $association): bool
+    {
+        return $association->exists && $this->isStaff($user)
+            && Association::query()->visibleTo($user)->whereKey($association->getRawOriginal('id'))->exists();
+    }
+
+    public function importApproval(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $this->withinScope($user, $project);
+    }
+
+    public function voidApproval(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function manageSite(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $this->withinScope($user, $project);
+    }
+
+    public function publishSite(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function inspectUnit(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    public function registerExistingCycle(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $this->withinScope($user, $project);
+    }
+
+    public function adjustCycle(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    public function recordInput(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project, AssociationPosition::Secretary);
+    }
+
+    public function recordInstallation(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project, AssociationPosition::Secretary);
+    }
+
+    public function recordStocking(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project, AssociationPosition::Treasurer);
+    }
+
+    public function recordHarvest(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project, AssociationPosition::Treasurer);
+    }
+
+    public function recordFinance(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project, AssociationPosition::Treasurer);
+    }
+
+    public function reportIssue(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project);
+    }
+
+    public function assessIssue(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $this->withinScope($user, $project);
+    }
+
+    public function correctEntry(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function transitionStatus(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function recordVisit(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    private function isStaff(User $user): bool
+    {
+        return in_array($user->recognizedRole(), [AccountRole::Admin, AccountRole::FieldOfficer], true);
+    }
+
+    // Phase 2 services enforce workflow status, balances, stocking and fallback eligibility on save.
+    private function withinScope(User $user, Project $project, ?AssociationPosition $position = null): bool
+    {
+        return $project->exists
+            && Project::query()->visibleTo($user, $position)->whereKey($project->getRawOriginal('id'))->exists();
+    }
+}

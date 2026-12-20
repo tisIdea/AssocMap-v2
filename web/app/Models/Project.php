@@ -2,18 +2,24 @@
 
 namespace App\Models;
 
+use App\Policies\ProjectPolicy;
+use App\Services\AssociationAccountAccess;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
+#[UsePolicy(ProjectPolicy::class)]
 class Project extends Model
 {
     use HasUuids;
 
-    private const ENDED_STATUSES = ['Completed', 'Cancelled'];
+    protected $fillable = ['project_name', 'project_description', 'target_units', 'unit_label',
+        'production_unit', 'estimated_delivery_duration', 'requires_fishr', 'requires_rsbsa'];
 
     protected function casts(): array
     {
@@ -35,10 +41,39 @@ class Project extends Model
         return $this->belongsTo(Association::class);
     }
 
-    public function scopeVisibleTo(Builder $query, User $user): void
+    public function scopeVisibleTo(Builder $query, ?User $user, ?AssociationPosition $position = null): void
     {
+        $role = $user?->recognizedRole();
+        if (! $user?->exists || $role === null || $user->status !== AccountStatus::Active) {
+            $query->whereIn('projects.id', []);
+
+            return;
+        }
+
+        if ($role === AccountRole::Admin) {
+            return;
+        }
+
         $query->whereNull('projects.archived_at')->whereIn('projects.association_id', Association::query()
             ->visibleTo($user)->select('associations.id'));
+
+        if ($position !== null && $role === AccountRole::AssociationMember) {
+            $today = now('Asia/Manila')->toDateString();
+            $query->whereIn('projects.association_id', app(AssociationAccountAccess::class)->memberships($user)
+                ->whereHas('officerTerms', fn (Builder $terms) => $terms
+                    ->whereColumn('officer_terms.association_id', 'memberships.association_id')
+                    ->where('officer_terms.position', $position->value)->currentOn($today))
+                ->select('association_id'));
+        }
+    }
+
+    // Existing views consume the stored label. Workflow code uses the typed status.
+    protected function workflowStatus(): Attribute
+    {
+        return Attribute::make(
+            get: fn (mixed $value, array $attributes) => ProjectStatus::from($attributes['implementation_status'] ?? ProjectStatus::NotStarted->value),
+            set: fn (ProjectStatus $status) => ['implementation_status' => $status->value],
+        );
     }
 
     public function commodity(): BelongsTo
@@ -58,7 +93,7 @@ class Project extends Model
 
     public function harvestSales(): HasManyThrough
     {
-        return $this->hasManyThrough(ProjectHarvestSale::class, ProjectHarvest::class, secondKey: 'harvest_id');
+        return $this->hasManyThrough(ProjectHarvestSale::class, ProjectHarvest::class, secondKey: 'harvest_id')->visibleTo(auth()->user());
     }
 
     public function visits(): HasMany
@@ -73,7 +108,7 @@ class Project extends Model
 
     public function acceptsMonitoring(): bool
     {
-        return ! in_array($this->implementation_status, self::ENDED_STATUSES, true);
+        return $this->workflow_status !== ProjectStatus::Completed;
     }
 
     public function recordImplementationStart(string $date, bool $stocking = false): void
@@ -82,8 +117,8 @@ class Project extends Model
             $this->actual_start_date = $date;
         }
 
-        if ($stocking && $this->implementation_status === 'Not Started') {
-            $this->implementation_status = 'Ongoing';
+        if ($stocking && $this->workflow_status === ProjectStatus::NotStarted) {
+            $this->workflow_status = ProjectStatus::Ongoing;
         }
 
         if ($this->isDirty()) {
@@ -93,7 +128,7 @@ class Project extends Model
 
     public function displayStatus(): string
     {
-        return $this->implementation_status === 'Not Started' && $this->actual_start_date !== null
+        return $this->workflow_status === ProjectStatus::NotStarted && $this->actual_start_date !== null
             ? 'In Preparation' : $this->implementation_status;
     }
 
@@ -106,20 +141,93 @@ class Project extends Model
     public function scopeActiveForMonitoring(Builder $query): void
     {
         $query->whereNull('projects.archived_at')
-            ->whereNotIn('projects.implementation_status', self::ENDED_STATUSES);
+            ->where('projects.implementation_status', '<>', ProjectStatus::Completed->value);
     }
 
     public function canMapSites(): bool
     {
-        return $this->archived_at === null && $this->approval_document_id !== null
-            && $this->implementation_status !== 'Cancelled';
+        return $this->archived_at === null && $this->approval_document_id !== null;
     }
 
     public function scopeWithOpenIssues(Builder $query): void
     {
         $query->whereNull('projects.archived_at')
             ->whereHas('association', fn (Builder $association) => $association->whereNull('archived_at'))
-            ->whereExists(fn ($issues) => $issues->from('project_issues')
-                ->whereColumn('project_id', 'projects.id')->whereNull('resolved_at'));
+            ->whereHas('issues', fn (Builder $issues) => $issues->where('status', ProjectIssueStatus::Open->value));
+    }
+
+    public function inputs(): HasMany
+    {
+        return $this->hasMany(ProjectInput::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function installations(): HasMany
+    {
+        return $this->hasMany(ProjectInstallation::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function sites(): HasMany
+    {
+        return $this->hasMany(ProjectSite::class, 'project_id');
+    }
+
+    public function siteDamageReports(): HasMany
+    {
+        return $this->hasMany(ProjectSiteDamage::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProjectUnit::class, 'project_id');
+    }
+
+    public function cycles(): HasMany
+    {
+        return $this->hasMany(ProjectProductionCycle::class, 'project_id');
+    }
+
+    public function stockings(): HasMany
+    {
+        return $this->hasMany(ProjectStocking::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(ProjectExpense::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function investmentPlans(): HasMany
+    {
+        return $this->hasMany(ProjectInvestmentPlan::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class, 'project_id');
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(ProjectAuditLog::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function trainings(): HasMany
+    {
+        return $this->hasMany(ProjectTraining::class, 'project_id');
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ProjectPhoto::class, 'project_id')->visibleTo(auth()->user());
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

@@ -28,4 +28,9 @@ class Barangay extends Model
         $query->where('municipality_id', $municipalityId)
             ->whereHas('municipality', fn (Builder $municipality) => $municipality->inCebu());
     }
+
+    public function projectSites(): HasMany
+    {
+        return $this->hasMany(ProjectSite::class, 'barangay_id');
+    }
 }

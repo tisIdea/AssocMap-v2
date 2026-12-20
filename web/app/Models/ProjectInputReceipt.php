@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Models;
+
+use App\Policies\ProjectRecordPolicy;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+#[UsePolicy(ProjectRecordPolicy::class)]
+class ProjectInputReceipt extends Model
+{
+    use HasUuids, ScopesProjectRecords;
+
+    protected const PROJECT_RELATION = 'input.project';
+
+    protected const MEMBER_POSITION = AssociationPosition::Secretary;
+    protected const ADMIN_ONLY = false;
+    protected const STAFF_ONLY = false;
+
+    public $timestamps = false;
+
+    protected $fillable = ['received_on', 'quantity', 'receiver_name'];
+
+    protected function casts(): array
+    {
+        return [
+            'covered_role' => AssociationPosition::class,
+            'submitted_at' => 'datetime',
+            'received_on' => 'date',
+            'quantity' => 'decimal:3',
+        ];
+    }
+
+    public function input(): BelongsTo
+    {
+        return $this->belongsTo(ProjectInput::class, 'input_id');
+    }
+
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function replacedReceipt(): BelongsTo
+    {
+        return $this->belongsTo(ProjectInputReceipt::class, 'replaces_receipt_id');
+    }
+
+    public function replacement(): HasOne
+    {
+        return $this->hasOne(ProjectInputReceipt::class, 'replaces_receipt_id');
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class, 'receipt_id');
+    }
+}

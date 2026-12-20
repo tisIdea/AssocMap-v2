@@ -113,4 +113,9 @@ class Membership extends Model
                         ->whereColumn('officer_terms.position', 'memberships.position')));
         });
     }
+
+    public function trainingAttendance(): HasMany
+    {
+        return $this->hasMany(TrainingAttendance::class, 'membership_id');
+    }
 }

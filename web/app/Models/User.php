@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -45,6 +46,13 @@ class User extends Authenticatable
     public function hasVerifiedAssociationIdentity(): bool
     {
         return $this->email_verified_at !== null || $this->roster_identity_verified_at !== null;
+    }
+
+    public function recognizedRole(): ?AccountRole
+    {
+        $role = $this->getAttributes()['role'] ?? null;
+
+        return is_string($role) ? AccountRole::tryFrom($role) : null;
     }
 
     protected function role(): Attribute
@@ -95,5 +103,170 @@ class User extends Authenticatable
             'role' => AccountRole::class,
             'status' => AccountStatus::class,
         ];
+    }
+
+    public function recordedProjectInputs(): HasMany
+    {
+        return $this->hasMany(ProjectInput::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function voidedProjectInputs(): HasMany
+    {
+        return $this->hasMany(ProjectInput::class, 'voided_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectReceipts(): HasMany
+    {
+        return $this->hasMany(ProjectInputReceipt::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectInstallations(): HasMany
+    {
+        return $this->hasMany(ProjectInstallation::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function publishedProjectSites(): HasMany
+    {
+        return $this->hasMany(ProjectSite::class, 'published_by');
+    }
+
+    public function verifiedProjectSites(): HasMany
+    {
+        return $this->hasMany(ProjectSite::class, 'verified_by');
+    }
+
+    public function reportedProjectSiteDamage(): HasMany
+    {
+        return $this->hasMany(ProjectSiteDamage::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function clearedProjectSiteDamage(): HasMany
+    {
+        return $this->hasMany(ProjectSiteDamage::class, 'cleared_by')->visibleTo(auth()->user());
+    }
+
+    public function inspectedProjectUnits(): HasMany
+    {
+        return $this->hasMany(ProjectUnit::class, 'inspected_by');
+    }
+
+    public function projectUnitInspections(): HasMany
+    {
+        return $this->hasMany(ProjectUnitInspection::class, 'inspected_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectCycles(): HasMany
+    {
+        return $this->hasMany(ProjectProductionCycle::class, 'recorded_by');
+    }
+
+    public function adjustedProjectCycles(): HasMany
+    {
+        return $this->hasMany(ProjectProductionCycle::class, 'adjusted_by');
+    }
+
+    public function recordedProjectStockings(): HasMany
+    {
+        return $this->hasMany(ProjectStocking::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectHarvests(): HasMany
+    {
+        return $this->hasMany(ProjectHarvest::class, 'recorded_by');
+    }
+
+    public function recordedProjectHarvestSales(): HasMany
+    {
+        return $this->hasMany(ProjectHarvestSale::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function reviewedProjectHarvestSales(): HasMany
+    {
+        return $this->hasMany(ProjectHarvestSale::class, 'reviewed_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectHarvestUses(): HasMany
+    {
+        return $this->hasMany(ProjectHarvestUse::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function reviewedProjectHarvestUses(): HasMany
+    {
+        return $this->hasMany(ProjectHarvestUse::class, 'reviewed_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectExpenses(): HasMany
+    {
+        return $this->hasMany(ProjectExpense::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function reviewedProjectExpenses(): HasMany
+    {
+        return $this->hasMany(ProjectExpense::class, 'reviewed_by')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectInvestmentPlans(): HasMany
+    {
+        return $this->hasMany(ProjectInvestmentPlan::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function reportedProjectIssues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class, 'recorded_by');
+    }
+
+    public function investigatedProjectIssues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class, 'investigated_by');
+    }
+
+    public function resolvedProjectIssues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class, 'resolved_by');
+    }
+
+    public function projectAuditEntries(): HasMany
+    {
+        return $this->hasMany(ProjectAuditLog::class, 'actor_id')->visibleTo(auth()->user());
+    }
+
+    public function recordedProjectTrainings(): HasMany
+    {
+        return $this->hasMany(ProjectTraining::class, 'recorded_by');
+    }
+
+    public function recordedTrainingAttendance(): HasMany
+    {
+        return $this->hasMany(TrainingAttendance::class, 'recorded_by')->visibleTo(auth()->user());
+    }
+
+    public function projectVisits(): HasMany
+    {
+        return $this->hasMany(ProjectVisit::class, 'field_officer_id');
+    }
+
+    public function uploadedProjectPhotos(): HasMany
+    {
+        return $this->hasMany(ProjectPhoto::class, 'uploaded_by')->visibleTo(auth()->user());
+    }
+
+    public function uploadedProjectApprovals(): HasMany
+    {
+        return $this->hasMany(ProjectApprovalDocument::class, 'uploaded_by');
+    }
+
+    public function createdProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'created_by');
+    }
+
+    public function updatedProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'updated_by');
+    }
+
+    public function closedProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'closed_by');
     }
 }

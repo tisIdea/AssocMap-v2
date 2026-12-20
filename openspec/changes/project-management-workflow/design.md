@@ -2,15 +2,16 @@
 
 ## Context
 
-`ProjectRegistrationService` owns approval intake and duplicate protection. `ProjectSchedule` and `ProjectInputReceipts` model individual inputs and partial receipts. Site readiness, GIS publication, and production cycles already have separate services.
+The pending project migrations describe a previous delivery-batch workflow. The approved [workflow](../../../docs/project-workflow.md) governs this revision. Project migrations identified as pending can be consolidated. The frozen migration history is preserved.
 
 ## Decisions
 
-- Keep approved input quantities and historical receipts. Add a batch header and connect new schedule lines to their original approved input. Use existing delivery rows for accepted quantities so downstream summaries continue to work.
-- Keep receipt recording and confirmation separate. Serialize mutations under the project lock and use a unique receipt key so replay cannot duplicate balances. If readiness is lost, persist deferral with the recorded proof intact.
-- Derive installation and verification labels from existing readiness and installation dates. Use the current site scope and publication checks.
-- Record stocking against a confirmed live-input receipt. Start or select a production cycle at stocking, preserve old cycle start dates, and audit Admin corrections to project dates.
+- Store approval provisions separately from append-only receipt lines. A receipt correction appends a replacement linked to the original receipt.
+- Use project-scoped foreign keys for sites, units, inputs, cycles and issue links. Partial unique indexes reserve one Growing cycle per unit and one unvoided final harvest per cycle.
+- Store verified finance state separately from sales, harvest use and expense values. A planned investment remains separate from actual expenses.
+- Scope records through the persisted project and existing current assignment and membership queries. Keep workflow checks in the subsequent service phase, where each write can recheck authorization under a transaction.
+- Store project history in one append-only table and keep actual event dates separate from submission timestamps.
 
-## Migration and verification
+## Risks and migration verification
 
-Use a forward migration with nullable links for existing records and no date rewrites. Verify against isolated fixtures. KD applies hosted migrations.
+Legacy project and meeting handlers still query delivery, date-change and attendance tables from the previous workflow. Align those consumers before using those routes with this schema. The project owner runs the pending migrations and checks schema application on the intended PostgreSQL/PostGIS database. The Phase 1 policy tests use read-only SQLite fixture queries and cover record scope.

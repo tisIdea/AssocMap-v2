@@ -535,3 +535,21 @@ The target-environment walkthrough with a real test claim is pending.
 From web/, the guarded SQLite baseline passed 27 tests with one PostgreSQL-only skip. The first revised run found that the overlap fixture set the display name on the roster row, while the approval list displays the user account name. With the corrected fixture, the final AdminDashboardTest and MembershipAccountTest suites and administrator menu test passed 28 tests with one PostgreSQL-only skip and 459 assertions. Tests exercised the manual submission and approval workflow, combined queue counts, requester and guest overlaps, distinct claims, private admin access, and rate limiting.
 
 The Vite build passed with 123 modules. A guarded Laravel dashboard fixture in Edge verified the badge, dashboard row, and attention pill update together without navigation at 320, 390, and 1440 pixels. Synthetic polling responses exercised 1, 100 (displayed as 99+ on the badge), and 0. Strict OpenSpec validation and the Git whitespace check passed. The target-environment request is pending manual verification.
+
+## 2026-12-20 Project workflow schema and access
+
+From web/, php vendor/bin/phpunit -c phpunit.xml tests/Feature/ProjectWorkflowAccessTest.php passed twice. The final run passed 4 tests and 19 assertions. The guarded SQLite connection evaluated Eloquent queries against read-only synthetic fixtures. Wrong-association access, former Secretary authority, expired Field Officer assignments and an unassigned officer were denied. Current Secretary and Field Officer controls passed. The final run also verified that changing loaded record attributes did not change the policy decision.
+
+PHP lint passed for all 60 changed PHP files. Migration timestamps were checked for duplicates. The PowerShell OpenSpec shim was blocked by execution policy. Strict validation passed through openspec.cmd. Git whitespace checks passed.
+
+Pending verification includes PostgreSQL/PostGIS migration application, database constraint behavior and the route workflows that depend on Phase 2.
+
+Follow-up removed the project acronym from the pending schema and model. PHP syntax and the Git whitespace check passed. The same read-only access tests passed again with 4 tests and 19 assertions. Updating intake consumers remains pending.
+
+## 2026-12-20 Phase 1 audit fixes
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| From web/, run `php -d log_errors=0 vendor/bin/phpunit -c phpunit.xml --do-not-cache-result tests/Feature/ProjectWorkflowAccessTest.php`. | Guarded SQLite SELECT fixtures, array cache and sessions | The first run passed 12 tests and 47 assertions. After adding signed-in photo policy controls, the final run passed 13 tests and 50 assertions. |
+| PHP lint, Pint and Pint check mode on the 39 changed PHP files. Check migration timestamps and Git whitespace. | Local source checks | Passed. Migration timestamps are unique. |
+| Disposable PostgreSQL/PostGIS apply and rollback, plus SQLite schema guards. | Pending owner-run verification | The access fixtures do not execute schema changes. |

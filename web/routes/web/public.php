@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Http\Controllers\MembershipTrackingController;
-use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
 use App\Http\Controllers\PublicMembershipApplicationController;
 use App\Http\Middleware\DevelopmentPreview;
@@ -19,7 +18,6 @@ Route::get('/application/municipalities/{municipality}/associations/{association
 Route::post('/application/municipalities/{municipality}/associations/{association}/apply', [AssociationDiscoveryController::class, 'start'])
     ->whereNumber('municipality')->name('public.application.start');
 Route::get('/application/form', [AssociationDiscoveryController::class, 'form'])->name('public.application.form');
-Route::get('/application/project-photos/{photo}', [ProjectPhotoController::class, 'show'])->name('public.application.photo');
 Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
 Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
 Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');

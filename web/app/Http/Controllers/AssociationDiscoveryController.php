@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Models\Municipality;
-use App\Models\ProjectPhoto;
 use App\Services\ProjectSites;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -39,13 +38,6 @@ class AssociationDiscoveryController extends Controller
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
         $associations = $this->inMunicipality($municipality)->select('associations.*')
-            // Discovery can run before the optional photo table is deployed.
-            ->when(Schema::hasTable('project_photos'), function (Builder $query): void {
-                $coverPhoto = ProjectPhoto::query()->publiclyVisible()->select('project_photos.id')
-                    ->join('projects', 'projects.id', '=', 'project_photos.project_id')
-                    ->whereColumn('projects.association_id', 'associations.id')->orderBy('project_photos.id')->limit(1);
-                $query->addSelect(['cover_photo_id' => $coverPhoto]);
-            })
             ->with('barangay:id,name,municipality_id')
             ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"))
             ->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();
@@ -70,12 +62,7 @@ class AssociationDiscoveryController extends Controller
                 ->get(['project_id', 'barangays.name as barangay', 'municipalities.name as municipality'])->groupBy('project_id');
         }
 
-        $photos = Schema::hasTable('project_photos')
-            ? ProjectPhoto::query()->publiclyVisible()->whereIn('project_id', $projects->pluck('id'))->orderBy('id')
-                ->get(['id', 'project_id', 'caption'])->groupBy('project_id')
-            : collect();
-
-        return $this->page('profile', compact('municipality', 'association', 'projects', 'locations', 'photos'));
+        return $this->page('profile', compact('municipality', 'association', 'projects', 'locations') + ['photos' => collect()]);
     }
 
     public function start(Request $request, string $municipality, string $association): RedirectResponse
