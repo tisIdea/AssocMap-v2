@@ -92,6 +92,7 @@ class ProjectSites
 
     public function publicGeoJson(?int $associationId = null): array
     {
+        // Public discovery exposes only the fields below from eligible, published sites.
         abort_unless(DB::getDriverName() === 'pgsql', 503);
         $features = $this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
             ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
@@ -100,12 +101,15 @@ class ProjectSites
             ->when($associationId !== null, fn (Builder $query) => $query->where('projects.association_id', $associationId))
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
-                'projects.project_name', 'barangays.name as barangay', 'municipalities.name as municipality'])
+                'projects.project_name', 'projects.association_id', 'associations.name as association_name', 'associations.membership_applications_open', 'barangays.name as barangay', 'municipalities.name as municipality'])
             ->map(fn ($site) => [
                 'type' => 'Feature', 'id' => $site->id,
                 'geometry' => ['type' => 'Point', 'coordinates' => [(float) $site->longitude, (float) $site->latitude]],
                 'properties' => [
                     'name' => $site->name, 'project_name' => $site->project_name,
+                    'association_id' => $site->association_id,
+                    'association_name' => $site->association_name,
+                    'membership_applications_open' => (bool) $site->membership_applications_open,
                     'barangay' => $site->barangay, 'municipality' => $site->municipality,
                 ],
             ])->all();

@@ -54,6 +54,7 @@ Route::post('/_development/testing', function (Request $request) {
 
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
+Route::get('/map/associations/{association}', [AssociationDiscoveryController::class, 'mapDetails'])->whereNumber('association')->name('public.map.association');
 Route::get('/application/municipalities/{municipality}/associations/{association}/map', [AssociationDiscoveryController::class, 'map'])
     ->whereNumber(['municipality', 'association'])->name('public.application.map');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])

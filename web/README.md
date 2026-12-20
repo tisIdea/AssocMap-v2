@@ -180,7 +180,11 @@ Administrators and Field Officers can open **GIS Mapping** from their sidebar or
 
 Administrators can map eligible projects across associations. Field Officers can use projects for their current assignments. Laravel checks the assignment again before saving or changing publication. Adding or editing a pin saves it as unpublished. Publishing makes it eligible for the guest view at `/map`.
 
+On the public map, selecting a published site shows its association's public overview, current assigned officer, application status, requirements, projects and approved photos. The list is limited to associations with eligible published sites; other associations remain discoverable through the membership application pages. The Apply action uses the existing membership workflow and is disabled when applications or the municipality are unavailable.
+
 Leaflet loads a same-origin, public-domain coastline by default. Turning on the optional street basemap requests tiles for the visible map area from OpenStreetMap. The list and coordinate fields work if that layer fails. Saving requires a connection, and the service worker keeps private location pages out of Cache Storage. [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
+
+To enable the optional Mapbox street and satellite layers, set `VITE_MAPBOX_ACCESS_TOKEN` to a Mapbox public token in `web/.env`, then restart `npm run dev` or run `npm run build`. Vite embeds this public token in browser assets; never use a secret token. Mapbox receives requests for visible map tiles only when a Mapbox layer is selected. These Leaflet layers use the Mapbox Static Tiles API, whose tile-request allowance differs from Map Loads for Web. Trial availability and limits vary by account; satellite tiles can fail if the account does not permit them. Check the Mapbox console and verify both layers in a browser. The classic satellite style is no longer actively maintained. For deployment, configure the token before building and apply token restrictions where available. [Mapbox Static Tiles API](https://docs.mapbox.com/api/maps/static-tiles/)
 
 ## About Laravel
 

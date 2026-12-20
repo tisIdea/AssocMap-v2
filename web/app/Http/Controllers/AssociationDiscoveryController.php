@@ -87,6 +87,22 @@ class AssociationDiscoveryController extends Controller
         return $this->page('association-map', compact('municipality', 'association'));
     }
 
+    public function mapDetails(string $association): Response
+    {
+        // A site can still be browsed when its municipality is closed to applications.
+        $association = Association::query()->whereNull('archived_at')
+            ->withRegisterDetails(now('Asia/Manila')->toDateString())->findOrFail($association);
+        $municipality = $association->barangay->municipality;
+        $projects = $association->projects()->whereNull('archived_at')->with('commodity:id,name')
+            ->orderBy('project_name')->limit(12)->get(['id', 'project_name', 'project_description', 'project_type', 'commodity_id', 'implementation_status']);
+        $photos = Schema::hasTable('project_photos')
+            ? ProjectPhoto::query()->publiclyVisible()->whereIn('project_id', $projects->pluck('id'))->orderBy('id')
+                ->get(['id', 'project_id', 'caption'])->groupBy('project_id')
+            : collect();
+
+        return $this->page('map-association-details', compact('association', 'municipality', 'projects', 'photos'));
+    }
+
     public function start(Request $request, string $municipality, string $association): RedirectResponse
     {
         $municipality = $this->activeMunicipality($municipality);

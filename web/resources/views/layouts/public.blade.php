@@ -13,14 +13,18 @@
     @include('partials.development-test-assets')
     <script src="{{ asset('js/public-navigation.js') }}" defer></script>
 </head>
-<body class="public-page" id="top" data-service-worker-url="{{ url('sw.js') }}">
+<body class="public-page @yield('body-class')" id="top" data-service-worker-url="{{ url('sw.js') }}">
     <a class="skip-link" href="#public-main">Skip to content</a>
     @include('partials.public-navbar')
     <main id="public-main" class="public-main" tabindex="-1">
         @yield('content')
     </main>
-    @include('partials.public-footer')
-    @include('partials.development-test-control')
+    @section('footer')
+        @include('partials.public-footer')
+    @show
+    @section('development-test-control')
+        @include('partials.development-test-control')
+    @show
     @vite('resources/js/pwa.js')
     @stack('scripts')
 </body>

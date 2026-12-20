@@ -41,6 +41,8 @@
                 <div class="gis-leaflet" data-gis-map role="region" aria-label="Project location map" aria-describedby="gis-map-help"></div>
                 <div class="gis-map-toolbar">
                     <label class="gis-toggle"><input type="checkbox" data-gis-streets> Street basemap (online)</label>
+                    <label class="gis-toggle"><input type="checkbox" data-gis-mapbox> Mapbox streets (online)</label>
+                    <label class="gis-toggle"><input type="checkbox" data-gis-satellite> Mapbox satellite (online)</label>
                     <p data-gis-basemap-status class="admin-record-note" role="status"></p>
                 </div>
             @endif
