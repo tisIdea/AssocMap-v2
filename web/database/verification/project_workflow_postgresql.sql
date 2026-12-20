@@ -191,6 +191,56 @@ SELECT pg_temp.verify_write('lost_cycle_zero_yield', $sql$
 $sql$);
 RELEASE SAVEPOINT lost_cycle_zero_yield;
 
+SELECT to_regclass('assocmap.project_cycles_accepts_zero_final_unique') IS NOT NULL AS mixed_yield_ready \gset
+\if :mixed_yield_ready
+SAVEPOINT mixed_yield_checks;
+SELECT pg_temp.verify_write('mixed_prepare', $sql$
+    UPDATE project_production_cycles SET status = 'completed' WHERE id = (SELECT growing_cycle_id FROM verification_fixture)
+$sql$);
+
+SELECT pg_temp.verify_write('mixed_partial', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-01', 12, 'partial', NULL, actor_id FROM verification_fixture
+$sql$);
+
+SELECT pg_temp.verify_write('zero_partial', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-02', 0, 'partial', other_issue_id, actor_id FROM verification_fixture
+$sql$, '23514', 'project_harvest_quantity_check');
+
+SELECT pg_temp.verify_write('zero_final_without_issue', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-02', 0, 'final', NULL, actor_id FROM verification_fixture
+$sql$, '23514', 'project_harvest_quantity_check');
+
+SELECT pg_temp.verify_write('zero_final_with_unrelated_issue', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-02', 0, 'final', issue_id, actor_id FROM verification_fixture
+$sql$, '23503', 'project_harvest_loss_issue_fk');
+
+SELECT pg_temp.verify_write('mixed_final', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-02', 0, 'final', other_issue_id, actor_id FROM verification_fixture
+$sql$);
+
+SELECT pg_temp.verify_write('mixed_duplicate_final', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-03', 0, 'final', other_issue_id, actor_id FROM verification_fixture
+$sql$, '23505', 'project_harvests_one_final');
+
+SELECT pg_temp.verify_write('mixed_cannot_become_lost', $sql$
+    UPDATE project_production_cycles c SET status = 'lost', loss_issue_id = f.other_issue_id FROM verification_fixture f WHERE c.id = f.growing_cycle_id
+$sql$, '23503', 'project_harvest_cycle_yield_fk');
+
+SELECT pg_temp.verify_write('mixed_cannot_reopen', $sql$
+    UPDATE project_production_cycles SET status = 'growing' WHERE id = (SELECT growing_cycle_id FROM verification_fixture)
+$sql$, '23503', 'project_harvest_cycle_zero_final_fk');
+ROLLBACK TO SAVEPOINT mixed_yield_checks;
+RELEASE SAVEPOINT mixed_yield_checks;
+\else
+\echo 'SKIP mixed-yield checks pending forward migration'
+\endif
+
 SAVEPOINT second_growing_on_same_unit;
 SELECT pg_temp.verify_write('second_growing_on_same_unit', $sql$
     INSERT INTO project_production_cycles (id, project_id, unit_id, commodity_id, production_system,
@@ -306,6 +356,39 @@ SELECT pg_temp.verify_write('fallback_with_reason', $sql$
     FROM verification_fixture
 $sql$);
 RELEASE SAVEPOINT fallback_with_reason;
+
+SELECT pg_temp.verify_write('stocking_fixture', $sql$
+    INSERT INTO project_stockings (id, project_id, cycle_id, input_id, stocked_on, stocked_count, quantity_used, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, input_id, DATE '2026-01-03', 50, 50, actor_id
+    FROM verification_fixture
+$sql$);
+
+SELECT pg_temp.verify_write('stocking_missing_actor', $sql$
+    UPDATE project_stockings SET voided_at = now(), void_reason = 'Synthetic mistake'
+    WHERE cycle_id = (SELECT growing_cycle_id FROM verification_fixture)
+$sql$, '23514', 'project_stockings_void_check');
+
+SELECT pg_temp.verify_write('stocking_blank_reason', $sql$
+    UPDATE project_stockings SET voided_at = now(), voided_by = fixture.actor_id, void_reason = ' '
+    FROM verification_fixture fixture WHERE cycle_id = fixture.growing_cycle_id
+$sql$, '23514', 'project_stockings_void_check');
+
+SELECT pg_temp.verify_write('stocking_complete_void', $sql$
+    UPDATE project_stockings SET voided_at = now(), voided_by = fixture.actor_id, void_reason = 'Synthetic mistake'
+    FROM verification_fixture fixture WHERE cycle_id = fixture.growing_cycle_id
+$sql$);
+
+SELECT pg_temp.verify_write('receipt_blank_correction_reason', $sql$
+    INSERT INTO project_input_receipts (id, input_id, received_on, quantity, receiver_name, recorded_by, replaces_receipt_id, correction_reason)
+    SELECT gen_random_uuid(), input_id, DATE '2026-01-02', 90, 'Synthetic receiver', actor_id, receipt_id, ' '
+    FROM verification_fixture
+$sql$, '23514', 'project_receipt_correction_check');
+
+SELECT pg_temp.verify_write('receipt_explained_correction', $sql$
+    INSERT INTO project_input_receipts (id, input_id, received_on, quantity, receiver_name, recorded_by, replaces_receipt_id, correction_reason)
+    SELECT gen_random_uuid(), input_id, DATE '2026-01-02', 90, 'Synthetic receiver', actor_id, receipt_id, 'Synthetic mistake'
+    FROM verification_fixture
+$sql$);
 
 SAVEPOINT receipt_update;
 SELECT pg_temp.verify_write('receipt_update', $sql$

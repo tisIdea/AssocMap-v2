@@ -8,8 +8,12 @@
 
 ## 2. Workflow and integration
 
-- [ ] 2.1 Implement services for approvals, receipts, installation, units, stocking, cycles, harvest, finance, issues and audit. Verify transactions and application-level integrity against the acceptance checks.
+- [x] 2.1 Implement services for approvals, receipts, installation, units, stocking, cycles, harvest, finance, issues and audit. Verify service transactions and integrity on disposable PostgreSQL. Phase 2A and 2B passed 24 tests with 264 assertions and 40 SQL checks.
 - [x] 2.1a Implement Phase 2A approval import and void, input receipts and corrections, sites, installation, damage, units, status transitions, fallback, and audit services. The disposable PostgreSQL/PostGIS service suite passed 8 tests with 108 assertions.
+- [x] 2.1b Implement Phase 2B stocking, registration, forecasts, harvest, finance, independent review, issues and private evidence within the applied schema. The combined disposable suite passed 23 tests with 246 assertions and the SQL script passed 31 checks. See docs/testing/test-results.md for limits.
+- [x] 2.1c Prepare the forward migration, harvest service change, SQL guards and regression tests for zero finals after positive partials.
+- [x] 2.1d Apply only the reviewed forward migration on the disposable target. Confirmed batch 4, mixed-yield and total-loss regressions, and all 40 SQL checks.
+- [x] 2.1e Verify the authorized two-service stock balance race. PostgreSQL confirmed blocking across distinct backends, one allocation and full balance restoration after the audited void. See docs/testing/test-results.md for retained fixture counts.
 - [ ] 2.2 Align the existing HTTP consumers and implement the scoped request entry points. Verify authorization, private media and explicit handling of deferred meeting attendance.
 - [ ] 2.3 Add feature coverage for the approved acceptance scenarios and run it in an isolated environment.
 - [ ] 2.4 Build the approved interfaces and complete the owner-led UI walkthrough.
@@ -24,6 +28,7 @@ The legacy service files below are under web/app/Services. Switch their callers 
 | Inputs and receipts | ProjectInputs.php, ProjectInputReceipts.php, ProjectInputReceiptChange.php, ProjectReceiptSubmissions.php, and ProjectInputBatches.php for delivery-backed balances, batch confirmations, and receipt writes. ProjectReceiptPhotos.php serves the old receipt attachment path. |
 | Sites and installation | ProjectSites.php for pin creation and publication. ProjectSiteReadiness.php for installation and readiness. Keep directory, map, and archive callers in view when retiring the old services. |
 | History and closure | ProjectDates.php for date-change auditing. ProjectActivityService.php for closure decisions and delivery totals. ProjectSchedule.php and ProjectScheduleChange.php still contain the old delivery workflow. |
+| Production and issues | Switch ProjectStocking.php, ProductionCycles.php, ProductionCycleSummary.php and ProjectIssues.php callers to the Project services. Reconcile ProjectActivityService.php summaries. Pass explicit BFAR graduation confirmation and separate assigned FO absence explanations. |
 
 The targeted scan also found legacy delivery or project acronym references in AssociationActivities.php, FieldOfficerDashboard.php, ProductionCycleSummary.php, ProjectActivityType.php, ProjectApprovalExtraction.php, ProjectStocking.php, and WorkspaceProjectEvents.php.
 

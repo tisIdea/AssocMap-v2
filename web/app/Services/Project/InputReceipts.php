@@ -25,12 +25,12 @@ final class InputReceipts
     public function __construct(private ProjectStatusGuard $status, private FallbackContext $fallback, private AuditLogger $audit) {}
 
     public function record(User $actor, Project $project, ProjectInput $input, string $receivedOn,
-        string|int $quantity, string $unit, string $receiver, ?string $fallbackReason = null): ProjectInputReceipt
+        string|int $quantity, string $unit, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInputReceipt
     {
-        return DB::transaction(function () use ($actor, $project, $input, $receivedOn, $quantity, $unit, $receiver, $fallbackReason): ProjectInputReceipt {
+        return DB::transaction(function () use ($actor, $project, $input, $receivedOn, $quantity, $unit, $receiver, $fallbackReason, $foUnavailableReason): ProjectInputReceipt {
             $actor = $this->actor($actor);
             $project = $this->project($project);
-            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason);
+            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason, $foUnavailableReason);
             $this->status->ensure($actor, $project, 'input');
             $input = $this->input($project, $input);
             $this->checkUnit($input, $unit);
@@ -40,12 +40,12 @@ final class InputReceipts
     }
 
     public function recordAdditional(User $actor, Project $project, string $item, ProjectInputCategory $category, string $unit,
-        string $receivedOn, string|int $quantity, string $receiver, ?string $fallbackReason = null): ProjectInputReceipt
+        string $receivedOn, string|int $quantity, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInputReceipt
     {
-        return DB::transaction(function () use ($actor, $project, $item, $category, $unit, $receivedOn, $quantity, $receiver, $fallbackReason): ProjectInputReceipt {
+        return DB::transaction(function () use ($actor, $project, $item, $category, $unit, $receivedOn, $quantity, $receiver, $fallbackReason, $foUnavailableReason): ProjectInputReceipt {
             $actor = $this->actor($actor);
             $project = $this->project($project);
-            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason);
+            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason, $foUnavailableReason);
             $this->status->ensure($actor, $project, 'input');
 
             $input = new ProjectInput;

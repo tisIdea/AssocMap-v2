@@ -62,7 +62,10 @@ class Association extends Model
     {
         $query->whereNull('associations.archived_at');
         $role = $user->recognizedRole();
-        if (! $user->exists || $role === null || $user->status !== AccountStatus::Active) {
+        $isInactive = $user->status !== AccountStatus::Active;
+        $isInvalidUser = ! $user->exists || $role === null || $isInactive;
+
+        if ($isInvalidUser) {
             $query->whereRaw('1 = 0');
 
             return;

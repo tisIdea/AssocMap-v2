@@ -89,12 +89,12 @@ final class Sites
     }
 
     public function recordInstallation(User $actor, Project $project, ProjectSite $site, string $eventOn,
-        bool $complete, ?string $fallbackReason = null): ProjectInstallation
+        bool $complete, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInstallation
     {
-        return DB::transaction(function () use ($actor, $project, $site, $eventOn, $complete, $fallbackReason): ProjectInstallation {
+        return DB::transaction(function () use ($actor, $project, $site, $eventOn, $complete, $fallbackReason, $foUnavailableReason): ProjectInstallation {
             $actor = $this->actor($actor);
             $project = $this->project($project);
-            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $eventOn, $fallbackReason);
+            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $eventOn, $fallbackReason, $foUnavailableReason);
             $this->status->ensure($actor, $project, 'installation');
             $site = $this->site($project, $site);
 

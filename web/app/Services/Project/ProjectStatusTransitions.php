@@ -33,9 +33,9 @@ final class ProjectStatusTransitions
         DB::transaction(fn () => $this->transition($actor, $project, 'resume', $reason, $effectiveOn));
     }
 
-    public function complete(User $actor, Project $project, string $reason, string $actualEndOn): void
+    public function complete(User $actor, Project $project, string $reason, string $actualEndOn, bool $bfarConfirmed = false): void
     {
-        DB::transaction(fn () => $this->transition($actor, $project, 'complete', $reason, $actualEndOn));
+        DB::transaction(fn () => $this->transition($actor, $project, 'complete', $reason, $actualEndOn, $bfarConfirmed));
     }
 
     public function eligibility(User $actor, Project $project): array
@@ -64,7 +64,7 @@ final class ProjectStatusTransitions
         });
     }
 
-    private function transition(User $actor, Project $project, string $action, string $reason, string $effectiveOn): void
+    private function transition(User $actor, Project $project, string $action, string $reason, string $effectiveOn, bool $bfarConfirmed = false): void
     {
         $actor = $this->actor($actor);
         $project = $this->project($project);
@@ -78,14 +78,14 @@ final class ProjectStatusTransitions
         $project->workflow_status = match ($action) {
             'suspend' => ProjectStatus::Suspended,
             'resume' => $this->afterResume($project),
-            'complete' => $this->close($actor, $project, $effectiveOn),
+            'complete' => $this->close($actor, $project, $effectiveOn, $bfarConfirmed),
         };
         $project->updated_by = $actor->id;
         $project->save();
 
         $this->audit->write($actor, $project, 'project_'.$action, $project, $effectiveOn, $reason,
             ['status' => $old->value],
-            ['status' => $project->workflow_status->value, 'end_date' => $project->end_date?->toDateString()]);
+            ['status' => $project->workflow_status->value, 'end_date' => $project->end_date?->toDateString()] + ($action === 'complete' ? ['bfar_confirmed' => $bfarConfirmed] : []));
     }
 
     private function checkTransitionDate(Project $project, string $date): void
@@ -103,13 +103,19 @@ final class ProjectStatusTransitions
             ? ProjectStatus::Ongoing : ProjectStatus::NotStarted;
     }
 
-    private function close(User $actor, Project $project, string $endOn): ProjectStatus
+    private function close(User $actor, Project $project, string $endOn, bool $bfarConfirmed): ProjectStatus
     {
         if ($project->cycles()->where('status', ProductionCycleStatus::Growing->value)->exists()) {
             throw new DomainRuleException('Finish all Growing cycles before completing the project.');
         }
         if ($this->hasPendingFinance($project)) {
             throw new DomainRuleException('Resolve pending financial entries before completing the project.');
+        }
+        if (! $bfarConfirmed) {
+            throw new DomainRuleException('Confirm BFAR graduation before completing the project.');
+        }
+        if ($project->harvests()->whereNull('voided_at')->where('harvest_date', '>', $endOn)->exists()) {
+            throw new DomainRuleException('The end date cannot precede a harvest.');
         }
         $start = max($project->start_date?->toDateString() ?? '', $project->actual_start_date?->toDateString() ?? '');
         if ($endOn < $start) {

@@ -21,11 +21,11 @@ final class ProjectStatusGuard
             'append_approval' => true, 'void_approval' => true, 'input' => true, 'installation' => true,
             'site' => true, 'withdraw_site' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
             'harvest_or_loss' => true, 'finance' => true, 'issue' => true, 'history' => true,
-            'suspend' => true, 'complete' => true,
+            'suspend' => true, 'complete' => true, 'void_stocking' => true,
         ],
         'Suspended' => [
             'withdraw_site' => true, 'unit_or_damage' => true, 'harvest_or_loss' => 'existing_cycle', 'finance' => true,
-            'issue' => true, 'history' => true, 'resume' => true,
+            'issue' => true, 'history' => true, 'resume' => true, 'void_stocking' => true,
         ],
         'Completed' => ['history' => true],
     ];

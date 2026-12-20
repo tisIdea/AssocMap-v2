@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Services\Project;
+
+use App\Models\FinanceVerificationStatus;
+use App\Models\ProductionCycleStatus;
+use App\Models\Project;
+use App\Models\ProjectExpense;
+use App\Models\ProjectFundingSource;
+use App\Models\ProjectHarvest;
+use App\Models\ProjectHarvestKind;
+use App\Models\ProjectInput;
+use App\Models\ProjectInputCategory;
+use App\Models\ProjectInputReceipt;
+use App\Models\ProjectInstallation;
+use App\Models\ProjectInvestmentPlan;
+use App\Models\ProjectProductionCycle;
+use App\Models\ProjectStatus;
+use App\Models\ProjectStocking;
+use App\Models\ProjectUnit;
+use App\Models\ProjectUnitStatus;
+use App\Models\User;
+use Brick\Math\BigDecimal;
+use Illuminate\Support\Facades\DB;
+
+final class Stocking
+{
+    use WorkflowContext;
+
+    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback, private ProductionCycles $cycles) {}
+
+    public function record(
+        User $actor,
+        Project $project,
+        ProjectUnit $unit,
+        ProjectInput $input,
+        string $date,
+        mixed $count,
+        string $notes,
+        mixed $kg = null,
+        ?ProjectInvestmentPlan $investment = null,
+        ?string $reason = null,
+        ?string $foUnavailableReason = null,
+    ): ProjectProductionCycle {
+        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, null, $reason, $foUnavailableReason);
+    }
+
+    public function register(
+        User $actor,
+        Project $project,
+        ProjectUnit $unit,
+        string $date,
+        mixed $count,
+        string $notes,
+        ProjectFundingSource $funding,
+        ?ProjectInput $input = null,
+        mixed $kg = null,
+        ?ProjectInvestmentPlan $investment = null,
+    ): ProjectProductionCycle {
+        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $funding, null, null);
+    }
+
+    private function start(
+        User $actor,
+        Project $project,
+        ProjectUnit $unit,
+        ?ProjectInput $input,
+        string $date,
+        mixed $count,
+        string $notes,
+        mixed $kg,
+        ?ProjectInvestmentPlan $investment,
+        ?ProjectFundingSource $registration,
+        ?string $reason,
+        ?string $foUnavailableReason,
+    ): ProjectProductionCycle {
+        return DB::transaction(function () use ($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $registration, $reason, $foUnavailableReason) {
+            $existing = $registration !== null;
+            [$actor, $project] = $this->scoped($actor, $project, $existing ? 'registerExistingCycle' : 'view');
+            $this->status->ensure($actor, $project, $existing ? 'register_cycle' : 'stocking');
+            $date = $this->date($date);
+            $count = $this->count($count);
+            $notes = $this->text($notes, 'stocking notes');
+            $context = $existing ? ['recorded_by' => $actor->id] : $this->treasurer($actor, $project, $date, $reason, $foUnavailableReason);
+            $input = $input ? $this->input($project, $this->recordId($input)) : null;
+            if (($input && $existing && $input->funding_source !== $registration) || (! $input && $kg !== null)) {
+                throw new DomainRuleException('Check the linked input and funding.');
+            }
+            $unit = $this->ready($project, $unit, $date);
+            $used = $input ? $this->allocation($project, $input, $date, $count, $kg) : null;
+            $cycle = new ProjectProductionCycle;
+            $cycle->forceFill($context + [
+                'project_id' => $project->id, 'unit_id' => $unit->id, 'commodity_id' => $project->commodity_id, 'production_system' => $project->production_system,
+                'funding_source' => $input?->funding_source ?? $registration, 'started_on' => $date, 'stocked_count' => $count, 'registered_existing' => $existing, 'registration_note' => $existing ? $notes : null,
+                'cycle_number' => 1 + $project->cycles()
+                    ->where('unit_id', $unit->id)->max('cycle_number'), 'status' => ProductionCycleStatus::Growing,
+            ] + $this->cycles->baseline($this->plan($project)->sharedLock()->first(), $date, $count))->save();
+            $this->linkInvestment($cycle, $investment, $input);
+            if ($input) {
+                $stock = new ProjectStocking;
+                $stock->forceFill($context + [
+                    'project_id' => $project->id,
+                    'cycle_id' => $cycle->id,
+                    'input_id' => $input->id,
+                    'stocked_on' => $date,
+                    'stocked_count' => $count,
+                    'quantity_used' => $used,
+                    'notes' => $notes,
+                ])->save();
+                $this->audit->write($actor, $project,
+                    'stocking_recorded', $stock, $date, $context['fallback_reason'] ?? null,
+                    new: $stock->getAttributes());
+            }
+            $this->syncProject($actor, $project, $date, $notes);
+            $this->audit->write($actor, $project,
+                $existing ? 'existing_cycle_registered' : 'cycle_started', $cycle, $date, $context['fallback_reason'] ?? $notes,
+                new: $cycle->getAttributes() + ['investment_id' => $investment?->getRawOriginal('id')]);
+
+            return $cycle;
+        });
+    }
+
+    private function count(mixed $count): int
+    {
+        if ((! is_string($count) && ! is_int($count)) || filter_var($count, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            throw new DomainRuleException('Enter a positive whole stocking count.');
+        }
+
+        return (int) $count;
+    }
+
+    private function input(Project $project, string $id): ProjectInput
+    {
+        return ProjectInput::query()
+            ->where('project_id', $project->id)
+            ->whereNull('voided_at')
+            ->where('category', ProjectInputCategory::StockingMaterial->value)
+            ->lockForUpdate()->find($id) ?? throw new DomainRuleException('Stocking input unavailable.');
+    }
+
+    private function ready(Project $project, ProjectUnit $unit, string $date): ProjectUnit
+    {
+        $unit = $project->units()->lockForUpdate()->find($this->recordId($unit));
+        if (! $unit || $unit->status !== ProjectUnitStatus::Ready || ! $unit->inspected_on || $unit->inspected_on->toDateString() > $date) {
+            throw new DomainRuleException('Select a Ready unit inspected by the stocking date.');
+        }
+        $site = $project->sites()->whereNull('archived_at')->find($unit->site_id);
+        if (! $site || $this->openDamage($site)->exists()) {
+            throw new DomainRuleException('The site is unavailable or damaged.');
+        }
+        $cycles = $project->cycles()
+            ->where('unit_id', $unit->id)
+            ->where('status', '<>', ProductionCycleStatus::Voided->value)
+            ->lockForUpdate()->get();
+        if ($cycles->contains('status', ProductionCycleStatus::Growing)
+            || ProjectHarvest::query()->whereIn('cycle_id', $cycles->modelKeys())->whereNull('voided_at')->where('kind', ProjectHarvestKind::Final->value)->where('harvest_date', '>', $date)->exists()) {
+            throw new DomainRuleException('The unit is busy or the date precedes a final harvest.');
+        }
+
+        return $unit;
+    }
+
+    private function allocation(Project $project, ProjectInput $input, string $date, int $count, mixed $kg, ?string $exclude = null): string
+    {
+        $seaweed = $this->seaweed($project);
+        $unit = mb_strtolower($input->unit);
+        $item = mb_strtolower($input->item);
+        if (($seaweed && str_contains($item, 'fingerling')) || (! $seaweed && preg_match('/seaweed|propagule|seedling/', $item))) {
+            throw new DomainRuleException('The stocking material does not match the commodity.');
+        }
+        $used = match (true) {
+            $seaweed && $unit === 'kg' => $this->quantity($kg),
+            $kg === null && in_array($unit, $seaweed ? ['pieces', 'pcs', 'points', 'planting points', 'propagules'] : ['pieces', 'pcs', 'fingerlings'], true) => $this->quantity($count),
+            default => throw new DomainRuleException('Use a compatible stocking measure.'),
+        };
+        // Backdated allocations must leave every later stocking covered on its own date.
+        $receipts = ProjectInputReceipt::query()->where('input_id', $input->id)->whereDoesntHave('replacement')->get();
+        $stock = ProjectStocking::query()
+            ->where('input_id', $input->id)
+            ->whereNull('voided_at')->when($exclude, fn ($q) => $q
+            ->whereKeyNot($exclude))->get();
+        $changes = [$date => BigDecimal::of($used)->negated()];
+        foreach ($receipts as $receipt) {
+            $key = $receipt->received_on->toDateString();
+            $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->plus($receipt->quantity);
+        }
+        foreach ($stock as $entry) {
+            $key = $entry->stocked_on->toDateString();
+            $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->minus($entry->quantity_used);
+        }
+        ksort($changes);
+        $balance = BigDecimal::zero();
+        foreach ($changes as $change) {
+            $balance = $balance->plus($change);
+            if ($balance->isNegative()) {
+                throw new DomainRuleException('Insufficient received stock on the allocation date.');
+            }
+        }
+
+        return $used;
+    }
+
+    private function linkInvestment(ProjectProductionCycle $cycle, ?ProjectInvestmentPlan $investment, ?ProjectInput $input): void
+    {
+        if (! $investment) {
+            if ($cycle->funding_source === ProjectFundingSource::Association && (! $cycle->registered_existing
+                || ProjectProductionCycle::query()->where('project_id', $cycle->project_id)->where('unit_id', $cycle->unit_id)->whereIn('status', [ProductionCycleStatus::Completed, ProductionCycleStatus::Lost])->exists())) {
+                throw new DomainRuleException('Record a restocking investment first.');
+            }
+
+            return;
+        }
+        $plan = ProjectInvestmentPlan::query()
+            ->where('project_id', $cycle->project_id)
+            ->whereNull('cycle_id')
+            ->where('planned_on', '<=', $cycle->started_on->toDateString())
+            ->lockForUpdate()->find($this->recordId($investment));
+        if (! $plan || $cycle->funding_source !== ProjectFundingSource::Association) {
+            throw new DomainRuleException('Investment unavailable for this cycle.');
+        }
+        if ($plan->expense_id) {
+            $expense = ProjectExpense::query()
+                ->where('project_id', $cycle->project_id)
+                ->whereNull('cycle_id')
+                ->where('input_id', $input?->id)
+                ->whereIn('status', [FinanceVerificationStatus::PendingVerification, FinanceVerificationStatus::Verified])
+                ->lockForUpdate()->find($plan->expense_id);
+            if (! $expense) {
+                throw new DomainRuleException('The investment expense is unavailable.');
+            }
+
+        }
+        $plan->forceFill(['cycle_id' => $cycle->id])->save();
+    }
+
+    public function correct(
+        User $actor,
+        Project $project,
+        ProjectProductionCycle $cycle,
+        mixed $count,
+        string $reason,
+        mixed $kg = null,
+    ): void {
+        DB::transaction(function () use ($actor, $project, $cycle, $count, $reason, $kg) {
+            [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            $this->status->ensure($actor, $project, 'stocking');
+            [$cycle, $stock, $input] = $this->editable($project, $cycle);
+            $count = $this->count($count);
+            $reason = $this->text($reason, 'correction reason');
+            $old = $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used];
+            if ($stock) {
+                if (mb_strtolower($input->unit) === 'kg') {
+                    $kg ??= $stock->quantity_used;
+                }
+                $used = $this->allocation($project, $input, $cycle->started_on->toDateString(), $count, $kg, $stock->id);
+                $stock->forceFill(['stocked_count' => $count, 'quantity_used' => $used])->save();
+            } elseif ($kg !== null) {
+                throw new DomainRuleException('No weight-based allocation exists.');
+            }
+            $cycle->forceFill(['stocked_count' => $count] + $this->cycles->estimate($cycle->started_on->toDateString(), $count, $cycle->survival_fraction, $cycle->expected_kg_each, $cycle->culture_duration_days))->save();
+            $this->audit->write($actor, $project,
+                'stocking_corrected', $cycle, now('Asia/Manila')->toDateString(), $reason,
+                $old, $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used]);
+        });
+    }
+
+    private function editable(Project $project, ProjectProductionCycle $cycle): array
+    {
+        $id = $this->recordId($cycle);
+        $query = ProjectStocking::query()->where('project_id', $project->id)->where('cycle_id', $id)->whereNull('voided_at');
+        $inputId = $query->value('input_id');
+        $input = $inputId ? $this->input($project, $inputId) : null;
+        $project->units()->whereKey($project->cycles()->whereKey($id)->value('unit_id'))->lockForUpdate()->first();
+        $cycle = $this->lockedCycle($project, $cycle);
+        $stock = $query->lockForUpdate()->first();
+        if ($cycle->status !== ProductionCycleStatus::Growing || $cycle->harvests()->exists() || (! $stock && ! $cycle->registered_existing)) {
+            throw new DomainRuleException('Stocking is locked.');
+        }
+
+        return [$cycle, $stock, $input];
+    }
+
+    public function void(User $actor, Project $project, ProjectProductionCycle $cycle, string $reason): void
+    {
+        DB::transaction(function () use ($actor, $project, $cycle, $reason) {
+            [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            $this->status->ensure($actor, $project, 'void_stocking');
+            [$cycle, $stock] = $this->editable($project, $cycle);
+            $reason = $this->text($reason, 'void reason');
+            if ($cycle->adjusted_at
+                || $cycle->issues()->exists()
+                || ProjectExpense::query()->where('cycle_id', $cycle->id)->exists()
+                || ProjectInvestmentPlan::query()->where('cycle_id', $cycle->id)->exists()) {
+                throw new DomainRuleException('The cycle has dependent records.');
+            }
+            $old = $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used];
+            if ($stock) {
+                $this->stamp($stock, 'voided_at');
+                $stock->forceFill(['voided_by' => $actor->id, 'void_reason' => $reason])->save();
+            }
+            $cycle->forceFill(['status' => ProductionCycleStatus::Voided])->save();
+            $today = now('Asia/Manila')->toDateString();
+            $this->syncProject($actor, $project, $today, $reason);
+            $this->audit->write($actor, $project,
+                'stocking_voided', $cycle, $today, $reason,
+                $old, $cycle->getAttributes() + ['stocking_id' => $stock?->id]);
+        });
+    }
+
+    private function syncProject(User $actor, Project $project, string $date, string $reason): void
+    {
+        $first = $project->cycles()->where('status', '<>', ProductionCycleStatus::Voided->value)->min('started_on');
+        $installation = ProjectInstallation::query()->where('project_id', $project->id)->min('started_on');
+        $old = $project->only(['implementation_status', 'actual_start_date']);
+        $project->actual_start_date = $first && $installation ? min($first, $installation) : ($first ?? $installation);
+        if ($project->workflow_status !== ProjectStatus::Suspended) {
+            $project->workflow_status = $first ? ProjectStatus::Ongoing : ProjectStatus::NotStarted;
+        }
+        if ($project->isDirty()) {
+            $project->updated_by = $actor->id;
+            $project->save();
+            $this->audit->write($actor, $project, 'project_stocking_status', $project, $date, $reason, $old, $project->only(array_keys($old)));
+        }
+    }
+}

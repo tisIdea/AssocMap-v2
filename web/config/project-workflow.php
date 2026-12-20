@@ -1,7 +1,8 @@
 <?php
 
 return [
-    'harvest_due_soon_days' => 7,
+    'harvest_due_soon_days' => null,
+    'evidence_max_kb' => 5120,
     'unit_types' => [
         'cage culture' => ['cage'],
         'pond culture' => ['pond'],

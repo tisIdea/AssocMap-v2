@@ -4,7 +4,11 @@ namespace App\Services\Project;
 
 use App\Models\AccountStatus;
 use App\Models\Association;
+use App\Models\AssociationPosition;
+use App\Models\ProductionCycleStatus;
 use App\Models\Project;
+use App\Models\ProjectProductionCycle;
+use App\Models\ProjectProductionDefault;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\User;
@@ -18,6 +22,50 @@ use Illuminate\Support\Str;
 
 trait WorkflowContext
 {
+    private function scoped(User $actor, Project $project, string $ability = 'view'): array
+    {
+        $actor = $this->actor($actor);
+        $project = $this->project($project);
+        $this->authorize($actor, $ability, $project);
+
+        return [$actor, $project];
+    }
+
+    private function treasurer(User $actor, Project $project, string $date, ?string $reason, ?string $foUnavailableReason): array
+    {
+        $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Treasurer, $date, $reason, $foUnavailableReason);
+        unset($context['event_on']);
+
+        return $context;
+    }
+
+    private function lockedCycle(Project $project, ProjectProductionCycle $cycle): ProjectProductionCycle
+    {
+        return $project->cycles()->where('status', '<>', ProductionCycleStatus::Voided->value)
+            ->lockForUpdate()->find($this->recordId($cycle)) ?? throw new DomainRuleException('Cycle unavailable.');
+    }
+
+    private function plan(Project $project): Builder
+    {
+        return ProjectProductionDefault::query()
+            ->where('commodity_id', $project->commodity_id)
+            ->whereRaw('lower(production_system) = ?', [mb_strtolower($project->production_system)]);
+    }
+
+    private function seaweed(Project $project): bool
+    {
+        return mb_strtolower($project->commodity->name) === 'seaweed';
+    }
+
+    private function money(mixed $amount): string
+    {
+        if ((! is_int($amount) && ! is_string($amount)) || ! preg_match('/\A\d{1,14}(?:\.\d{1,2})?\z/', (string) $amount) || ! BigDecimal::of($amount)->isPositive()) {
+            throw new DomainRuleException('Enter a positive amount with at most two decimal places.');
+        }
+
+        return (string) BigDecimal::of($amount)->toScale(2);
+    }
+
     private function actor(User $actor): User
     {
         $current = User::query()->sharedLock()->find($this->recordId($actor));

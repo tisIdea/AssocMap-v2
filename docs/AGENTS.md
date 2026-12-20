@@ -6,8 +6,9 @@ Laravel lives in `web/`. See [web/README.md](../web/README.md) for setup and che
 
 - Follow KD’s latest decisions. Search the relevant `openspec/specs/`, `openspec/changes/`, code, and tests before editing. Raise conflicts that affect behavior or access instead of guessing.
 - Keep changes focused. Touch only the files the task needs, never reformat or rewrite unrelated code, and verify through normal entry points.
-- For behavior changes, use one OpenSpec change covering actors, permissions, outcomes, and relevant failure scenarios in Given/When/Then form. Planning requests end with the spec and tasks. Check off completed tasks with evidence and archive verified changes.
+- For behavior changes, use one OpenSpec change covering actors, permissions, outcomes, and relevant failure scenarios in Given/When/Then form. Planning requests end with the spec and tasks. Check off completed tasks with evidence. Archive only after all tasks within the OpenSpec change are verified.
 - Read the relevant OpenSpec spec before changing membership, SAAD profiling, OCR, private uploads, monitoring, GIS, or PWA behavior.
+
 
 ## Code standards: readable and simple
 
@@ -42,10 +43,24 @@ Laravel lives in `web/`. See [web/README.md](../web/README.md) for setup and che
 
 ## Verification
 
-- Use synthetic data in isolated environments. Preserve database guards and use disposable PostgreSQL/PostGIS when needed. KD runs shared and hosted migrations. Never run `php artisan migrate` or any command that changes a database; give me the exact command instead.
-- Run focused checks first (only tests you add or touch), then relevant regression, formatting, build or browser checks when the change warrants it. Do not run the full suite on every change. On Windows PowerShell, use `openspec.cmd` if the `.ps1` shim is blocked.
-- Every feature or fix needs tests for the allowed path and the denial paths: wrong role, wrong association, stale assignment, invalid input, invalid state transition.
-- Log every run and manual check, including failures and reruns, in the existing test log or `docs/testing/test-results.md`. Follow the log’s entry format and list pending checks separately. Redact secrets and personal data. Update setup docs when setup changes.
+- Use synthetic data and isolated PostgreSQL/PostGIS.
+  Follow docs/project-workflow.md §0.1 for database safety.
+- Permit rolled-back tests and verification scripts only
+  on the confirmed disposable database. Never access
+  Supabase, run migrations, wipe or reset databases.
+- Run focused tests and relevant regressions only.
+  Avoid full-suite runs unless explicitly requested.
+- Test allowed actions, wrong roles, cross-association
+  access, expired terms, stale assignments, invalid
+  inputs and transitions.
+- Verify concurrency using independent connections.
+  Clearly report untested concurrency scenarios.
+- Run Pint on changed PHP files, PHP lint, OpenSpec
+  validation and git diff --check.
+- On Windows use openspec.cmd if PowerShell blocks .ps1.
+- Record results, failures, reruns and pending checks
+  once per phase in docs/testing/test-results.md.
+- Never claim unexecuted tests passed.
 
 ## Response format
 
@@ -53,12 +68,55 @@ Be direct: lead with the plan, root cause or code, with no filler. For multi-fil
 
 ## Project management and monitoring build
 
-The approved spec is `docs/project-workflow.md`. Read it first and do not re-explore the repo beyond what a phase needs. One OpenSpec change (`openspec/changes/project-management-workflow`) covers the whole project backend, and the test log is updated once at the end of each phase.
+Source of truth: docs/project-workflow.md.
+Follow its business rules, permissions, database safety,
+acceptance criteria and deferred scope.
 
-Phases, one per session; do only the phase I name: (1) schema, models, enums, policies: DONE; (2) services for approvals, receipts, stocking, cycles, harvest, finance verification, status transitions and audit hooks; (3) Form Requests, controllers and routes; (4) feature tests; (5) frontend. No Blade, JS or CSS before phase 5. KD tests the frontend manually.
+Use the existing OpenSpec change:
+openspec/changes/project-management-workflow.
 
-Migration state: the project migrations are verified on a local disposable PostgreSQL/PostGIS at 127.0.0.1:55433 (database assocmap_phase1_test, settings in web/.env.disposable) but have not run on Supabase dev. Until KD runs them there, they stay editable; every migration that ran on Supabase is frozen. Before any artisan or psql command on the disposable database, load the DB_* values from web/.env.disposable into process variables, pass --env=disposable, and run db:show to confirm host 127.0.0.1 and database assocmap_phase1_test. Never read web/.env.supabase. Never touch any other database.
+### Phase status
 
-Phase 1 removed or renamed some tables and columns (delivery, date-history and meeting-attendance tables, project_acronym). Existing project, intake and membership code may still reference them. Do not touch that code unless the phase I name says to align it, and list every stale reference you find.
+- Phase 1: DONE — schema, models, enums and policies.
+- Phase 2A: DONE — approvals, receipts, fallback, sites, units, project status and audit services.
+- Phase 2B: DONE — stocking, cycles, harvest, finance, verification, issues and concurrency safeguards.
+- Phase 3: NEXT — Form Requests, controllers, routes and legacy integration.
+- Phase 4: Feature and integration tests.
+- Phase 5: Frontend and mobile verification.
 
-Put proposed spec values (7-day due-soon window, graduation thresholds) in config constants.
+### Execution rules
+
+- One phase per session. Implement only the requested phase.
+- Read only relevant specifications, code and tests.
+- Reuse Phase 2A services and existing domain helpers.
+- Do not rebuild completed phases. Fix confirmed gaps only.
+- No Blade, JS or CSS before Phase 5.
+- Preserve legacy services until Phase 3 replaces callers.
+- Preserve existing membership and attendance behavior.
+- Report stale references to removed or renamed schema.
+- Keep proposed BFAR rules configurable. Never invent
+  unconfirmed thresholds.
+- Update OpenSpec tasks and test log once per phase.
+- Do not archive the OpenSpec change until all covered
+  tasks are verified.
+- Never commit, push or migrate unless explicitly authorized.
+
+### Database state
+
+Phase 1 migrations verified locally on PostgreSQL/PostGIS:
+127.0.0.1:55433 / assocmap_phase1_test.
+Shared Supabase migration pending KD confirmation.
+Follow workflow §0.1 before database operations.
+Never read web/.env.supabase.
+
+- Applied migrations are frozen. Use forward migrations
+  for schema changes. Report unavoidable schema gaps
+  before creating migrations. KD runs shared migrations.
+### Token efficiency
+
+- Avoid unrelated repository exploration.
+- Prefer targeted searches over reading entire directories.
+- Do not repeat specifications or print unchanged files.
+- Keep plans, progress updates and reports concise.
+- Avoid unnecessary abstractions and unrelated refactoring.
+

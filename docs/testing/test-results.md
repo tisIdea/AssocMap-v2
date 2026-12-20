@@ -570,3 +570,87 @@ Branch project-rebuild. Each database run loaded DB_* settings from web/.env.dis
 - Phase 2B stocking, harvest, finance, and issue writes and Phase 3 HTTP authorization, public output, and private downloads.
 - Confirm the BFAR self-funded review threshold. The service currently disables the flag until a threshold is configured.
 - The last-resort administrator path was exercised during a temporary coverage gap within a rolled-back transaction. The committed schema requires continuous Field Officer coverage for active associations.
+
+## 2026-12-20 Project workflow Phase 2B
+
+From web/, imported disposable DB settings, cleared DB_URL, disabled local SSL and checked cached config and overrides. Both XML files target other databases. PHPUnit ran without XML using the Phase 2A isolation guard. Artisan db:show --env=disposable and psql confirmed 127.0.0.1 port 55433, assocmap_phase1_test, PostgreSQL 18.1 and PostGIS 3.6.2. The unqualified PostGIS version function lookup failed on the search path. The extension catalog confirmed the version before writes. Fixtures used transactions and fake local storage. The project table had zero rows before and after. No migrations or shared services were used.
+
+| Check | Evidence |
+| --- | --- |
+| php vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --do-not-cache-result tests/ProjectPhase2A/ProjectPhase2ATest.php | Final run passed 23 tests with 246 assertions, including 9 Phase 2A and 14 Phase 2B scenarios. No skips. Covered fallback with assignment retained, role and term changes, stock chronology and restoration, registration, forecasts, final locking, documented loss, expense links, independent review, returned reservations, private evidence rollback, critical issues and completion. |
+| Reruns | Two role-change fixture errors required transferring both current assignments. A peer-address comparison failed because PostgreSQL included /32. Using host(inet_server_addr()) fixed the comparison. The isolated contention check passed with 6 assertions. Expanded runs passed 19/225 and 22/240 before the final run. |
+| Concurrency | A second verified backend PID attempted an overlapping Growing reservation with a different cycle number while the stocking transaction remained open. PostgreSQL reported lock timeout 55P03 on project_cycles_one_growing_unit. Both transactions rolled back. This covers unique-index contention only. Rollback-only fixtures were invisible to a second service call, so simultaneous stock overdraw remains unverified. |
+| psql -X -v ON_ERROR_STOP=1 -f database/verification/project_workflow_postgresql.sql | 31 passed including incomplete and valid stocking void markers, blank and valid receipt correction reasons and append-only history. Final ROLLBACK observed. |
+| Source checks | PHP lint and Pint passed on 15 changed PHP files. Strict OpenSpec validation and scoped whitespace checks passed. Repository-wide git diff --check reported the existing blank line at docs/AGENTS.md line 125. |
+
+The applied project_harvest_cycle_yield_fk forces every active harvest to match the cycle yield type. Positive partials and a zero final cannot coexist. The service rejects this combination and preserves partials and reservations. Review a forward change allowing documented zero finals on positive-total completed cycles while keeping Lost cycles restricted to zero total. No applied migration changed. BFAR due-soon and graduation thresholds remain unset. Private evidence uses a configurable 5 MiB per-file limit. Live storage, HTTP, downloads, public output and device checks remain unverified.
+
+## Project workflow Phase 2B targeted follow-up
+
+PHPUnit on the confirmed disposable target recorded 24 tests, 22 passed, 2 skipped and 242 assertions. The mixed-yield regression awaits the forward migration. The two-service stocking race awaits authorization for committed synthetic fixtures. The verification SQL passed 31 existing checks and rolled back. Nine new mixed-yield SQL checks were skipped. PHP lint and Pint passed on the five PHP files touched by this follow-up. Strict OpenSpec validation and scoped whitespace checks passed. The full diff check still reports the pre-existing blank line at docs/AGENTS.md line 125.
+
+The migration separates positive and zero-yield cycle references. Existing quantity, same-cycle issue, void and one-final guards stay in place. The down migration restores and validates the original FK transactionally. It will fail if an active zero final references a completed cycle. Review affected records before planning any rollback. Applied migration files were unchanged.
+
+### Reviewed disposable verification commands
+
+Run in PowerShell from the repository root. Check that the one forward migration is pending in migrate:status before running migrate. The migration and race were not executed in this follow-up.
+
+```powershell
+Set-Location 'C:/AssocMap v2/web'
+$ErrorActionPreference = 'Stop'
+if ((Test-Path bootstrap/cache/config.php) -or $env:APP_CONFIG_CACHE) { throw 'Cached configuration' }
+foreach ($key in 'PGHOSTADDR','PGSERVICE','PGSERVICEFILE','PGSYSCONFDIR','PGOPTIONS') {
+    if ([Environment]::GetEnvironmentVariable($key)) { throw 'Unexpected PostgreSQL override' }
+}
+Get-Content .env.disposable | ForEach-Object {
+    if ($_ -match '^(DB_\w+)=(.*)$') {
+        $key = $Matches[1]
+        $value = $Matches[2].Trim().Trim('"').Trim("'")
+        if ($value -match 'supabase') { throw 'Unexpected remote database reference' }
+        [Environment]::SetEnvironmentVariable($key,$value,'Process')
+    }
+}
+$env:DB_URL = ''
+$env:DB_SSLMODE = 'disable'
+$env:DB_TEST_DATABASE_NAME = 'assocmap_phase1_test'
+if ("$env:DB_CONNECTION/$env:DB_HOST/$env:DB_PORT/$env:DB_DATABASE" -cne 'pgsql/127.0.0.1/55433/assocmap_phase1_test') { throw 'Unexpected database target' }
+$env:PGPASSWORD = $env:DB_PASSWORD
+$env:PGSSLMODE = 'disable'
+$psql = 'C:/Program Files/PostgreSQL/17/bin/psql.exe'
+$pg = @('-X','-w','-h','127.0.0.1','-p','55433','-d','assocmap_phase1_test','-U',$env:DB_USERNAME,'-v','ON_ERROR_STOP=1')
+$show = php artisan db:show --env=disposable --no-ansi 2>&1
+if ($LASTEXITCODE -or "$show" -notmatch 'assocmap_phase1_test' -or "$show" -notmatch '127\.0\.0\.1' -or "$show" -notmatch '55433' -or "$show" -match 'supabase') { throw 'Artisan target check failed' }
+$identity = & $psql @pg -Atc "select current_database(), host(inet_server_addr()), inet_server_port(), (select extversion from pg_extension where extname='postgis')"
+if ($LASTEXITCODE -or $identity -notmatch '^assocmap_phase1_test\|127\.0\.0\.1\|55433\|[0-9]') { throw 'PostgreSQL target check failed' }
+$identity
+php artisan migrate:status --env=disposable
+php artisan migrate --env=disposable --path=database/migrations/2026_12_20_000002_allow_documented_zero_final_after_partial_harvest.php
+if ($LASTEXITCODE) { throw 'Migration failed' }
+$env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES = ''
+& $psql @pg -f database/verification/project_workflow_postgresql.sql
+if ($LASTEXITCODE) { throw 'SQL verification failed' }
+php -d log_errors=0 vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --do-not-cache-result tests/ProjectPhase2A/ProjectPhase2ATest.php
+```
+
+After separate authorization, use the same verified PowerShell session with only the race selected.
+
+```powershell
+$env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES = '1'
+try {
+    php -d log_errors=0 vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --do-not-cache-result --filter test_simultaneous_stocking_cannot_overdraw_shared_balance tests/ProjectPhase2A/ProjectPhase2ATest.php
+} finally {
+    Remove-Item Env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES
+}
+```
+
+The race commits synthetic fixtures and a winning allocation so the blocked connection can observe it. Its finally block stops the worker, rolls back any open test transaction and voids committed Growing cycles through the Admin service. The final assertion checks that the original 100.000 balance is restored. The synthetic fixture rows and immutable history remain in the disposable database. If the test process is interrupted after commit, identify the synthetic project and its race entries, then void its remaining Growing cycles using the same Admin service on the verified disposable target. Full fixture removal would require a separately authorized disposal of the database. The receipt and audit guards stay enabled.
+
+## 2026-12-20 Phase 2B disposable verification
+
+- Verified Artisan and psql at 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. PHPUnit and the worker checked the live target through the guarded bootstrap before writes. Config was uncached, DB_URL was cleared, local SSL was disabled, and PHPUnit XML overrides were excluded.
+- Reviewed the PostgreSQL migration transaction, generated columns, and existing loss-issue, quantity, void and one-final guards. Applied only 2026_12_20_000002_allow_documented_zero_final_after_partial_harvest.php. The ledger changed from Pending to Ran in batch 4. Other migration statuses were unchanged. The six inspected harvest and loss constraints were validated.
+- PostgreSQL verification passed all 40 checks, including nine mixed-yield checks, and rolled back. The rollback-only Phase 2A and 2B suite passed 23 tests with 254 assertions. The authorized race passed one test with 10 assertions. Combined result was 24 passed, 264 assertions, zero failed and zero skipped.
+- A positive partial followed by a documented zero final left the cycle Completed with 2.000 kg total yield, 5.00 verified gross and 1.000 kg available after the sale and retained reservation. The documented zero-total scenario ended Lost and reported Total Production Loss. SQL rejected missing and unrelated loss documents and a positive harvest on a Lost cycle.
+- The race observed the competitor blocked by the parent backend on the association lock. The winner reserved 70.000 of 100.000, and the competitor rejected the updated balance of 30.000. Exactly one cycle, one allocation and one stocking audit entry were written. The audited cleanup voided the winning allocation and restored the full 100.000 balance. Readback showed the synthetic project Not Started and its only cycle voided.
+- Retained synthetic project 01a29341-9e0d-7c5a-9367-89ac4a93dbb2 has one approval document, one site, two units, two unit inspections, one input and one receipt, one voided cycle and allocation, and 12 immutable audit rows. Supporting fixtures comprise two associations, seven accounts, four memberships, four officer terms, four field assignments, and one each of municipality, barangay and commodity. No harvest fixtures remained. No guards were disabled.
+- No code defects required changes in this verification. Strict OpenSpec and scoped whitespace checks passed. The full whitespace check still reports the pre-existing blank line at docs/AGENTS.md line 125.

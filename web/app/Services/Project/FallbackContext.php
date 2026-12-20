@@ -18,15 +18,18 @@ final class FallbackContext
     public function __construct(private AssociationAccountAccess $accounts) {}
 
     // The workflow already holds the actor, association and project locks.
-    public function forRecording(User $actor, Project $project, AssociationPosition $office, string $eventOn, ?string $reason): array
+    public function forRecording(User $actor, Project $project, AssociationPosition $office, string $eventOn, ?string $reason, ?string $foUnavailableReason = null): array
     {
         if (DB::transactionLevel() === 0 || ! in_array($office, [AssociationPosition::Secretary, AssociationPosition::Treasurer], true)) {
             throw new DomainRuleException('This recording action is unavailable.');
         }
 
+        if ($foUnavailableReason !== null && $actor->recognizedRole() !== AccountRole::Admin) {
+            throw new DomainRuleException('Only an administrator can confirm Field Officer unavailability.');
+        }
         $reason = $actor->recognizedRole() === AccountRole::AssociationMember
             ? $this->requireOffice($actor, $project, $office, $reason)
-            : $this->requireFallback($actor, $project, $reason);
+            : $this->requireFallback($actor, $project, $reason, $foUnavailableReason);
 
         return [
             'recorded_by' => $actor->id,
@@ -51,19 +54,27 @@ final class FallbackContext
         return null;
     }
 
-    private function requireFallback(User $actor, Project $project, ?string $reason): string
+    private function requireFallback(User $actor, Project $project, ?string $reason, ?string $foUnavailableReason = null): string
     {
         $assignment = FieldAssignment::query()->where('association_id', $project->association_id)
-            ->currentOn(now('Asia/Manila')->toDateString())->first();
+            ->currentOn(now('Asia/Manila')->toDateString())->sharedLock()->first();
         $allowed = match ($actor->recognizedRole()) {
             AccountRole::FieldOfficer => $assignment?->field_officer_id === $actor->id,
-            AccountRole::Admin => $assignment === null,
+            AccountRole::Admin => $assignment === null || $foUnavailableReason !== null,
             default => false,
         };
         if (! $allowed) {
             throw new DomainRuleException('You cannot cover this officer for this project.');
         }
 
-        return $this->text($reason ?? '', 'reason the officer is unavailable');
+        $reason = $this->text($reason ?? '', 'reason the officer is unavailable');
+        if ($foUnavailableReason !== null) {
+            if ($assignment === null) {
+                throw new DomainRuleException('There is no assigned Field Officer.');
+            }
+            $reason .= ' | Assigned Field Officer unavailable: '.$this->text($foUnavailableReason, 'Field Officer absence reason');
+        }
+
+        return $reason;
     }
 }

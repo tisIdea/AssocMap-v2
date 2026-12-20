@@ -47,6 +47,7 @@ use Tests\TestCase;
 final class ProjectPhase2ATest extends TestCase
 {
     use DatabaseTransactions;
+    use ProjectPhase2BScenarios;
 
     private User $admin;
 
@@ -113,6 +114,10 @@ final class ProjectPhase2ATest extends TestCase
 
         $this->traitsUsedByTest = array_flip(class_uses_recursive(self::class));
         $app->make(Kernel::class)->bootstrap();
+        $target = $app['db']->selectOne('select current_database() as db, host(inet_server_addr()) as host, inet_server_port() as port');
+        if ([$target->db, $target->host, (int) $target->port] !== ['assocmap_phase1_test', '127.0.0.1', 55433]) {
+            throw new RuntimeException('The PostgreSQL session does not match the disposable target.');
+        }
 
         return $app;
     }
@@ -135,9 +140,9 @@ final class ProjectPhase2ATest extends TestCase
         $this->commodity = Commodity::query()->create(['name' => 'Synthetic commodity '.Str::ulid()]);
         $this->association = $this->makeAssociation(1);
         $other = $this->makeAssociation(2);
-        $this->assignSecretary($this->association, $this->formerSecretary, $this->yesterday, $this->today);
-        $this->assignSecretary($this->association, $this->secretary, $this->today);
-        $this->assignSecretary($other, $this->otherSecretary, $this->today);
+        $this->assignOfficer($this->association, $this->formerSecretary, $this->yesterday, $this->today);
+        $this->assignOfficer($this->association, $this->secretary, $this->today);
+        $this->assignOfficer($other, $this->otherSecretary, $this->today);
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     }
 
@@ -208,6 +213,21 @@ final class ProjectPhase2ATest extends TestCase
         $approval->voidAllocation($this->admin, $project, $unused, 'Unused, incorrect approval', $this->today);
         self::assertSame($this->admin->id, $unused->refresh()->voided_by);
         self::assertSame('Unused, incorrect approval', ProjectAuditLog::query()->where('record_id', $unused->id)->where('action', 'approval_voided')->sole()->reason);
+    }
+
+    public function test_assigned_officer_absence_requires_explicit_admin_explanation_and_retains_assignment(): void
+    {
+        $project = $this->approve();
+        $input = $this->input($project);
+        $receipts = app(InputReceipts::class);
+        $record = fn ($reason, $absence) => $receipts->record($this->admin, $project, $input, $this->today, 10, 'pieces', 'Receiver', $reason, $absence);
+        $this->denies(fn () => $record('Secretary absent', null));
+        $this->denies(fn () => $record('Secretary absent', ' '));
+        $this->denies(fn () => $record('', 'On leave'));
+        $receipt = $record('Secretary absent', 'On leave');
+        self::assertSame($this->admin->id, $receipt->recorded_by);
+        self::assertStringContainsString('On leave', ProjectAuditLog::query()->where('record_id', $receipt->id)->sole()->reason);
+        self::assertSame($this->fo->id, $receipts->record($this->fo, $project, $input, $this->today, 5, 'pieces', 'Receiver', 'Secretary absent')->recorded_by);
     }
 
     public function test_receipt_rollups_fallback_and_append_only_correction(): void
@@ -403,7 +423,8 @@ final class ProjectPhase2ATest extends TestCase
         self::assertSame(ProjectStatus::Ongoing, $project->refresh()->workflow_status);
         $this->denies(fn () => $statuses->eligibility($this->otherSecretary, $project));
 
-        $statuses->complete($this->admin, $project, 'BFAR confirmed graduation', $this->today);
+        $this->denies(fn () => $statuses->complete($this->admin, $project, 'Graduation', $this->today), 'BFAR');
+        $statuses->complete($this->admin, $project, 'BFAR confirmed graduation', $this->today, bfarConfirmed: true);
         self::assertSame(ProjectStatus::Completed, $project->refresh()->workflow_status);
         self::assertSame($this->today, $project->end_date->toDateString());
         self::assertSame($this->admin->id, $project->closed_by);
@@ -481,7 +502,7 @@ final class ProjectPhase2ATest extends TestCase
         return $association;
     }
 
-    private function assignSecretary(Association $association, User $user, string $startsOn, ?string $endsOn = null): void
+    private function assignOfficer(Association $association, User $user, string $startsOn, ?string $endsOn = null, string $position = 'secretary'): void
     {
         $membership = (string) Str::uuid7();
         DB::table('memberships')->insert([
@@ -490,7 +511,7 @@ final class ProjectPhase2ATest extends TestCase
         ]);
         DB::table('officer_terms')->insert([
             'id' => (string) Str::uuid7(), 'association_id' => $association->id, 'membership_id' => $membership,
-            'position' => 'secretary', 'starts_on' => $startsOn, 'ends_on' => $endsOn, 'appointed_by' => $this->admin->id,
+            'position' => $position, 'starts_on' => $startsOn, 'ends_on' => $endsOn, 'appointed_by' => $this->admin->id,
         ]);
     }
 
@@ -504,11 +525,13 @@ final class ProjectPhase2ATest extends TestCase
                 'region_id' => $region, 'name' => 'Synthetic Cebu', 'psgc_code' => '0702200000',
             ]);
         }
+        $code = getenv('ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES') === '1'
+            ? '0799'.random_int(100000, 999998) : '0799999990';
         $municipality = DB::table('municipalities')->insertGetId([
-            'province_id' => $province, 'name' => 'Synthetic municipality', 'psgc_code' => '0799999990',
+            'province_id' => $province, 'name' => 'Synthetic municipality', 'psgc_code' => $code,
         ]);
 
-        return Barangay::query()->create(['municipality_id' => $municipality, 'name' => 'Synthetic barangay', 'psgc_code' => '0799999991']);
+        return Barangay::query()->create(['municipality_id' => $municipality, 'name' => 'Synthetic barangay', 'psgc_code' => $code === '0799999990' ? '0799999991' : $code]);
     }
 
     private function cycle(Project $project, ProjectUnit $unit, int $number, ProjectFundingSource $funding, int $count): ProjectProductionCycle
