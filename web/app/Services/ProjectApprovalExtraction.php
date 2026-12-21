@@ -2,14 +2,27 @@
 
 namespace App\Services;
 
+use App\Services\Project\ApprovalDocumentParser;
+use App\Services\Project\OpenDataLoaderPdf;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Process;
 use LogicException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\File\File;
 
 class ProjectApprovalExtraction
 {
     public const COMMODITIES = ['Milkfish', 'Tilapia', 'Seaweed'];
+
+    /** Internal document-wide suggestions. Serialize only an authorized review projection. */
+    public function extractForReview(File $pdf): array
+    {
+        $extraction = (new OpenDataLoaderPdf)->extract($pdf);
+
+        return isset($extraction['json'])
+            ? (new ApprovalDocumentParser)->parse($extraction['json'])
+            : $extraction;
+    }
 
     public function extract(UploadedFile $pdf): array
     {

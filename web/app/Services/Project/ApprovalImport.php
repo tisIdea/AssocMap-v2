@@ -7,6 +7,7 @@ use App\Models\Association;
 use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
+use App\Models\ProjectAuditLog;
 use App\Models\ProjectExpense;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectInput;
@@ -15,10 +16,12 @@ use App\Models\ProjectInputReceipt;
 use App\Models\ProjectStatus;
 use App\Models\ProjectStocking;
 use App\Models\User;
+use App\Services\ProjectApprovalExtraction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -33,21 +36,59 @@ final class ApprovalImport
     public function import(User $actor, Association $association, Commodity $commodity, UploadedFile $pdf, array $review): Project
     {
         $document = $this->pdfDetails($pdf, $review);
+
+        return $this->record($actor, $association, $commodity, $review, $document, $pdf);
+    }
+
+    public function importPrivate(User $actor, Association $association, Commodity $commodity, array $source, array $review, string $reviewAssociationId): Project
+    {
+        $document = $source + [
+            'issue_date' => $this->date($review['issue_date'] ?? null),
+            'reference_number' => isset($review['reference_number']) ? $this->text($review['reference_number'], 'approval reference', 100) : null,
+        ];
+
+        return $this->record($actor, $association, $commodity, $review, $document, reviewAssociationId: $reviewAssociationId);
+    }
+
+    private function record(User $actor, Association $association, Commodity $commodity, array $review, array $document, ?UploadedFile $pdf = null, ?string $reviewAssociationId = null): Project
+    {
         $stored = null;
 
         try {
-            return DB::transaction(function () use ($actor, $association, $commodity, $pdf, $review, $document, &$stored): Project {
+            return DB::transaction(function () use ($actor, $association, $commodity, $pdf, $review, $document, $reviewAssociationId, &$stored): Project {
                 $actor = $this->actor($actor);
-                $association = $this->association($this->recordId($association));
-                $this->authorize($actor, 'create', $association);
+                $id = $this->recordId($association);
+                $ids = array_unique([$id, $reviewAssociationId ?? $id]);
+                sort($ids);
+                $associations = [];
+                foreach ($ids as $associationId) {
+                    $associations[$associationId] = $this->association($associationId);
+                    $this->authorize($actor, 'create', $associations[$associationId]);
+                }
+                $association = $associations[$id];
+
+                if ($pdf === null) {
+                    if ($review['source_group'] === null && Gate::forUser($actor)->denies('manualApprovalReview', Project::class)) {
+                        throw new DomainRuleException('An administrator must verify this approval manually.');
+                    }
+                    $commodity = Commodity::query()->sharedLock()->find($commodity->getRawOriginal('id'));
+                    if ($commodity === null || ! in_array($commodity->name, ProjectApprovalExtraction::COMMODITIES, true)) {
+                        throw new DomainRuleException('Select a supported commodity.');
+                    }
+                }
 
                 $project = $this->matchProject($actor, $association, $commodity, $review);
                 $this->status->ensure($actor, $project, 'append_approval');
                 $lines = $this->reviewedLines($project, $review);
-                $approval = $this->resolveDocument($actor, $pdf, $document, $stored);
+                $approval = $pdf === null
+                    ? $this->resolvePrivateDocument($actor, $document)
+                    : $this->resolveDocument($actor, $pdf, $document, $stored);
 
                 $this->rejectReimport($project, $approval, $lines);
-                $this->saveApproval($actor, $project, $approval, $lines);
+                if ($pdf === null) {
+                    $this->rejectSourceReplay($association, $approval, $review['source_group'] ?? null);
+                }
+                $this->saveApproval($actor, $project, $approval, $lines, $pdf === null ? $review : []);
 
                 return $project;
             });
@@ -192,6 +233,7 @@ final class ApprovalImport
                 'item' => $item, 'unit' => $unit, 'category' => $category,
                 'approved_quantity' => $quantity, 'program_year' => $year,
                 'source_allocation' => $allocation, 'allocation_fingerprint' => $fingerprint,
+                'evidence' => array_intersect_key($line, array_flip(['source_pages', 'source_reference', 'review_note'])),
             ];
         }
 
@@ -202,11 +244,7 @@ final class ApprovalImport
     {
         $id = (string) Str::uuid7();
         $key = 'project-approvals/'.$id.'.pdf';
-        DB::table('project_approval_documents')->insertOrIgnore($details + [
-            'id' => $id, 'storage_key' => $key, 'uploaded_by' => $actor->id,
-        ]);
-        $document = ProjectApprovalDocument::query()->where('sha256', $details['sha256'])->lockForUpdate()->first()
-            ?? throw new DomainRuleException('The approval PDF could not be registered.');
+        $document = $this->registerDocument($actor, $details + ['storage_key' => $key], $id);
         $fresh = $document->id === $id;
         if ($fresh) {
             $stored = $key;
@@ -226,6 +264,43 @@ final class ApprovalImport
         return $document;
     }
 
+    private function resolvePrivateDocument(User $actor, array $details): ProjectApprovalDocument
+    {
+        $approval = $this->registerDocument($actor, $details, (string) Str::uuid7());
+        $issueDate = $approval->issue_date?->toDateString();
+        if (($issueDate !== null && $issueDate !== $details['issue_date'])
+            || ($approval->reference_number !== null && $details['reference_number'] !== null
+                && $approval->reference_number !== $details['reference_number'])) {
+            throw new DomainRuleException('The approval date or reference could not be verified. Ask an administrator to reconcile it.');
+        }
+
+        try {
+            $disk = Storage::disk(config('filesystems.private_uploads'));
+            $available = $disk->fileExists($approval->storage_key) && $disk->size($approval->storage_key) === (int) $approval->size_bytes;
+        } catch (Throwable) {
+            $available = false;
+        }
+        if (! $available) {
+            throw new DomainRuleException('The stored approval PDF is unavailable. Please try again.');
+        }
+
+        $approval->issue_date ??= $details['issue_date'];
+        $approval->reference_number ??= $details['reference_number'];
+        if ($approval->isDirty() && ! $approval->save()) {
+            throw new DomainRuleException('The approval source details could not be saved.');
+        }
+
+        return $approval;
+    }
+
+    private function registerDocument(User $actor, array $details, string $id): ProjectApprovalDocument
+    {
+        DB::table('project_approval_documents')->insertOrIgnore($details + ['id' => $id, 'uploaded_by' => $actor->id]);
+
+        return ProjectApprovalDocument::query()->where('sha256', $details['sha256'])->lockForUpdate()->first()
+            ?? throw new DomainRuleException('The approval PDF could not be registered.');
+    }
+
     private function rejectReimport(Project $project, ProjectApprovalDocument $approval, array $lines): void
     {
         $matches = $this->matches($project->association_id, $project->commodity_id, $project->production_system);
@@ -241,24 +316,63 @@ final class ApprovalImport
         }
     }
 
-    private function saveApproval(User $actor, Project $project, ProjectApprovalDocument $approval, array $lines): void
+    private function rejectSourceReplay(Association $association, ProjectApprovalDocument $approval, ?string $group): void
+    {
+        $prior = Project::query()->where('association_id', $association->id)
+            ->where(fn (Builder $projects) => $projects->where('approval_document_id', $approval->id)
+                ->orWhereIn('id', ProjectInput::query()->where('approval_document_id', $approval->id)->select('project_id')))
+            ->get(['id', 'project_code']);
+        if ($prior->isEmpty()) {
+            return;
+        }
+        $audited = ProjectAuditLog::query()->whereIn('project_id', $prior->modelKeys())
+            ->where('action', 'approval_imported')->where('new_values->approval_document_id', $approval->id)
+            ->get(['project_id', 'new_values'])->groupBy('project_id');
+
+        foreach ($prior as $project) {
+            $history = $audited->get($project->id);
+            if ($group === null || $history === null || $history->contains(
+                fn (ProjectAuditLog $log) => in_array($log->new_values['source_group'] ?? null, [$group, null], true),
+            )) {
+                throw new DomainRuleException("This approval source is already recorded for {$project->project_code}.");
+            }
+        }
+    }
+
+    private function saveApproval(User $actor, Project $project, ProjectApprovalDocument $approval, array $lines, array $review): void
     {
         if (! $project->exists) {
             $project->approvalDocument()->associate($approval);
-            $project->save();
+            if (! $project->save()) {
+                throw new DomainRuleException('The approved project could not be saved.');
+            }
         }
         $today = now('Asia/Manila')->toDateString();
         foreach ($lines as $line) {
+            $evidence = $line['evidence'];
+            unset($line['evidence']);
             $input = new ProjectInput;
-            $input->forceFill($line + [
+            $saved = $input->forceFill($line + [
                 'project_id' => $project->id,
                 'approval_document_id' => $approval->id,
                 'funding_source' => ProjectFundingSource::Saad,
                 'recorded_by' => $actor->id,
                 'recorded_on' => $today,
             ])->save();
+            if (! $saved) {
+                throw new DomainRuleException('The approved allocation could not be saved.');
+            }
             $this->audit->write($actor, $project, 'approval_imported', $input, $approval->issue_date?->toDateString() ?? $today,
-                new: ['approval_document_id' => $approval->id, 'approved_quantity' => $input->approved_quantity, 'program_year' => $input->program_year]);
+                reason: $evidence['review_note'] ?? $review['review_note'] ?? null,
+                new: ['approval_document_id' => $approval->id, 'approved_quantity' => $input->approved_quantity, 'program_year' => $input->program_year]
+                    + ($review === [] ? [] : [
+                        'project_duration' => $review['project_duration'],
+                        'source_group' => $review['source_group'],
+                        'project_source_pages' => $review['source_pages'],
+                        'project_review_note' => $review['review_note'],
+                        'source_pages' => $evidence['source_pages'],
+                        'source_reference' => $evidence['source_reference'],
+                    ]));
         }
     }
 

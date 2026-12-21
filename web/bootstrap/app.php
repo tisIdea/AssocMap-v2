@@ -42,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireProjectSchema::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->expectsJson()
+            || $request->routeIs('projects.approval-reviews.*', 'projects.approval-allocations.*'));
         $exceptions->dontFlash(['code']);
         $exceptions->render(function (TooManyRequestsHttpException $exception, Request $request) {
             if (! $request->routeIs('account.signup.store', 'account.signup.code.*')) {

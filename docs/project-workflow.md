@@ -33,6 +33,11 @@ Select eligible association and program year. Store/reuse private approval PDF (
 - Completed match requires a separately approved new intervention for a new project. Admin void requires reason and no affected receipt or dependent. Preserve unrelated allocations.
 2.3 Example
 5,000 + 2,000 approved = 7,000. With 4,800 received and 3,000 used, only 1,800 remain available.
+2.4 Assisted PDF review
+- OpenDataLoader prepares one private extraction for the authorized association reviews. Document totals, budget values and other beneficiaries stay in the internal document view. Administrators can review all eligible beneficiaries and download the source. Assigned FOs receive a projection for the selected assigned association. Association accounts and public users have no access to approval review.
+- Match exact normalized names first. Check name and acronym collisions across eligible association records and the document evidence. Ambiguity and unmatched records require manual review. Group components only on documented relationships. A production schedule and a harvest schedule can refer to the same unit. Only an individual row or an explicit per-beneficiary rule supplies an individual quantity.
+- Return suggestions with source schedules, pages, missing fields and warnings. Retain free inputs with documented positive quantities. Flag unsupported species without substitution. Budget values describe planned assistance. Staff verify external BFAR approval and review the draft values before confirmation. Failed extraction and scans use manual review.
+- Phase 3A.2 stages the PDF privately, queues extraction, and keeps encrypted review state for 24 hours. Recheck the actor and association scope on each request. A confirmed import keeps its source PDF and records approved allocations and their audit entries in the same transaction. See the [HTTP and deployment handoff](../web/README.md#private-approval-review-phase-3a2) and [Phase 2D cutover conditions](testing/test-results.md#2026-12-20-project-workflow-phase-2d).
 3. Inputs
 3.1 Receipts
 Only approval imports create SAAD lines. Recorders cannot alter them. Classify additional inputs as stocking, installation, harvest material, feed or other. Record project, funding, item, category, positive quantity, compatible unit, receiver, actual date, actor and timestamp. Warn before saving once. Append and lock each dated delivery. Show cumulative total and history. No Ready unit or production start required.
@@ -146,10 +151,10 @@ Expected behavior only. Report failed, skipped, manual and deferred checks separ
 - Optional: validated forecast defaults and configurable alerts. Cut §14.
 - Pending BFAR confirmation: same-year supplements, split receipts, Admin fallback, graduation criteria/threshold, production defaults and seven-day window. Keep proposals configurable in web/config/project-workflow.php. Record decisions before operational use.
 13.3 Sequence
-Phase 2B services: verify Phase 2A fallback/status guards → stocking and cycles → harvest, finance and issues. Phase 3 HTTP integration → Phase 4 feature tests → Phase 5 mobile UI. Run applicable backend tests before shared migration.
+Phase 2B services: verify Phase 2A fallback/status guards → stocking and cycles → harvest, finance and issues. Phase 3A.1 assisted extraction → Phase 3A.2 approval review integration → remaining Phase 3 HTTP integration → Phase 4 feature tests → Phase 5 mobile UI. Run applicable backend tests before shared migration.
 
 V5 demo order: day 1 approvals/sites/receipts, day 2 units/stocking, day 3 harvest/finance/issues/status, day 4 synthetic 2026–2027 approvals, fixes and rehearsal.
 14. Deferred
-Skip Terminated status, predictive timelines, observed fish survival, issue reopening/deadlines, payments/cash tracking, project attendance, offline sync, bulk import, full delivery scheduling, advanced reports, exports and OCR/PDF suggestions. Keep manual review and §6 forecasts.
+Skip Terminated status, predictive timelines, observed fish survival, issue reopening/deadlines, payments/cash tracking, project attendance, offline sync, bulk import, full delivery scheduling, advanced reports, exports and OCR. Local suggestions from digitally generated approval PDFs are authorized under §2.4. Keep manual review and §6 forecasts.
 
 Preserve membership logic, association_meetings, meeting_attendance and membership_applications.acceptance_method. Membership reference only: FO schedules meetings/training and records training attendance. Secretary handles applicant meeting attendance with FO fallback. Three consecutive finalized qualifying meetings required. Absence breaks streak. Cancelled meetings and training do not count.

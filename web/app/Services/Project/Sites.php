@@ -10,6 +10,7 @@ use App\Models\ProjectInstallation;
 use App\Models\ProjectIssue;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
+use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,14 @@ final class Sites
             ])->save();
             $this->audit->write($actor, $project, 'site_damage_flagged', $damage, $incidentOn,
                 new: $damage->only(['site_id', 'issue_id', 'findings']));
+
+            $ready = $site->units()->where('status', ProjectUnitStatus::Ready)->orderBy('id')->lockForUpdate()->get();
+            foreach ($ready as $unit) {
+                $unit->forceFill(['status' => ProjectUnitStatus::Planned])->save();
+                $this->audit->write($actor, $project, 'unit_readiness_revoked', $unit, $incidentOn,
+                    old: ['status' => ProjectUnitStatus::Ready->value],
+                    new: ['status' => ProjectUnitStatus::Planned->value, 'site_damage_id' => $damage->id]);
+            }
 
             return $damage;
         });

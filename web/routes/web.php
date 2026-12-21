@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\ProjectApprovalReviewController;
 use App\Http\Controllers\WorkspaceDirectoryController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
-foreach (['activity', 'application', 'association', 'batch', 'claim', 'cycle', 'delivery', 'harvest', 'invitation', 'issue', 'meeting', 'membership', 'photo', 'project', 'receipt', 'report', 'sale', 'site', 'training', 'use'] as $parameter) {
+foreach (['activity', 'application', 'association', 'batch', 'claim', 'cycle', 'delivery', 'harvest', 'invitation', 'issue', 'meeting', 'membership', 'photo', 'project', 'receipt', 'report', 'review', 'sale', 'site', 'training', 'use'] as $parameter) {
     Route::pattern($parameter, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
 }
 
@@ -14,6 +15,21 @@ require __DIR__.'/web/system-admin.php';
 require __DIR__.'/web/field-officer.php';
 require __DIR__.'/web/association-member.php';
 require __DIR__.'/web/shared.php';
+
+Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin->value.','.AccountRole::FieldOfficer->value])
+    ->controller(ProjectApprovalReviewController::class)->group(function (): void {
+        Route::prefix('projects/approval-reviews')->name('projects.approval-reviews.')->group(function (): void {
+            Route::post('/', 'store')->middleware('throttle:10,1,approval-review-write')->name('store');
+            Route::get('/{review}', 'show')->middleware('throttle:60,1,approval-review-read')->name('show');
+            Route::get('/{review}/associations/{association}', 'select')->middleware('throttle:60,1,approval-review-read')->name('select');
+            Route::get('/{review}/document', 'download')->middleware('throttle:10,1,approval-review-download')->name('download');
+            Route::post('/{review}/retry', 'retry')->middleware('throttle:10,1,approval-review-write')->name('retry');
+            Route::post('/{review}/associations/{association}/confirm', 'confirm')
+                ->middleware('throttle:10,1,approval-review-write')->name('confirm');
+        });
+        Route::post('/projects/{project}/allocations/{input}/void', 'void')->whereUuid('input')->scopeBindings()
+            ->middleware('throttle:10,1,approval-review-write')->name('projects.approval-allocations.void');
+    });
 
 // Register the role-specific directories declared in config/workspaces.php.
 $contextPages = [

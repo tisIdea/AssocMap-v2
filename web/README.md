@@ -9,17 +9,72 @@
 
 ## Project approval PDFs
 
-The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates up to five 5 MB delivery proof photos. Use the same request limit at your web server or proxy.
+The approval review endpoint accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates up to five 5 MB delivery proof photos. Use the same request limit at your web server or proxy.
 
-For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
+For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Back up the configured private disk with the database. Preserve confirmed objects under both `project-approvals` and `project-approval-reviews`.
 
-The System Admin or the currently assigned Field Officer can register a project. The Field Officer uploads a PDF for the selected association. The System Admin may also reuse an existing approval document. Staff can preview suggestions from a new PDF before saving and edit each field. The web PHP process needs Poppler's `pdftotext` on its PATH for previews. On Windows, verify availability with `Get-Command pdftotext.exe` before starting Laravel. The preview reads text from the first 20 pages. Enter missing values manually, including for scans without a text layer. Only the System Admin enters the optional planned start and expected end dates. Staff confirm the input names, quantities, units, and any live-input types. Prices stay in the PDF.
+System Administrators and currently assigned Field Officers can confirm approvals through the [private approval review endpoints](#private-approval-review-phase-3a2). Staff verify BFAR approval, the selected association's project information, and each documented share. Administrators can enter a documented manual review after extraction fails.
 
 Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Keep `storage/app/private/association-registration-references` on persistent storage and include it in the database backup plan.
 
 Project Input receipt photos accept JPEG, PNG, and WebP up to 5 MB each. Keep `storage/app/private/project-delivery-photos` on persistent storage and back it up with the database. Each receipt can retain up to five private photos. Batch proof is available to the System Admin, the assigned Field Officer, and the association Secretary.
 
 The assigned Field Officer schedules approved inputs in **Project Inputs**. The Secretary or assigned Field Officer records and confirms receipts. The Secretary submits completed installations in **Site Progress**, where the Field Officer verifies them. After a live-input receipt is confirmed, the Secretary or assigned Field Officer records actual stocking in **Production monitoring**. The first stocking moves the project to Ongoing and leaves it open for continued monitoring.
+
+### Assisted PDF extraction (Phase 3A.1)
+
+Use OpenDataLoader PDF 2.6.0 with Java 11 or later. Python 3.11 or later can install the pinned package in an isolated environment. The Laravel service starts Java directly with the package's bundled CLI JAR. PHP needs `proc_open` and Fileinfo. The local check used PHP 8.4.27, Python 3.14.0, and Java 24.0.2. [OpenDataLoader 2.6.0](https://pypi.org/project/opendataloader-pdf/2.6.0/) · [Upstream JSON schema](https://github.com/opendataloader-project/opendataloader-pdf/blob/main/schema.json)
+
+If Java or Python is missing, install the missing runtime from PowerShell and open a fresh terminal. [Eclipse Adoptium](https://adoptium.net/installation) · [Python on Windows](https://docs.python.org/3.14/using/windows.html)
+
+```powershell
+winget install --exact --id EclipseAdoptium.Temurin.25.JDK
+winget install --exact --id Python.Python.3.14
+java -version
+py -3.14 --version
+```
+
+From the repository root, create the ignored virtual environment and run the focused, database-independent tests.
+
+```powershell
+$pdfVenv = 'web/storage/app/private/opendataloader-venv'
+py -3.14 -m venv $pdfVenv
+& "$pdfVenv/Scripts/python.exe" -m pip install 'opendataloader-pdf==2.6.0'
+& "$pdfVenv/Scripts/opendataloader-pdf.exe" --help
+$pdfJar = (Resolve-Path "$pdfVenv/Lib/site-packages/opendataloader_pdf/jar/opendataloader-pdf-cli.jar").Path
+$env:APPROVAL_PDF_TEST_JAR = $pdfJar
+Push-Location web
+try {
+    php vendor/bin/phpunit tests/Unit/ProjectApprovalExtractionTest.php tests/Unit/AssistedApprovalParserTest.php tests/Unit/OpenDataLoaderPdfTest.php
+} finally {
+    Pop-Location
+}
+```
+
+Configure `APPROVAL_PDF_OPENDATALOADER_JAR` with the absolute JAR path. Configure `APPROVAL_PDF_JAVA` with `java` from the PHP worker's PATH or an absolute Java executable path. Quote environment values containing spaces. The real test takes its JAR from `APPROVAL_PDF_TEST_JAR` and optionally takes Java from `APPROVAL_PDF_TEST_JAVA`. Without the test JAR setting, PHPUnit runs the deterministic checks and reports one skipped converter test.
+
+On the production host, install a supported Java runtime, ship the pinned JAR in a trusted location outside the web root, and grant the PHP worker execute access to Java and read access to the JAR. Python is needed only if the host provisions the JAR with pip. Give the converter a private writable `storage/app/private` directory and sufficient temporary disk capacity. Keep the existing request limits and private source storage configured. The extraction uses one Java thread, a 256 MiB maximum JVM heap, a default 30-second process timeout, a default 4 MiB JSON read limit, and a 100-page review limit. Size the worker's memory and temporary disk quotas for concurrent conversions, including JVM native memory and JSON generated before PHP checks its size. When enabling the HTTP workflow, ensure the worker and request budgets accommodate the configured converter timeout. Run the synthetic check as the deployed worker before enabling staff access.
+
+Phase 3A.1 provides the internal extraction and projection used by the approval review routes.
+
+### Private approval review (Phase 3A.2)
+
+The web and queue processes share the same application key, private upload disk, and database cache and lock configuration. Use the existing database queue for background extraction. The queue worker needs access to Java and the JAR. Keep the converter timeout below the worker timeout, and the worker timeout below the queue retry interval. The defaults are 30 seconds for the converter, 60 seconds in the deployment worker command below, and 90 seconds for the database retry interval. Configure PHP and the reverse proxy to accept a 10 MiB PDF plus multipart overhead.
+
+Reviews expire after 24 hours. An extraction attempt that stays pending for 10 minutes can be retried. Laravel's scheduler runs `projects:clean-approval-reviews` hourly to remove expired, unreferenced uploads after a one-hour grace period and prune expired approval entries from the database cache. Run the scheduler on the same release with access to the private disk and cache. A confirmed document can keep its original object in the review upload directory, so that directory needs reference-aware cleanup through the command. Keep private responses and PDFs out of the PWA cache and keep the cache tables inaccessible to public database clients.
+
+Phase 5 should replace the intake form and `project-intake.js` preview calls with this authenticated JSON flow. Send the session CSRF token on writes.
+
+| Action | Endpoint under `/projects/approval-reviews` |
+| --- | --- |
+| Start | `POST /` with `approval_pdf` or `approval_document_id`. An FO reusing a document also supplies an assigned `association_id` already linked to the document. |
+| Poll | `GET /{review}` returns status, expiry, warnings and the authorized association selector. |
+| Review | `GET /{review}/associations/{association}` returns only the selected beneficiary's suggestions, missing fields and evidence. |
+| Retry | `POST /{review}/retry` queues a failed or manual review again while the source is available. |
+| Confirm | `POST /{review}/associations/{association}/confirm` submits the reviewed project fields and allocations, plus `bfar_approved` and `reviewed`. Send `project_index` for distinct groups and `suggestion_index` on each reviewed source line. Document corrections with `review_note` and line `source_reference` as applicable. |
+| Download | `GET /{review}/document` serves the source PDF to the owning administrator. The existing project download also requires an administrator. |
+
+Handle `processing`, `ready`, `manual_review`, and `failed` outcomes, and show an expired or unavailable state for HTTP 410. Keep corrected input available on validation or retryable failures. Display source schedules and pages. The Admin allocation void action uses `POST /projects/{project}/allocations/{input}/void` with `reason` and `event_on`. The legacy create forms still render, and their submit and preview routes now return 410. Remove the FO raw PDF link when wiring the scoped review interface.
 
 ## Authenticated workspaces
 

@@ -654,3 +654,93 @@ The race commits synthetic fixtures and a winning allocation so the blocked conn
 - The race observed the competitor blocked by the parent backend on the association lock. The winner reserved 70.000 of 100.000, and the competitor rejected the updated balance of 30.000. Exactly one cycle, one allocation and one stocking audit entry were written. The audited cleanup voided the winning allocation and restored the full 100.000 balance. Readback showed the synthetic project Not Started and its only cycle voided.
 - Retained synthetic project 01a29341-9e0d-7c5a-9367-89ac4a93dbb2 has one approval document, one site, two units, two unit inspections, one input and one receipt, one voided cycle and allocation, and 12 immutable audit rows. Supporting fixtures comprise two associations, seven accounts, four memberships, four officer terms, four field assignments, and one each of municipality, barangay and commodity. No harvest fixtures remained. No guards were disabled.
 - No code defects required changes in this verification. Strict OpenSpec and scoped whitespace checks passed. The full whitespace check still reports the pre-existing blank line at docs/AGENTS.md line 125.
+
+## 2026-12-20 Project workflow Phase 2C
+
+The old synthetic PDF marker matched one retained approval document from the committed race. Approval import reused the matching SHA-256 row, but the fresh fake disk lacked the stored PDF. The pre-change replay test reproduced the storage error. Each test instance now namespaces its PDF bytes and reuses the same bytes for the same marker. The committed race skips before fixture setup when disabled and uses separate PDF and geography identifiers when authorized.
+
+Each run verified `db:show --env=disposable` at `127.0.0.1:55433/assocmap_phase1_test` with `DB_URL` cleared and SSL disabled. The final focused runner checked the disposable environment again, excluded both repository PHPUnit XML profiles and set `ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES=0`. The earlier Artisan diagnostic passed the application assertions but reported a duplicate `--configuration` runner warning.
+
+| Check | Result |
+| --- | --- |
+| Focused Phase 2A and 2B run 1 | 24 total, 23 passed, 0 failures, 0 errors, 1 skipped, 254 assertions. Exit 0. |
+| Focused Phase 2A and 2B run 2 | 24 total, 23 passed, 0 failures, 0 errors, 1 skipped, 254 assertions. Exit 0. No database cleanup between runs. |
+| PostgreSQL verification | 40 passed, 0 failed, 0 skipped. Both history truncate-denial checks were rejected by the enabled guards. The script rolled back. |
+| Retained fixture readback | 1 approval document, 1 project and 12 audit rows before and after. |
+| Static checks | PHP lint and scoped Pint passed on both changed test files. Strict OpenSpec validation and `git diff --check` passed. |
+
+The existing replay and duplicate-allocation assertions passed in both runs. The committed-fixture stocking race was the sole skip. The rollback-only independent-connection index test passed. No newly exposed business-rule failures occurred in the suite. The [Phase 2 audit findings](../audits/phase2-audit.md) remain the scope for remediation.
+
+## 2026-12-20 Project workflow Phase 2D
+
+Phase 2D confirmed and corrected the preparation, site readiness, financial correction, audit capacity and integrity, and issue ancestry findings in the [Phase 2 audit](../audits/phase2-audit.md).
+
+- Not Started expenses must match a configured preparation purpose and an active, same-project association input, with no cycle. The existing Preparation and Purchase paths cover installation materials and pre-stocking materials respectively. Submission, correction, resubmission and review recheck eligibility. Any other qualifying purpose or input category needs a business decision.
+- Site damage returns Ready units to Planned and audits each change. Clearance preserves suspension and unit status, and existing Growing cycles can still harvest and record permitted finance. Fresh inspection records the site's clearance count in existing audit history because the timestamp columns have second precision. Older Ready units on previously damaged sites require an inspection under the new rule. New stocking requires inspection by the stocking date. Existing-cycle registration checks current readiness and keeps the historical stocking date.
+- Sections 8.1 and 11.3 preserve the Admin review requirement for historical material FO edits and reserve current financial corrections for Admins. The earlier regression now rejects a new FO edit and uses rollback-only historical data to verify the rule after a past FO edit. Ordinary resubmission preserves existing values. An Admin correction needs a reason and returns the entry to pending review. Authors, resubmitters and material editors cannot verify their own work after reassignment or role change. Locked allocation checks and the pending-only review transition prevent repeated verification from counting the same entry twice.
+- Finance and receipt audit entries record the real actor and effective office or staff role. Forced PostgreSQL audit insertion failures rolled back expense submission and correction, receipt insertion, and damage and readiness changes. Correction snapshots retain meaningful values and prior review metadata. Buyer and receiver change markers preserve privacy.
+- Issue links now validate ancestry across sales, uses, harvests, cycles, units, sites, receipts, expenses and applicable stock inputs. Tests preserve member reports and finance record visibility.
+
+### Verification
+
+The disposable runner cleared DB_URL, disabled SSL, checked uncached Laravel configuration and excluded both PHPUnit XML profiles. Artisan and psql confirmed 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. The PHPUnit bootstrap checked the live connection before fixture writes. The committed-fixture race remained disabled.
+
+| Check | Result |
+| --- | --- |
+| Focused Phase 2A/2B/2D run 1 | 31 total, 30 passed, 1 authorized skip, 354 assertions, zero failures or errors. Exit 0. |
+| Focused Phase 2A/2B/2D run 2 | 31 total, 30 passed, 1 authorized skip, 354 assertions, zero failures or errors. Exit 0. No cleanup between runs. |
+| PostgreSQL verification | All 40 checks passed, zero failed or skipped, exit 0 and final ROLLBACK. |
+| Retained fixture readback | One project, one approval document and 12 audit rows before and after. |
+| Static checks | PHP lint and scoped Pint passed for 13 PHP files. Strict OpenSpec validation and git diff --check passed. |
+
+The first expanded suite exposed timestamp precision and three fixture problems. The targeted rerun passed 4 tests and 48 assertions. An intermediate pair of full runs passed with 351 assertions each. The first SQL output capture stopped at a notice, and a later wrapper counted the savepoint rollback along with the final rollback. The final SQL run verified all 40 passes and the terminal rollback. The rollback-only independent-connection index check passed in both final suites. The committed-fixture stock race was the sole skip in each suite.
+
+### Deferred schema and Phase 3 conditions
+
+Receipts, sales, harvest uses and cycle-only expenses lack a durable operation key. A retry after a lost response can append another row when validation and balances allow it. The unique input-purchase link rejects a repeated insert, so input-linked expenses also lack successful replay semantics. Legitimate identical deliveries and sales must remain possible.
+
+One forward migration can add an operation table with project and actor foreign keys, a constrained action, a client UUID, a normalized request fingerprint and a result record UUID. Uniquely scope the client UUID to project, actor and action. Require callers to retain a stable UUID across retries of one logical submission. Reauthorize and resolve matching replays under the existing locks, reject a key reused for different validated input, and commit the operation row, business result and audit together. Treat additional-input creation and its first receipt as one operation and resolve a replay before uploading evidence again. No migration was created or run.
+
+Phase 3 integration can begin locally. Controllers must source the actor from the authenticated session, load and authorize the project and nested records server-side, and derive author, reviewer, association and fallback capacity through existing policies and services. Before exposing the revised writes, switch or disable legacy writers for approval and intake, delivery receipts, site publication and installation, actual dates and closure, stocking and forecasts, harvest and distribution finance, issue resolution, and gallery visibility. Pending legacy finance without reliable submission history needs reconciliation before review. Public pin eligibility after the last approval is voided and private evidence cleanup after a caller's outer transaction rolls back also need cutover verification. SAAD gross visibility, existing harvest void rules, and other out-of-scope audit findings remain deferred.
+
+## 2026-12-20 Project workflow Phase 3A.1
+
+Windows verification used PHP 8.4.27, Laravel 12.74.0, Symfony Process 7.4.24, Python 3.14.0 and Java 24.0.2. The existing ignored virtual environment supplied the pinned OpenDataLoader PDF 2.6.0 JAR. See the [runtime setup](../../web/README.md#assisted-pdf-extraction-phase-3a1) and [supplied synthetic proposal](AssocMap_Cebu_Project_Proposal_Synthetic.pdf).
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Focused PHPUnit suite, including three legacy parser checks | Real extraction, deterministic normalized layout fixtures and process fakes | 11 passed, 150 assertions, zero failures and skips. The first run failed on an assumed ordering of section labels. The assertion now checks section presence and verified allocation pages. |
+| Real extraction through Laravel Process and the review projection | Seven-page digital proposal, local standard CLI, 9.885 seconds | All 12 tables detected, including the Siganid budget table nested in a list. Both supplied fixture PDF hashes matched the before-check values. |
+| Real converter failure smoke checks | Synthetic image-only, password-protected, damaged PDF, and a one-second configured timeout on the supplied proposal | Returned `no_readable_text`, `pdf_unreadable`, `pdf_unreadable`, and `extraction_timed_out` respectively. The timeout returned in 9.783 seconds end to end on this Windows host. Temporary directories were cleaned. |
+| Legacy preview with Poppler | Actual Alcantara synthetic PDF, process-local PATH | Extracted “Alcantara Milkfish Cage Grow-Out”, Milkfish and four planned input rows. |
+| PHP syntax, scoped Pint, strict OpenSpec validation and whitespace check | Changed PHP files and the existing OpenSpec change | Passed. |
+| Database, hosted runtime and HTTP authorization | Phase 3A.1 service boundary | Database-independent verification. The earlier 30 tests, 354 assertions, one authorized skip and 40 PostgreSQL checks remain Phase 2D evidence. Phase 3A.2 must verify current-role authorization, stored review ownership, private access, confirmation and cutover. |
+
+Document comparison passed for reference `TEST-CEB-2026-001`, program year 2026, issue date 2026-06-15, the cover title and proponent, BFAR 7 SAAD Phase II (printed as “BFAR 7 – SAAD PHASE II PROGRAM”), planned budget PHP 8,373,300.00, 18 unique beneficiary associations, seven components and 12 tables. A/B describe four new cages, C describes nine existing cages and D lists harvest coverage for 13 cages already counted across A to C. The separate B and C fingerling totals were 32,000 and 72,000.
+
+CFA matched by exact name and returned one Milkfish cage-culture project with a six-month duration, one production unit and schedules A, B and D. The HDPE cage came from A on page 2. The row on page 6 supplied 8,500 free fingerlings and the five feed quantities of 8, 16, 29, 93 and 45 bags. The per-beneficiary rule on page 6 supplied 10 boxes of HDPE fish tubs, 10 insulated boxes, one scale and eight crates. Every expected CFA field was present. Selecting Coral Reach from the same in-memory result returned its own 7,500 fingerlings and omitted CFA's allocation.
+
+Siganid and Garungan remain unsupported and require manual review. The synthetic fixture establishes one digital layout. Missing shares, ambiguous beneficiary matches, conflicting quantities, unfamiliar layouts and scans require staff review. Production hosting and Phase 3A.2 access and confirmation remain open.
+
+## 2026-12-21 Project workflow Phase 3A.2
+
+The guarded runner verified Laravel and PostgreSQL at 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. It used the uncached disposable configuration, empty DB_URL, disabled SSL and explicit PHPUnit paths outside the repository XML profiles. Tests used rollback-only fixtures and a fake private disk. The committed stocking race remained disabled. The retained project, approval document and audit counts stayed at 1, 1 and 12.
+
+| Check | Result |
+| --- | --- |
+| Phase 2A–2D | 31 total, 30 passed, 354 assertions, zero failures or errors, one authorized skip for the committed-fixture stocking race. |
+| Phase 3A.1 | 11 passed, 150 assertions, zero failures, errors or skips. Real OpenDataLoader extraction took 9.838 seconds. |
+| Phase 3A.2 | 13 passed, 273 assertions, zero failures, errors or skips. The Cebu test dispatched through Laravel's database queue and processed the queued job in the test process. The job used the real OpenDataLoader 2.6.0 converter and took 9.735 seconds, including queue read and execution. The other extraction scenarios used process fakes. |
+| PostgreSQL checks | 40 passed, zero failed or skipped. The script ended with ROLLBACK. |
+| PHP and source checks | PHP lint passed on 20 changed PHP files retained in the tree. Pint passed on the 16 files in the focused clean scope. The bootstrap, console and two workspace route files retain pre-existing formatting findings. Strict OpenSpec validation and git diff --check passed. |
+
+The first Phase 3A.2 run stopped on a gap in the synthetic officer coverage fixture. A later run exposed incomplete fake converter cell metadata and a receipt assertion aimed at the wrong foreign key. Those fixtures and assertions were corrected before the passing runs. The real job and all writes used the disposable database and fake private storage.
+
+| Beneficiary | Actual import |
+| --- | --- |
+| Coastal Fisherfolk Association | One Milkfish cage-culture project, *Milkfish culture in a modular HDPE cage*, with one target unit. The issue date was 2026-06-15, the reference was TEST-CEB-2026-001 and all 11 inputs were for program year 2026. The six-month project duration was retained in audit metadata. Schedule A page 2 supplied one HDPE cage. Schedule B page 6 supplied 8,500 fingerlings and five feed allocations of 8, 16, 29, 93 and 45 bags. Schedule D page 6 supplied 10 boxes of fish tubs, 10 insulated boxes, one scale and eight crates. The project had 11 approval audit rows. |
+| Coral Reach Fishers Association | One independent project with 11 approved inputs, including its own 7,500 fingerlings, and 11 approval audit rows. It used the same confirmed document and extraction as Coastal. |
+
+The two confirmations used one source document. Replaying Coastal, including with a changed production system, left its inputs and audit history unchanged. A second PostgreSQL backend blocked on the document SHA-256 and allocation fingerprint indexes. Both complete HTTP requests could only be replayed sequentially because another connection cannot read the uncommitted fixtures. Forced project and audit foreign-key failures rolled back the import, returned a sanitized error, retained the authorized review and permitted a successful retry. Neither approval created receipts, stock, cycles, units, sites or financial postings. The supplied PDF's hash stayed unchanged.
+
+There is no schema change. Phase 5 needs to replace the retired submit and preview calls and the Field Officer source PDF link, and render the status and evidence from the scoped endpoints. Before release, exercise the deployed queue worker, scheduler, private storage and HTTP upload limits. The local CLI PHP configuration was 2M upload and 8M POST. The HTTP-kernel tests verified the Laravel 10 MiB validation independently of those server settings. Phase 3A.3 can proceed locally. The OpenSpec change remains open. See the [approval review HTTP and deployment handoff](../../web/README.md#private-approval-review-phase-3a2).

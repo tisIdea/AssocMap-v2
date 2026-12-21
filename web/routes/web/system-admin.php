@@ -66,8 +66,8 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');
     Route::get('/admin/projects/create', [ProjectIntakeController::class, 'create'])->name('admin.projects.create');
-    Route::post('/admin/projects', [ProjectIntakeController::class, 'store'])->name('admin.projects.store');
-    Route::post('/admin/projects/approval-preview', [ProjectIntakeController::class, 'preview'])
+    Route::post('/admin/projects', [ProjectIntakeController::class, 'retired'])->name('admin.projects.store');
+    Route::post('/admin/projects/approval-preview', [ProjectIntakeController::class, 'retired'])
         ->middleware('throttle:10,1')->name('admin.projects.approval.preview');
     Route::prefix('/admin/projects/{project}/photos')->name('admin.projects.photos.')->group(function () {
         Route::get('/', [ProjectPhotoController::class, 'index'])->name('index');

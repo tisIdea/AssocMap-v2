@@ -3,9 +3,13 @@
 // Defines the application command-line tasks.
 
 use App\Models\User;
+use App\Services\Project\ApprovalReviews;
+use App\Services\Project\ApprovalReviewSource;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -13,6 +17,22 @@ use Illuminate\Validation\Rules\Password;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('projects:clean-approval-reviews', function (ApprovalReviewSource $source, ApprovalReviews $reviews): int {
+    try {
+        $source->sweepExpired();
+        $reviews->pruneExpiredCache();
+    } catch (Throwable) {
+        Log::warning('Expired approval review cleanup could not be completed.');
+        $this->error('Private approval cleanup could not be completed.');
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Remove expired unreferenced private approval uploads');
+
+Schedule::command('projects:clean-approval-reviews')->hourly()->withoutOverlapping();
 
 Artisan::command('assocmap:first-admin', function () {
     if (! $this->input->isInteractive()) {

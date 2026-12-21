@@ -6,6 +6,8 @@ use App\Models\AccountStatus;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectExpense;
+use App\Models\ProjectFundingSource;
+use App\Models\ProjectInput;
 use App\Models\ProjectProductionCycle;
 use App\Models\User;
 
@@ -34,8 +36,7 @@ final class ProjectStatusGuard
     {
         $rule = self::MATRIX[$project->workflow_status->value][$action] ?? false;
         $allowed = match ($rule) {
-            'preparation' => $record instanceof ProjectExpense && $record->project_id === $project->id
-                && $record->input_id !== null && $record->cycle_id === null,
+            'preparation' => $record instanceof ProjectExpense && $this->isPreparation($project, $record),
             'existing_cycle' => $record instanceof ProjectProductionCycle && $record->exists
                 && $record->project_id === $project->id && $record->status === ProductionCycleStatus::Growing,
             default => $rule,
@@ -43,5 +44,18 @@ final class ProjectStatusGuard
         if ($actor->status !== AccountStatus::Active || ! $allowed) {
             throw new DomainRuleException('This action is unavailable at the current project status.');
         }
+    }
+
+    private function isPreparation(Project $project, ProjectExpense $expense): bool
+    {
+        if ($expense->project_id !== $project->id || $expense->input_id === null || $expense->cycle_id !== null) {
+            return false;
+        }
+
+        $category = config('project-workflow.preparation_expenses')[mb_strtolower($expense->category)] ?? null;
+
+        return $category !== null && ProjectInput::query()->where('project_id', $project->id)
+            ->whereKey($expense->input_id)->whereNull('voided_at')
+            ->where('funding_source', ProjectFundingSource::Association)->where('category', $category)->exists();
     }
 }

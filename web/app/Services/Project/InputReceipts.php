@@ -58,7 +58,8 @@ final class InputReceipts
                 'recorded_on' => $context['event_on'],
             ])->save();
             $this->audit->write($actor, $project, 'additional_input_recorded', $input, $context['event_on'], $context['fallback_reason'],
-                new: ['category' => $category->value, 'unit' => $input->unit, 'covered_role' => $context['covered_role']]);
+                new: ['category' => $category->value, 'unit' => $input->unit, 'covered_role' => $context['covered_role']],
+                capacity: AssociationPosition::Secretary);
 
             return $this->saveReceipt($actor, $project, $input, $context, $this->quantity($quantity), $receiver);
         });
@@ -150,11 +151,14 @@ final class InputReceipts
             'quantity' => $quantity,
             'receiver_name' => $this->text($receiver, 'receiver name', 150),
         ])->save();
-        $fields = ['received_on', 'quantity', 'receiver_name', 'covered_role', 'replaces_receipt_id'];
+        $fields = ['input_id', 'received_on', 'quantity', 'recorded_by', 'covered_role', 'replaces_receipt_id'];
         $this->audit->write($actor, $project, $original === null ? 'receipt_recorded' : 'receipt_corrected', $receipt,
             $context['event_on'], $context['correction_reason'] ?? $context['fallback_reason'] ?? null,
             $original === null ? null : Arr::only($original->attributesToArray(), $fields),
-            Arr::only($receipt->attributesToArray(), $fields));
+            Arr::only($receipt->attributesToArray(), $fields) + ($original === null ? [] : [
+                'receiver_changed' => $original->receiver_name !== $receipt->receiver_name,
+            ]),
+            $original === null ? AssociationPosition::Secretary : $actor->recognizedRole());
 
         return $receipt->refresh();
     }

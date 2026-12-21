@@ -5,6 +5,7 @@ namespace App\Services\Project;
 use App\Models\FinanceVerificationStatus;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
+use App\Models\ProjectAuditLog;
 use App\Models\ProjectExpense;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectHarvest;
@@ -15,9 +16,12 @@ use App\Models\ProjectInputReceipt;
 use App\Models\ProjectInstallation;
 use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectProductionCycle;
+use App\Models\ProjectSite;
+use App\Models\ProjectSiteDamage;
 use App\Models\ProjectStatus;
 use App\Models\ProjectStocking;
 use App\Models\ProjectUnit;
+use App\Models\ProjectUnitInspection;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -86,7 +90,7 @@ final class Stocking
             if (($input && $existing && $input->funding_source !== $registration) || (! $input && $kg !== null)) {
                 throw new DomainRuleException('Check the linked input and funding.');
             }
-            $unit = $this->ready($project, $unit, $date);
+            $unit = $this->ready($project, $unit, $date, $existing);
             $used = $input ? $this->allocation($project, $input, $date, $count, $kg) : null;
             $cycle = new ProjectProductionCycle;
             $cycle->forceFill($context + [
@@ -138,15 +142,19 @@ final class Stocking
             ->lockForUpdate()->find($id) ?? throw new DomainRuleException('Stocking input unavailable.');
     }
 
-    private function ready(Project $project, ProjectUnit $unit, string $date): ProjectUnit
+    private function ready(Project $project, ProjectUnit $unit, string $date, bool $existing): ProjectUnit
     {
         $unit = $project->units()->lockForUpdate()->find($this->recordId($unit));
-        if (! $unit || $unit->status !== ProjectUnitStatus::Ready || ! $unit->inspected_on || $unit->inspected_on->toDateString() > $date) {
-            throw new DomainRuleException('Select a Ready unit inspected by the stocking date.');
+        if (! $unit || $unit->status !== ProjectUnitStatus::Ready || ! $unit->inspected_on
+            || (! $existing && $unit->inspected_on->toDateString() > $date)) {
+            throw new DomainRuleException('Select a Ready unit. New stocking requires an inspection by the stocking date.');
         }
         $site = $project->sites()->whereNull('archived_at')->find($unit->site_id);
         if (! $site || $this->openDamage($site)->exists()) {
             throw new DomainRuleException('The site is unavailable or damaged.');
+        }
+        if (! $this->hasFreshInspection($site, $unit)) {
+            throw new DomainRuleException('A fresh unit inspection is required after site damage clearance.');
         }
         $cycles = $project->cycles()
             ->where('unit_id', $unit->id)
@@ -158,6 +166,27 @@ final class Stocking
         }
 
         return $unit;
+    }
+
+    private function hasFreshInspection(ProjectSite $site, ProjectUnit $unit): bool
+    {
+        $count = ProjectSiteDamage::query()->where('site_id', $site->id)->whereNotNull('cleared_at')->count();
+        if ($count === 0) {
+            return true;
+        }
+        $date = $unit->inspected_on->toDateString();
+        if ($date < $this->siteClearanceDate($site)) {
+            return false;
+        }
+        $matchingAudit = ProjectAuditLog::query()->where('project_id', $site->project_id)
+            ->where('record_type', $unit->getTable())->where('record_id', $unit->id)
+            ->where('action', 'unit_inspected')->where('effective_on', $date)
+            ->where('new_values->site_id', $site->id)
+            ->where('new_values->cleared_damage_count', (string) $count)->pluck('new_values')
+            ->pluck('inspection_id')->filter()->all();
+
+        return ProjectUnitInspection::query()->where('unit_id', $unit->id)->whereKey($matchingAudit)
+            ->where('status', ProjectUnitStatus::Ready)->where('inspected_on', $date)->exists();
     }
 
     private function allocation(Project $project, ProjectInput $input, string $date, int $count, mixed $kg, ?string $exclude = null): string

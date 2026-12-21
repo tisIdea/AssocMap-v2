@@ -3,6 +3,7 @@
 namespace App\Services\Project;
 
 use App\Models\AccountRole;
+use App\Models\AssociationPosition;
 use App\Models\FinanceVerificationStatus;
 use App\Models\HarvestUsePurpose;
 use App\Models\Project;
@@ -198,7 +199,8 @@ final class Finances
             ])->save();
             $this->audit->write($actor, $project,
                 'investment_recorded', $plan, $date, $context['fallback_reason'],
-                new: $plan->getAttributes());
+                new: $plan->only(['planned_on', 'amount', 'expense_id', 'covered_role']),
+                capacity: AssociationPosition::Treasurer);
 
             return $plan;
         });
@@ -207,17 +209,27 @@ final class Finances
     private function submit(User $actor, Project $project, Model $entry, string $date, array $context): Model
     {
         $entry->forceFill($context + ['status' => FinanceVerificationStatus::PendingVerification])->save();
-        $this->audit->write($actor, $project, 'finance_submitted', $entry, $date, $context['fallback_reason'], new: $this->snapshot($entry));
+        $this->audit->write($actor, $project, 'finance_submitted', $entry, $date, $context['fallback_reason'],
+            new: $this->snapshot($entry), capacity: AssociationPosition::Treasurer);
 
         return $entry;
     }
 
     private function snapshot(Model $entry): array
     {
-        return Arr::except($entry->getAttributes(), ['buyer', 'evidence_key', 'gross_revenue']);
+        $values = Arr::only($entry->getAttributes(), [
+            'project_id', 'input_id', 'cycle_id', 'harvest_id', 'incurred_on', 'category', 'amount',
+            'quantity_sold', 'unit_price', 'sale_date', 'quantity_used', 'purpose', 'used_on',
+            'status', 'recorded_by', 'covered_role', 'reviewed_by', 'reviewed_at',
+        ]);
+        if ($entry instanceof ProjectHarvestSale) {
+            $values['buyer_recorded'] = $entry->buyer !== null;
+        }
+
+        return $values;
     }
 
-    private function lockedEntry(User $actor, Project $project, ProjectExpense|ProjectHarvestSale|ProjectHarvestUse $entry): array
+    private function lockedEntry(Project $project, ProjectExpense|ProjectHarvestSale|ProjectHarvestUse $entry): array
     {
         $id = $this->recordId($entry);
         $harvest = null;
@@ -230,7 +242,6 @@ final class Finances
             $query->where('harvest_id', $harvestId);
         }
         $entry = $query->lockForUpdate()->find($id) ?? throw new DomainRuleException('Entry unavailable.');
-        $this->status->ensure($actor, $project, 'finance', $entry instanceof ProjectExpense ? $entry : null);
 
         return [$entry, $harvest];
     }
@@ -244,8 +255,9 @@ final class Finances
     ): void {
         DB::transaction(function () use ($actor, $project, $entry, $verify, $reason) {
             [$actor, $project] = $this->scoped($actor, $project);
-            [$entry] = $this->lockedEntry($actor, $project, $entry);
+            [$entry, $harvest] = $this->lockedEntry($project, $entry);
             $this->authorize($actor, 'verifyFinance', $entry);
+            $this->status->ensure($actor, $project, 'finance', $entry instanceof ProjectExpense ? $entry : null);
             if ($entry->status !== FinanceVerificationStatus::PendingVerification) {
                 throw new DomainRuleException('Only pending entries can be reviewed.');
             }
@@ -254,13 +266,17 @@ final class Finances
                 ->where('project_id', $project->id)
                 ->where('record_type', $entry->getTable())
                 ->where('record_id', $entry->id)
-                ->whereIn('action', ['finance_submitted', 'finance_resubmitted', 'finance_corrected'])->get()
+                ->whereIn('action', ['finance_submitted', 'finance_resubmitted', 'finance_corrected'])->get();
+            $materialHistory = $history
                 ->reject(fn ($row) => $row->action === 'finance_resubmitted' && ($row->new_values['material_edit'] ?? true) === false);
             if (! $history->contains(fn ($row) => $row->action === 'finance_submitted' && $row->actor_id === $entry->recorded_by)
                 || $entry->recorded_by === $actor->id
                 || $history->contains('actor_id', $actor->id)
-                || ($actor->recognizedRole() !== AccountRole::Admin && $history->contains('actor_role', AccountRole::FieldOfficer->value))) {
+                || ($actor->recognizedRole() !== AccountRole::Admin && $materialHistory->contains('actor_role', AccountRole::FieldOfficer->value))) {
                 throw new DomainRuleException('Independent review is required. Check author and editor history.');
+            }
+            if ($verify && $harvest) {
+                $this->reserveEntry($harvest, $entry);
             }
             $old = $this->snapshot($entry);
             $entry->status = $verify ? FinanceVerificationStatus::Verified : FinanceVerificationStatus::Returned;
@@ -270,7 +286,7 @@ final class Finances
             $entry->save();
             $this->audit->write($actor, $project,
                 $verify ? 'finance_verified' : 'finance_returned', $entry, now('Asia/Manila')->toDateString(), $entry->review_reason,
-                $old, $this->snapshot($entry));
+                $old, $this->snapshot($entry), $actor->recognizedRole());
         });
     }
 
@@ -306,12 +322,15 @@ final class Finances
     ): void {
         DB::transaction(function () use ($actor, $project, $entry, $changes, $correction, $reason, $foUnavailableReason) {
             [$actor, $project] = $this->scoped($actor, $project, $correction !== null ? 'correctEntry' : 'view');
-            [$entry, $harvest] = $this->lockedEntry($actor, $project, $entry);
+            [$entry, $harvest] = $this->lockedEntry($project, $entry);
             if ($entry->status === FinanceVerificationStatus::Voided
                 || ($correction === null && $entry->status !== FinanceVerificationStatus::Returned)) {
                 throw new DomainRuleException('This entry cannot be resubmitted.');
             }
             $old = $this->snapshot($entry);
+            if ($entry->review_reason !== null) {
+                $old['review_reason'] = $entry->review_reason;
+            }
             $today = now('Asia/Manila')->toDateString();
             $context = $correction === null ? $this->treasurer($actor, $project, $today, $reason, $foUnavailableReason) : [];
             $fields = match (true) {
@@ -333,11 +352,16 @@ final class Finances
                 };
             }
             $material = $entry->isDirty($fields);
+            if ($correction === null && $material) {
+                throw new DomainRuleException('Only an administrator can change financial values through a correction.');
+            }
             if ($correction !== null && ! $material) {
                 throw new DomainRuleException('Change a financial value before correcting an entry.');
             }
+            $this->status->ensure($actor, $project, 'finance', $entry instanceof ProjectExpense ? $entry : null);
+            $buyerChanged = $entry->isDirty('buyer');
             if ($harvest) {
-                $this->reserve($harvest, ($entry->sale_date ?? $entry->used_on)->toDateString(), $entry->quantity_sold ?? $entry->quantity_used, $entry);
+                $this->reserveEntry($harvest, $entry);
             } elseif (ProjectInvestmentPlan::query()
                 ->where('expense_id', $entry->id)
                 ->where('planned_on', '<', $entry->incurred_on->toDateString())->exists()) {
@@ -351,8 +375,16 @@ final class Finances
             ])->save();
             $this->audit->write($actor, $project,
                 $correction !== null ? 'finance_corrected' : 'finance_resubmitted', $entry, $today, $correction ?? $context['fallback_reason'],
-                $old, $this->snapshot($entry) + ['resubmission' => $context, 'material_edit' => $material]);
+                $old, $this->snapshot($entry) + ['material_edit' => $material]
+                    + ($correction === null ? ['resubmission' => Arr::only($context, ['recorded_by', 'covered_role'])] : [])
+                    + ($buyerChanged ? ['buyer_changed' => true] : []),
+                $correction === null ? AssociationPosition::Treasurer : $actor->recognizedRole());
         });
+    }
+
+    private function reserveEntry(ProjectHarvest $harvest, ProjectHarvestSale|ProjectHarvestUse $entry): void
+    {
+        $this->reserve($harvest, ($entry->sale_date ?? $entry->used_on)->toDateString(), $entry->quantity_sold ?? $entry->quantity_used, $entry);
     }
 
     public function summary(User $actor, Project $project, ProjectProductionCycle $cycle): array

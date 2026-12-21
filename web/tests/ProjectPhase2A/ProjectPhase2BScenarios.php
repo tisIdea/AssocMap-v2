@@ -16,6 +16,7 @@ use App\Models\ProjectIssueSeverity;
 use App\Models\ProjectPhoto;
 use App\Models\ProjectStatus;
 use App\Models\User;
+use App\Services\Project\AuditLogger;
 use App\Services\Project\Finances;
 use App\Services\Project\Harvests;
 use App\Services\Project\InputReceipts;
@@ -189,7 +190,14 @@ trait ProjectPhase2BScenarios
         $f->review($this->fo, $p, $sale, false, 'Check weight');
         $f->useHarvest($t, $p, $h, $this->today, 2, HarvestUsePurpose::Spoiled);
         $this->denies(fn () => $f->resubmit($t, $p, $sale));
-        $f->resubmit($this->fo, $p, $sale, ['quantity_sold' => 8], 'Treasurer absent');
+        $this->denies(fn () => $f->resubmit($this->fo, $p, $sale, ['quantity_sold' => 8], 'Treasurer absent'), 'correction');
+        // Simulate a material FO resubmission persisted by the earlier service.
+        $sale->refresh()->forceFill([
+            'quantity_sold' => 8, 'status' => FinanceVerificationStatus::PendingVerification,
+            'reviewed_by' => null, 'reviewed_at' => null, 'review_reason' => null,
+        ])->save();
+        app(AuditLogger::class)->write($this->fo, $p, 'finance_resubmitted', $sale, $this->today, 'Treasurer absent',
+            old: ['quantity_sold' => '10.000'], new: ['quantity_sold' => '8.000', 'material_edit' => true]);
         self::assertSame($t->id, $sale->refresh()->recorded_by);
         self::assertSame(FinanceVerificationStatus::PendingVerification, $sale->status);
         $this->denies(fn () => $f->review($this->fo, $p, $sale, true));
@@ -316,10 +324,6 @@ trait ProjectPhase2BScenarios
 
     public function test_simultaneous_stocking_cannot_overdraw_shared_balance(): void
     {
-        if (getenv('ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES') !== '1') {
-            self::markTestSkipped('Requires separate authorization to commit disposable fixtures.');
-        }
-
         [$project, $input, $firstUnit, $treasurer, $secondUnit] = $this->production();
         DB::commit();
         $worker = new Process([PHP_BINARY, __DIR__.'/stocking-race-worker.php', $treasurer->id,

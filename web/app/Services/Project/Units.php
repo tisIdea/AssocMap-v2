@@ -4,6 +4,7 @@ namespace App\Services\Project;
 
 use App\Models\Project;
 use App\Models\ProjectSite;
+use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnit;
 use App\Models\ProjectUnitInspection;
 use App\Models\ProjectUnitStatus;
@@ -74,17 +75,24 @@ final class Units
         if ($unit->status === ProjectUnitStatus::Inactive || ($unit->inspected_on !== null && $date < $unit->inspected_on->toDateString())) {
             throw new DomainRuleException('This unit is retired or has a newer inspection.');
         }
-        if ($decision === ProjectUnitStatus::Ready && $this->openDamage($site)->exists()) {
+        if ($decision === ProjectUnitStatus::Ready
+            && ($this->openDamage($site)->exists() || $date < ($this->siteClearanceDate($site) ?? $date))) {
             throw new DomainRuleException('Clear the site damage before marking a unit Ready.');
         }
 
         $old = $unit->status;
         $unit->forceFill(['status' => $decision, 'inspected_by' => $actor->id, 'inspected_on' => $date, 'inspection_findings' => $findings])->save();
-        (new ProjectUnitInspection)->forceFill([
+        $inspection = (new ProjectUnitInspection)->forceFill([
             'unit_id' => $unit->id, 'status' => $decision, 'inspected_by' => $actor->id,
             'inspected_on' => $date, 'findings' => $findings,
-        ])->save();
+        ]);
+        $inspection->save();
+        $new = ['status' => $decision->value, 'findings' => $findings, 'inspection_id' => $inspection->id, 'site_id' => $site->id];
+        if ($decision === ProjectUnitStatus::Ready) {
+            // History timestamps have second precision. Record which clearance history this inspection followed.
+            $new['cleared_damage_count'] = ProjectSiteDamage::query()->where('site_id', $site->id)->whereNotNull('cleared_at')->count();
+        }
         $this->audit->write($actor, $project, $decision === ProjectUnitStatus::Ready ? 'unit_inspected' : 'unit_retired',
-            $unit, $date, old: ['status' => $old->value], new: ['status' => $decision->value, 'findings' => $findings]);
+            $unit, $date, old: ['status' => $old->value], new: $new);
     }
 }

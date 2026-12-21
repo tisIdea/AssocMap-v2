@@ -7,6 +7,7 @@ use App\Models\Association;
 use App\Models\AssociationPosition;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
+use App\Models\ProjectAuditLog;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectProductionDefault;
 use App\Models\ProjectSite;
@@ -68,6 +69,7 @@ trait WorkflowContext
 
     private function actor(User $actor): User
     {
+        // HTTP callers must supply the authenticated account. This only refreshes its persisted authority.
         $current = User::query()->sharedLock()->find($this->recordId($actor));
         if ($current?->status !== AccountStatus::Active || $current->recognizedRole() === null) {
             throw new DomainRuleException('You cannot perform this action.');
@@ -114,6 +116,16 @@ trait WorkflowContext
     private function openDamage(ProjectSite $site): Builder
     {
         return ProjectSiteDamage::query()->where('site_id', $site->id)->whereNull('cleared_at');
+    }
+
+    private function siteClearanceDate(ProjectSite $site): ?string
+    {
+        $damage = ProjectSiteDamage::query()->where('site_id', $site->id)->whereNotNull('cleared_at');
+        $inspection = ProjectAuditLog::query()->where('project_id', $site->project_id)
+            ->where('action', 'site_damage_cleared')->where('record_type', (new ProjectSiteDamage)->getTable())
+            ->whereIn('record_id', (clone $damage)->select('id'))->max('effective_on');
+
+        return max($inspection, $damage->max('incident_on'));
     }
 
     private function stamp(Model $record, string $column): void

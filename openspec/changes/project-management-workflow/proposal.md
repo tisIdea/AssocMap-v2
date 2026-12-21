@@ -7,6 +7,7 @@ AssocMap needs to track what BFAR approved, what each association received, and 
 ## What Changes
 
 - Match approved interventions by association, commodity, and production system and retain each provision's source.
+- Prepare assisted approval-review suggestions from digital PDFs. Allow authorized staff to review one document across its beneficiary schedules before confirming each association's allocations.
 - Store dated receipt lines and per-unit production cycles. Track harvests, verified finances, issues and site damage independently.
 - Enforce current assignment and membership scope. Keep actor identity and history through assignments and officer handovers.
 - **BREAKING** Replace the pending delivery-batch and meeting-attendance schema. Existing consumers need to be aligned before deploying the revised workflow.

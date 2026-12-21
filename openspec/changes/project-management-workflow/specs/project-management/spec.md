@@ -30,6 +30,46 @@ AssocMap SHALL retain the private approval and link each approved provision to i
 - **WHEN** authorized staff import a valid supplemental approval for the same eligible association, commodity and system
 - **THEN** new provisions append to the existing project and a duplicate allocation leaves quantities unchanged.
 
+### Requirement: Prepare assisted review from digital approval PDFs
+
+AssocMap SHALL run local extraction on private digital approval PDFs up to 10 MB and use one result across the document's beneficiary schedules during review. A suggestion SHALL keep its source schedule and page where available. A suggestion SHALL require human confirmation before approval import.
+
+#### Scenario: Related components describe one production unit
+
+- **GIVEN** a PDF explicitly links a cage, its production inputs and its harvest materials to the same beneficiary's production unit
+- **WHEN** the association review is prepared
+- **THEN** it presents one unit and the documented allocation lines from those components
+
+#### Scenario: One schedule contains different beneficiary quantities
+
+- **GIVEN** a PDF contains a shared total and individual allocations for multiple associations
+- **WHEN** a current assigned Field Officer reviews an authorized association
+- **THEN** the review includes only that association's documented quantities and source references
+- **AND** other beneficiary identities, allocation rows and the unrestricted extraction stay private
+
+#### Scenario: Evidence cannot establish an allocation
+
+- **WHEN** extraction fails or the PDF contains an ambiguous match, an unsupported commodity or a shared quantity without a documented individual share
+- **THEN** the review surfaces the affected values for manual review and makes no inferred allocation or approval
+
+#### Scenario: One approval PDF covers multiple eligible associations
+
+- **GIVEN** an authorized staff member has a current private review and the PDF identifies distinct beneficiaries
+- **WHEN** the staff member confirms each verified association project separately
+- **THEN** each project receives its own approved lines and audit records, and both use the same confirmed source document
+- **AND** a replay for an already recorded project or source group leaves the project, allocations and audit history unchanged
+
+#### Scenario: Review ownership or authorization changes
+
+- **WHEN** a review expires, another actor tries to open it, or a Field Officer loses the selected assignment
+- **THEN** the request cannot disclose the source or complete an import
+- **AND** a confirmed project's source remains available to authorized administrators
+
+#### Scenario: Confirmation fails partway through
+
+- **WHEN** storage is unavailable or project, allocation or audit persistence fails during confirmation
+- **THEN** no approval is recorded, and the authorized review can be corrected or retried while it is valid
+
 ### Requirement: Record receipts independently of production
 
 AssocMap SHALL record dated input receipts as append-only lines. It SHALL retain the signed-in recorder and, for a fallback entry, the covered role, reason, event date and submission time. Installation, damage and unit inspection SHALL retain their own history.

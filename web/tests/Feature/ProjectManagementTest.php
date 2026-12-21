@@ -4,89 +4,22 @@ namespace Tests\Feature;
 
 use App\Models\Project;
 use App\Models\User;
-use App\Services\ProjectApprovalExtraction;
 use App\Support\UuidRecord;
-use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
-use Tests\Support\UuidFixtures;
 
 class ProjectManagementTest extends AssociationTestCase
 {
-    public function test_intake_rechecks_assignment_and_saves_reviewed_inputs_unscheduled(): void
+    public function test_legacy_intake_form_remains_scoped_and_its_write_endpoints_are_retired(): void
     {
-        Storage::fake('local');
         $assigned = $this->existingAssociation(1);
-        $otherOfficer = User::factory()->create(['staff_role' => 'field_officer']);
-        $outside = $this->existingAssociation(2, $otherOfficer);
-        $commodity = DB::table('commodities')->insertGetId(['name' => 'Milkfish']);
-        $fields = [
-            'association_id' => $assigned->id, 'project_name' => 'Community Cage Culture', 'commodity_id' => $commodity,
-            'production_system' => 'Floating cages', 'estimated_delivery_duration' => '45 calendar days',
-            'project_acronym' => 'CCC', 'planned_inputs' => [
-                ['item' => 'Hatchery batch', 'quantity' => '120.50', 'unit' => 'pieces', 'stock_type' => 'fingerlings'],
-            ],
-        ];
-        $this->mock(ProjectApprovalExtraction::class)->shouldReceive('extract')->once()->andReturn(['project_name' => 'Suggested name']);
+        $outside = $this->existingAssociation(2, User::factory()->create(['staff_role' => 'field_officer']));
         $this->actingAs($this->officer)->get('/field-officer/projects/create')->assertOk()
             ->assertSee($assigned->name)->assertDontSee($outside->name);
-        $this->postJson('/field-officer/projects/approval-preview', ['association_id' => $outside->id, 'approval_pdf' => $this->pdf()])->assertNotFound();
-        $this->postJson('/field-officer/projects/approval-preview', ['association_id' => $assigned->id, 'approval_pdf' => $this->pdf()])
-            ->assertOk()->assertJsonPath('fields.project_name', 'Suggested name');
-        $this->postJson('/field-officer/projects', array_replace($fields, ['association_id' => $outside->id]) + ['approval_pdf' => $this->pdf()])
-            ->assertNotFound();
-        $this->assertSame([], Storage::disk('local')->allFiles());
-
-        $this->postJson('/field-officer/projects', $fields + ['start_date' => '2026-12-05', 'approval_pdf' => $this->pdf()])
-            ->assertUnprocessable()->assertJsonValidationErrors('start_date');
-        $project = $this->postJson('/field-officer/projects', $fields + ['approval_pdf' => $this->pdf()])->assertCreated()->json('id');
-        $this->assertDatabaseHas('projects', [
-            'id' => $project, 'association_id' => $assigned->id, 'created_by' => $this->officer->id,
-            'project_name' => $fields['project_name'], 'estimated_delivery_duration' => '45 calendar days',
-            'start_date' => null, 'actual_start_date' => null, 'project_acronym' => 'CCC',
-        ]);
-        $this->assertDatabaseHas('project_deliveries', [
-            'project_id' => $project, 'is_input_plan' => true, 'scheduled_on' => null, 'delivered_on' => null,
-            'item' => 'Hatchery batch', 'quantity' => '120.50', 'unit' => 'pieces', 'stock_type' => 'fingerlings',
-        ]);
-        $this->get("/field-officer/projects/$project/schedule")->assertOk()->assertSee('Unscheduled');
-        $plan = DB::table('project_deliveries')->where('project_id', $project)->sole()->id;
-        $site = $this->readyReceivingSite($project);
-        $schedule = "/field-officer/projects/$project/deliveries/$plan";
-        $batch = $fields['planned_inputs'][0] + [
-            'status' => 'scheduled', 'scheduled_on' => '2026-12-05', 'input_plan' => true, 'site_id' => $site,
-        ];
-        $this->putJson($schedule, array_replace($batch, ['quantity' => '121']))
-            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->putJson($schedule, $batch)->assertOk();
-        $this->assertDatabaseHas('project_deliveries', ['id' => $plan, 'scheduled_on' => '2026-12-05', 'site_id' => $site]);
-        $download = "/field-officer/projects/$project/approval-document";
-        $this->get($download)->assertDownload('approval.pdf')->assertHeader('Cache-Control', 'no-store, private');
-        $this->actingAs($otherOfficer)->get($download)->assertNotFound();
-    }
-
-    public function test_duplicate_intake_links_to_the_scoped_project_and_the_database_enforces_it(): void
-    {
-        Storage::fake('local');
-        $association = $this->existingAssociation(1);
-        $commodity = DB::table('commodities')->insertGetId(['name' => 'Seaweed']);
-        $data = ['association_id' => $association->id, 'commodity_id' => $commodity, 'project_name' => 'Seaweed  Project', 'production_system' => 'Longline'];
-        $project = $this->actingAs($this->admin)->postJson('/admin/projects', $data + ['approval_pdf' => $this->pdf()])->assertCreated()->json('id');
-        $duplicate = array_replace($data, ['project_name' => " SEAWEED\tproject "]);
-        $this->actingAs($this->officer)->postJson('/field-officer/projects', $duplicate + ['approval_pdf' => $this->pdf()])
-            ->assertUnprocessable()->assertJsonValidationErrors('project_name')
-            ->assertJsonPath('existing_project_url', route('field-officer.projects.show', $project));
-        $this->assertDatabaseCount('projects', 1);
-        $this->assertDatabaseCount('project_approval_documents', 1);
-        $this->assertCount(1, Storage::disk('local')->allFiles());
-
-        $this->expectException(UniqueConstraintViolationException::class);
-        DB::transaction(fn () => UuidFixtures::insert(DB::table('projects'), $duplicate + [
-            'project_code' => 'DB-IDENTITY-TEST', 'created_by' => $this->admin->id,
-        ]));
+        $this->postJson('/field-officer/projects/approval-preview', ['association_id' => $assigned->id])->assertGone();
+        $this->postJson('/field-officer/projects', ['association_id' => $assigned->id])->assertGone();
+        $this->assertDatabaseCount('projects', 0);
     }
 
     public function test_installation_and_readiness_gate_scheduling_and_confirmation_until_resumed(): void
@@ -167,25 +100,28 @@ class ProjectManagementTest extends AssociationTestCase
 
     public function test_alcantara_batches_and_stocking_preserve_the_installation_start(): void
     {
-        Storage::fake('local');
         $this->travelTo(now('Asia/Manila')->addDays(5));
         $association = $this->existingAssociation(1);
         $commodity = DB::table('commodities')->insertGetId(['name' => 'Milkfish', 'harvest_start_days' => 10, 'harvest_end_days' => 20]);
-        $creation = [
-            'association_id' => $association->id, 'project_name' => 'Alcantara cage', 'production_system' => 'Floating cages',
+        $project = UuidRecord::insert(DB::table('projects'), [
+            'project_code' => (string) Str::ulid(), 'association_id' => $association->id,
+            'project_name' => 'Alcantara cage', 'production_system' => 'Floating cages',
             'commodity_id' => $commodity, 'project_acronym' => 'AC', 'start_date' => '2026-11-27',
-            'estimated_delivery_duration' => '10 working days',
-            'planned_inputs' => [
-                ['item' => 'Cage net', 'quantity' => '20', 'unit' => 'bags'],
-                ['item' => 'Floats', 'quantity' => '5', 'unit' => 'pieces'],
-                ['item' => 'Fingerlings', 'quantity' => '100', 'unit' => 'pieces', 'stock_type' => 'fingerlings'],
-            ],
-        ];
-        $project = $this->actingAs($this->admin)->postJson('/admin/projects', $creation + ['approval_pdf' => $this->pdf()])
-            ->assertCreated()->json('id');
+            'estimated_delivery_duration' => '10 working days', 'created_by' => $this->admin->id,
+        ]);
+        // Exercise the downstream screens with their historical approval plan already on record.
+        foreach ([
+            ['item' => 'Cage net', 'quantity' => '20', 'unit' => 'bags'],
+            ['item' => 'Floats', 'quantity' => '5', 'unit' => 'pieces'],
+            ['item' => 'Fingerlings', 'quantity' => '100', 'unit' => 'pieces', 'stock_type' => 'fingerlings'],
+        ] as $input) {
+            UuidRecord::insert(DB::table('project_deliveries'), $input + [
+                'project_id' => $project, 'recorded_by' => $this->admin->id, 'is_input_plan' => true,
+                'from_approval' => true, 'status' => 'scheduled',
+            ]);
+        }
         $base = "/projects/$project/inputs";
-        $this->get($base)->assertOk()->assertSee('Unscheduled')->assertSee('Cage net');
-        $this->assertDatabaseHas('project_date_changes', ['project_id' => $project, 'field' => 'start_date', 'new_date' => '2026-11-27']);
+        $this->actingAs($this->admin)->get($base)->assertOk()->assertSee('Unscheduled')->assertSee('Cage net');
         $secretary = $this->projectSecretary($project);
         $inputs = DB::table('project_deliveries')->where('project_id', $project)->pluck('id', 'item');
         $materialSchedule = ['scheduled_on' => '2026-11-27', 'quantities' => [$inputs['Cage net'] => '20', $inputs['Floats'] => '5']];
@@ -271,10 +207,5 @@ class ProjectManagementTest extends AssociationTestCase
             'association_id' => $association, 'project_name' => 'Test project '.$code, 'start_date' => '2026-11-27',
             'project_code' => $code, 'created_by' => $this->admin->id,
         ]);
-    }
-
-    private function pdf(): UploadedFile
-    {
-        return UploadedFile::fake()->createWithContent('approval.pdf', "%PDF-1.4\n%%EOF\n");
     }
 }

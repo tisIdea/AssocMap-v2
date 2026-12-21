@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -32,6 +33,10 @@ final class AssociationQueryFailure
         'projects.activity-summary',
         'projects.issues.*',
         'projects.sites.*',
+        'projects.approval-reviews.*',
+        'projects.approval-allocations.*',
+        'admin.projects.approval.download',
+        'field-officer.projects.approval.download',
         'public.project-sites',
     ];
 
@@ -54,13 +59,20 @@ final class AssociationQueryFailure
         return false;
     }
 
-    public static function render(PDOException $exception, Request $request): ?Response
+    public static function render(PDOException $exception, Request $request): JsonResponse|Response|null
     {
         if (! $request->routeIs(...self::ROUTES)) {
             return null;
         }
 
         $id = self::requestId($request);
+
+        if ($request->routeIs('projects.approval-reviews.*', 'projects.approval-allocations.*')) {
+            return response()->json(['message' => 'The approval request could not be completed.', 'request_id' => $id], 500, [
+                'Cache-Control' => 'no-store, private',
+                'X-Request-Id' => $id,
+            ]);
+        }
 
         return response("The association request could not be completed. Reference {$id}.", 500, [
             'Cache-Control' => 'no-store, private',

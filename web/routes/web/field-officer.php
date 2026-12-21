@@ -48,8 +48,8 @@ Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->group
             Route::get('/registration-reference/attachment', [FieldOfficerAssociationController::class, 'downloadReference'])->name('registration-reference.download');
         });
     Route::get('/field-officer/projects/create', [ProjectIntakeController::class, 'create'])->name('field-officer.projects.create');
-    Route::post('/field-officer/projects', [ProjectIntakeController::class, 'store'])->name('field-officer.projects.store');
-    Route::post('/field-officer/projects/approval-preview', [ProjectIntakeController::class, 'preview'])
+    Route::post('/field-officer/projects', [ProjectIntakeController::class, 'retired'])->name('field-officer.projects.store');
+    Route::post('/field-officer/projects/approval-preview', [ProjectIntakeController::class, 'retired'])
         ->middleware('throttle:10,1')->name('field-officer.projects.approval.preview');
     Route::get('/field-officer/projects/{project}/approval-document', [ProjectIntakeController::class, 'download'])
         ->name('field-officer.projects.approval.download');

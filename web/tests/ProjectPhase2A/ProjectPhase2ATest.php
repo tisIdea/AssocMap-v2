@@ -48,6 +48,7 @@ final class ProjectPhase2ATest extends TestCase
 {
     use DatabaseTransactions;
     use ProjectPhase2BScenarios;
+    use ProjectPhase2DScenarios;
 
     private User $admin;
 
@@ -70,6 +71,8 @@ final class ProjectPhase2ATest extends TestCase
     private string $today;
 
     private string $yesterday;
+
+    private string $approvalFixtureId;
 
     public function createApplication()
     {
@@ -124,10 +127,16 @@ final class ProjectPhase2ATest extends TestCase
 
     protected function setUp(): void
     {
+        $committedRace = $this->name() === 'test_simultaneous_stocking_cannot_overdraw_shared_balance';
+        if ($committedRace && getenv('ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES') !== '1') {
+            self::markTestSkipped('Requires separate authorization to commit disposable fixtures.');
+        }
+
         parent::setUp();
 
         $this->today = now('Asia/Manila')->toDateString();
         $this->yesterday = now('Asia/Manila')->subDay()->toDateString();
+        $this->approvalFixtureId = ($committedRace ? 'stock-race-' : 'rollback-').Str::uuid();
         Storage::fake('local');
 
         $this->admin = User::factory()->create(['role' => AccountRole::Admin]);
@@ -136,7 +145,7 @@ final class ProjectPhase2ATest extends TestCase
         $this->secretary = User::factory()->create();
         $this->formerSecretary = User::factory()->create();
         $this->otherSecretary = User::factory()->create();
-        $this->barangay = $this->makeBarangay();
+        $this->barangay = $this->makeBarangay($committedRace);
         $this->commodity = Commodity::query()->create(['name' => 'Synthetic commodity '.Str::ulid()]);
         $this->association = $this->makeAssociation(1);
         $other = $this->makeAssociation(2);
@@ -467,7 +476,8 @@ final class ProjectPhase2ATest extends TestCase
     {
         $contents = file_get_contents(base_path('../docs/testing/alcantara-synthetic-project-approval.pdf'));
 
-        return UploadedFile::fake()->createWithContent('approval.pdf', $contents."\n% synthetic approval ".$marker."\n");
+        // Keep replay bytes stable within the test without reusing retained document rows.
+        return UploadedFile::fake()->createWithContent('approval.pdf', $contents."\n% synthetic approval {$this->approvalFixtureId} {$marker}\n");
     }
 
     private function pin(Project $project): ProjectSite
@@ -515,7 +525,7 @@ final class ProjectPhase2ATest extends TestCase
         ]);
     }
 
-    private function makeBarangay(): Barangay
+    private function makeBarangay(bool $committedRace): Barangay
     {
         $province = DB::table('provinces')->where('psgc_code', '0702200000')->value('id');
         if ($province === null) {
@@ -525,13 +535,13 @@ final class ProjectPhase2ATest extends TestCase
                 'region_id' => $region, 'name' => 'Synthetic Cebu', 'psgc_code' => '0702200000',
             ]);
         }
-        $code = getenv('ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES') === '1'
-            ? '0799'.random_int(100000, 999998) : '0799999990';
+        $municipalityCode = $committedRace ? '0798'.random_int(100000, 999998) : '0799999990';
+        $barangayCode = $committedRace ? $municipalityCode : '0799999991';
         $municipality = DB::table('municipalities')->insertGetId([
-            'province_id' => $province, 'name' => 'Synthetic municipality', 'psgc_code' => $code,
+            'province_id' => $province, 'name' => 'Synthetic municipality', 'psgc_code' => $municipalityCode,
         ]);
 
-        return Barangay::query()->create(['municipality_id' => $municipality, 'name' => 'Synthetic barangay', 'psgc_code' => $code === '0799999990' ? '0799999991' : $code]);
+        return Barangay::query()->create(['municipality_id' => $municipality, 'name' => 'Synthetic barangay', 'psgc_code' => $barangayCode]);
     }
 
     private function cycle(Project $project, ProjectUnit $unit, int $number, ProjectFundingSource $funding, int $count): ProjectProductionCycle

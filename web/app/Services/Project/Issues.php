@@ -10,7 +10,9 @@ use App\Models\ProjectHarvest;
 use App\Models\ProjectHarvestSale;
 use App\Models\ProjectHarvestUse;
 use App\Models\ProjectInput;
+use App\Models\ProjectInputCategory;
 use App\Models\ProjectInputReceipt;
+use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectIssue;
 use App\Models\ProjectIssueSeverity;
 use App\Models\ProjectIssueStatus;
@@ -18,6 +20,7 @@ use App\Models\ProjectPhoto;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
+use App\Models\ProjectStocking;
 use App\Models\ProjectUnit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +41,16 @@ final class Issues
         'expense_id' => [ProjectExpense::class, 'incurred_on'],
         'sale_id' => [ProjectHarvestSale::class, 'sale_date'],
         'harvest_use_id' => [ProjectHarvestUse::class, 'used_on'],
+    ];
+
+    private const PARENTS = [
+        'sale_id' => ['harvest_id'],
+        'harvest_use_id' => ['harvest_id'],
+        'expense_id' => ['cycle_id', 'input_id'],
+        'receipt_id' => ['input_id'],
+        'harvest_id' => ['cycle_id'],
+        'cycle_id' => ['unit_id'],
+        'unit_id' => ['site_id'],
     ];
 
     public function report(
@@ -98,6 +111,7 @@ final class Issues
             throw new DomainRuleException('Invalid issue reference.');
         }
         $ids = [];
+        $records = [];
         foreach (self::LINKS as $key => [$class, $event]) {
             if (! isset($links[$key])) {
                 continue;
@@ -119,22 +133,51 @@ final class Issues
                 throw new DomainRuleException('Check the issue date and project reference.');
             }
             $this->authorize($actor, 'view', $record);
-            if (isset($ids[$key]) && $ids[$key] !== $record->id) {
-                throw new DomainRuleException('Inconsistent issue references.');
-            }
             $ids[$key] = $record->id;
-            foreach (['input_id', 'harvest_id', 'cycle_id', 'unit_id', 'site_id'] as $parent) {
-                if (! isset($record->$parent)) {
+            $records[$key] = $record;
+        }
+
+        // Resolve descendants before their parents while the project is locked.
+        foreach (self::PARENTS as $key => $parents) {
+            if (! isset($ids[$key])) {
+                continue;
+            }
+            [$class, $event] = self::LINKS[$key];
+            $record = $records[$key] ?? $class::query()->where('project_id', $project->id)->find($ids[$key]);
+            if (! $record || ($event && $record->$event->toDateString() > $date)) {
+                throw new DomainRuleException('Check the issue date and project reference.');
+            }
+            foreach ($parents as $parent) {
+                $parentId = $record->$parent;
+                if ($parentId === null) {
                     continue;
                 }
-                if (isset($ids[$parent]) && $ids[$parent] !== $record->$parent) {
+                if (isset($ids[$parent]) && $ids[$parent] !== $parentId) {
                     throw new DomainRuleException('Inconsistent issue references.');
                 }
-                $ids[$parent] = $record->$parent;
+                $ids[$parent] = $parentId;
             }
+        }
+        if (isset($ids['expense_id'], $ids['cycle_id']) && $records['expense_id']->cycle_id === null
+            && ProjectInvestmentPlan::query()->where('project_id', $project->id)->where('expense_id', $ids['expense_id'])
+                ->whereNotNull('cycle_id')->where('cycle_id', '<>', $ids['cycle_id'])->exists()) {
+            throw new DomainRuleException('Inconsistent issue references.');
+        }
+        if (isset($ids['cycle_id'], $ids['input_id']) && ($records['expense_id']->input_id ?? null) !== $ids['input_id']) {
+            $this->validateStockingInput($project, $ids['cycle_id'], $ids['input_id']);
         }
 
         return $ids;
+    }
+
+    private function validateStockingInput(Project $project, string $cycleId, string $inputId): void
+    {
+        $isStockingInput = ProjectInput::query()->where('project_id', $project->id)->whereKey($inputId)
+            ->where('category', ProjectInputCategory::StockingMaterial)->exists();
+        if ($isStockingInput && ProjectStocking::query()->where('project_id', $project->id)
+            ->where('cycle_id', $cycleId)->whereNull('voided_at')->where('input_id', '<>', $inputId)->exists()) {
+            throw new DomainRuleException('Inconsistent issue references.');
+        }
     }
 
     public function assess(

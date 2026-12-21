@@ -28,6 +28,22 @@ class ProjectPolicy
             && Association::query()->visibleTo($user)->whereKey($association->getRawOriginal('id'))->exists();
     }
 
+    public function reviewApprovals(User $user): bool
+    {
+        return $user->exists && $user->status === AccountStatus::Active && $this->isStaff($user);
+    }
+
+    public function manualApprovalReview(User $user): bool
+    {
+        return $this->reviewApprovals($user) && $user->recognizedRole() === AccountRole::Admin;
+    }
+
+    public function downloadApprovalSource(User $user): bool
+    {
+        // Project visibility cannot prove authorization for a PDF's full contents.
+        return $this->manualApprovalReview($user);
+    }
+
     public function importApproval(User $user, Project $project): bool
     {
         return $this->isStaff($user) && $this->withinScope($user, $project);
