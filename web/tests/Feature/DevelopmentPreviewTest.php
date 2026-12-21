@@ -4,6 +4,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -24,6 +25,21 @@ class DevelopmentPreviewTest extends TestCase
         $this->withSession(['development_preview' => true])->post('/admin/associations')
             ->assertRedirect('/admin')->assertSessionHas('status', 'Test action completed. No changes were saved.');
         $this->assertSame(0, DB::table('associations')->count());
+    }
+
+    public function test_real_field_officer_can_sign_in_without_gaining_admin_access_in_preview(): void
+    {
+        config(['app.env' => 'local']);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost']);
+        $officer = User::factory()->create(['staff_role' => 'field_officer']);
+
+        $this->withSession(['development_preview' => true])->post('/login', [
+            'email' => $officer->email,
+            'password' => 'password',
+        ])->assertRedirect('/field-officer');
+        $this->assertAuthenticatedAs($officer, 'web');
+        $this->get('/field-officer')->assertOk();
+        $this->get('/admin')->assertForbidden();
     }
 
     public function test_preview_cannot_be_enabled_or_used_in_production_or_from_a_remote_client(): void

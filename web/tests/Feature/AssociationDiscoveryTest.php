@@ -10,6 +10,33 @@ use Tests\Support\AssociationTestCase;
 
 class AssociationDiscoveryTest extends AssociationTestCase
 {
+    public function test_public_map_uses_the_shared_navigation(): void
+    {
+        $response = $this->get(route('public.map'))->assertOk()
+            ->assertSee('data-public-navbar', false)
+            ->assertSee('data-map-feed', false)
+            ->assertDontSee('map-app-header', false);
+        $this->assertMatchesRegularExpression('/aria-current="page"\s*>Project Map</', $response->getContent());
+    }
+
+    public function test_public_map_association_details_respect_application_availability(): void
+    {
+        $association = $this->existingAssociation(1);
+        DB::table('municipalities')->where('id', $association->barangay->municipality_id)->update(['is_active' => true]);
+        $association->forceFill(['description' => 'Community aquaculture'])->save();
+        $url = route('public.map.association', $association);
+
+        $this->get($url)->assertOk()->assertSee('Community aquaculture')->assertSee('Assigned Officer')
+            ->assertSee('Not accepting applications')->assertSee('disabled', false);
+        $this->post(route('public.application.start', [$association->barangay->municipality_id, $association]))->assertForbidden();
+        $association->forceFill(['membership_applications_open' => true])->save();
+        $this->get($url)->assertOk()->assertSee('Accepting applications')->assertDontSee('disabled', false);
+        DB::table('municipalities')->where('id', $association->barangay->municipality_id)->update(['is_active' => false]);
+        $this->get($url)->assertOk()->assertSee('Applications unavailable in this municipality')->assertSee('disabled', false);
+        $association->forceFill(['archived_at' => now()])->save();
+        $this->get($url)->assertNotFound();
+    }
+
     public function test_test_seed_can_be_repeated_without_changing_existing_associations(): void
     {
         $association = $this->existingAssociation(1);
@@ -41,9 +68,11 @@ class AssociationDiscoveryTest extends AssociationTestCase
 
         $this->get($publicPhoto)->assertNotFound();
         $this->get($profile)->assertOk()->assertDontSee('Test project picture');
+        $this->get(route('public.map.association', $association))->assertOk()->assertDontSee('Test project picture');
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '1'])->assertRedirect();
         $this->get($publicPhoto)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->get($profile)->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
+        $this->get(route('public.map.association', $association))->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
         $this->get(route('public.application.associations', $municipality))->assertOk()->assertSee($publicPhoto);
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '0'])->assertRedirect();
         $this->get($publicPhoto)->assertNotFound();

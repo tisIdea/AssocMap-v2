@@ -85,6 +85,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
                 'geometry' => ['type' => 'Point', 'coordinates' => [123.75, 10.25]],
                 'properties' => [
                     'name' => $pin['name'], 'project_name' => $project->project_name,
+                    'association_id' => $project->association_id,
+                    'association_name' => $project->association->name,
+                    'membership_applications_open' => (bool) $project->association->membership_applications_open,
                     'barangay' => 'Test Barangay', 'municipality' => 'Test Municipality',
                 ],
             ]],

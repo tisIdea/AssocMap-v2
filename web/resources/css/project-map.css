@@ -14,6 +14,41 @@
 .public-map-header a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #145a7d; }
 .public-map-brand { display: flex; align-items: center; gap: .5rem; }
 .public-map-brand img { object-fit: contain; }
+.public-map-intro { padding: 1rem 0; }
+.public-map-intro h1 { color: #00274e; margin: .25rem 0 .5rem; }
+.public-map-intro p { max-width: 48rem; }
+.map-eyebrow { color: #125db2; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.project-map-discovery { display: grid; grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: start; gap: 1.5rem; }
+.project-map-discovery .map-canvas-panel, .map-discovery-sidebar { min-width: 0; padding: 1rem; border: 1px solid #c3c6d0; border-radius: .75rem; background: #fff; }
+.project-map-discovery .gis-leaflet { height: clamp(24rem, 65vh, 42rem); margin-top: 0; }
+.map-discovery-sidebar h2, .map-discovery-sidebar h3, .map-discovery-sidebar h4 { color: #00274e; overflow-wrap: anywhere; }
+.map-discovery-sidebar h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+.map-discovery-sidebar h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.map-discovery-sidebar p { margin: .5rem 0; line-height: 1.5; overflow-wrap: anywhere; }
+.map-details-heading { display: grid; gap: .5rem; }
+.map-details-heading p, .map-details-heading h2 { margin: 0; }
+.map-details-facts { display: grid; gap: .5rem; margin: 1rem 0; }
+.map-details-facts div { background: #edf2fa; border-radius: .5rem; padding: .65rem; }
+.map-details-facts dt { color: #435963; font-size: .75rem; }
+.map-details-facts dd { margin: .2rem 0 0; font-weight: 700; }
+.map-details-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.map-details-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #125db2; border-radius: .4rem; color: #125db2; font-weight: 700; }
+.project-map-discovery .map-details-actions button { background: #125db2; color: white; border-color: #125db2; }
+.project-map-discovery .map-details-actions button:disabled { background: #e2e6ee; color: #59616c; border-color: #c3c6d0; cursor: not-allowed; }
+.map-association-details details { border-block: 1px solid #dce3ef; padding: .75rem 0; }
+.map-association-details summary { cursor: pointer; color: #125db2; font-weight: 700; }
+.map-association-details ul { padding-left: 1.25rem; }
+.map-project-card { border: 1px solid #dce3ef; border-radius: .5rem; padding: .75rem; margin: .5rem 0; }
+.map-project-card h4 { margin: 0; }
+.map-project-card figure { margin: .75rem 0 0; }
+.map-project-card img { width: 100%; max-height: 12rem; object-fit: cover; border-radius: .4rem; }
+.map-project-card figcaption { font-size: .75rem; }
+.project-map-discovery .project-map-sites { grid-template-columns: 1fr; }
+.map-discovery-sidebar > h2 { margin-top: 1.5rem; }
+@media (max-width: 60rem) {
+    .project-map-discovery { grid-template-columns: 1fr; }
+    .project-map-discovery .gis-leaflet { height: clamp(20rem, 55vh, 32rem); }
+}
 @media (display-mode: standalone) {
     .public-page .public-map-main { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); margin-top: max(1rem, env(safe-area-inset-top)); margin-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }

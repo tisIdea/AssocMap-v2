@@ -19,6 +19,9 @@ function initStaffLogin() {
     window.addEventListener('assocmap-development-testing-change', event => updateMode(Boolean(event.detail.enabled)));
     form.addEventListener('submit', event => {
         if (!testMode) return;
+        const email = document.getElementById('staff-email');
+        // Entered credentials must follow the normal sign-in flow even in local preview mode.
+        if (email?.value.trim() || password.value) return;
         event.preventDefault();
         window.location.assign(form.dataset.adminUrl);
     });

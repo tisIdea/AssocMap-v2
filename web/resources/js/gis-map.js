@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../css/gis-map.css';
+import { mapboxTileUrl } from './mapbox-tiles';
 
 const cebu = [10.32, 123.8];
 
@@ -18,44 +19,141 @@ function boundedCoordinate(value, limit) {
 
 export function makeMap(root) {
     const element = root.querySelector('[data-gis-map]');
-    const status = root.querySelector('[data-gis-basemap-status]');
-    const toggle = root.querySelector('[data-gis-streets]');
+    const layerToggle = root.querySelector('[data-layer-toggle]');
+    const animate = Boolean(layerToggle) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map = L.map(element, {
-        scrollWheelZoom: false,
+        scrollWheelZoom: Boolean(layerToggle),
+        zoomControl: !layerToggle,
         maxZoom: 19,
-        fadeAnimation: false,
-        zoomAnimation: false,
-        markerZoomAnimation: false,
+        fadeAnimation: animate,
+        zoomAnimation: animate,
+        markerZoomAnimation: animate,
     }).setView(cebu, 9);
 
-    function reportBasemap(message) {
-        status.textContent = message;
-    }
-
-    import('./philippines-coastline.json').then(({ default: land }) => {
-        L.geoJSON({ type: 'MultiPolygon', coordinates: land.map((ring) => [ring]) }, {
-            interactive: false,
-            style: { color: '#819779', fillColor: '#dce6d3', fillOpacity: 1, weight: 1 },
-            attribution: 'Coastline: <a href="https://www.naturalearthdata.com/">Natural Earth</a>',
-        }).addTo(map);
-    }).catch(() => reportBasemap('Coastline unavailable. You can still use pins, the location list, and coordinate fields.'));
-
-    // The detailed layer is optional so the default view makes no third-party tile requests.
-    const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const status = root.querySelector('[data-gis-basemap-status]');
+    const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     });
-    toggle.addEventListener('change', () => {
-        reportBasemap('');
-        if (toggle.checked) streets.addTo(map);
-        else streets.remove();
-    });
-    streets.on('tileerror', () => {
-        streets.remove();
-        toggle.checked = false;
-        reportBasemap('Street tiles could not load. Use the location list or enter coordinates to continue.');
+    const token = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN;
+    const mapboxLayer = (style) => {
+        const satellite = style === 'satellite-streets-v12';
+        const url = mapboxTileUrl(token, style, { highDensity: satellite && L.Browser.retina });
+        return url && L.tileLayer(url, {
+            // A 512 px Mapbox tile covers the same area as four 256 px tiles one zoom level higher.
+            ...(satellite && { tileSize: 512, zoomOffset: -1, minNativeZoom: 1 }),
+            maxZoom: 19,
+            attribution: '© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> <a href="https://www.mapbox.com/map-feedback/">Improve this map</a>',
+        });
+    };
+    const layers = { street, detailed: mapboxLayer('streets-v12'), satellite: mapboxLayer('satellite-streets-v12') };
+    const inputs = {
+        street: root.querySelector('[data-gis-streets]'),
+        detailed: root.querySelector('[data-gis-mapbox]'),
+        satellite: root.querySelector('[data-gis-satellite]'),
+    };
+    const buttons = [...root.querySelectorAll('[data-map-layer]')];
+    let active;
+    let coastline;
+    let tileWait;
+
+    function setLayer(key, message = '') {
+        clearTimeout(tileWait);
+        if (active) layers[active].remove();
+        active = key;
+        status.textContent = message;
+        for (const [name, input] of Object.entries(inputs)) {
+            if (input) input.checked = name === key;
+        }
+        for (const button of buttons) {
+            button.setAttribute('aria-pressed', String(button.dataset.mapLayer === key));
+        }
+        if (layerToggle) {
+            root.querySelector('[data-layer-label]').textContent =
+                buttons.find((button) => button.dataset.mapLayer === key)?.textContent.trim() ?? 'Coastline';
+        }
+        if (key) {
+            layers[key].addTo(map);
+            // A stalled connection may never deliver a tile error while the user is waiting.
+            tileWait = setTimeout(() => fallBack(key), 8000);
+        } else coastline?.addTo(map);
+    }
+
+    function fallBack(key) {
+        if (active !== key) return;
+        const fallback = layerToggle && key !== 'street' && navigator.onLine ? 'street' : null;
+        setLayer(fallback, fallback ? 'Map style unavailable. Showing the street map.' : 'Map tiles unavailable. Showing the coastline.');
+    }
+
+    function selectLayer(key) {
+        if (!layers[key]) {
+            if (active) setLayer(active, 'This map style is unavailable.');
+            else setLayer(layerToggle && navigator.onLine ? 'street' : null, 'This map style is unavailable.');
+            return;
+        }
+        if (key !== active) setLayer(key);
+    }
+
+    for (const [key, layer] of Object.entries(layers)) {
+        // Wait for the tile batch. One missing tile should not discard an otherwise usable map.
+        let loaded = false;
+        layer?.on('loading', () => { loaded = false; });
+        layer?.on('tileload', () => {
+            if (active !== key) return;
+            loaded = true;
+            clearTimeout(tileWait);
+            coastline?.remove();
+        });
+        layer?.on('load', () => {
+            if (!loaded) fallBack(key);
+        });
+        inputs[key]?.addEventListener('change', (event) => {
+            if (event.target.checked) selectLayer(key);
+            else if (active === key) setLayer(null);
+        });
+    }
+
+    // Keep the coastline underneath online tiles until imagery actually arrives.
+    import('./philippines-coastline.json').then(({ default: land }) => {
+        coastline = L.geoJSON({ type: 'MultiPolygon', coordinates: land.map((ring) => [ring]) }, {
+            interactive: false,
+            pane: 'tilePane',
+            style: { color: '#819779', fillColor: '#dce6d3', fillOpacity: 1, weight: 1 },
+            attribution: 'Coastline: <a href="https://www.naturalearthdata.com/">Natural Earth</a>',
+        });
+        if (!active || layers[active].isLoading()) coastline.addTo(map);
+    }).catch(() => {
+        if (!active) status.textContent = 'Coastline unavailable. You can still use the location list.';
     });
 
+    if (layerToggle) {
+        const options = root.querySelector('#public-map-layers');
+        function showOptions(open) {
+            options.hidden = !open;
+            layerToggle.setAttribute('aria-expanded', String(open));
+        }
+        layerToggle.addEventListener('click', () => showOptions(options.hidden));
+        for (const button of buttons) {
+            button.addEventListener('click', () => {
+                selectLayer(button.dataset.mapLayer);
+                showOptions(false);
+                layerToggle.focus();
+            });
+        }
+        document.addEventListener('pointerdown', (event) => {
+            if (!layerToggle.parentElement.contains(event.target)) showOptions(false);
+        });
+        root.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || options.hidden) return;
+            event.preventDefault();
+            showOptions(false);
+            layerToggle.focus();
+        });
+        root.querySelector('[data-zoom-in]').addEventListener('click', () => map.zoomIn());
+        root.querySelector('[data-zoom-out]').addEventListener('click', () => map.zoomOut());
+        if (navigator.onLine) selectLayer('satellite');
+        else setLayer(null, 'Offline. Showing the coastline.');
+    }
     new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(element);
     return map;
 }

@@ -14,7 +14,9 @@ class EnsureSystemAdministrator
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (DevelopmentPreview::enabled($request) && ($request->isMethodSafe() || $request->routeIs('admin.associations.preview'))) {
+        // The local preview is for guests. Signed-in staff still need the administrator role.
+        if (DevelopmentPreview::enabled($request) && $request->user('web')?->getAuthIdentifier() === null
+            && ($request->isMethodSafe() || $request->routeIs('admin.associations.preview'))) {
             return $next($request);
         }
         $user = $request->user('web');
