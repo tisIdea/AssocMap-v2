@@ -86,10 +86,12 @@ openspec/changes/project-management-workflow.
   forecasts, harvests, losses and financial verification.
 - Phase 3C: DONE — issues, status, graduation and audit.
 - Phase 3D: DONE — legacy backend alignment.
-- Phase 4A: NEXT — integration, authorization and
+- Phase 4A: DONE — integration, authorization and
   acceptance coverage.
-- Phase 4B: PENDING — concurrent writers, retry
-  protection and failure recovery.
+- Phase 4B.1: DONE — durable pin and inspection retries.
+- Phase 4B.2: BLOCKED — PostgreSQL denied the disposable
+  test role access to the server data directory. The
+  ten concurrent HTTP datasets remain unverified.
 - Supabase development readiness audit: PENDING.
 - Phase 5: PENDING — frontend and mobile integration.
 - Deployment and defense preparation: PENDING.

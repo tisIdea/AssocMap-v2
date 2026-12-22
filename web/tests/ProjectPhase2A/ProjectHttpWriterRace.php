@@ -29,9 +29,47 @@ final class ProjectHttpWriterRace
     public static function assertIsolatedClone(): void
     {
         $marker = 'assocmap-phase4b2-'.self::runId();
-        $cluster = DB::selectOne("select current_setting('cluster_name') as name")->name;
-        if ($cluster !== $marker) {
+        $configured = getenv('ASSOCMAP_PHASE4B2_CLONE_DIRECTORY');
+        $directory = is_string($configured) ? str_replace('\\', '/', $configured) : '';
+        self::assertCloneDirectory($directory, $marker);
+
+        $cluster = DB::selectOne("select current_setting('cluster_name') as name, current_setting('data_directory') as directory");
+        if ($cluster->name !== $marker || str_replace('\\', '/', $cluster->directory) !== $directory) {
             throw new RuntimeException('The PostgreSQL cluster is not the dedicated race clone for this run.');
+        }
+    }
+
+    private static function assertCloneDirectory(string $directory, string $marker): void
+    {
+        $workspace = str_replace('\\', '/', dirname(__DIR__, 3));
+        if (PHP_OS_FAMILY !== 'Windows'
+            || dirname($directory) !== $workspace
+            || basename($directory) !== $marker
+            || str_starts_with(strtolower($directory), 'c:/assocmappg/phase1/')
+            || ! is_dir($directory)
+            || ! is_readable($directory)) {
+            throw new RuntimeException('The race requires an accessible, run-marked Windows clone directory.');
+        }
+
+        // Walk every path component because PHP's link checks do not cover all Windows reparse points.
+        $check = new Process(
+            ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', <<<'POWERSHELL'
+                $ErrorActionPreference = 'Stop'
+                $path = $env:ASSOCMAP_PHASE4B2_CLONE_DIRECTORY.Replace('/', '\')
+                $item = Get-Item -LiteralPath $path -Force
+                if ($item.FullName -cne $path) { exit 1 }
+                while ($null -ne $item) {
+                    $attributes = $item.Attributes
+                    if (!($attributes -band [IO.FileAttributes]::Directory) -or
+                        ($attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+                    $item = $item.Parent
+                }
+                POWERSHELL],
+            env: ['ASSOCMAP_PHASE4B2_CLONE_DIRECTORY' => $directory],
+            timeout: 5,
+        );
+        if ($check->run() !== 0 || str_replace('\\', '/', realpath($directory) ?: '') !== $directory) {
+            throw new RuntimeException('The race clone directory must be canonical and contain no reparse points.');
         }
     }
 

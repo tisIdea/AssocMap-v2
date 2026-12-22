@@ -1111,7 +1111,7 @@ Proposed alternative for approval is a physically separate, throwaway PostgreSQL
 
 ### Command after separate clone and fixture authorization
 
-Run from `C:\AssocMap v2\web` only after the isolated clone is in place. This launches the ten named datasets, and leaves the older committed service race disabled.
+Run from `C:\AssocMap v2\web` only after the isolated clone is in place. The clone directory must be a direct child of the repository root named exactly for the cluster marker. Use the canonical path with its exact casing. The original preflight and the Laravel test connection must be able to read PostgreSQL's `data_directory` setting. Stop if either identity check cannot read it. This launches the ten named datasets and leaves the older committed service race disabled.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -1139,13 +1139,16 @@ if ($LASTEXITCODE -or "$show" -notmatch 'assocmap_phase1_test' -or "$show" -notm
     throw 'Artisan failed the target preflight.'
 }
 $env:ASSOCMAP_PHASE4B2_RUN_ID = '1bb2d89a-3f50-4960-bc13-668ba0dd7e9e'
+$marker = "assocmap-phase4b2-$env:ASSOCMAP_PHASE4B2_RUN_ID"
+$env:ASSOCMAP_PHASE4B2_CLONE_DIRECTORY = Join-Path (Resolve-Path -LiteralPath '..').Path $marker
 $env:DB_TEST_DATABASE_NAME = 'assocmap_phase1_test'
 $env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES = '0'
 $env:PGPASSWORD = $env:DB_PASSWORD
 $env:PGSSLMODE = 'disable'
 $psql = 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
-$identity = & $psql -X -w -h 127.0.0.1 -p 55433 -d assocmap_phase1_test -U $env:DB_USERNAME -v ON_ERROR_STOP=1 -Atc "select current_database(), host(inet_server_addr()), inet_server_port(), current_setting('cluster_name')"
-if ($LASTEXITCODE -or $identity -cne "assocmap_phase1_test|127.0.0.1|55433|assocmap-phase4b2-$env:ASSOCMAP_PHASE4B2_RUN_ID") {
+$identity = & $psql -X -w -h 127.0.0.1 -p 55433 -d assocmap_phase1_test -U $env:DB_USERNAME -v ON_ERROR_STOP=1 -Atc "select current_database(), host(inet_server_addr()), inet_server_port(), current_setting('cluster_name'), current_setting('data_directory')"
+$directory = $env:ASSOCMAP_PHASE4B2_CLONE_DIRECTORY.Replace('\', '/')
+if ($LASTEXITCODE -or "$identity".Replace('\', '/') -cne "assocmap_phase1_test|127.0.0.1|55433|$marker|$directory") {
     throw 'The dedicated race clone is not active.'
 }
 $env:ASSOCMAP_PHASE4B2_COMMIT_CLONE = '1'
@@ -1162,3 +1165,9 @@ try {
 The guarded regression run passed 109 tests with 2,311 assertions, zero failures or errors and 11 skips. The skips were the ten new two-writer datasets and the older committed service race. The real Cebu PDF regression ran. PHP lint and targeted Pint passed on the four changed PHP files. Strict OpenSpec validation and Git whitespace checks passed. The Phase 4B.1 SQL results were retained as prior evidence. No production defect was confirmed and no production file or migration changed.
 
 Artisan ran `db:show --env=disposable` first, with uncached configuration, an empty `DB_URL` and SSL disabled. The safe runs bypassed both PHPUnit XML profiles, checked 127.0.0.1:55433/assocmap_phase1_test in psql and the PHPUnit bootstrap, and matched all 53 retained table counts and row digests against the Phase 4B.1 snapshot before and after the tests. The 46-row ledger stayed unchanged. No clone was provisioned and no committed fixture was created. Task 2.3 remains open.
+
+## 2026-12-22 Project workflow Phase 4B.2 execution preflight
+
+Artisan confirmed the disposable endpoint first. Configuration was uncached, `DB_URL` was cleared, and SSL was disabled. The independent PostgreSQL identity query failed because the disposable role cannot read `data_directory`. The expected directory and PostgreSQL 18 binaries were present on disk, but the query could not establish the server's actual directory or marker. Execution stopped before the database snapshot, server shutdown, clone provisioning or fixture writes. No restoration or clone disposal was necessary. The historical 53-table and 46-row ledger baseline was not remeasured.
+
+The coordinator and workers use the same guard before fixture writes. It now requires the run UUID, the canonical run-marked Windows clone directory and a matching PostgreSQL marker and `data_directory`. Database-free probes passed for 13 cases, including a valid directory, a junction, noncanonical paths, and a server reporting the original directory. The probes used real Windows paths and mocked PostgreSQL identity. All ten HTTP race datasets were unexecuted, so there are no new PID, contention, outcome or assertion results. Task 2.3 remains open. **NO-GO** for the Supabase development readiness audit pending the isolated race run.
