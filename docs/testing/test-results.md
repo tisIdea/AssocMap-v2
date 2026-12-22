@@ -1111,7 +1111,7 @@ Proposed alternative for approval is a physically separate, throwaway PostgreSQL
 
 ### Command after separate clone and fixture authorization
 
-Run from `C:\AssocMap v2\web` only after the isolated clone is in place. The clone directory must be a direct child of the repository root named exactly for the cluster marker. Use the canonical path with its exact casing. The original preflight and the Laravel test connection must be able to read PostgreSQL's `data_directory` setting. Stop if either identity check cannot read it. This launches the ten named datasets and leaves the older committed service race disabled.
+Run from `C:\AssocMap v2\web` only after the isolated clone is in place. The authorized clone directory is `C:\AssocMapPg\phase4b2-runs\assocmap-phase4b2-<UUID>`. Use the exact canonical path with no reparse points. The original preflight is read-only as `postgres`. Verify the original server's identity, startup command, server owner, active connections, storage boundaries, settings-role membership and the 53-table snapshot before shutdown. Use a clean shutdown and a consistent offline physical copy. Resolve external configuration, tablespaces, WAL paths and recovery or archive settings before copying or starting the clone. After clone startup, verify its server-reported path and marker as `postgres` before granting `pg_read_all_settings` to `assocmap_phase1_test` exclusively inside the clone. Stop if any identity check fails. Recheck the original identity, membership and table snapshot after restoration and before disposing of the verified stopped clone. This launches the ten named datasets and leaves the older committed service race disabled.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -1131,16 +1131,16 @@ Get-Content -LiteralPath .env.disposable | ForEach-Object {
 }
 $env:DB_URL = ''
 $env:DB_SSLMODE = 'disable'
-if ("$env:DB_CONNECTION/$env:DB_HOST/$env:DB_PORT/$env:DB_DATABASE" -cne 'pgsql/127.0.0.1/55433/assocmap_phase1_test') {
+if ("$env:DB_CONNECTION/$env:DB_HOST/$env:DB_PORT/$env:DB_DATABASE/$env:DB_USERNAME" -cne 'pgsql/127.0.0.1/55433/assocmap_phase1_test/assocmap_phase1_test') {
     throw 'Unexpected database target.'
 }
 $show = php artisan db:show --env=disposable --no-ansi 2>&1
 if ($LASTEXITCODE -or "$show" -notmatch 'assocmap_phase1_test' -or "$show" -notmatch '127\.0\.0\.1' -or "$show" -notmatch '55433' -or "$show" -match 'supabase') {
     throw 'Artisan failed the target preflight.'
 }
-$env:ASSOCMAP_PHASE4B2_RUN_ID = '1bb2d89a-3f50-4960-bc13-668ba0dd7e9e'
+$env:ASSOCMAP_PHASE4B2_RUN_ID = '<authorized clone run UUID>'
 $marker = "assocmap-phase4b2-$env:ASSOCMAP_PHASE4B2_RUN_ID"
-$env:ASSOCMAP_PHASE4B2_CLONE_DIRECTORY = Join-Path (Resolve-Path -LiteralPath '..').Path $marker
+$env:ASSOCMAP_PHASE4B2_CLONE_DIRECTORY = Join-Path 'C:\AssocMapPg\phase4b2-runs' $marker
 $env:DB_TEST_DATABASE_NAME = 'assocmap_phase1_test'
 $env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES = '0'
 $env:PGPASSWORD = $env:DB_PASSWORD
@@ -1171,3 +1171,32 @@ Artisan ran `db:show --env=disposable` first, with uncached configuration, an em
 Artisan confirmed the disposable endpoint first. Configuration was uncached, `DB_URL` was cleared, and SSL was disabled. The independent PostgreSQL identity query failed because the disposable role cannot read `data_directory`. The expected directory and PostgreSQL 18 binaries were present on disk, but the query could not establish the server's actual directory or marker. Execution stopped before the database snapshot, server shutdown, clone provisioning or fixture writes. No restoration or clone disposal was necessary. The historical 53-table and 46-row ledger baseline was not remeasured.
 
 The coordinator and workers use the same guard before fixture writes. It now requires the run UUID, the canonical run-marked Windows clone directory and a matching PostgreSQL marker and `data_directory`. Database-free probes passed for 13 cases, including a valid directory, a junction, noncanonical paths, and a server reporting the original directory. The probes used real Windows paths and mocked PostgreSQL identity. All ten HTTP race datasets were unexecuted, so there are no new PID, contention, outcome or assertion results. Task 2.3 remains open. **NO-GO** for the Supabase development readiness audit pending the isolated race run.
+
+## 2026-12-22 Project workflow Phase 4B.2 external clone preflight
+
+The harness now requires the exact external run directory. Seventeen offline probes passed for path selection and Windows filesystem checks. They covered the old workspace location, original PGDATA, path traversal, invalid run authorization, and direct and ancestor junctions. The exact external path reached the filesystem check and was correctly rejected as absent. No live clone identity check ran.
+
+The fixture review confirmed a single current Secretary per fixture association, a single Treasurer when needed, and non-overlapping term boundaries. The coordinator now checks for duplicate current offices on the target association before committing fixtures. The tests retain separate sessions for repeated writes by a single officer, the assigned Field Officer for registration, and independent Admin review of the Treasurer's sale.
+
+Artisan confirmed the disposable endpoint. The read-only `postgres` session failed because it required a password. Windows reported that the loopback listener PID matched the original directory's PID file, but `pg_ctl status` could not confirm the process from this session. The server owner, startup configuration, active sessions and data snapshot remain unverified. The original server was left running. No clone, privilege change, fixture write, or race execution occurred. Task 2.3 remains open and the Supabase development readiness audit remains NO-GO.
+
+## 2026-12-22 Project workflow Phase 4B.2 operator runner
+
+The owner confirmed that interactive admin authentication and `pg_ctl status` worked in their PowerShell 7 session. At that time the original reported `C:/AssocMapPg/phase1`, an empty cluster marker, PostgreSQL 18.1, and no `pg_read_all_settings` membership for the application role. The runner verifies the postmaster and its current PID afresh.
+
+Use the Windows account that started the disposable postmaster. Run the script from an interactive terminal so `psql` can prompt for the local `postgres` password. Run the offline check first if you want to repeat it.
+
+```powershell
+pwsh -NoProfile -File 'C:\AssocMap v2\docs\testing\Invoke-Phase4B2.ps1' -ValidateOnly
+pwsh -NoProfile -File 'C:\AssocMap v2\docs\testing\Invoke-Phase4B2.ps1'
+```
+
+The runner compares the original and clone snapshots before the clone-only grant, runs the ten named datasets on the clone, and checks the original again before disposing of the verified stopped clone. It uses a clean offline physical copy of the whole cluster. Evidence under `C:\AssocMapPg\phase4b2-runs\evidence-<UUID>` includes counts and digests, `races.txt` with per-dataset results and contention PIDs, and `lifecycle.txt`. [PostgreSQL filesystem backup requirements](https://www.postgresql.org/docs/18/backup-file.html)
+
+If the terminal must interrupt the run, let the script finish recovery whenever possible. Keep its evidence directory. If automatic recovery reports that the clone is still running, independently verify its UUID, exact PGDATA, postmaster executable, process owner and listener. Wait for the race processes and sessions to exit and stop only that clone with `pg_ctl stop -m smart -w`. Verify that port 55433 is free and the original PGDATA is cleanly stopped before restarting the original with its recorded `-D C:/AssocMapPg/phase1 -h 127.0.0.1 -p 55433` arguments. Preserve both directories if identity is uncertain. Never delete a PID file or dispose of the clone before verifying the original identity, role membership and saved snapshot. Do not rerun a partially executed race suite against that clone.
+
+Offline validation covered PowerShell parsing, evidence redaction, missing and failed scenarios, duplicate PIDs, replay of the installed PHPUnit's debug output with a database-free fixture, and Laravel's isolated storage path. The live runner was not executed by the agent. Task 2.3 stays open pending live results and preservation evidence.
+
+The first operator attempt stopped during PHP executable selection because two PATH entries were combined. The run root and evidence directories were absent at inspection, and Windows still showed the original listener on PID 70988. The runner now selects one compatible CLI, preferring PHP 8.4.27 with the required extensions and PDO PostgreSQL. The two-installation offline probe passed. No database operation or race ran during this correction.
+
+The next operator attempt stopped at original-before.sql line 53. That line executes the startup preflight guard. A false predicate caused the guard's deliberate division by zero. The failed run recorded no shutdown and produced neither a baseline snapshot nor race evidence. Windows still showed the original listener and a separate psql connection during inspection. That connection would block preflight while open, but the combined error did not establish which predicate failed at the earlier run. The runner now reports each failed or unknown predicate through an explicit PL/pgSQL exception. Offline SQL generation checks passed. No live runner execution occurred during the fix.

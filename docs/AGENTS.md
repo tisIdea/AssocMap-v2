@@ -89,9 +89,9 @@ openspec/changes/project-management-workflow.
 - Phase 4A: DONE — integration, authorization and
   acceptance coverage.
 - Phase 4B.1: DONE — durable pin and inspection retries.
-- Phase 4B.2: BLOCKED — PostgreSQL denied the disposable
-  test role access to the server data directory. The
-  ten concurrent HTTP datasets remain unverified.
+- Phase 4B.2: BLOCKED — the read-only original-cluster
+  preflight requires interactive `postgres` authentication.
+  The ten concurrent HTTP datasets remain unverified.
 - Supabase development readiness audit: PENDING.
 - Phase 5: PENDING — frontend and mobile integration.
 - Deployment and defense preparation: PENDING.

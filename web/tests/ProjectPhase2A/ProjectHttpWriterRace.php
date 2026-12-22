@@ -2,6 +2,8 @@
 
 namespace Tests\ProjectPhase2A;
 
+use App\Models\AssociationPosition;
+use App\Models\OfficerTerm;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Http\Kernel;
@@ -41,14 +43,18 @@ final class ProjectHttpWriterRace
 
     private static function assertCloneDirectory(string $directory, string $marker): void
     {
-        $workspace = str_replace('\\', '/', dirname(__DIR__, 3));
-        if (PHP_OS_FAMILY !== 'Windows'
-            || dirname($directory) !== $workspace
-            || basename($directory) !== $marker
-            || str_starts_with(strtolower($directory), 'c:/assocmappg/phase1/')
-            || ! is_dir($directory)
-            || ! is_readable($directory)) {
-            throw new RuntimeException('The race requires an accessible, run-marked Windows clone directory.');
+        if (PHP_OS_FAMILY !== 'Windows' || $directory !== 'C:/AssocMapPg/phase4b2-runs/'.$marker) {
+            throw new RuntimeException('The race requires the authorized run-marked Windows clone directory.');
+        }
+
+        self::assertCanonicalDirectory($directory);
+    }
+
+    private static function assertCanonicalDirectory(string $directory): void
+    {
+        clearstatcache(true);
+        if (! is_dir($directory) || ! is_readable($directory)) {
+            throw new RuntimeException('The race clone directory is missing or inaccessible.');
         }
 
         // Walk every path component because PHP's link checks do not cover all Windows reparse points.
@@ -104,6 +110,12 @@ final class ProjectHttpWriterRace
         self::assertIsolatedClone();
         if (! str_starts_with($project->project_name, 'phase4b2-'.self::runId().'-') || DB::transactionLevel() !== 1) {
             throw new RuntimeException('The race requires a run-owned project and a single fixture transaction.');
+        }
+        $currentOffices = OfficerTerm::query()->where('association_id', $project->association_id)
+            ->whereIn('position', [AssociationPosition::Secretary->value, AssociationPosition::Treasurer->value])
+            ->currentOn(now('Asia/Manila')->toDateString())->pluck('position');
+        if ($currentOffices->duplicates()->isNotEmpty()) {
+            throw new RuntimeException('The race fixture cannot share a current office between multiple holders.');
         }
 
         $workers = array_map(fn (array $request) => new Process(
