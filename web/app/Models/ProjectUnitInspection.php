@@ -16,12 +16,16 @@ class ProjectUnitInspection extends Model
     protected const PROJECT_RELATION = 'unit.project';
 
     protected const STAFF_ONLY = true;
+
     protected const ADMIN_ONLY = false;
+
     protected const MEMBER_POSITION = null;
 
     public $timestamps = false;
 
     protected $fillable = ['inspected_on', 'findings'];
+
+    protected $hidden = ['operation_key', 'request_fingerprint'];
 
     protected function casts(): array
     {

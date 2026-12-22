@@ -993,3 +993,172 @@ Retained local counts were zero sales, zero uses and zero expenses. The count wi
 The first focused run caught the old scheduled-training column in the dashboard and two test fixture assumptions about reviewer independence and inactive municipalities. The revised run passed. Artisan db:show ran first. Artisan, psql and the PHPUnit bootstrap confirmed the disposable loopback target at 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. The runner used only the disposable DB settings, cleared DB_URL, disabled SSL and excluded both PHPUnit XML profiles. Tests used rollback-only fixtures. Retained verification counts matched before and after each run, including two projects, two approvals, two inputs, two receipts, one receipt operation, one cycle, one stocking, thirteen audits and the 45-row migration ledger with digest 784bc70cc311504d13a7ce8578e88a67.
 
 Changed files include the legacy activity, production, input, site-readiness, dashboard, timeline, directory and training-reader services and their controllers, effective-record model scopes, canonical finance/issue/status/forecast read helpers, Field Officer and member routes, and the project regression harness and focused scenarios. The OpenSpec requirements and tasks now record the local HTTP cutover. Tasks 2.2e and 2.2 are complete. Phase 4 may begin on the disposable target. Shared-data compatibility, live object storage, physical devices and the Phase 5 UI remain separate verification work.
+
+## 2026-12-22 Project workflow Phase 4A
+
+OpenSpec `project-management-workflow`, task 2.3, on the owner-confirmed `project-phase-4` branch. The connected HTTP test uses synthetic rollback-only fixtures, a stubbed PDF converter, fake mail and notifications, and a fake private disk. Existing approval and evidence tests also exercise fake or mocked private storage.
+
+| Workflow v5 §13.1 | Existing coverage reused | Phase 4A evidence added |
+| --- | --- | --- |
+| 1 | Approval review covers replay, evidence and rollback. Service tests cover supplements. | Confirmed an original and supplement on the same project. Rejected unapproved confirmation, repeat source and an increased extracted quantity without supporting evidence. |
+| 2 | Receipt and installation HTTP tests cover both Admin fallback cases, missing reasons, unassigned FOs and unjustified Admin fallback. | Verified Admin authorship, covered role and reason without an assigned FO. Connected the FO's dated receipt to its audit. |
+| 3 | Production, harvest and finance HTTP tests cover Treasurer fallback. | One FO stocked, recorded a partial and submitted a sale. Yield counted immediately and gross remained zero until Admin verified it. |
+| 4 | Finance and legacy HTTP tests cover self-review, repeated verification, corrections and verified-only totals. | Rejected self-review on the connected sale before independent verification. |
+| 5 | Stocking HTTP tests cover sequential balance rejection and an independent Ready unit. Existing lock probes show contention. | Independent concurrent HTTP writers deferred to Phase 4B. The committed-fixture race stayed disabled. |
+| 6 | Site, production and harvest HTTP tests cover damage blocking stocking, eligible harvest, clearance preserving suspension and required reinspection. | Reused. |
+| 7 | Harvest and finance HTTP tests cover second finals, overselling and documented versus undocumented zero finals. | The connected cycle reported 70 kg after a 40 kg partial and 30 kg final. |
+| 8 | Continuation HTTP tests cover suspension and resumption before and after stocking, completion blockers and read-only history. | Connected issue assessment and resolution during suspension, explicit resumption, pending-finance rejection, BFAR-confirmed completion and authorized history. |
+| 9 | Approval, receipt, site, production, finance, issue and legacy HTTP tests cover expired terms, reassignment, nested foreign IDs, private downloads, public privacy, financial and coordinate visibility, server validation and retired writers. | Verified Admin-only, private no-store audit history in the connected workflow. |
+| 10 | Membership acceptance under §14. | Deferred. |
+| 11 | Physical phone, camera, GPS and interrupted mobile uploads. | Phase 5. |
+| 12 | Receipt HTTP tests cover stable replay and correction restrictions. | Two dated receipts totalled 80 units. Stocking 70 left 10 and the used receipt could not be corrected. |
+| 13 | Production HTTP tests cover FO and Admin registration, busy and non-Ready units, nested scope and linked deductions. | Verified Admin registration, Ongoing project state and Admin audit attribution. |
+| 14 | Continuation HTTP and PostgreSQL checks cover immutable history. Receipt, production, harvest, finance and issue tests cover attribution, corrections and voids. | Verified actor ID, role, reason, effective date and submission timestamp for fallback actions and completion in the connected workflow. |
+
+Focused storage tests confirmed recoverable approval upload failure and private issue and sale cleanup after storage or audit failure, including a sale upload discarded on outer transaction rollback. Pin placement and inspection rolled back on injected audit failure and succeeded on retry. Repeating an identical request after success created a second pin or inspection and a second audit entry. Phase 4B needs durable request identity and replay semantics that preserve legitimate repeat observations. Any required forward migration needs separate authorization. No production code changed for this gap.
+
+The first focused run exposed a fixture unit mismatch between approval's `pcs` and the receipt helper's `pieces`. The connected test now submits the persisted approval unit. The guarded runner initially stopped at Artisan preflight before writes. After correction it verified Artisan, psql and the PHPUnit bootstrap against `127.0.0.1:55433/assocmap_phase1_test`, PostgreSQL 18.1 and PostGIS 3.6.2. Laravel config was uncached, `DB_URL` cleared, SSL disabled, and both PHPUnit XML profiles bypassed.
+
+Phase 4B can begin on the disposable target. It still requires independent HTTP writers contending for a shared stock balance and the same Ready unit, another Ready unit succeeding when stock permits, and retry and recovery checks for pin and inspection persistence. Committed race fixtures require separate authorization and a preservation plan. Live storage, historical finance reconciliation and shared-schema compatibility remain unverified. SAAD gross visibility still awaits a policy decision. Task 2.3 remains open.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Phase 3D baseline | 81 passed, 1 skipped, 1,756 assertions. |
+| Phase 4A focused | 8 passed, 247 assertions, zero failures or skips. The initial fixture mismatch produced one failure and was corrected before the final run. |
+| Project regression | 104 passed, 1 skipped, 2,224 assertions, zero failures or errors. The first expanded run passed 103 with 2,167 assertions and skipped the committed-fixture race and real PDF integration. The final run enabled the existing local OpenDataLoader JAR and passed the real Cebu PDF test. The remaining skip was the committed-fixture race. |
+| PostgreSQL | All 40 SQL checks passed and the script rolled back. Both append-only guards were verified before running the truncate rejection probes. |
+| Static checks | PHP lint and targeted Pint passed on six changed PHP files. Strict OpenSpec validation and git diff --check passed. |
+
+Retained row counts and row-content digests matched before and after the baseline, focused, regression and SQL runs across all 53 `assocmap` tables. The migration ledger contained 45 rows throughout. The snapshot's order-independent ledger digest was `923f6e711d59340d55541463ba62662a`. Retained fixtures included two projects, two approval documents, two inputs, two receipts, one receipt operation, one site, two unit inspections, one cycle, one stocking and thirteen audit rows. No migration ran.
+
+## 2026-12-22 Project workflow Phase 4B.1 schema review
+
+**Blocked on migration authorization.** Reviewed the site placement and inspection HTTP routes, request rules, policies, services, Phase 4A tests and applied schema. Each submission generates a new record ID and appends an audit entry inside the workflow transaction. The site and inspection tables have no client operation identity or request fingerprint. The receipt operation table enforces a scoped key and receipt-specific ancestry foreign keys. Phase 3C's audit metadata supports lookup under the project lock, but the audit table has no unique index for those operation keys. Using its existing JSON lookup alone would leave the requested uniqueness outside the database. The existing UUIDv7 result and audit identifiers retain their record identity.
+
+### Proposed forward migration
+
+| Table | Nullable additions for new HTTP operations | Database identity |
+| --- | --- | --- |
+| `project_sites` | `operation_key uuid`, `request_fingerprint varchar(64)`, `recorded_by uuid` | Partial unique index on `(project_id, recorded_by, operation_key)` for keyed rows. Add a restrictive foreign key and an index on `recorded_by` referencing `users(id)`. The existing project and barangay foreign keys remain authoritative. |
+| `project_unit_inspections` | `operation_key uuid`, `request_fingerprint varchar(64)` | Partial unique index on `(unit_id, inspected_by, operation_key)` for keyed rows. Existing foreign keys bind the inspection to the unit and actor, and the unit's composite site foreign key binds it to the project. |
+
+Check that a keyed site has both its fingerprint and recorder, and that a keyed inspection has its fingerprint and is a Ready inspection. Legacy rows remain valid with null operation metadata. The operation type is implicit in the two distinct result tables and a keyed inspection represents inspection only. The existing result row supplies the original ID. The proposal adds no uniqueness constraint on coordinates, site count, unit count or inspection date. No historical backfill is possible from request identifiers that were never recorded.
+
+Under the existing association and project locks, recheck the actor and current role, assignment and nested scope before lookup. For inspections, preserve the site and unit lock order. Compare a fingerprint of the same normalized values the service writes. A matching key returns the stored ID without running placement, inspection or audit again. A conflicting payload returns the same validation error for either endpoint. For a new operation, enforce the existing location, date, project status, damage and readiness rules, then commit the result, operation metadata, any unit update and immutable audit together. A failed transaction consumes no key. An authorized replay is read-only even when the project has since changed state. A new write still follows current status rules. An inspection replay cannot restore readiness after damage, clearance or retirement.
+
+For Phase 5, send a client-generated `operation_key` UUID in the request body and retain it with the submitted values until the success is confirmed. Use a fresh UUID for a separate submission, even when values match. Propose `201` with the original `id` for both first success and replay. The site endpoint already has that response. Inspection currently returns `204` and would require an intentional response contract update. Missing, malformed and conflicting keys return `422` after applicable authorization. Keep authenticated staff policies and scoped bindings. Pin placement admits Admin and the assigned Field Officer, while inspection remains assigned Field Officer only. The disposable catalog shows RLS enabled on both tables. Preserve it and keep operation metadata out of public and protected-field projections.
+
+Apply the additive columns and indexes before deploying a writer that requires keys. Evaluate index build locking on the deployment target before rollout. Preserve all historic records and foreign keys. Rolling back the schema after keyed writes would discard replay history, so treat that as a separate decision. A regression should prove multiple units and sites, site-local damage isolation, successful replay, payload conflict, revoked and foreign access, invalid new writes, and failure followed by retry. Independent concurrent HTTP verification remains assigned to Phase 4B.2.
+
+Artisan ran `db:show --env=disposable` before psql. Verified uncached configuration, empty `DB_URL`, SSL disabled, and the local target `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. Both repository PHPUnit XML profiles override the intended test environment and would be bypassed for future runs. The first catalog wrapper stopped before opening a client because it could not isolate the guard. The corrected wrapper ran a read-only catalog transaction. Row counts and content digests matched before and after across all 53 `assocmap` tables. The 45-row migration ledger retained digest `923f6e711d59340d55541463ba62662a`. The prior Phase 4A baseline was 104 passed, one skipped and 2,224 assertions, plus 40 SQL checks. No PHPUnit or SQL write checks were rerun at this schema gate. OpenSpec task 2.3 remains open.
+
+## 2026-12-22 Project workflow Phase 4B.1 implementation
+
+Drafted `2026_12_22_000001_add_project_site_and_inspection_retry_keys.php` and implemented keyed pin placement and Ready inspection on `project-phase-4`. The migration is unapplied. The PostgreSQL migration adds nullable metadata, partial unique indexes and integrity checks to the two result tables. The site recorder foreign key restricts deletion. Existing rows stay valid without a backfill and existing RLS, geometry, relationships and audit records are preserved.
+
+Both authenticated POST endpoints require `operation_key` and return HTTP 201 with the original ID on first success and matching replay. The services reauthorize within the project transaction, scope the key by the authenticated actor and project or unit, compare fingerprints of the normalized inputs and skip writes on replay. Key conflicts return HTTP 422. A collision on the expected operation index rolls back and retries the transaction once so the winning row can be read under fresh authorization. The unit readiness update, result and audit use the same transaction. Matching replay after damage or completion leaves the current state intact.
+
+Prepared HTTP and PostgreSQL tests for rollback and retry, normalized and conflicting payloads, role and nested scope, reassignments, invalid states, additional sites and inspections, undamaged-site stocking, null legacy metadata and rejection of incomplete metadata. Updated the Phase 4A connected test for the new contract. The two legacy Blade pin callers and the old HTML smoke expectations still need the documented Phase 5 cutover. See the [Phase 5 HTTP contract and rollout risks](../../web/README.md#site-placement-and-inspection-retries).
+
+Database-independent PHPUnit passed 3 tests with 7 assertions and zero failures or skips. PHP lint and targeted Pint passed on 12 PHP files. Strict OpenSpec validation and Git whitespace checks passed. The Pint check initially flagged spacing in the inspection model and passed after formatting that file. No database connection, migration, DDL or schema-dependent test ran during this implementation pass. The preceding schema review preserved 53 table snapshots and the 45-row ledger. After separate authorization and application, run the focused HTTP and service tests, the project regression suite and the 40 SQL checks on the disposable target. OpenSpec 2.3 stays open and Phase 4B.2 remains pending.
+
+## 2026-12-22 Project workflow Phase 4B.1 post-migration verification
+
+The owner applied `2026_12_22_000001_add_project_site_and_inspection_retry_keys.php` on the disposable database. Artisan `db:show --env=disposable` ran first with uncached configuration, cleared `DB_URL` and disabled SSL. The runner bypassed both PHPUnit XML profiles, verified psql and the guarded PHPUnit bootstrap against `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2, and disabled the committed-fixture race. No migration was run, edited or rolled back during verification.
+
+The named migration was recorded in batch 6. The ledger contains 46 rows. Excluding the new row, all 45 prior entries match the pre-migration digest `923f6e711d59340d55541463ba62662a`. The catalog contains 53 application tables. Confirmed the five nullable UUID or varchar(64) columns, both scoped partial unique indexes, the recorder lookup index, both validated metadata checks and the recorder FK with ON DELETE RESTRICT. RLS remains enabled, with zero policies on the site, inspection, receipt operation and audit tables, matching the recorded local catalog evidence.
+
+All available named pre-migration fixture digests matched. For the one retained site and two retained inspections, projecting out the new fields reproduced the previous digests and all retained operation keys were null. Nine other retained table digests matched directly. Full pre-migration per-table digests for the remaining 41 non-ledger tables were unavailable. Before testing, captured counts and full row-content digests for all 53 tables, including ledger digest `c36b9618d7624d10eaf5e623200900c5`.
+
+Focused coverage verified first success and HTTP 201 with the original record ID on normalized replay, single writes and audits, HTTP 422 for conflicts and invalid keys, access revocation and nested scope, Completed write rejection, audit rollback and retry, additional sites with independent replay, multiple units per site, separate inspection history and site-local damage. A successful inspection replay did not restore readiness after damage. An eligible unit at the second site stocked successfully. Five PostgreSQL rejection probes exercised incomplete metadata in the two tables, and unkeyed records remained readable.
+
+The initial focused run had 12 tests, 410 assertions and one test error. Reusing the Laravel builder across the rollback probes changed its selected columns. Using isolated builders and explicit column projections fixed the test. The final focused run passed all 12 tests with 413 assertions. No production defect required a change.
+
+The project regression suite passed 108 tests with 2,307 assertions and zero failures or errors, including the real Cebu PDF. The committed-fixture stocking race was the sole skip. All 40 existing SQL checks passed and rolled back. The append-only guards were verified before the rejection probes. PHP lint and targeted Pint passed on 16 PHP files in the current change. Strict OpenSpec validation and Git whitespace checks passed.
+
+The focused attempts, regression suite and SQL verification all preserved the post-migration row counts and content digests across 53 tables and the unchanged 46-row migration ledger. GO for Phase 4B.2 on the disposable target with separate authorization for any committed race fixtures. Independent concurrent HTTP writers remain unverified. OpenSpec 2.3 stays open.
+
+## 2026-12-22 Project workflow Phase 4B.2 concurrency preparation
+
+Prepared ten datasets on `project-phase-4` for two independent PHP workers dispatching authenticated POST requests through Laravel's HTTP kernel. The coordinator and workers independently verify the disposable database and a PostgreSQL cluster marker containing the approved run UUID. Workers use separate encrypted cookies and process-local array sessions. Laravel's testing-mode CSRF behavior applies even though the request carries a session token. The coordinator holds the synthetic association row lock, starts both workers, verifies distinct backend PIDs and uses `pg_blocking_pids` to observe both requests queued behind the association lock before releasing it. Either worker may win. The harness asserts the response statuses and persisted result and audit counts. The coordinator has a 12-second overlap deadline, PostgreSQL has lock and statement timeouts and workers have a 35-second process timeout. Finally blocks release the coordinator lock and stop leftover test processes. Worker output excludes headers, cookies, payloads and exceptions.
+
+| Dataset | Expected outcome | Execution |
+| --- | --- | --- |
+| Shared 70 + 70 from 100 | One 201, one domain 422, 30 left, one allocation and Growing cycle | Prepared, approval pending |
+| Shared 50 + 50 from 100 | Two 201s, zero left, two allocations and two Growing cycles on distinct units | Prepared, approval pending |
+| Stocking on the same Ready unit | One 201, one domain 422, one 40-unit deduction and one Growing cycle | Prepared, approval pending |
+| Stocking versus unlinked SAAD registration | One 201, one domain 422, one Growing cycle and Ongoing project. Only a stocking win deducts 40 units. | Prepared, approval pending |
+| Site replay | Two 201s with one ID, one site and audit. A fresh key can create another site. | Prepared, approval pending |
+| Ready inspection replay | Two 201s with one ID, one new inspection and audit alongside the older inspection. | Prepared, approval pending |
+| Site and inspection payload conflicts | Two datasets, each with one 201, one operation-key 422 and one write and audit. | Prepared, approval pending |
+| Sale versus use and review replay | Two datasets. One 70 kg reservation out of 100, or two 204 review responses with one verification audit and 7,000.00 gross. | Prepared, approval pending |
+
+Rollback-only targeted verification exercised the worker's cookie/session transport through the Laravel HTTP kernel in one process, including a forbidden Secretary request and a successful assigned FO request. The existing independent PostgreSQL probes exercised Growing-unit index contention and the stock, harvest and finance lock paths. These probes use distinct backends and rollback-only fixtures. They do not establish overlapping execution of two authenticated writer requests or the committed outcomes in the table. Focused results were 5 passed, 10 gated skips and 44 assertions, with all 53 retained tables and the 46-row ledger preserved.
+
+### Fixture isolation and proposed authorization
+
+The proposed one-use run UUID is `1bb2d89a-3f50-4960-bc13-668ba0dd7e9e`. Each fixture project is named `phase4b2-<run UUID>-<dataset>`, and its private synthetic PDF includes that marker. The project ID and its association scope are passed through the harness. Each dataset creates a separate fixture project, and the workers reject requests outside that project's path. No retained project is used as a race target.
+
+Each dataset uses the guarded Phase 2 test setup. Expected initial additions are 6 synthetic users, 2 associations, 4 field assignments, 3 memberships, 3 officer terms, 1 municipality, 1 barangay and 1 commodity. The stocking, inspection and finance fixtures add a Treasurer as a seventh user. Cebu region and province are reused if present or created as synthetic references if absent. Each dataset has 1 project, 1 approval document, 1 private fake PDF and 1 approved input. Site-only datasets start with 1 approval audit and no site. Other datasets start with 1 receipt, 1 site, 2 units, 2 inspections and 7 audits. The finance datasets also start with 1 stocking, 1 cycle, 1 harvest and 4 more audits. Review replay adds 1 pending sale and a submission audit before the race. A service-prepared receipt does not add a receipt operation row.
+
+Expected additions from the race are 1 or 2 cycles and 0 to 2 stocking rows for the four production datasets, with 2 to 5 audit rows depending on the winner and allocation count. The site replay test creates 1 site and audit for the race and then 1 site and audit for the intentional follow-up. The site conflict creates 1 site and audit. Each inspection dataset adds 1 inspection and audit and updates its own unit. Sale versus use adds 1 allocation and submission audit. Review replay updates the pending sale and adds 1 verification audit. Project status changes are scoped to the dataset. No ledger writes are expected.
+
+Both workers must see the same fixture rows, which PostgreSQL cannot expose before the fixture commit. The first successful request must also commit so its competitor can recheck eligibility and the assertions can read both outcomes. Cleanup by deleting committed synthetic rows on `assocmap_phase1_test` would require removing append-only receipts or audit records and breaking their restricted relationships. Voiding stock also leaves history. Do not run these datasets on the existing cluster.
+
+Proposed alternative for approval is a physically separate, throwaway PostgreSQL/PostGIS clone of the authorized disposable database, with the existing schema and 46-row ledger preserved. The owner must reserve the same authorized loopback port for the clone while the original listener is safely stopped, confirm the clone data directory is distinct, and start it with the PostgreSQL `cluster_name` below. The run only adds records within the clone. Do not alter the original cluster's marker. Because cleanup discards the whole clone, row-by-row deletion and dependency-order tricks are unnecessary. If interrupted, stop the specific harness and its workers, confirm those connections are gone, preserve any redacted output, and stop the verified clone before restoring the original listener. Dispose of only the separately approved clone data directory and its synthetic test files, then verify the original 53-table snapshot and ledger. A partial run must use a fresh clone and UUID on retry.
+
+### Command after separate clone and fixture authorization
+
+Run from `C:\AssocMap v2\web` only after the isolated clone is in place. This launches the ten named datasets, and leaves the older committed service race disabled.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if ((Test-Path bootstrap/cache/config.php) -or $env:APP_CONFIG_CACHE) {
+    throw 'Cached Laravel configuration is unsafe for this run.'
+}
+Get-ChildItem Env: | Where-Object Name -Match '^(DB_|PG)' | ForEach-Object {
+    [Environment]::SetEnvironmentVariable($_.Name, $null, 'Process')
+}
+Get-Content -LiteralPath .env.disposable | ForEach-Object {
+    if ($_ -match '^(DB_\w+)=(.*)$') {
+        $setting = $Matches[1]
+        $value = $Matches[2].Trim().Trim('"').Trim("'")
+        if ($value -match 'supabase') { throw 'Unexpected remote database setting.' }
+        [Environment]::SetEnvironmentVariable($setting, $value, 'Process')
+    }
+}
+$env:DB_URL = ''
+$env:DB_SSLMODE = 'disable'
+if ("$env:DB_CONNECTION/$env:DB_HOST/$env:DB_PORT/$env:DB_DATABASE" -cne 'pgsql/127.0.0.1/55433/assocmap_phase1_test') {
+    throw 'Unexpected database target.'
+}
+$show = php artisan db:show --env=disposable --no-ansi 2>&1
+if ($LASTEXITCODE -or "$show" -notmatch 'assocmap_phase1_test' -or "$show" -notmatch '127\.0\.0\.1' -or "$show" -notmatch '55433' -or "$show" -match 'supabase') {
+    throw 'Artisan failed the target preflight.'
+}
+$env:ASSOCMAP_PHASE4B2_RUN_ID = '1bb2d89a-3f50-4960-bc13-668ba0dd7e9e'
+$env:DB_TEST_DATABASE_NAME = 'assocmap_phase1_test'
+$env:ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES = '0'
+$env:PGPASSWORD = $env:DB_PASSWORD
+$env:PGSSLMODE = 'disable'
+$psql = 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
+$identity = & $psql -X -w -h 127.0.0.1 -p 55433 -d assocmap_phase1_test -U $env:DB_USERNAME -v ON_ERROR_STOP=1 -Atc "select current_database(), host(inet_server_addr()), inet_server_port(), current_setting('cluster_name')"
+if ($LASTEXITCODE -or $identity -cne "assocmap_phase1_test|127.0.0.1|55433|assocmap-phase4b2-$env:ASSOCMAP_PHASE4B2_RUN_ID") {
+    throw 'The dedicated race clone is not active.'
+}
+$env:ASSOCMAP_PHASE4B2_COMMIT_CLONE = '1'
+try {
+    php -d log_errors=0 vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --do-not-cache-result --filter '^Tests\\ProjectPhase2A\\ProjectPhase2ATest::test_independent_http_writer_race' tests/ProjectPhase2A/ProjectPhase2ATest.php
+    if ($LASTEXITCODE) { throw 'The clone race suite failed.' }
+} finally {
+    Remove-Item Env:ASSOCMAP_PHASE4B2_COMMIT_CLONE -ErrorAction SilentlyContinue
+}
+```
+
+### Executed verification
+
+The guarded regression run passed 109 tests with 2,311 assertions, zero failures or errors and 11 skips. The skips were the ten new two-writer datasets and the older committed service race. The real Cebu PDF regression ran. PHP lint and targeted Pint passed on the four changed PHP files. Strict OpenSpec validation and Git whitespace checks passed. The Phase 4B.1 SQL results were retained as prior evidence. No production defect was confirmed and no production file or migration changed.
+
+Artisan ran `db:show --env=disposable` first, with uncached configuration, an empty `DB_URL` and SSL disabled. The safe runs bypassed both PHPUnit XML profiles, checked 127.0.0.1:55433/assocmap_phase1_test in psql and the PHPUnit bootstrap, and matched all 53 retained table counts and row digests against the Phase 4B.1 snapshot before and after the tests. The 46-row ledger stayed unchanged. No clone was provisioned and no committed fixture was created. Task 2.3 remains open.

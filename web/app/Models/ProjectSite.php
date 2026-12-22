@@ -24,6 +24,8 @@ class ProjectSite extends Model
 
     protected $fillable = ['name', 'longitude', 'latitude'];
 
+    protected $hidden = ['operation_key', 'request_fingerprint', 'recorded_by'];
+
     protected function casts(): array
     {
         return [

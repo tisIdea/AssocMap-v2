@@ -129,6 +129,15 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 - **THEN** it begins Planned and becomes Ready after a valid inspection on an undamaged site
 - **AND** retirement records an Inactive decision and preserves inspection and cycle history.
 
+#### Scenario: A pin placement or unit inspection response is lost
+
+- **GIVEN** a successful pin placement or Ready inspection with a client operation UUID
+- **WHEN** the original actor submits that UUID with equivalent validated values in the same project or unit scope and still has authority
+- **THEN** the response is HTTP 201 with the original record ID and no additional record, audit or readiness change
+- **AND** a missing or malformed UUID or conflicting payload returns HTTP 422
+- **AND** a different UUID allows a separate authorized site or inspection, including matching values, subject to current business rules
+- **AND** a failed transaction leaves the UUID available for retry.
+
 #### Scenario: Project status or record scope prevents a write
 
 - **WHEN** a request references another project's site, a unit from another site, or an ineligible issue

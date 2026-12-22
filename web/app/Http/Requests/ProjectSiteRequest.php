@@ -26,6 +26,7 @@ final class ProjectSiteRequest extends FormRequest
         $text = ['required', 'string', 'not_regex:/\x00/'];
         $reason = ['nullable', 'string', 'max:2000', 'not_regex:/\x00/'];
         $inspection = ['inspected_on' => ['required', ...$date], 'findings' => [...$text, 'max:2000']];
+        $operation = ['operation_key' => ['required', 'uuid']];
 
         return match ($this->route()->getActionMethod()) {
             'store' => [
@@ -33,7 +34,7 @@ final class ProjectSiteRequest extends FormRequest
                 'barangay_id' => ['required', 'integer', 'min:1'],
                 'longitude' => ['required', 'numeric', 'between:123.30,124.67'],
                 'latitude' => ['required', 'numeric', 'between:9.41,11.35'],
-            ],
+            ] + $operation,
             'setPublication' => [
                 'published' => ['required', 'boolean'],
                 'checked_on' => [$this->boolean('published') ? 'required' : 'nullable', ...$date],
@@ -56,7 +57,8 @@ final class ProjectSiteRequest extends FormRequest
                 'label' => [...$text, 'max:100'],
                 'unit_type' => [...$text, 'max:50'],
             ],
-            'inspectUnit', 'retireUnit' => $inspection,
+            'inspectUnit' => $inspection + $operation,
+            'retireUnit' => $inspection,
         };
     }
 }

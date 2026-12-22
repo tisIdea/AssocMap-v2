@@ -315,6 +315,11 @@ final class ApprovalReviewHttpTest extends TestCase
             'association_id' => $this->coral->id, 'created_by' => $this->admin->id, 'recorded_by' => $this->admin->id,
             'reviewer_id' => $this->admin->id, 'actor_role' => 'admin', 'storage_key' => 'private/path',
         ];
+        $unsubstantiated = $payload;
+        $unsubstantiated['lines'][0]['quantity'] = '8501';
+        $this->postJson($this->selectionUrl($id).'/confirm', $unsubstantiated)
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.source_reference');
+        $this->assertNothingImported();
         $project = Project::findOrFail($this->postJson($this->selectionUrl($id).'/confirm', $payload)->assertCreated()->json('id'));
         $line = $project->inputs()->sole();
         self::assertSame($this->officer->id, $project->created_by);

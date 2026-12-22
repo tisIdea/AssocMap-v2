@@ -152,7 +152,12 @@ trait ProjectReceiptHttpScenarios
         $assignment = (array) $current->sole();
         $current->delete();
         $this->actingAs($this->fo)->postJson($url, $data)->assertNotFound();
-        $this->actingAs($this->admin)->postJson($url, ['operation_key' => Str::uuid()->toString()] + $data)->assertCreated();
+        $gapReceipt = $this->actingAs($this->admin)->postJson($url, ['operation_key' => Str::uuid()->toString()] + $data)
+            ->assertCreated()->json('id');
+        $receipt = ProjectInputReceipt::findOrFail($gapReceipt);
+        self::assertSame($this->admin->id, $receipt->recorded_by);
+        self::assertSame('secretary', $receipt->covered_role->value);
+        self::assertSame('Secretary unavailable', $receipt->fallback_reason);
         DB::table('field_assignments')->insert($assignment);
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     }

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProjectSiteRequest;
-use App\Models\Barangay;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
 use App\Models\ProjectSite;
@@ -82,13 +81,8 @@ final class ProjectSiteWorkflowController extends Controller
     public function store(ProjectSiteRequest $request, Project $project): JsonResponse
     {
         $data = $request->validated();
-        $barangay = Barangay::query()->whereHas('municipality', fn ($query) => $query->inCebu())->find($data['barangay_id']);
-        if ($barangay === null) {
-            throw ValidationException::withMessages(['barangay_id' => 'Select a Cebu barangay.']);
-        }
-
-        $site = $this->write(fn () => $this->sites->placePin($request->user('web'), $project, $barangay,
-            $data['name'], (float) $data['longitude'], (float) $data['latitude']));
+        $site = $this->write(fn () => $this->sites->placePin($request->user('web'), $project, (int) $data['barangay_id'],
+            $data['name'], (float) $data['longitude'], (float) $data['latitude'], $data['operation_key']));
 
         return response()->json(['id' => $site->id], 201);
     }
@@ -141,13 +135,13 @@ final class ProjectSiteWorkflowController extends Controller
         return response()->json(['id' => $unit->id], 201);
     }
 
-    public function inspectUnit(ProjectSiteRequest $request, Project $project, ProjectSite $site, ProjectUnit $unit): Response
+    public function inspectUnit(ProjectSiteRequest $request, Project $project, ProjectSite $site, ProjectUnit $unit): JsonResponse
     {
         $data = $request->validated();
-        $this->write(fn () => $this->units->inspect($request->user('web'), $project, $site, $unit,
-            $data['inspected_on'], $data['findings']));
+        $inspection = $this->write(fn () => $this->units->inspect($request->user('web'), $project, $site, $unit,
+            $data['inspected_on'], $data['findings'], $data['operation_key']));
 
-        return response()->noContent();
+        return response()->json(['id' => $inspection->id], 201);
     }
 
     public function retireUnit(ProjectSiteRequest $request, Project $project, ProjectSite $site, ProjectUnit $unit): Response
@@ -179,7 +173,7 @@ final class ProjectSiteWorkflowController extends Controller
         try {
             return $operation();
         } catch (DomainRuleException $exception) {
-            throw ValidationException::withMessages(['site' => $exception->getMessage()]);
+            throw ValidationException::withMessages([($exception->field ?? 'site') => $exception->getMessage()]);
         }
     }
 }

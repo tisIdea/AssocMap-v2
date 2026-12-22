@@ -139,6 +139,9 @@ trait ProjectProductionHttpScenarios
         $this->postJson($firstUrl, ['funding_source' => 'association'] + $linked)->assertUnprocessable();
         $this->postJson($this->productionUrl($foreign)."/units/{$foreignUnit->id}/registration", $unlinked)->assertUnprocessable();
         $one = $this->postJson($firstUrl, $unlinked)->assertCreated()->json('id');
+        $this->getJson("$base/cycles/$one")->assertOk()->assertJsonPath('registered_existing', true);
+        self::assertSame(ProjectStatus::Ongoing, $project->refresh()->workflow_status);
+        self::assertSame($this->admin->id, ProjectAuditLog::query()->where('action', 'existing_cycle_registered')->where('record_id', $one)->sole()->actor_id);
         self::assertSame('100.000', $this->availableStock($project, $input));
         $this->postJson($firstUrl, ['operation_key' => (string) Str::uuid()] + $unlinked)->assertUnprocessable();
         $this->getJson($this->productionUrl($foreign)."/cycles/$one")->assertNotFound();

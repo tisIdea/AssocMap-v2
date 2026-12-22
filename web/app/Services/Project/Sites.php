@@ -20,30 +20,51 @@ final class Sites
 
     public function __construct(private ProjectStatusGuard $status, private FallbackContext $fallback, private AuditLogger $audit) {}
 
-    public function placePin(User $actor, Project $project, Barangay $barangay, string $name, float $longitude, float $latitude): ProjectSite
+    public function placePin(User $actor, Project $project, Barangay|int $barangay, string $name, float $longitude, float $latitude,
+        ?string $operationKey = null): ProjectSite
     {
-        return DB::transaction(function () use ($actor, $project, $barangay, $name, $longitude, $latitude): ProjectSite {
+        return SiteOperation::write(function () use ($actor, $project, $barangay, $name, $longitude, $latitude, $operationKey): ProjectSite {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'manageSite', $project);
-            $this->status->ensure($actor, $project, 'site');
             if (! is_finite($longitude) || ! is_finite($latitude) || $longitude < 123.30 || $longitude > 124.67
                 || $latitude < 9.41 || $latitude > 11.35) {
                 throw new DomainRuleException('Place the actual site pin within Cebu bounds.');
             }
+            $barangayId = $barangay instanceof Barangay ? (int) $barangay->getRawOriginal('id') : $barangay;
+            $name = $this->text($name, 'site name', 150);
+            // Hash the exact double-precision coordinates independently of PHP's JSON precision setting.
+            $operation = $operationKey === null ? null : new SiteOperation($operationKey, [
+                $barangayId, $name, bin2hex(pack('E2', $longitude, $latitude)),
+            ]);
+            if ($operation !== null) {
+                $previous = $project->sites()->where('recorded_by', $actor->id)->where('operation_key', $operation->key)->first();
+                if ($previous !== null) {
+                    if ($previous->archived_at !== null) {
+                        throw new DomainRuleException('This site is unavailable.');
+                    }
+                    $operation->ensureMatches($previous->request_fingerprint);
+
+                    return $previous;
+                }
+            }
+
+            $this->status->ensure($actor, $project, 'site');
             $barangay = Barangay::query()->whereHas('municipality', fn ($query) => $query->inCebu())
-                ->find($barangay->getRawOriginal('id')) ?? throw new DomainRuleException('Select a Cebu barangay.');
-            $site = new ProjectSite;
-            $site->forceFill([
+                ->find($barangayId) ?? throw new DomainRuleException('Select a Cebu barangay.', field: 'barangay_id');
+            $site = (new ProjectSite)->forceFill([
                 'project_id' => $project->id, 'barangay_id' => $barangay->id,
-                'name' => $this->text($name, 'site name', 150),
+                'name' => $name,
                 'longitude' => $longitude, 'latitude' => $latitude,
-            ])->save();
+            ] + ($operation === null ? [] : $operation->metadata() + ['recorded_by' => $actor->id]));
+            if (! $site->save()) {
+                throw new DomainRuleException('The site pin could not be saved.');
+            }
             $this->audit->write($actor, $project, 'site_pin_placed', $site, now('Asia/Manila')->toDateString(),
                 new: $site->only(['longitude', 'latitude', 'barangay_id']));
 
             return $site;
-        });
+        }, $operationKey === null ? null : 'project_sites_operation_unique');
     }
 
     public function publish(User $actor, Project $project, ProjectSite $site, string $checkedOn): void

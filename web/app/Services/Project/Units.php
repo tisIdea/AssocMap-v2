@@ -49,9 +49,11 @@ final class Units
         });
     }
 
-    public function inspect(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn, string $findings): void
+    public function inspect(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn, string $findings,
+        ?string $operationKey = null): ProjectUnitInspection
     {
-        DB::transaction(fn () => $this->recordDecision($actor, $project, $site, $unit, $inspectedOn, $findings, ProjectUnitStatus::Ready));
+        return SiteOperation::write(fn () => $this->recordDecision($actor, $project, $site, $unit, $inspectedOn, $findings,
+            ProjectUnitStatus::Ready, $operationKey), $operationKey === null ? null : 'project_unit_inspections_operation_unique');
     }
 
     public function retire(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn, string $findings): void
@@ -60,18 +62,28 @@ final class Units
     }
 
     private function recordDecision(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $date,
-        string $findings, ProjectUnitStatus $decision): void
+        string $findings, ProjectUnitStatus $decision, ?string $operationKey = null): ProjectUnitInspection
     {
         $actor = $this->actor($actor);
         $project = $this->project($project);
         $this->authorize($actor, 'inspectUnit', $project);
-        $this->status->ensure($actor, $project, 'unit_or_damage');
         $site = $this->site($project, $site);
         $unit = $site->units()->where('project_id', $project->id)->lockForUpdate()->find($this->recordId($unit))
             ?? throw new DomainRuleException('This unit is unavailable.');
         $date = $this->date($date);
         $findings = $this->text($findings, 'inspection findings');
+        $operation = $operationKey === null ? null : new SiteOperation($operationKey, [$date, $findings]);
+        if ($operation !== null) {
+            $previous = ProjectUnitInspection::query()->where('unit_id', $unit->id)
+                ->where('inspected_by', $actor->id)->where('operation_key', $operation->key)->first();
+            if ($previous !== null) {
+                $operation->ensureMatches($previous->request_fingerprint);
 
+                return $previous;
+            }
+        }
+
+        $this->status->ensure($actor, $project, 'unit_or_damage');
         if ($unit->status === ProjectUnitStatus::Inactive || ($unit->inspected_on !== null && $date < $unit->inspected_on->toDateString())) {
             throw new DomainRuleException('This unit is retired or has a newer inspection.');
         }
@@ -81,12 +93,16 @@ final class Units
         }
 
         $old = $unit->status;
-        $unit->forceFill(['status' => $decision, 'inspected_by' => $actor->id, 'inspected_on' => $date, 'inspection_findings' => $findings])->save();
+        if (! $unit->forceFill(['status' => $decision, 'inspected_by' => $actor->id, 'inspected_on' => $date, 'inspection_findings' => $findings])->save()) {
+            throw new DomainRuleException('The unit readiness decision could not be saved.');
+        }
         $inspection = (new ProjectUnitInspection)->forceFill([
             'unit_id' => $unit->id, 'status' => $decision, 'inspected_by' => $actor->id,
             'inspected_on' => $date, 'findings' => $findings,
-        ]);
-        $inspection->save();
+        ] + ($operation?->metadata() ?? []));
+        if (! $inspection->save()) {
+            throw new DomainRuleException('The unit inspection history could not be saved.');
+        }
         $new = ['status' => $decision->value, 'findings' => $findings, 'inspection_id' => $inspection->id, 'site_id' => $site->id];
         if ($decision === ProjectUnitStatus::Ready) {
             // History timestamps have second precision. Record which clearance history this inspection followed.
@@ -94,5 +110,7 @@ final class Units
         }
         $this->audit->write($actor, $project, $decision === ProjectUnitStatus::Ready ? 'unit_inspected' : 'unit_retired',
             $unit, $date, old: ['status' => $old->value], new: $new);
+
+        return $inspection;
     }
 }

@@ -272,6 +272,14 @@ Administrators can map eligible projects across associations. Field Officers can
 
 Leaflet loads a same-origin, public-domain coastline by default. Turning on the optional street basemap requests tiles for the visible map area from OpenStreetMap. The list and coordinate fields work if that layer fails. Saving requires a connection, and the service worker keeps private location pages out of Cache Storage. [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
+### Site placement and inspection retries
+
+After the PostgreSQL retry migration is applied, both `POST /projects/{project}/sites` and `POST /projects/{project}/sites/{site}/units/{unit}/inspections` require a client-generated `operation_key` UUID. First success and a matching authorized replay return HTTP 201 with `{"id":"<original-record-id>"}`. The inspection endpoint previously returned HTTP 204. Missing or invalid UUIDs and conflicting values under the same scoped key return HTTP 422. A new key submits a separate operation and follows current business rules. Replays do not reapply readiness or append audit history.
+
+Phase 5 must generate one UUID per intended submission, retain it with the original payload through a timeout or lost response, and send the same UUID and payload on retry. Start a new submission with a fresh UUID. Send the authenticated session CSRF token and request JSON. The GIS editor and Admin project sites Blade forms currently post without an operation UUID. They need Phase 5 wiring, alongside replacing the legacy edit action. The existing CoreBackendSmokeTest HTML pin flow also uses the older redirect and editing contract. The canonical project regression suite uses the JSON contract.
+
+Apply `2026_12_22_000001_add_project_site_and_inspection_retry_keys.php` before deploying the new HTTP writers. The migration preserves existing records, row-level security and audit history. Coordinate the index build with production traffic. To revert after accepting keyed writes, disable or revert the new writers before considering the schema rollback. Dropping the columns removes stored retry identities and can let previously successful requests create duplicates after a later redeploy.
+
 ## Private uploads on Cloudflare R2
 
 Private uploads use `storage/app/private` by default. To pilot R2, use the existing private `assocmap-media` bucket if it is reserved for staging. If it is reserved for production, provision a separate staging bucket and token. In the Cloudflare dashboard, keep the Public Development URL disabled and leave public custom domains unconnected. Laravel makes the R2 requests, so the bucket does not need browser CORS rules. Under R2 API Tokens, create an Account API token with **Object Read & Write** scoped to the staging bucket only. Save the generated S3 access key and secret in the staging host's secrets.

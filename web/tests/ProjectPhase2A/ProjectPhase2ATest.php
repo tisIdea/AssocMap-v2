@@ -47,9 +47,11 @@ use Tests\TestCase;
 final class ProjectPhase2ATest extends TestCase
 {
     use DatabaseTransactions;
+    use ProjectAcceptanceHttpScenarios;
     use ProjectContinuationHttpScenarios;
     use ProjectFinanceHttpScenarios;
     use ProjectHarvestHttpScenarios;
+    use ProjectHttpWriterRaceScenarios;
     use ProjectLegacyHttpScenarios;
     use ProjectPhase2BScenarios;
     use ProjectPhase2DScenarios;
@@ -128,6 +130,9 @@ final class ProjectPhase2ATest extends TestCase
         if ([$target->db, $target->host, (int) $target->port] !== ['assocmap_phase1_test', '127.0.0.1', 55433]) {
             throw new RuntimeException('The PostgreSQL session does not match the disposable target.');
         }
+        if ($this->name() === 'test_independent_http_writer_race') {
+            ProjectHttpWriterRace::assertIsolatedClone();
+        }
 
         return $app;
     }
@@ -138,12 +143,19 @@ final class ProjectPhase2ATest extends TestCase
         if ($committedRace && getenv('ASSOCMAP_COMMIT_STOCK_RACE_FIXTURES') !== '1') {
             self::markTestSkipped('Requires separate authorization to commit disposable fixtures.');
         }
+        $httpRace = $this->name() === 'test_independent_http_writer_race';
+        if ($httpRace && getenv('ASSOCMAP_PHASE4B2_COMMIT_CLONE') !== '1') {
+            self::markTestSkipped('Requires separate authorization and a dedicated disposable race clone.');
+        }
 
         parent::setUp();
 
         $this->today = now('Asia/Manila')->toDateString();
         $this->yesterday = now('Asia/Manila')->subDay()->toDateString();
         $this->approvalFixtureId = ($committedRace ? 'stock-race-' : 'rollback-').Str::uuid();
+        if ($httpRace) {
+            $this->approvalFixtureId = 'phase4b2-'.ProjectHttpWriterRace::runId().'-'.$this->dataName();
+        }
         Storage::fake('local');
 
         $this->admin = User::factory()->create(['role' => AccountRole::Admin]);
@@ -152,7 +164,7 @@ final class ProjectPhase2ATest extends TestCase
         $this->secretary = User::factory()->create();
         $this->formerSecretary = User::factory()->create();
         $this->otherSecretary = User::factory()->create();
-        $this->barangay = $this->makeBarangay($committedRace);
+        $this->barangay = $this->makeBarangay($committedRace || $httpRace);
         $this->commodity = Commodity::query()->create(['name' => 'Synthetic commodity '.Str::ulid()]);
         $this->association = $this->makeAssociation(1);
         $other = $this->makeAssociation(2);
@@ -471,7 +483,8 @@ final class ProjectPhase2ATest extends TestCase
     {
         return [
             'approved' => true, 'program_year' => 2026,
-            'project_name' => 'Synthetic cage project', 'production_system' => 'Cage culture', 'production_unit' => 'kg',
+            'project_name' => str_starts_with($this->approvalFixtureId, 'phase4b2-') ? $this->approvalFixtureId : 'Synthetic cage project',
+            'production_system' => 'Cage culture', 'production_unit' => 'kg',
             'lines' => [[
                 'item' => 'Fingerlings', 'unit' => 'pieces', 'quantity' => $quantity,
                 'source_allocation' => 'Allocation sheet, row 1', 'category' => ProjectInputCategory::StockingMaterial->value,
