@@ -5,7 +5,6 @@ namespace App\Services\Project;
 use App\Models\AssociationPosition;
 use App\Models\Barangay;
 use App\Models\Project;
-use App\Models\ProjectInput;
 use App\Models\ProjectInstallation;
 use App\Models\ProjectIssue;
 use App\Models\ProjectSite;
@@ -56,8 +55,7 @@ final class Sites
             $this->status->ensure($actor, $project, 'site');
             $site = $this->site($project, $site);
             $checkedOn = $this->date($checkedOn);
-            if ($site->published_at !== null || ! ProjectInput::query()->where('project_id', $project->id)
-                ->whereNotNull('approval_document_id')->whereNull('voided_at')->exists()) {
+            if ($site->published_at !== null || ! Project::query()->withLiveApproval()->whereKey($project->id)->exists()) {
                 throw new DomainRuleException('Only an unpublished pin on an approved project can be published.');
             }
 
@@ -95,6 +93,7 @@ final class Sites
         return DB::transaction(function () use ($actor, $project, $site, $eventOn, $complete, $fallbackReason, $foUnavailableReason): ProjectInstallation {
             $actor = $this->actor($actor);
             $project = $this->project($project);
+            $this->authorize($actor, 'recordInstallation', $project);
             $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $eventOn, $fallbackReason, $foUnavailableReason);
             $this->status->ensure($actor, $project, 'installation');
             $site = $this->site($project, $site);
@@ -114,6 +113,7 @@ final class Sites
             $incidentOn = $this->date($incidentOn);
 
             $issue = ProjectIssue::query()->where('project_id', $project->id)->where('site_id', $site->id)
+                ->where('category', '<>', 'production_loss')
                 ->lockForUpdate()->find($this->recordId($issue));
             if ($issue === null || $issue->incident_on->toDateString() !== $incidentOn || ProjectSiteDamage::query()->where('issue_id', $issue->id)->exists()) {
                 throw new DomainRuleException('Select an unused issue for this site and incident date.');
@@ -143,9 +143,10 @@ final class Sites
         });
     }
 
-    public function clearDamage(User $actor, Project $project, ProjectSite $site, string $inspectedOn, string $findings): void
+    public function clearDamage(User $actor, Project $project, ProjectSite $site, string $inspectedOn, string $findings,
+        ?string $damageId = null): void
     {
-        DB::transaction(function () use ($actor, $project, $site, $inspectedOn, $findings): void {
+        DB::transaction(function () use ($actor, $project, $site, $inspectedOn, $findings, $damageId): void {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'manageSite', $project);
@@ -154,7 +155,7 @@ final class Sites
 
             $inspectedOn = $this->date($inspectedOn);
             $damage = $this->openDamage($site)->lockForUpdate()->first();
-            if ($damage === null || $inspectedOn < $damage->incident_on->toDateString()) {
+            if ($damage === null || ($damageId !== null && $damageId !== $damage->id) || $inspectedOn < $damage->incident_on->toDateString()) {
                 throw new DomainRuleException('Record a satisfactory inspection on or after the damage incident.');
             }
             $findings = $this->text($findings, 'clearance inspection findings');
@@ -186,7 +187,8 @@ final class Sites
         }
         $this->audit->write($actor, $project, $complete ? 'installation_completed' : 'installation_started',
             $installation, $eventOn, $context['fallback_reason'],
-            new: Arr::only($installation->attributesToArray(), ['started_on', 'completed_on', 'covered_role']));
+            new: Arr::only($installation->attributesToArray(), ['started_on', 'completed_on', 'covered_role']),
+            capacity: AssociationPosition::Secretary);
 
         return $installation;
     }

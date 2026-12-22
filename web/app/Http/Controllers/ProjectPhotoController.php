@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\ProjectPhoto;
+use App\Services\AssociationWorkflowAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -15,11 +17,14 @@ use Throwable;
 
 class ProjectPhotoController extends Controller
 {
+    public function __construct(private AssociationWorkflowAccess $access) {}
+
     public function index(Project $project): View
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
         Gate::authorize('view', $project);
-        $photos = ProjectPhoto::query()->visibleTo(auth()->user())->where('project_id', $project->id)->latest('id')->paginate(20);
+        $photos = ProjectPhoto::query()->visibleTo(auth()->user())->where('project_id', $project->id)
+            ->whereNull('issue_id')->latest('id')->paginate(20);
 
         return view('admin.projects.photos', compact('project', 'photos'));
     }
@@ -33,15 +38,23 @@ class ProjectPhotoController extends Controller
             'caption' => ['required', 'string', 'max:160'],
         ]);
         $disk = Storage::disk('local');
-        $path = $validated['photo']->store('project-photos', 'local');
-        abort_if($path === false, 503, 'The photo could not be stored.');
+        $path = null;
         try {
-            ProjectPhoto::query()->forceCreate([
-                'project_id' => $project->id, 'uploaded_by' => $request->user()->id,
-                'path' => $path, 'caption' => $validated['caption'],
-            ]);
+            DB::transaction(function () use ($request, $project, $validated, &$path): void {
+                $admin = $this->access->lockActor($request->user('web'), 'system_admin');
+                $project = $this->access->lockProject($project, exclusive: true);
+                $this->access->requireOpenProject($project);
+                $path = $validated['photo']->store('project-photos', 'local');
+                abort_if($path === false, 503, 'The photo could not be stored.');
+                ProjectPhoto::query()->forceCreate([
+                    'project_id' => $project->id, 'uploaded_by' => $admin->id,
+                    'path' => $path, 'caption' => $validated['caption'],
+                ]);
+            });
         } catch (Throwable $failure) {
-            $disk->delete($path);
+            if (is_string($path)) {
+                $disk->delete($path);
+            }
             throw $failure;
         }
 
@@ -52,11 +65,14 @@ class ProjectPhotoController extends Controller
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
         $request->validate(['published' => ['required', 'boolean']]);
-        $record = ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo);
-        Gate::authorize('view', $record);
-        abort_if($record->issue_id !== null && $request->boolean('published'), 403);
-        abort_if($request->boolean('published') && ($project->archived_at || $project->association->archived_at), 404);
-        $record->forceFill(['published_at' => $request->boolean('published') ? now() : null])->save();
+        DB::transaction(function () use ($request, $project, $photo): void {
+            $admin = $this->access->lockActor($request->user('web'), 'system_admin');
+            $project = $this->access->lockProject($project, exclusive: true);
+            $this->access->requireOpenProject($project);
+            $record = ProjectPhoto::query()->where('project_id', $project->id)->whereNull('issue_id')->findOrFail($photo);
+            Gate::forUser($admin)->authorize('view', $record);
+            $record->forceFill(['published_at' => $request->boolean('published') ? now() : null])->save();
+        });
 
         return back()->with('status', 'Photo visibility saved.');
     }
@@ -65,7 +81,7 @@ class ProjectPhotoController extends Controller
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
 
-        $record = ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo);
+        $record = ProjectPhoto::query()->where('project_id', $project->id)->whereNull('issue_id')->findOrFail($photo);
         Gate::authorize('view', $record);
 
         return $this->image($record);

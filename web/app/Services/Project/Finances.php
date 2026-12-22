@@ -4,6 +4,7 @@ namespace App\Services\Project;
 
 use App\Models\AccountRole;
 use App\Models\AssociationPosition;
+use App\Models\FinanceEntryType;
 use App\Models\FinanceVerificationStatus;
 use App\Models\HarvestUsePurpose;
 use App\Models\Project;
@@ -16,8 +17,11 @@ use App\Models\ProjectHarvestUse;
 use App\Models\ProjectInput;
 use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectProductionCycle;
+use App\Models\ProjectStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
+use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -30,7 +34,13 @@ final class Finances
 
     public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback) {}
 
-    private const RESERVED = [FinanceVerificationStatus::PendingVerification, FinanceVerificationStatus::Verified];
+    public const RESERVED = [FinanceVerificationStatus::PendingVerification, FinanceVerificationStatus::Verified];
+
+    public static function verifiedSales(string $projectId): Builder
+    {
+        return ProjectHarvestSale::query()->where('status', FinanceVerificationStatus::Verified)
+            ->whereHas('harvest', fn (Builder $harvest) => $harvest->where('project_id', $projectId)->effective());
+    }
 
     public function sale(
         User $actor,
@@ -43,10 +53,11 @@ final class Finances
         ?string $reason = null,
         ?string $foUnavailableReason = null,
         ?UploadedFile $evidence = null,
+        ?ProductionOperation $operation = null,
     ): ProjectHarvestSale {
         return $this->allocate($actor, $project, $harvest, $date, $kg, new ProjectHarvestSale, [
             'sale_date' => $date, 'unit_price' => $this->money($price), 'buyer' => $buyer === null ? null : $this->text($buyer, 'buyer', 150),
-        ], $reason, $foUnavailableReason, $evidence);
+        ], $reason, $foUnavailableReason, $evidence, $operation);
     }
 
     public function useHarvest(
@@ -58,8 +69,9 @@ final class Finances
         HarvestUsePurpose $purpose,
         ?string $reason = null,
         ?string $foUnavailableReason = null,
+        ?ProductionOperation $operation = null,
     ): ProjectHarvestUse {
-        return $this->allocate($actor, $project, $harvest, $date, $kg, new ProjectHarvestUse, ['used_on' => $date, 'purpose' => $purpose], $reason, $foUnavailableReason);
+        return $this->allocate($actor, $project, $harvest, $date, $kg, new ProjectHarvestUse, ['used_on' => $date, 'purpose' => $purpose], $reason, $foUnavailableReason, operation: $operation);
     }
 
     private function allocate(
@@ -73,12 +85,18 @@ final class Finances
         ?string $reason,
         ?string $foUnavailableReason,
         ?UploadedFile $evidence = null,
+        ?ProductionOperation $operation = null,
     ): Model {
-        return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $harvest, $date, $kg, $entry, $fields, $reason, $foUnavailableReason, $evidence) {
+        return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $harvest, $date, $kg, $entry, $fields, $reason, $foUnavailableReason, $evidence, $operation) {
             [$actor, $project] = $this->scoped($actor, $project);
-            $this->status->ensure($actor, $project, 'finance');
             $context = $this->treasurer($actor, $project, $date, $reason, $foUnavailableReason);
             $harvest = $this->harvest($project, $this->recordId($harvest));
+            if ($previous = $operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return $entry->newQuery()->where('harvest_id', $harvest->id)->findOrFail($previous);
+            }
+            $this->status->ensure($actor, $project, 'finance');
             $quantity = $this->quantity($kg);
             $this->reserve($harvest, $date, $quantity);
             if ($evidence) {
@@ -87,7 +105,7 @@ final class Finances
             $column = $entry instanceof ProjectHarvestSale ? 'quantity_sold' : 'quantity_used';
             $entry->forceFill($fields + ['harvest_id' => $harvest->id, $column => $quantity]);
 
-            return $this->submit($actor, $project, $entry, $date, $context);
+            return $this->submit($actor, $project, $entry, $date, $context, $operation);
         });
     }
 
@@ -126,10 +144,16 @@ final class Finances
         ?ProjectProductionCycle $cycle = null,
         ?string $reason = null,
         ?string $foUnavailableReason = null,
+        ?ProductionOperation $operation = null,
     ): ProjectExpense {
-        return DB::transaction(function () use ($actor, $project, $date, $category, $amount, $input, $cycle, $reason, $foUnavailableReason) {
+        return DB::transaction(function () use ($actor, $project, $date, $category, $amount, $input, $cycle, $reason, $foUnavailableReason, $operation) {
             [$actor, $project] = $this->scoped($actor, $project);
             $context = $this->treasurer($actor, $project, $date, $reason, $foUnavailableReason);
+            if ($previous = $operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return $project->expenses()->findOrFail($previous);
+            }
             if (! $input && ! $cycle) {
                 throw new DomainRuleException('Link an input or cycle.');
             }
@@ -154,7 +178,7 @@ final class Finances
             ]);
             $this->status->ensure($actor, $project, 'finance', $entry);
 
-            return $this->submit($actor, $project, $entry, $date, $context);
+            return $this->submit($actor, $project, $entry, $date, $context, $operation);
         });
     }
 
@@ -167,11 +191,17 @@ final class Finances
         ?ProjectExpense $expense = null,
         ?string $reason = null,
         ?string $foUnavailableReason = null,
+        ?ProductionOperation $operation = null,
     ): ProjectInvestmentPlan {
-        return DB::transaction(function () use ($actor, $project, $date, $source, $amount, $expense, $reason, $foUnavailableReason) {
+        return DB::transaction(function () use ($actor, $project, $date, $source, $amount, $expense, $reason, $foUnavailableReason, $operation) {
             [$actor, $project] = $this->scoped($actor, $project);
-            $this->status->ensure($actor, $project, 'stocking');
             $context = $this->treasurer($actor, $project, $date, $reason, $foUnavailableReason);
+            if ($previous = $operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return $project->investmentPlans()->findOrFail($previous);
+            }
+            $this->status->ensure($actor, $project, 'stocking');
             if ($expense) {
                 $expense = ProjectExpense::query()
                     ->where('project_id', $project->id)
@@ -199,18 +229,18 @@ final class Finances
             ])->save();
             $this->audit->write($actor, $project,
                 'investment_recorded', $plan, $date, $context['fallback_reason'],
-                new: $plan->only(['planned_on', 'amount', 'expense_id', 'covered_role']),
+                new: $plan->only(['planned_on', 'amount', 'expense_id', 'covered_role']) + ($operation?->metadata() ?? []),
                 capacity: AssociationPosition::Treasurer);
 
             return $plan;
         });
     }
 
-    private function submit(User $actor, Project $project, Model $entry, string $date, array $context): Model
+    private function submit(User $actor, Project $project, Model $entry, string $date, array $context, ?ProductionOperation $operation): Model
     {
         $entry->forceFill($context + ['status' => FinanceVerificationStatus::PendingVerification])->save();
         $this->audit->write($actor, $project, 'finance_submitted', $entry, $date, $context['fallback_reason'],
-            new: $this->snapshot($entry), capacity: AssociationPosition::Treasurer);
+            new: $this->snapshot($entry) + ($operation?->metadata() ?? []), capacity: AssociationPosition::Treasurer);
 
         return $entry;
     }
@@ -252,27 +282,22 @@ final class Finances
         ProjectExpense|ProjectHarvestSale|ProjectHarvestUse $entry,
         bool $verify,
         ?string $reason = null,
+        ?ProductionOperation $operation = null,
     ): void {
-        DB::transaction(function () use ($actor, $project, $entry, $verify, $reason) {
+        DB::transaction(function () use ($actor, $project, $entry, $verify, $reason, $operation) {
             [$actor, $project] = $this->scoped($actor, $project);
             [$entry, $harvest] = $this->lockedEntry($project, $entry);
             $this->authorize($actor, 'verifyFinance', $entry);
+            if ($operation?->previous($project, $actor) === $entry->id) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return;
+            }
             $this->status->ensure($actor, $project, 'finance', $entry instanceof ProjectExpense ? $entry : null);
             if ($entry->status !== FinanceVerificationStatus::PendingVerification) {
                 throw new DomainRuleException('Only pending entries can be reviewed.');
             }
-            // Use immutable role snapshots even after assignment and account changes.
-            $history = ProjectAuditLog::query()
-                ->where('project_id', $project->id)
-                ->where('record_type', $entry->getTable())
-                ->where('record_id', $entry->id)
-                ->whereIn('action', ['finance_submitted', 'finance_resubmitted', 'finance_corrected'])->get();
-            $materialHistory = $history
-                ->reject(fn ($row) => $row->action === 'finance_resubmitted' && ($row->new_values['material_edit'] ?? true) === false);
-            if (! $history->contains(fn ($row) => $row->action === 'finance_submitted' && $row->actor_id === $entry->recorded_by)
-                || $entry->recorded_by === $actor->id
-                || $history->contains('actor_id', $actor->id)
-                || ($actor->recognizedRole() !== AccountRole::Admin && $materialHistory->contains('actor_role', AccountRole::FieldOfficer->value))) {
+            if (! $this->independentEntries($entry->newQuery(), $actor, $project)->whereKey($entry->id)->exists()) {
                 throw new DomainRuleException('Independent review is required. Check author and editor history.');
             }
             if ($verify && $harvest) {
@@ -286,7 +311,7 @@ final class Finances
             $entry->save();
             $this->audit->write($actor, $project,
                 $verify ? 'finance_verified' : 'finance_returned', $entry, now('Asia/Manila')->toDateString(), $entry->review_reason,
-                $old, $this->snapshot($entry), $actor->recognizedRole());
+                $old, $this->snapshot($entry) + ($operation?->metadata() ?? []), $actor->recognizedRole());
         });
     }
 
@@ -297,8 +322,9 @@ final class Finances
         array $changes = [],
         ?string $reason = null,
         ?string $foUnavailableReason = null,
+        ?ProductionOperation $operation = null,
     ): void {
-        $this->revise($actor, $project, $entry, $changes, null, $reason, $foUnavailableReason);
+        $this->revise($actor, $project, $entry, $changes, null, $reason, $foUnavailableReason, $operation);
     }
 
     public function correct(
@@ -307,8 +333,9 @@ final class Finances
         ProjectExpense|ProjectHarvestSale|ProjectHarvestUse $entry,
         array $changes,
         string $reason,
+        ?ProductionOperation $operation = null,
     ): void {
-        $this->revise($actor, $project, $entry, $changes, $this->text($reason, 'correction reason'), null, null);
+        $this->revise($actor, $project, $entry, $changes, $this->text($reason, 'correction reason'), null, null, $operation);
     }
 
     private function revise(
@@ -319,10 +346,18 @@ final class Finances
         ?string $correction,
         ?string $reason,
         ?string $foUnavailableReason,
+        ?ProductionOperation $operation,
     ): void {
-        DB::transaction(function () use ($actor, $project, $entry, $changes, $correction, $reason, $foUnavailableReason) {
+        DB::transaction(function () use ($actor, $project, $entry, $changes, $correction, $reason, $foUnavailableReason, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, $correction !== null ? 'correctEntry' : 'view');
             [$entry, $harvest] = $this->lockedEntry($project, $entry);
+            $today = now('Asia/Manila')->toDateString();
+            $context = $correction === null ? $this->treasurer($actor, $project, $today, $reason, $foUnavailableReason) : [];
+            if ($operation?->previous($project, $actor) === $entry->id) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return;
+            }
             if ($entry->status === FinanceVerificationStatus::Voided
                 || ($correction === null && $entry->status !== FinanceVerificationStatus::Returned)) {
                 throw new DomainRuleException('This entry cannot be resubmitted.');
@@ -331,8 +366,6 @@ final class Finances
             if ($entry->review_reason !== null) {
                 $old['review_reason'] = $entry->review_reason;
             }
-            $today = now('Asia/Manila')->toDateString();
-            $context = $correction === null ? $this->treasurer($actor, $project, $today, $reason, $foUnavailableReason) : [];
             $fields = match (true) {
                 $entry instanceof ProjectExpense => ['amount', 'category', 'incurred_on'],
                 $entry instanceof ProjectHarvestSale => ['quantity_sold', 'unit_price', 'sale_date', 'buyer'],
@@ -377,7 +410,7 @@ final class Finances
                 $correction !== null ? 'finance_corrected' : 'finance_resubmitted', $entry, $today, $correction ?? $context['fallback_reason'],
                 $old, $this->snapshot($entry) + ['material_edit' => $material]
                     + ($correction === null ? ['resubmission' => Arr::only($context, ['recorded_by', 'covered_role'])] : [])
-                    + ($buyerChanged ? ['buyer_changed' => true] : []),
+                    + ($buyerChanged ? ['buyer_changed' => true] : []) + ($operation?->metadata() ?? []),
                 $correction === null ? AssociationPosition::Treasurer : $actor->recognizedRole());
         });
     }
@@ -387,12 +420,87 @@ final class Finances
         $this->reserve($harvest, ($entry->sale_date ?? $entry->used_on)->toDateString(), $entry->quantity_sold ?? $entry->quantity_used, $entry);
     }
 
+    private function independentEntries(Builder $entries, User $actor, Project $project): Builder
+    {
+        // Apply the same immutable authorship rules to the queue and the locked review.
+        $table = $entries->getModel()->getTable();
+        $history = ProjectAuditLog::query()->selectRaw('1')
+            ->where('project_id', $project->id)->where('record_type', $table)
+            ->whereColumn('record_id', "$table.id")
+            ->whereIn('action', ['finance_submitted', 'finance_resubmitted', 'finance_corrected']);
+        $entries->where('recorded_by', '<>', $actor->id)
+            ->whereExists((clone $history)->where('action', 'finance_submitted')->whereColumn('actor_id', "$table.recorded_by"))
+            ->whereNotExists((clone $history)->where('actor_id', $actor->id));
+
+        if ($actor->recognizedRole() !== AccountRole::Admin) {
+            $entries->whereNotExists($history->where('actor_role', AccountRole::FieldOfficer)
+                ->where(fn (Builder $audit) => $audit->where('action', '<>', 'finance_resubmitted')
+                    ->orWhereNull('new_values->material_edit')->orWhere('new_values->material_edit', '<>', false)));
+        }
+
+        return $entries;
+    }
+
+    public function history(User $actor, Project $project, FinanceEntryType $type, ?string $id = null, bool $pending = false): Paginator|Model
+    {
+        return DB::transaction(function () use ($actor, $project, $type, $id, $pending) {
+            [$actor, $project] = $this->scoped($actor, $project, $pending ? 'reviewFinance' : 'recordFinance');
+            $this->status->ensure($actor, $project, 'history');
+            $records = $type->records($project)->withCasts([
+                'sale_date' => 'date:Y-m-d', 'used_on' => 'date:Y-m-d', 'incurred_on' => 'date:Y-m-d', 'planned_on' => 'date:Y-m-d',
+            ]);
+
+            if ($id !== null) {
+                $entry = $records->findOrFail($id, $type->fields(detail: true));
+                if ($entry instanceof ProjectHarvestSale) {
+                    $entry->setAttribute('has_evidence', $entry->evidence_key !== null);
+                }
+
+                return $entry;
+            }
+            if ($pending) {
+                $this->pendingEntries($records, $actor, $project, $type);
+            }
+
+            return $records->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25, $type->fields(detail: false));
+        });
+    }
+
+    private function pendingEntries(Builder $records, User $actor, Project $project, FinanceEntryType $type): void
+    {
+        if ($project->workflow_status === ProjectStatus::Completed
+            || ($project->workflow_status === ProjectStatus::NotStarted && $type !== FinanceEntryType::Expenses)) {
+            $records->whereRaw('1 = 0');
+
+            return;
+        }
+        if ($project->workflow_status === ProjectStatus::NotStarted) {
+            $this->status->preparationExpenses($records);
+        }
+        if (in_array($type, [FinanceEntryType::Sales, FinanceEntryType::Uses], true)) {
+            $records->whereHas('harvest', fn (Builder $harvest) => $harvest->whereNull('voided_at'));
+        }
+
+        $this->independentEntries($records->where('status', FinanceVerificationStatus::PendingVerification), $actor, $project);
+    }
+
+    public function evidence(User $actor, Project $project, string $saleId): ?string
+    {
+        return DB::transaction(function () use ($actor, $project, $saleId) {
+            [$actor, $project] = $this->scoped($actor, $project, 'recordFinance');
+            $this->status->ensure($actor, $project, 'history');
+
+            return FinanceEntryType::Sales->records($project)->findOrFail($saleId)->evidence_key;
+        });
+    }
+
     public function summary(User $actor, Project $project, ProjectProductionCycle $cycle): array
     {
         return DB::transaction(function () use ($actor, $project, $cycle) {
             [$actor, $project] = $this->scoped($actor, $project);
+            $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
-            $harvests = $cycle->harvests()->whereNull('voided_at')->get();
+            $harvests = $cycle->harvests()->effective()->get();
             $sold = ProjectHarvestSale::query()->whereIn('harvest_id', $harvests->modelKeys())
                 ->whereIn('status', self::RESERVED)
                 ->groupBy('harvest_id')
@@ -402,9 +510,7 @@ final class Finances
                 ->groupBy('harvest_id')
                 ->selectRaw('harvest_id, sum(quantity_used) as kg')->toBase()->pluck('kg', 'harvest_id');
             $details = $actor->recognizedRole() !== AccountRole::AssociationMember || Gate::forUser($actor)->allows('recordFinance', $project);
-            $sales = ProjectHarvestSale::query()
-                ->whereIn('harvest_id', $harvests->modelKeys())
-                ->where('status', FinanceVerificationStatus::Verified);
+            $sales = self::verifiedSales($project->id)->whereIn('harvest_id', $harvests->modelKeys());
             $gross = BigDecimal::of($sales->sum('gross_revenue'))->toScale(2);
             $linked = ProjectInvestmentPlan::query()->where('cycle_id', $cycle->id)->select('expense_id');
             $cost = ProjectExpense::query()
@@ -421,7 +527,7 @@ final class Finances
 
             return ['available_kg' => $details ? $harvests->mapWithKeys(fn ($h) => [$h->id => (string) BigDecimal::of($h->quantity)->minus($sold->get($h->id, 0))->minus($used->get($h->id, 0))])->all() : null, 'uses_kg' => $uses,
                 'gross' => (string) $gross, 'net' => $cycle->funding_source === ProjectFundingSource::Association ? (string) $gross->minus($cost) : null,
-                'income_status' => $sales->exists() ? 'Income Generating' : ($harvests->contains(fn ($h) => BigDecimal::of($h->quantity)->isPositive()) ? 'Harvest Without Sales' : null)];
+                'income_status' => $gross->isPositive() ? 'Income Generating' : ($harvests->contains(fn ($h) => BigDecimal::of($h->quantity)->isPositive()) ? 'Harvest Without Sales' : null)];
         });
     }
 }

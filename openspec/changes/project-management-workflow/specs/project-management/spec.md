@@ -79,6 +79,63 @@ AssocMap SHALL record dated input receipts as append-only lines. It SHALL retain
 - **WHEN** an authorized recorder adds a valid receipt for the same approved line
 - **THEN** the balance increases without modifying the first receipt or starting production.
 
+#### Scenario: A receipt response is lost
+
+- **GIVEN** a receipt, additional input with its first receipt, or correction completed with a client operation UUID
+- **WHEN** the same actor retries the same action for that project using the same UUID and normalized values, with current authorization
+- **THEN** the original receipt is returned and no receipt or audit entry is added
+- **AND** different validated values with the same key are rejected, while a distinct key allows a separate authorized delivery with identical values.
+
+#### Scenario: An Administrator corrects an unused receipt
+
+- **WHEN** an Administrator provides a reason and corrects a demonstrably unused receipt for a writable project
+- **THEN** the correction appends a replacement and an audit entry atomically, retains the original history and updates the derived balance.
+
+### Requirement: Scope site and unit HTTP actions
+
+AssocMap SHALL scope site and unit actions to the current project and actor, preserve dated history, and publish only checked pins for projects with a live approval. New pins SHALL be private by default.
+
+#### Scenario: An authorized staff member places a pin
+
+- **WHEN** an Administrator or assigned Field Officer supplies actual Cebu coordinates
+- **THEN** the private point is stored in longitude, latitude order with SRID 4326
+- **AND** exact private coordinates and protected damage and inspection history are limited to authorized staff.
+
+#### Scenario: Publication and approval eligibility change
+
+- **GIVEN** a private pin on a project with a live approval
+- **WHEN** an Administrator publishes it after checking the location
+- **THEN** the public response contains the location and approved display fields
+- **AND** withdrawal or voiding the last live approval removes the pin from the public response.
+
+#### Scenario: An installation event is recorded
+
+- **GIVEN** a current Secretary, assigned Field Officer with documented Secretary unavailability, or Administrator with justified fallback
+- **WHEN** the recorder submits a valid start or a completion on or after the recorded start
+- **THEN** the event and its audit retain the actual recorder, event date and any fallback capacity and reason
+- **AND** authorized staff and the current Secretary can read the installation history
+- **AND** a site with no installation can still be usable.
+
+#### Scenario: A site is damaged and cleared
+
+- **GIVEN** an unused eligible issue for the same site and incident date
+- **WHEN** an assigned Field Officer or Administrator records damage
+- **THEN** Ready units return to Planned and new stocking and existing-cycle registration are blocked while prior cycles and history are retained
+- **AND** clearance of that damage requires a satisfactory dated inspection with findings, leaves units awaiting reinspection and leaves any suspension in place.
+
+#### Scenario: A Field Officer manages units
+
+- **WHEN** the currently assigned Field Officer creates a compatible unit with a project-unique label
+- **THEN** it begins Planned and becomes Ready after a valid inspection on an undamaged site
+- **AND** retirement records an Inactive decision and preserves inspection and cycle history.
+
+#### Scenario: Project status or record scope prevents a write
+
+- **WHEN** a request references another project's site, a unit from another site, or an ineligible issue
+- **THEN** the action is rejected with no write or audit entry
+- **AND** Suspended permits inspection and damage actions while Completed allows authorized reads only
+- **AND** the retired pin edits, archive, installation and readiness routes cannot write.
+
 ### Requirement: Start production on a free Ready unit
 
 AssocMap SHALL reserve input balances and start at most one Growing cycle per unit. The cycle SHALL preserve the starting plan and actual stocking date. Existing cycle registrations SHALL be identified without increasing SAAD input accomplishments.
@@ -88,19 +145,118 @@ AssocMap SHALL reserve input balances and start at most one Growing cycle per un
 - **WHEN** two requests try to start a Growing cycle on the same unit
 - **THEN** at most one succeeds and only that request consumes input.
 
+#### Scenario: A Treasurer or authorized fallback allocates stock
+
+- **GIVEN** a free Ready unit at an undamaged site, compatible received stock and any required association investment
+- **WHEN** the current Treasurer or an assigned Field Officer or Administrator with valid Treasurer coverage submits a valid actual stocking date and measures
+- **THEN** the system records the actual actor and any fallback reason, allocates the locked balance, starts one Growing cycle, and saves the project state and audit in one transaction.
+- **AND** stale authority, a missing reinspection, insufficient stock, mismatched records, and a disallowed project status prevent the write.
+
+#### Scenario: Staff register existing production
+
+- **WHEN** an assigned Field Officer or Administrator registers a valid existing cycle on a free Ready unit
+- **THEN** the system marks it Registered existing, deducts only explicitly linked eligible stock, and leaves SAAD receipt accomplishment unchanged.
+
+#### Scenario: A production response is lost
+
+- **GIVEN** an authenticated actor submitted a production operation with a client-generated operation key
+- **WHEN** the same currently authorized actor retries the same project action and values with that key
+- **THEN** the system returns the prior success from the immutable audit record without recording another write.
+- **AND** changing the target or values with the same key is rejected. A rolled-back request leaves the key available for retry.
+
+#### Scenario: An Administrator fixes a stocking error
+
+- **WHEN** an Administrator corrects a count before harvest with a reason
+- **THEN** the system validates the balance and updates the stocking allocation and cycle count together while preserving the original date and forecast snapshot.
+
+#### Scenario: An Administrator voids stocking
+
+- **WHEN** an Administrator voids stocking before harvest or other dependencies with a reason
+- **THEN** the system restores the allocation and recomputes the project's history while preserving suspension.
+
+### Requirement: Preserve original production forecasts
+
+AssocMap SHALL snapshot available production defaults by commodity and system at cycle start. Only Administrators SHALL write defaults. Only the assigned Field Officer SHALL adjust a cycle forecast, with a reason. Monitoring SHALL be available to the current Treasurer and assigned Field Officer.
+
+#### Scenario: A plan changes after stocking
+
+- **WHEN** an Administrator changes a default or the assigned Field Officer records an adjustment
+- **THEN** the initial forecast stays in the cycle and the monitoring view uses the cycle's effective values and the configured due-soon window.
+- **AND** missing duration produces No Schedule and missing estimate inputs produce No Estimate.
+
 ### Requirement: Record harvest outcomes and independently verify finances
 
 AssocMap SHALL track partial and final harvests per cycle and separate verified sales and expenses from pending or returned entries. A verifier SHALL be independent and an entry authored or materially edited by a Field Officer SHALL be reviewed by an Administrator.
 
+#### Scenario: A Treasurer or authorized fallback records a harvest
+
+- **GIVEN** a Growing cycle that belongs to the requested project
+- **WHEN** the current Treasurer or authorized staff with documented Treasurer fallback records a partial or final harvest on or after the stocking date
+- **THEN** the harvest and its audit record retain the actual recorder and any fallback reason.
+- **AND** the system rejects future dates, incompatible seaweed weight bases, unauthorized recorders, and mismatched nested records.
+- **AND** an existing Growing cycle remains eligible while its site is damaged, its unit is Planned or Inactive, or its project is Suspended.
+
 #### Scenario: Final harvest releases its unit
 
 - **WHEN** an authorized recorder submits a valid final harvest
-- **THEN** the cycle total includes its partial harvests and only its unit is released.
+- **THEN** the cycle total includes its active partials and final, only its unit's Growing-cycle reservation is released, and the project, site and inspection states are preserved.
+- **AND** a final cannot precede an active partial and a closed cycle rejects new harvests.
+- **AND** a currently authorized retry with the same operation key and payload returns the original harvest ID even after closure, while a changed payload conflicts and distinct keys allow separate identical partials.
+
+#### Scenario: A final reports documented zero yield
+
+- **GIVEN** an authorized reporter separately documented a production loss for the same Growing cycle
+- **WHEN** an authorized recorder submits a zero final dated on or after that incident
+- **THEN** the cycle becomes Lost if its total is zero, or Completed with its previous yield if it has positive partials.
+- **AND** the system rejects standalone zero yield, unrelated or ineligible issues, and zero partials.
+
+#### Scenario: An authorized reader views harvest and cycle performance
+
+- **WHEN** an authorized reader requests cycle performance
+- **THEN** the summary uses active harvests, compares the final outcome with the stored forecast when available, and uses the actual final date for timing.
+- **AND** total production loss has no timing classification and missing estimates leave their comparisons unavailable.
+- **AND** detailed harvest history is limited to the current Treasurer and authorized staff, with fallback reasons and recorder identity restricted to Administrators in harvest details.
+
+#### Scenario: An Administrator corrects a harvest
+
+- **WHEN** an Administrator supplies a reason and corrects an eligible harvest date or quantity
+- **THEN** the original recorder is preserved and the old and new values are written to the immutable audit in the same transaction.
+- **AND** chronology, dependent records, and the current project status are checked before changes are saved.
+- **AND** retired shared, Field Officer and Administrator harvest writers cannot bypass these controls.
 
 #### Scenario: An author tries to verify the entry
 
 - **WHEN** an author attempts to verify their own financial entry
 - **THEN** the entry remains unverified.
+
+#### Scenario: A reviewer opens the pending finance queue
+
+- **WHEN** an assigned Field Officer or Administrator requests pending sales, uses or expenses
+- **THEN** the queue shows entries with trustworthy submission history that the reviewer is eligible to review.
+- **AND** a Field Officer's authorship or historical material edit requires independent Administrator review.
+- **AND** the system rechecks role, assignment, status and participation in submission or edits when applying either review decision.
+
+#### Scenario: A harvest is allocated to sales and uses
+
+- **WHEN** the current Treasurer or authorized staff with documented Treasurer fallback submits a sale or use
+- **THEN** pending and verified sales and uses reserve the same harvest balance, and the system rejects any quantity above the remaining stock.
+- **AND** a returned entry releases its reservation, and ordinary resubmission preserves the original values while checking the balance again.
+- **AND** an Administrator correction with a reason preserves the original recorder and returns the entry to Pending Verification.
+
+#### Scenario: An authorized reader requests a cycle's finances
+
+- **WHEN** a reader requests a cycle financial summary
+- **THEN** only verified sales contribute to gross and only verified association-funded expenses contribute to estimated net.
+- **AND** a SAAD-funded cycle provides no net value, and an investment amount by itself does not reduce net.
+- **AND** row-level details, buyer information and private evidence remain restricted to the current Treasurer and authorized staff. President and Vice President receive summaries.
+
+#### Scenario: A financial submission is retried
+
+- **GIVEN** a financial submission and its immutable audit committed with a client-generated operation key
+- **WHEN** the same currently authorized actor retries the same target and payload
+- **THEN** the prior result returns without a second entry, audit or upload.
+- **AND** changed values or file content with the same key fail, and an independent key permits a legitimate identical transaction.
+- **AND** evidence stored for a failed or rolled-back write is discarded, including when an enclosing transaction rolls back.
 
 ### Requirement: Keep issues and status decisions separate
 
@@ -108,5 +264,66 @@ AssocMap SHALL link issues to their relevant project records, preserve severity,
 
 #### Scenario: A damage issue is resolved during suspension
 
-- **WHEN** an authorized reviewer resolves the issue
+- **GIVEN** an assessed issue linked to active damage on a suspended project
+- **WHEN** the currently assigned Field Officer records the outcome and valid resolution date
 - **THEN** the site remains flagged until clearance and the project remains Suspended until an Administrator resumes it.
+- **AND** the affected units retain their inspection state.
+
+#### Scenario: Report a concern with private evidence
+
+- **GIVEN** a current association member or authorized project staff member
+- **WHEN** they submit a dated concern with compatible same-project references and optional valid photos
+- **THEN** the concern and evidence metadata are saved with its audit entry and the actual actor.
+- **AND** the photos remain available only through a scoped staff download.
+- **AND** repeating the same operation key and values returns the original issue without another upload or audit.
+
+#### Scenario: Assess a critical issue
+
+- **GIVEN** an open issue
+- **WHEN** the currently assigned Field Officer records critical severity, required action and follow-up
+- **THEN** the issue is flagged for Administrator review and the project status is preserved.
+
+#### Scenario: Resume after reviewing suspension
+
+- **GIVEN** an Administrator reviews a suspended project
+- **WHEN** they resume it with a reason and valid effective date
+- **THEN** it is Not Started when no non-voided stocking history exists and Ongoing otherwise.
+
+#### Scenario: Review eligibility or complete a project
+
+- **GIVEN** comparable stocked quantities for a project
+- **WHEN** an authorized viewer requests its graduation eligibility
+- **THEN** the system reports the association-funded share and enables the review flag only with a configured BFAR-confirmed threshold.
+- **AND** completion requires an Administrator to explicitly confirm BFAR graduation, supply a reason and valid actual end date, and pass the locked checks for Growing cycles and pending financial entries.
+- **AND** the completed project remains available for authorized history reads.
+
+#### Scenario: Read status and issue audits
+
+- **GIVEN** recorded project workflow events
+- **WHEN** a current Administrator opens the project's audit history
+- **THEN** only that project's immutable entries are returned, with the actual actor, role, action, date and recorded changes.
+
+### Requirement: Align existing project readers with recorded workflow events
+
+AssocMap SHALL derive project summaries and legacy-facing activity history from effective version 5 records within the reader's current scope.
+
+#### Scenario: A sale is pending or corrected
+
+- **GIVEN** a recorded harvest with a pending sale or a corrected sale awaiting renewed review
+- **WHEN** authorized staff open the legacy and canonical financial summaries
+- **THEN** each effective allocation reserves its quantity once, and only the current verified sale amount contributes to income.
+- **AND** a returned allocation releases its reservation.
+
+#### Scenario: An unused receipt is corrected
+
+- **GIVEN** an appended replacement for a receipt
+- **WHEN** a scoped reader opens the project, dashboard, calendar or timeline
+- **THEN** the current receipt supplies the quantity and event date, and its predecessor remains available only in authorized history.
+- **AND** recorded receipt and training dates do not create scheduled events.
+
+#### Scenario: A project has open issues or pending completion conditions
+
+- **GIVEN** an authorized reader opens a project summary
+- **WHEN** the project has a critical issue, site damage or completion blockers
+- **THEN** the summary reports the current recorded status and applicable flags and blockers independently.
+- **AND** retired project write routes continue to reject requests.

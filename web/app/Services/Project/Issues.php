@@ -2,7 +2,6 @@
 
 namespace App\Services\Project;
 
-use App\Models\AccountRole;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectExpense;
@@ -23,6 +22,8 @@ use App\Models\ProjectSiteDamage;
 use App\Models\ProjectStocking;
 use App\Models\ProjectUnit;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class Issues
@@ -31,7 +32,9 @@ final class Issues
 
     public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit) {}
 
-    private const LINKS = [
+    public const CATEGORIES = ['inputs', 'installation', 'site', 'production', 'environment', 'harvest', 'finance', 'other'];
+
+    public const LINKS = [
         'input_id' => [ProjectInput::class, null],
         'unit_id' => [ProjectUnit::class, null],
         'cycle_id' => [ProjectProductionCycle::class, 'started_on'],
@@ -53,6 +56,49 @@ final class Issues
         'unit_id' => ['site_id'],
     ];
 
+    public function history(User $actor, Project $project): LengthAwarePaginator
+    {
+        return DB::transaction(function () use ($actor, $project) {
+            [$actor, $project] = $this->scoped($actor, $project);
+
+            return $project->issues()->orderByDesc('submitted_at')->orderByDesc('id')
+                ->paginate(25, ['id', 'category', 'title', 'incident_on', 'severity', 'status', 'submitted_at']);
+        });
+    }
+
+    public function details(User $actor, Project $project, string $id): array
+    {
+        return DB::transaction(function () use ($actor, $project, $id) {
+            [$actor, $project] = $this->scoped($actor, $project);
+            $issue = $project->issues()->findOrFail($id);
+            $details = $issue->only([
+                'id', 'category', 'title', 'incident_on', 'description', 'severity', 'status', 'corrective_action',
+                'follow_up', 'resolution', 'recorded_by', 'submitted_at', 'investigated_by', 'investigated_at',
+                'resolved_by', 'resolved_at', 'resolved_on',
+            ]);
+            foreach (array_keys(self::LINKS) as $key) {
+                if ($issue->$key && $this->referenceQuery($project, $key)->visibleTo($actor)->whereKey($issue->$key)->exists()) {
+                    $details[$key] = $issue->$key;
+                }
+            }
+            $details['photos'] = ProjectPhoto::query()->visibleTo($actor)->where('project_id', $project->id)
+                ->where('issue_id', $issue->id)->whereNull('published_at')->orderBy('id')->get(['id', 'caption']);
+
+            return $details;
+        });
+    }
+
+    public function evidence(User $actor, Project $project, string $issueId, string $photoId): string
+    {
+        return DB::transaction(function () use ($actor, $project, $issueId, $photoId) {
+            [$actor, $project] = $this->scoped($actor, $project);
+            $issue = $project->issues()->findOrFail($issueId);
+
+            return ProjectPhoto::query()->visibleTo($actor)->where('project_id', $project->id)
+                ->where('issue_id', $issue->id)->whereNull('published_at')->findOrFail($photoId)->path;
+        });
+    }
+
     public function report(
         User $actor,
         Project $project,
@@ -62,12 +108,16 @@ final class Issues
         string $description,
         array $links = [],
         array $photos = [],
+        ?ProductionOperation $operation = null,
     ): ProjectIssue {
-        return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $category, $title, $date, $description, $links, $photos) {
+        return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $category, $title, $date, $description, $links, $photos, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, 'reportIssue');
+            if ($previous = $operation?->previous($project, $actor)) {
+                return $project->issues()->findOrFail($previous);
+            }
             $this->status->ensure($actor, $project, 'issue');
             $date = $this->date($date);
-            if (! in_array($category, ['inputs', 'installation', 'site', 'production', 'environment', 'harvest', 'finance', 'other', 'production_loss'], true)) {
+            if ($category !== 'production_loss' && ! in_array($category, self::CATEGORIES, true)) {
                 throw new DomainRuleException('Select a project issue category.');
             }
             $ids = $this->links($actor, $project, $date, $links);
@@ -99,10 +149,23 @@ final class Issues
             }
             $this->audit->write($actor, $project,
                 'issue_reported', $issue, $date,
-                new: $ids + ['category' => $category, 'status' => $issue->status->value]);
+                new: $ids + ['category' => $category, 'status' => $issue->status->value] + ($operation?->metadata() ?? []));
 
             return $issue;
         });
+    }
+
+    public function referenceQuery(Project $project, string $key): Builder
+    {
+        [$class] = self::LINKS[$key];
+        $query = $class::query();
+
+        return match ($class) {
+            ProjectInputReceipt::class => $query->whereHas('input', fn ($q) => $q->where('project_id', $project->id)),
+            ProjectHarvestSale::class, ProjectHarvestUse::class => $query
+                ->whereHas('harvest', fn ($q) => $q->where('project_id', $project->id)),
+            default => $query->where('project_id', $project->id),
+        };
     }
 
     private function links(User $actor, Project $project, string $date, array $links): array
@@ -120,15 +183,7 @@ final class Issues
             if (! $record instanceof $class) {
                 throw new DomainRuleException('Invalid issue reference.');
             }
-            $query = $class::query();
-            match ($class) {
-                ProjectInputReceipt::class => $query->whereHas('input', fn ($q) => $q->where('project_id', $project->id)),
-                ProjectHarvestSale::class, ProjectHarvestUse::class => $query
-                    ->whereHas('harvest', fn ($q) => $q
-                        ->where('project_id', $project->id)),
-                default => $query->where('project_id', $project->id),
-            };
-            $record = $query->sharedLock()->find($this->recordId($record));
+            $record = $this->referenceQuery($project, $key)->sharedLock()->find($this->recordId($record));
             if (! $record || ($event && $record->$event->toDateString() > $date)) {
                 throw new DomainRuleException('Check the issue date and project reference.');
             }
@@ -187,9 +242,14 @@ final class Issues
         ProjectIssueSeverity $severity,
         string $action,
         string $followUp,
+        ?ProductionOperation $operation = null,
     ): void {
-        DB::transaction(function () use ($actor, $project, $issue, $severity, $action, $followUp) {
-            [$actor, $project, $issue] = $this->openIssue($actor, $project, $issue);
+        DB::transaction(function () use ($actor, $project, $issue, $severity, $action, $followUp, $operation) {
+            [$actor, $project] = $this->scoped($actor, $project, 'assessIssue');
+            if ($operation?->previous($project, $actor) !== null) {
+                return;
+            }
+            $issue = $this->openIssue($actor, $project, $issue);
             $old = $issue->only(['severity', 'corrective_action', 'follow_up']);
             $issue->forceFill([
                 'severity' => $severity,
@@ -201,32 +261,31 @@ final class Issues
             $issue->save();
             $this->audit->write($actor, $project,
                 'issue_assessed', $issue, now('Asia/Manila')->toDateString(), old: $old,
-                new: $issue->only(array_keys($old)));
+                new: $issue->only(array_keys($old)) + ($operation?->metadata() ?? []));
         });
     }
 
-    private function openIssue(User $actor, Project $project, ProjectIssue $issue): array
+    private function openIssue(User $actor, Project $project, ProjectIssue $issue): ProjectIssue
     {
-        [$actor, $project] = $this->scoped($actor, $project, 'assessIssue');
         $this->status->ensure($actor, $project, 'issue');
-        if ($actor->recognizedRole() !== AccountRole::FieldOfficer) {
-            throw new DomainRuleException('The assigned Field Officer must investigate.');
-        }
-        $issue = $project->issues()
-            ->where('status', ProjectIssueStatus::Open)
-            ->lockForUpdate()->find($this->recordId($issue)) ?? throw new DomainRuleException('Open issue unavailable.');
 
-        return [$actor, $project, $issue];
+        return $project->issues()->where('status', ProjectIssueStatus::Open)
+            ->lockForUpdate()->find($this->recordId($issue)) ?? throw new DomainRuleException('Open issue unavailable.');
     }
 
-    public function resolve(User $actor, Project $project, ProjectIssue $issue, string $date, string $outcome): void
+    public function resolve(User $actor, Project $project, ProjectIssue $issue, string $date, string $outcome, ?ProductionOperation $operation = null): void
     {
-        DB::transaction(function () use ($actor, $project, $issue, $date, $outcome) {
-            [$actor, $project, $issue] = $this->openIssue($actor, $project, $issue);
+        DB::transaction(function () use ($actor, $project, $issue, $date, $outcome, $operation) {
+            [$actor, $project] = $this->scoped($actor, $project, 'assessIssue');
+            if ($operation?->previous($project, $actor) !== null) {
+                return;
+            }
+            $issue = $this->openIssue($actor, $project, $issue);
             if (! $issue->severity
                 || blank($issue->corrective_action)
                 || blank($issue->follow_up)
-                || $this->date($date) < $issue->incident_on->toDateString()) {
+                || $this->date($date) < $issue->incident_on->toDateString()
+                || $issue->investigated_by === null || $issue->investigated_at === null) {
                 throw new DomainRuleException('Check the assessment, follow-up and resolution date.');
             }
             $issue->forceFill([
@@ -237,8 +296,8 @@ final class Issues
             ]);
             $this->stamp($issue, 'resolved_at');
             $issue->save();
-            $this->audit->write($actor, $project,
-                'issue_resolved', $issue, $date, $issue->resolution, ['status' => ProjectIssueStatus::Open->value], ['status' => $issue->status->value]);
+            $this->audit->write($actor, $project, 'issue_resolved', $issue, $date, $issue->resolution,
+                ['status' => ProjectIssueStatus::Open->value], ['status' => $issue->status->value] + ($operation?->metadata() ?? []));
         });
     }
 
@@ -246,14 +305,21 @@ final class Issues
     {
         return DB::transaction(function () use ($actor, $project) {
             [$actor, $project] = $this->scoped($actor, $project);
-            $open = $project->issues()->where('status', ProjectIssueStatus::Open);
 
-            return ['unresolved' => $open->exists(), 'admin_review' => (clone $open)
-                ->where('severity', ProjectIssueSeverity::Critical)->exists(),
-                'damage_issue_ids' => ProjectSiteDamage::query()
-                    ->where('project_id', $project->id)
-                    ->whereNull('cleared_at')->pluck('issue_id')->all(),
-                'loss_issue_ids' => $project->issues()->where('category', 'production_loss')->pluck('id')->all()];
+            return $this->flagsForProject($project);
         });
+    }
+
+    // The caller has already authorized the project.
+    public function flagsForProject(Project $project): array
+    {
+        $open = $project->issues()->where('status', ProjectIssueStatus::Open);
+
+        return ['unresolved' => $open->exists(), 'admin_review' => (clone $open)
+            ->where('severity', ProjectIssueSeverity::Critical)->exists(),
+            'damage_issue_ids' => ProjectSiteDamage::query()
+                ->where('project_id', $project->id)
+                ->whereNull('cleared_at')->pluck('issue_id')->all(),
+            'loss_issue_ids' => $project->issues()->where('category', 'production_loss')->pluck('id')->all()];
     }
 }

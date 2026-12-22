@@ -33,6 +33,7 @@ Route::post('/_development/testing', function (Request $request) {
 })->name('development.testing');
 
 Route::view('/map', 'public-map')->name('public.map');
-Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
+Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])
+    ->middleware('throttle:60,1,public-project-sites')->name('public.project-sites');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])
     ->middleware('throttle:5,1,membership-application')->name('membership-applications.store');

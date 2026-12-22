@@ -54,11 +54,12 @@ class AssociationDiscoveryController extends Controller
             ->orderBy('project_name')->paginate(12, ['id', 'project_name', 'project_description', 'project_type', 'commodity_id', 'implementation_status']);
         $locations = collect();
         if ($projects->isNotEmpty() && Schema::hasTable('project_sites')) {
-            $locations = app(ProjectSites::class)->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
+            $sites = app(ProjectSites::class);
+            $locations = $sites->verifiedPublication($sites->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id'))
                 ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
                 ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
                 ->whereIn('project_sites.project_id', $projects->pluck('id'))
-                ->whereNotNull('project_sites.published_at')->whereNull('project_sites.archived_at')
+                ->whereNull('project_sites.archived_at')
                 ->get(['project_id', 'barangays.name as barangay', 'municipalities.name as municipality'])->groupBy('project_id');
         }
 

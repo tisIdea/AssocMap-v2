@@ -15,8 +15,12 @@ use App\Models\ProjectStockingStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Closure;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class InputReceipts
 {
@@ -25,9 +29,9 @@ final class InputReceipts
     public function __construct(private ProjectStatusGuard $status, private FallbackContext $fallback, private AuditLogger $audit) {}
 
     public function record(User $actor, Project $project, ProjectInput $input, string $receivedOn,
-        string|int $quantity, string $unit, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInputReceipt
+        string|int $quantity, string $unit, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null, ?string $operationKey = null): ProjectInputReceipt
     {
-        return DB::transaction(function () use ($actor, $project, $input, $receivedOn, $quantity, $unit, $receiver, $fallbackReason, $foUnavailableReason): ProjectInputReceipt {
+        return DB::transaction(function () use ($actor, $project, $input, $receivedOn, $quantity, $unit, $receiver, $fallbackReason, $foUnavailableReason, $operationKey): ProjectInputReceipt {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason, $foUnavailableReason);
@@ -35,57 +39,94 @@ final class InputReceipts
             $input = $this->input($project, $input);
             $this->checkUnit($input, $unit);
 
-            return $this->saveReceipt($actor, $project, $input, $context, $this->quantity($quantity), $receiver);
+            $quantity = $this->quantity($quantity);
+            $receiver = $this->text($receiver, 'receiver name', 150);
+
+            return $this->once($project, $actor, 'record', $operationKey, [
+                $input->id, $receivedOn, $quantity, mb_strtolower(Str::squish($unit)), $receiver,
+                $fallbackReason === null ? null : Str::squish($fallbackReason),
+                $foUnavailableReason === null ? null : Str::squish($foUnavailableReason),
+            ], fn () => $this->saveReceipt($actor, $project, $input, $context, $quantity, $receiver));
         });
     }
 
     public function recordAdditional(User $actor, Project $project, string $item, ProjectInputCategory $category, string $unit,
-        string $receivedOn, string|int $quantity, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInputReceipt
+        string $receivedOn, string|int $quantity, string $receiver, ?string $fallbackReason = null, ?string $foUnavailableReason = null, ?string $operationKey = null): ProjectInputReceipt
     {
-        return DB::transaction(function () use ($actor, $project, $item, $category, $unit, $receivedOn, $quantity, $receiver, $fallbackReason, $foUnavailableReason): ProjectInputReceipt {
+        return DB::transaction(function () use ($actor, $project, $item, $category, $unit, $receivedOn, $quantity, $receiver, $fallbackReason, $foUnavailableReason, $operationKey): ProjectInputReceipt {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $receivedOn, $fallbackReason, $foUnavailableReason);
             $this->status->ensure($actor, $project, 'input');
 
-            $input = new ProjectInput;
-            $input->forceFill(Arr::except($context, 'event_on') + [
-                'project_id' => $project->id,
-                'item' => $this->text($item, 'item', 150),
-                'category' => $category,
-                'unit' => $this->text($unit, 'unit', 50),
-                'funding_source' => ProjectFundingSource::Association,
-                'recorded_on' => $context['event_on'],
-            ])->save();
-            $this->audit->write($actor, $project, 'additional_input_recorded', $input, $context['event_on'], $context['fallback_reason'],
-                new: ['category' => $category->value, 'unit' => $input->unit, 'covered_role' => $context['covered_role']],
-                capacity: AssociationPosition::Secretary);
+            $item = $this->text($item, 'item', 150);
+            $unit = $this->text($unit, 'unit', 50);
+            $quantity = $this->quantity($quantity);
+            $receiver = $this->text($receiver, 'receiver name', 150);
 
-            return $this->saveReceipt($actor, $project, $input, $context, $this->quantity($quantity), $receiver);
+            return $this->once($project, $actor, 'additional', $operationKey, [
+                $item, $category->value, $unit, $receivedOn, $quantity, $receiver,
+                $fallbackReason === null ? null : Str::squish($fallbackReason),
+                $foUnavailableReason === null ? null : Str::squish($foUnavailableReason),
+            ], fn () => $this->saveAdditional($actor, $project, $context, $item, $category, $unit, $quantity, $receiver));
         });
     }
 
     public function correct(User $actor, Project $project, ProjectInput $input, ProjectInputReceipt $receipt,
-        string $receivedOn, string|int $quantity, string $unit, string $receiver, string $reason): ProjectInputReceipt
+        string $receivedOn, string|int $quantity, string $unit, string $receiver, string $reason, ?string $operationKey = null): ProjectInputReceipt
     {
-        return DB::transaction(function () use ($actor, $project, $input, $receipt, $receivedOn, $quantity, $unit, $receiver, $reason): ProjectInputReceipt {
+        return DB::transaction(function () use ($actor, $project, $input, $receipt, $receivedOn, $quantity, $unit, $receiver, $reason, $operationKey): ProjectInputReceipt {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'correctEntry', $project);
             $this->status->ensure($actor, $project, 'input');
             $input = $this->input($project, $input);
             $receipt = ProjectInputReceipt::query()->where('input_id', $input->id)->lockForUpdate()->find($this->recordId($receipt));
-            if ($receipt === null || $receipt->replacement()->exists()) {
-                throw new DomainRuleException('This receipt is unavailable or has already been corrected.');
+            if ($receipt === null) {
+                throw new DomainRuleException('This receipt is unavailable.');
             }
             $receivedOn = $this->date($receivedOn);
             $this->checkUnit($input, $unit);
-            $this->requireUnused($input, $receipt, $receivedOn);
+            $quantity = $this->quantity($quantity, allowZero: true);
+            $receiver = $this->text($receiver, 'receiver name', 150);
+            $reason = $this->text($reason, 'correction reason');
 
-            return $this->saveReceipt($actor, $project, $input, [
-                'recorded_by' => $actor->id, 'event_on' => $receivedOn,
-                'replaces_receipt_id' => $receipt->id, 'correction_reason' => $this->text($reason, 'correction reason'),
-            ], $this->quantity($quantity, allowZero: true), $receiver, $receipt);
+            return $this->once($project, $actor, 'correct', $operationKey, [
+                $input->id, $receipt->id, $receivedOn, $quantity, mb_strtolower(Str::squish($unit)), $receiver, $reason,
+            ], function () use ($actor, $project, $input, $receipt, $receivedOn, $quantity, $receiver, $reason): ProjectInputReceipt {
+                if ($receipt->replacement()->exists()) {
+                    throw new DomainRuleException('This receipt has already been corrected.');
+                }
+                $this->requireUnused($input, $receipt, $receivedOn);
+
+                return $this->saveReceipt($actor, $project, $input, [
+                    'recorded_by' => $actor->id, 'event_on' => $receivedOn,
+                    'replaces_receipt_id' => $receipt->id, 'correction_reason' => $reason,
+                ], $quantity, $receiver, $receipt);
+            });
+        });
+    }
+
+    public function inventory(User $actor, Project $project): Paginator
+    {
+        return DB::transaction(function () use ($actor, $project): Paginator {
+            [$actor, $project] = $this->scoped($actor, $project, 'viewInputInventory');
+            $this->status->ensure($actor, $project, 'history');
+            $inputs = ProjectInput::query()->where('project_id', $project->id)
+                ->orderBy('recorded_on')->orderBy('id')->simplePaginate(25);
+            $balances = $this->balances($inputs->getCollection());
+
+            return $inputs->through(fn (ProjectInput $input) => [
+                'id' => $input->id,
+                'item' => $input->item,
+                'category' => $input->category,
+                'unit' => $input->unit,
+                'funding_source' => $input->funding_source,
+                'program_year' => $input->program_year,
+                'approved_quantity' => $input->approved_quantity,
+                'voided' => $input->voided_at !== null,
+                'balance' => $balances[$input->id],
+            ]);
         });
     }
 
@@ -99,22 +140,85 @@ final class InputReceipts
             $input = $this->input($project, $input, includeVoided: true);
             $this->authorize($actor, 'view', $input);
 
-            $received = BigDecimal::of(ProjectInputReceipt::query()->where('input_id', $input->id)
-                ->whereDoesntHave('replacement')->sum('quantity'))->toScale(3);
-            $used = BigDecimal::of(ProjectStocking::query()->where('input_id', $input->id)->whereNull('voided_at')
-                ->sum('quantity_used'))->toScale(3);
-            $approved = $input->voided_at === null && $input->approved_quantity !== null ? BigDecimal::of($input->approved_quantity) : null;
-
-            return [
-                'received' => (string) $received,
-                'utilized' => (string) $used,
-                'available' => (string) $received->minus($used),
-                'receipt_status' => $this->receiptStatus($received, $approved),
-                'stocking_status' => $this->stockingStatus($received, $used),
-                'saad_accomplishment_percent' => $approved === null ? null
-                    : (string) $received->multipliedBy(100)->dividedBy($approved, 2, RoundingMode::HalfUp),
-            ];
+            return $this->balances(collect([$input]))[$input->id];
         });
+    }
+
+    private function balances(Collection $inputs): Collection
+    {
+        $ids = $inputs->pluck('id');
+        $received = ProjectInputReceipt::query()->whereIn('input_id', $ids)->whereDoesntHave('replacement')
+            ->selectRaw('input_id, sum(quantity) as total')->groupBy('input_id')->pluck('total', 'input_id');
+        $used = ProjectStocking::query()->whereIn('input_id', $ids)->whereNull('voided_at')
+            ->selectRaw('input_id, sum(quantity_used) as total')->groupBy('input_id')->pluck('total', 'input_id');
+
+        return $inputs->mapWithKeys(fn (ProjectInput $input) => [
+            $input->id => $this->summarize($input, $received[$input->id] ?? '0', $used[$input->id] ?? '0'),
+        ]);
+    }
+
+    private function summarize(ProjectInput $input, string $received, string $used): array
+    {
+        $received = BigDecimal::of($received)->toScale(3);
+        $used = BigDecimal::of($used)->toScale(3);
+        $approved = $input->voided_at === null && $input->approved_quantity !== null ? BigDecimal::of($input->approved_quantity) : null;
+
+        return [
+            'received' => (string) $received,
+            'utilized' => (string) $used,
+            'available' => (string) $received->minus($used),
+            'receipt_status' => $this->receiptStatus($received, $approved),
+            'stocking_status' => $input->category === ProjectInputCategory::StockingMaterial
+                ? $this->stockingStatus($received, $used) : null,
+            'saad_accomplishment_percent' => $approved === null ? null
+                : (string) $received->multipliedBy(100)->dividedBy($approved, 2, RoundingMode::HalfUp),
+        ];
+    }
+
+    private function once(Project $project, User $actor, string $action, ?string $key, array $values, Closure $write): ProjectInputReceipt
+    {
+        if ($key === null) {
+            return $write();
+        }
+
+        // The project lock serializes replays and inserts for this operation scope.
+        $scope = ['project_id' => $project->id, 'actor_id' => $actor->id, 'action' => $action, 'operation_key' => $key];
+        $fingerprint = hash('sha256', json_encode($values, JSON_THROW_ON_ERROR));
+        $operations = DB::table('project_receipt_operations');
+        $previous = $operations->where($scope)->first();
+        if ($previous !== null) {
+            if ($previous->request_fingerprint !== $fingerprint) {
+                throw new DomainRuleException('This receipt operation key was already used with different values.');
+            }
+
+            return ProjectInputReceipt::query()->findOrFail($previous->receipt_id);
+        }
+
+        $receipt = $write();
+        $operations->insert($scope + [
+            'request_fingerprint' => $fingerprint, 'input_id' => $receipt->input_id, 'receipt_id' => $receipt->id,
+        ]);
+
+        return $receipt;
+    }
+
+    private function saveAdditional(User $actor, Project $project, array $context, string $item,
+        ProjectInputCategory $category, string $unit, string $quantity, string $receiver): ProjectInputReceipt
+    {
+        $input = new ProjectInput;
+        $input->forceFill(Arr::except($context, 'event_on') + [
+            'project_id' => $project->id,
+            'item' => $item,
+            'category' => $category,
+            'unit' => $unit,
+            'funding_source' => ProjectFundingSource::Association,
+            'recorded_on' => $context['event_on'],
+        ])->save();
+        $this->audit->write($actor, $project, 'additional_input_recorded', $input, $context['event_on'], $context['fallback_reason'],
+            new: ['category' => $category->value, 'unit' => $input->unit, 'covered_role' => $context['covered_role']],
+            capacity: AssociationPosition::Secretary);
+
+        return $this->saveReceipt($actor, $project, $input, $context, $quantity, $receiver);
     }
 
     private function input(Project $project, ProjectInput $input, bool $includeVoided = false): ProjectInput

@@ -2,28 +2,44 @@
 
 namespace App\Services;
 
+use App\Models\HarvestWeightBasis;
 use App\Models\Project;
+use App\Models\ProjectInput;
+use App\Models\ProjectInputReceipt;
 use App\Models\User;
+use App\Services\Project\Finances;
+use App\Services\Project\Issues;
+use App\Services\Project\ProjectStatusTransitions;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class ProjectActivityService
 {
-    public function __construct(private AssociationWorkflowAccess $access) {}
+    public function __construct(
+        private AssociationWorkflowAccess $access,
+        private Issues $issues,
+        private ProjectStatusTransitions $status,
+    ) {}
 
-    public function summary(User $actor, Project $project, bool $includeClosureReview = false): array
+    public function summary(User $actor, Project $project): array
     {
-        return DB::transaction(function () use ($actor, $project, $includeClosureReview): array {
+        return DB::transaction(function () use ($actor, $project): array {
             $viewer = $this->access->lockActor($actor, 'system_admin', 'field_officer');
             $project = $this->access->lockProject($project);
             $this->access->requireStaffScope($viewer, $project->association_id);
-            $review = $this->closureReview($project);
+            $flags = $this->issues->flagsForProject($project);
+            $blockers = $this->status->completionBlockers($project);
 
             return $this->activityFigures($project) + [
-                'closure_eligible' => $review['blockers'] === [],
-                'closure' => $includeClosureReview ? $review : ['blockers' => $review['blockers']],
+                'issue_flags' => $flags,
+                'closure_eligible' => false,
+                'closure' => [
+                    'blockers' => $blockers,
+                    'can_review' => $viewer->staff_role === 'system_admin' && $blockers === [],
+                    'requires_bfar_confirmation' => true,
+                    'open_issues' => $flags['unresolved'],
+                ],
             ];
         }, 3);
     }
@@ -37,75 +53,41 @@ class ProjectActivityService
         }, 3);
     }
 
-    public function close(User $actor, Project $project): void
-    {
-        DB::transaction(function () use ($actor, $project): void {
-            $admin = $this->access->lockActor($actor, 'system_admin');
-            $project = $this->access->lockProject($project, exclusive: true);
-            if ($project->closed_at !== null) {
-                return;
-            }
-
-            $review = $this->closureReview($project);
-            if ($review['blockers'] !== []) {
-                throw ValidationException::withMessages(['project' => $review['blockers']]);
-            }
-
-            $project->forceFill([
-                'implementation_status' => 'Completed', 'end_date' => now('Asia/Manila')->toDateString(),
-                'closed_by' => $admin->id, 'closed_at' => now(), 'closure_visit_id' => $review['closure_visit']->id,
-                'updated_by' => $admin->id,
-            ])->save();
-        }, 3);
-    }
-
-    private function closureReview(Project $project): array
-    {
-        $visit = $project->visits()
-            ->when($project->start_date, fn ($visits, $start) => $visits->where('visit_date', '>=', $start->toDateString()))
-            ->orderByDesc('visit_date')->orderByDesc('id')->first();
-        $openIssues = DB::table('project_issues')->where('project_id', $project->id)->whereNull('resolved_at')->exists();
-        $pendingReports = DB::table('project_issue_reports')->where('project_id', $project->id)->where('status', 'pending')->exists();
-
-        $blockers = array_values(array_filter([
-            ! $project->acceptsMonitoring() ? 'The project is no longer open.' : null,
-            $visit === null ? 'Record a project visit on or after the project start date.' : null,
-            ProjectSchedule::hasIncompleteRequirements($project, ProjectActivityType::Delivery) ? 'Complete the required deliveries.' : null,
-            ProjectSchedule::hasIncompleteRequirements($project, ProjectActivityType::Training) ? 'Complete the required trainings.' : null,
-            $openIssues ? 'Resolve all open official issues.' : null,
-            $pendingReports ? 'Review all pending member reports.' : null,
-            'An approved income stability rule is required.',
-        ]));
-
-        return ['closure_visit' => $visit, 'open_issues' => $openIssues, 'blockers' => $blockers];
-    }
-
     private function activityFigures(Project $project): array
     {
-        $grossSales = $this->decimal($project->harvestSales()->sum('gross_revenue'));
-        $harvests = $project->harvests()->select('unit')->selectRaw('SUM(quantity) AS quantity')->groupBy('unit')->orderBy('unit')
-            ->toBase()->pluck('quantity', 'unit')->map($this->decimal(...))->all();
+        $gross = Finances::verifiedSales($project->id)->sum('gross_revenue');
+        $harvests = $project->harvests()->effective()->toBase()
+            ->selectRaw('weight_basis, sum(quantity) as quantity')->groupBy('weight_basis')->get()
+            ->mapWithKeys(fn ($harvest) => [
+                $harvest->weight_basis === null ? 'kg' : 'kg '.HarvestWeightBasis::from($harvest->weight_basis)->value => $this->decimal($harvest->quantity),
+            ])->all();
+        $productionUnit = count($harvests) === 1 ? array_key_first($harvests) : null;
 
         return [
-            'status' => $project->displayStatus(),
-            'income_generating' => BigDecimal::of($grossSales)->isPositive(),
+            'status' => $project->workflow_status->value,
+            'income_generating' => BigDecimal::of($gross)->isPositive(),
             'harvested_by_unit' => (object) $harvests,
             'delivery' => $this->deliveryComparison($project),
             'production' => [
-                'unit' => $project->production_unit,
-                'actual' => $project->production_unit === null ? null : ($harvests[$project->production_unit] ?? '0.00'),
+                'unit' => $productionUnit,
+                'actual' => $productionUnit === null ? null : $harvests[$productionUnit],
             ],
-            'income' => ['actual' => $grossSales],
+            'income' => ['actual' => $this->decimal($gross)],
         ];
     }
 
     private function deliveryComparison(Project $project): array
     {
-        $unit = $project->unit_label;
-        $actual = $unit === null ? null : $this->decimal(ProjectInputs::confirmed(DB::table('project_deliveries'))
-            ->where('project_id', $project->id)->where('unit', $unit)->sum('quantity'));
+        $inputs = ProjectInput::query()->where('project_id', $project->id)
+            ->whereNull('voided_at')->whereNotNull('approved_quantity');
+        $approved = (clone $inputs)->toBase()->selectRaw('unit, sum(approved_quantity) as quantity')->groupBy('unit')->get();
+        if ($approved->count() !== 1) {
+            return ['expected' => null, 'unit' => null, 'actual' => null];
+        }
 
-        return ['expected' => $project->target_units, 'unit' => $unit, 'actual' => $actual];
+        $received = ProjectInputReceipt::query()->effective()->whereIn('input_id', $inputs->select('id'))->sum('quantity');
+
+        return ['expected' => $this->decimal($approved->first()->quantity), 'unit' => $approved->first()->unit, 'actual' => $this->decimal($received)];
     }
 
     private function decimal(string|float|int $value): string

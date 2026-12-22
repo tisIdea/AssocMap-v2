@@ -36,7 +36,7 @@ class ProjectSiteDirectory
 
             $locations = $this->locations($scope);
             if ($memberMap) {
-                $locations->whereNotNull('project_sites.published_at')
+                $this->sites->verifiedPublication($locations)
                     ->addSelect('projects.implementation_status', 'projects.actual_start_date');
             }
             $selected = $site === null ? null : (clone $locations)->where('project_sites.id', $site)->firstOrFail();

@@ -25,6 +25,8 @@ use App\Models\ProjectUnitInspection;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
+use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class Stocking
@@ -45,8 +47,9 @@ final class Stocking
         ?ProjectInvestmentPlan $investment = null,
         ?string $reason = null,
         ?string $foUnavailableReason = null,
+        ?ProductionOperation $operation = null,
     ): ProjectProductionCycle {
-        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, null, $reason, $foUnavailableReason);
+        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, null, $reason, $foUnavailableReason, $operation);
     }
 
     public function register(
@@ -60,8 +63,9 @@ final class Stocking
         ?ProjectInput $input = null,
         mixed $kg = null,
         ?ProjectInvestmentPlan $investment = null,
+        ?ProductionOperation $operation = null,
     ): ProjectProductionCycle {
-        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $funding, null, null);
+        return $this->start($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $funding, null, null, $operation);
     }
 
     private function start(
@@ -77,15 +81,21 @@ final class Stocking
         ?ProjectFundingSource $registration,
         ?string $reason,
         ?string $foUnavailableReason,
+        ?ProductionOperation $operation,
     ): ProjectProductionCycle {
-        return DB::transaction(function () use ($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $registration, $reason, $foUnavailableReason) {
+        return DB::transaction(function () use ($actor, $project, $unit, $input, $date, $count, $notes, $kg, $investment, $registration, $reason, $foUnavailableReason, $operation) {
             $existing = $registration !== null;
-            [$actor, $project] = $this->scoped($actor, $project, $existing ? 'registerExistingCycle' : 'view');
-            $this->status->ensure($actor, $project, $existing ? 'register_cycle' : 'stocking');
+            [$actor, $project] = $this->scoped($actor, $project, $existing ? 'registerExistingCycle' : 'recordStocking');
             $date = $this->date($date);
             $count = $this->count($count);
             $notes = $this->text($notes, 'stocking notes');
             $context = $existing ? ['recorded_by' => $actor->id] : $this->treasurer($actor, $project, $date, $reason, $foUnavailableReason);
+            if ($previous = $operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return $project->cycles()->findOrFail($previous);
+            }
+            $this->status->ensure($actor, $project, $existing ? 'register_cycle' : 'stocking');
             $input = $input ? $this->input($project, $this->recordId($input)) : null;
             if (($input && $existing && $input->funding_source !== $registration) || (! $input && $kg !== null)) {
                 throw new DomainRuleException('Check the linked input and funding.');
@@ -118,10 +128,64 @@ final class Stocking
             $this->syncProject($actor, $project, $date, $notes);
             $this->audit->write($actor, $project,
                 $existing ? 'existing_cycle_registered' : 'cycle_started', $cycle, $date, $context['fallback_reason'] ?? $notes,
-                new: $cycle->getAttributes() + ['investment_id' => $investment?->getRawOriginal('id')]);
+                new: $cycle->getAttributes() + ['investment_id' => $investment?->getRawOriginal('id')] + ($operation?->metadata() ?? []));
 
             return $cycle;
         });
+    }
+
+    public function eligibleInputs(User $actor, Project $project): Paginator
+    {
+        return DB::transaction(function () use ($actor, $project) {
+            [$actor, $project] = $this->scoped($actor, $project, 'recordStocking');
+            $this->status->ensure($actor, $project, 'stocking');
+            $received = ProjectInputReceipt::query()->whereColumn('input_id', 'project_inputs.id')
+                ->whereDoesntHave('replacement')->selectRaw('coalesce(sum(quantity), 0)');
+            $used = ProjectStocking::query()->whereColumn('input_id', 'project_inputs.id')
+                ->whereNull('voided_at')->selectRaw('coalesce(sum(quantity_used), 0)');
+            $balance = '('.$received->toSql().') - ('.$used->toSql().')';
+            $bindings = [...$received->getBindings(), ...$used->getBindings()];
+
+            return $this->compatibleInputs($project)->whereNull('voided_at')
+                ->whereRaw("({$balance}) > 0", $bindings)->select(['id', 'item', 'unit', 'funding_source'])
+                ->selectRaw("{$balance} as available", $bindings)->withCasts(['available' => 'decimal:3'])
+                ->orderBy('id')->simplePaginate(25);
+        });
+    }
+
+    public function readyUnits(User $actor, Project $project): Paginator
+    {
+        return DB::transaction(function () use ($actor, $project) {
+            [$actor, $project] = $this->scoped($actor, $project, 'recordStocking');
+            $this->status->ensure($actor, $project, 'stocking');
+
+            return $project->units()->where('status', ProjectUnitStatus::Ready)
+                ->where('inspected_on', '<=', now('Asia/Manila')->toDateString())
+                ->whereHas('site', fn (Builder $site) => $site->whereNull('archived_at'))
+                ->whereNotExists(ProjectSiteDamage::query()->whereColumn('site_id', 'project_units.site_id')->whereNull('cleared_at'))
+                ->whereDoesntHave('cycles', fn (Builder $cycle) => $cycle->where('status', ProductionCycleStatus::Growing))
+                ->withCasts(['inspected_on' => 'date:Y-m-d'])->orderBy('label')->orderBy('id')
+                ->simplePaginate(25, ['id', 'site_id', 'label', 'unit_type', 'inspected_on']);
+        });
+    }
+
+    private function compatibleInputs(Project $project): Builder
+    {
+        $seaweed = $this->seaweed($project);
+        $units = $seaweed ? ['kg', 'pieces', 'pcs', 'points', 'planting points', 'propagules'] : ['pieces', 'pcs', 'fingerlings'];
+        $incompatible = match (mb_strtolower($project->commodity->name)) {
+            'seaweed' => ['fingerling', 'milkfish', 'tilapia'],
+            'milkfish' => ['seaweed', 'propagule', 'seedling', 'tilapia'],
+            'tilapia' => ['seaweed', 'propagule', 'seedling', 'milkfish'],
+            default => ['seaweed', 'propagule', 'seedling'],
+        };
+        $inputs = ProjectInput::query()->where('project_id', $project->id)->where('category', ProjectInputCategory::StockingMaterial)
+            ->whereIn(DB::raw('lower(unit)'), $units);
+        foreach ($incompatible as $item) {
+            $inputs->whereRaw('lower(item) not like ?', ['%'.$item.'%']);
+        }
+
+        return $inputs;
     }
 
     private function count(mixed $count): int
@@ -191,15 +255,13 @@ final class Stocking
 
     private function allocation(Project $project, ProjectInput $input, string $date, int $count, mixed $kg, ?string $exclude = null): string
     {
-        $seaweed = $this->seaweed($project);
         $unit = mb_strtolower($input->unit);
-        $item = mb_strtolower($input->item);
-        if (($seaweed && str_contains($item, 'fingerling')) || (! $seaweed && preg_match('/seaweed|propagule|seedling/', $item))) {
-            throw new DomainRuleException('The stocking material does not match the commodity.');
+        if (! $this->compatibleInputs($project)->whereKey($input->id)->exists()) {
+            throw new DomainRuleException('The stocking material or measure does not match the commodity.');
         }
         $used = match (true) {
-            $seaweed && $unit === 'kg' => $this->quantity($kg),
-            $kg === null && in_array($unit, $seaweed ? ['pieces', 'pcs', 'points', 'planting points', 'propagules'] : ['pieces', 'pcs', 'fingerlings'], true) => $this->quantity($count),
+            $unit === 'kg' => $this->quantity($kg),
+            $kg === null => $this->quantity($count),
             default => throw new DomainRuleException('Use a compatible stocking measure.'),
         };
         // Backdated allocations must leave every later stocking covered on its own date.
@@ -269,9 +331,15 @@ final class Stocking
         mixed $count,
         string $reason,
         mixed $kg = null,
+        ?ProductionOperation $operation = null,
     ): void {
-        DB::transaction(function () use ($actor, $project, $cycle, $count, $reason, $kg) {
+        DB::transaction(function () use ($actor, $project, $cycle, $count, $reason, $kg, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            if ($operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return;
+            }
             $this->status->ensure($actor, $project, 'stocking');
             [$cycle, $stock, $input] = $this->editable($project, $cycle);
             $count = $this->count($count);
@@ -286,10 +354,12 @@ final class Stocking
             } elseif ($kg !== null) {
                 throw new DomainRuleException('No weight-based allocation exists.');
             }
-            $cycle->forceFill(['stocked_count' => $count] + $this->cycles->estimate($cycle->started_on->toDateString(), $count, $cycle->survival_fraction, $cycle->expected_kg_each, $cycle->culture_duration_days))->save();
+            $cycle->stocked_count = $count;
+            $this->cycles->forecast($cycle);
+            $cycle->save();
             $this->audit->write($actor, $project,
                 'stocking_corrected', $cycle, now('Asia/Manila')->toDateString(), $reason,
-                $old, $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used]);
+                $old, $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used] + ($operation?->metadata() ?? []));
         });
     }
 
@@ -309,10 +379,15 @@ final class Stocking
         return [$cycle, $stock, $input];
     }
 
-    public function void(User $actor, Project $project, ProjectProductionCycle $cycle, string $reason): void
+    public function void(User $actor, Project $project, ProjectProductionCycle $cycle, string $reason, ?ProductionOperation $operation = null): void
     {
-        DB::transaction(function () use ($actor, $project, $cycle, $reason) {
+        DB::transaction(function () use ($actor, $project, $cycle, $reason, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            if ($operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return;
+            }
             $this->status->ensure($actor, $project, 'void_stocking');
             [$cycle, $stock] = $this->editable($project, $cycle);
             $reason = $this->text($reason, 'void reason');
@@ -332,7 +407,7 @@ final class Stocking
             $this->syncProject($actor, $project, $today, $reason);
             $this->audit->write($actor, $project,
                 'stocking_voided', $cycle, $today, $reason,
-                $old, $cycle->getAttributes() + ['stocking_id' => $stock?->id]);
+                $old, $cycle->getAttributes() + ['stocking_id' => $stock?->id] + ($operation?->metadata() ?? []));
         });
     }
 

@@ -2,35 +2,61 @@
 
 namespace App\Http\Requests;
 
-use App\Services\ProjectSites;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
-class ProjectSiteRequest extends FormRequest
+final class ProjectSiteRequest extends FormRequest
 {
-    public function authorize(ProjectSites $sites): bool
+    public function authorize(): bool
     {
-        $sites->authorizeForm($this->user('web'), $this->route('project'), $this->route('site'), ! $this->isPublication());
+        $actor = $this->user('web');
+        $site = $this->route('site');
+        abort_if($site !== null && ($site->archived_at !== null || $actor->cannot('view', $site)), 404);
 
-        return true;
+        return $actor->can(match ($this->route()->getActionMethod()) {
+            'setPublication' => 'publishSite',
+            'startInstallation', 'completeInstallation' => 'recordInstallation',
+            'createUnit', 'inspectUnit', 'retireUnit' => 'inspectUnit',
+            default => 'manageSite',
+        }, $this->route('project'));
     }
 
     public function rules(): array
     {
-        if ($this->isPublication()) {
-            return ['published' => ['required', 'boolean']];
-        }
+        $date = ['date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.now('Asia/Manila')->toDateString()];
+        $text = ['required', 'string', 'not_regex:/\x00/'];
+        $reason = ['nullable', 'string', 'max:2000', 'not_regex:/\x00/'];
+        $inspection = ['inspected_on' => ['required', ...$date], 'findings' => [...$text, 'max:2000']];
 
-        return [
-            'name' => ['required', 'string', 'max:150', 'not_regex:/[\x00-\x1f\x7f]/'],
-            'barangay_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists('barangays', 'id')],
-            'longitude' => ['bail', 'required', 'numeric', 'between:123.30,124.67'],
-            'latitude' => ['bail', 'required', 'numeric', 'between:9.41,11.35'],
-        ];
-    }
-
-    private function isPublication(): bool
-    {
-        return $this->route()->getActionMethod() === 'setPublication';
+        return match ($this->route()->getActionMethod()) {
+            'store' => [
+                'name' => [...$text, 'max:150'],
+                'barangay_id' => ['required', 'integer', 'min:1'],
+                'longitude' => ['required', 'numeric', 'between:123.30,124.67'],
+                'latitude' => ['required', 'numeric', 'between:9.41,11.35'],
+            ],
+            'setPublication' => [
+                'published' => ['required', 'boolean'],
+                'checked_on' => [$this->boolean('published') ? 'required' : 'nullable', ...$date],
+            ],
+            'startInstallation', 'completeInstallation' => [
+                'event_on' => ['required', ...$date],
+                'fallback_reason' => $reason,
+                'fo_unavailable_reason' => $reason,
+            ],
+            'flagDamage' => [
+                'issue_id' => ['required', 'uuid'],
+                'incident_on' => ['required', ...$date],
+                'findings' => [...$text, 'max:2000'],
+            ],
+            'clearDamage' => $inspection + [
+                'damage_id' => ['required', 'uuid'],
+                'satisfactory' => ['required', 'accepted'],
+            ],
+            'createUnit' => [
+                'label' => [...$text, 'max:100'],
+                'unit_type' => [...$text, 'max:50'],
+            ],
+            'inspectUnit', 'retireUnit' => $inspection,
+        };
     }
 }

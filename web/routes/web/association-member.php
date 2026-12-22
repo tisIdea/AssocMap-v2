@@ -37,15 +37,15 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
         ->name('member.training-attendance');
     Route::get('/member/projects/{project}/activities/{kind}/{activity}', [MemberActivityRecordController::class, 'project'])
         ->whereIn('kind', ['deliveries', 'trainings'])->name('member.project-activity');
-    Route::post('/member/projects/{project}/deliveries/{delivery}/receipts', [ProjectInputReceiptController::class, 'submit'])
+    Route::post('/member/projects/{project}/deliveries/{delivery}/receipts', [ProjectInputReceiptController::class, 'retired'])
         ->name('member.projects.receipts.submit');
     Route::get('/member/associations/{association}/meetings/{meeting}', MemberMeetingRecordController::class)
         ->name('member.meeting-record');
-    Route::put('/member/projects/{project}/trainings/{training}/attendance', [ProjectActivityController::class, 'storeAttendance'])
+    Route::put('/member/projects/{project}/trainings/{training}/attendance', [ProjectActivityController::class, 'retired'])
         ->name('member.training-attendance.store');
-    Route::post('/member/projects/{project}/official-issues', [ProjectActivityController::class, 'logIssue'])
+    Route::post('/member/projects/{project}/official-issues', [ProjectActivityController::class, 'retired'])
         ->name('member.projects.issues.log');
-    Route::patch('/member/projects/{project}/issue-reports/{report}', [ProjectActivityController::class, 'reviewIssue'])
+    Route::patch('/member/projects/{project}/issue-reports/{report}', [ProjectActivityController::class, 'retired'])
         ->name('member.projects.issues.review');
     Route::get('/member/associations/{association}', [MemberWorkspaceController::class, 'show'])->name('member.associations.show');
 
@@ -53,6 +53,6 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
         ->name('membership-applications.open');
     Route::post('/member/membership-applications/{application}/decision', [MembershipApplicationController::class, 'decide'])
         ->name('membership-applications.decide');
-    Route::post('/member/projects/{project}/issues', [ProjectActivityController::class, 'reportIssue'])
+    Route::post('/member/projects/{project}/issues', [ProjectActivityController::class, 'retired'])
         ->name('member.projects.issues.store');
 });

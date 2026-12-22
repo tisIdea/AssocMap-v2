@@ -6,12 +6,10 @@ use App\Models\Association;
 use App\Models\Project;
 use App\Services\FieldOfficerDashboard;
 use App\Services\ProjectInputs;
-use App\Services\ProjectReceiptSubmissions;
-use App\Services\ProjectSiteReadiness;
+use App\Services\ProjectTrainingRecords;
 use App\Support\ProjectSchema;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Throwable;
@@ -69,8 +67,7 @@ class FieldOfficerWorkspaceController extends Controller
             return $this->inputs($project, $activity, $inputs);
         }
 
-        $activities = DB::table('project_trainings')->where('project_id', $project->id)->select('project_trainings.*')
-            ->selectSub(DB::table('training_attendance')->selectRaw('count(*)')->whereColumn('training_id', 'project_trainings.id'), 'attendee_count');
+        $activities = ProjectTrainingRecords::query($project->id);
         $selected = isset($activity['activity']) ? (clone $activities)->where('id', $activity['activity'])->firstOrFail() : null;
         $records = $activities->orderByDesc('id')->paginate(20)->withQueryString();
 
@@ -81,20 +78,14 @@ class FieldOfficerWorkspaceController extends Controller
     {
         $plans = $inputs->records($project);
         $selected = isset($activity['activity'])
-            ? $inputs->progress((clone $plans)->where('project_deliveries.id', $activity['activity'])->firstOrFail()) : null;
+            ? $inputs->progress((clone $plans)->where('id', $inputs->inputId($project, $activity['activity']))->firstOrFail()) : null;
         $records = $plans->orderByDesc('id')->paginate(20)->withQueryString()->through($inputs->progress(...));
-        $receipts = $selected ? $inputs->receipts($project, $selected, withPhotos: true) : collect();
-        $submissions = $selected ? ProjectReceiptSubmissions::forPlan($project, $selected->id)
-            ->whereNull('confirmed_delivery_id')->orderBy('id')->get(['id', 'receiver_name', 'submitted_at']) : collect();
-        $submission = isset($activity['submission']) ? $submissions->firstWhere('id', $activity['submission']) : null;
-        abort_if(isset($activity['submission']) && $submission === null, 404);
-        $evidence = $submission ? ProjectReceiptSubmissions::photos($submission->id)->orderBy('position')->get(['id', 'position']) : collect();
-        $editReceipt = isset($activity['receipt']) ? $receipts->firstWhere('id', $activity['receipt']) : null;
-        abort_if(isset($activity['receipt']) && $editReceipt === null, 404);
-        $readySites = ProjectSiteReadiness::sites($project)->where('readiness', 'ready')->orderBy('name')->get(['id', 'name']);
+        $receipts = $selected ? $inputs->receipts($project, $selected, staff: true) : collect();
+        abort_if(isset($activity['submission']) || (isset($activity['receipt']) && ! $receipts->contains('id', $activity['receipt'])), 404);
 
-        return view('field-officer.inputs', compact(
-            'project', 'selected', 'records', 'receipts', 'editReceipt', 'readySites', 'submissions', 'submission', 'evidence'
-        ));
+        return view('field-officer.inputs', compact('project', 'selected', 'records', 'receipts') + [
+            'submissions' => collect(), 'evidence' => collect(), 'readySites' => collect(),
+            'editReceipt' => null, 'submission' => null,
+        ]);
     }
 }

@@ -9,23 +9,66 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\FilesystemException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 final class PrivateEvidence
 {
     private array $paths = [];
 
+    public static function downloadIssuePhoto(string $path): StreamedResponse
+    {
+        abort_unless(preg_match('/\Aproject-issues\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|png|webp)\z/', $path, $matches), 404);
+        $mime = match ($matches[1]) {
+            'jpg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+        };
+        try {
+            $stream = Storage::disk(config('filesystems.private_uploads'))->readStream($path);
+        } catch (FilesystemException) {
+            abort(503, 'The evidence is temporarily unavailable.');
+        }
+        abort_unless(is_resource($stream), 404);
+
+        return response()->streamDownload(function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 'issue-evidence.'.$matches[1], [
+            'Content-Type' => $mime, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public static function transaction(callable $operation): mixed
     {
         $uploads = new self;
         try {
-            return DB::transaction(fn () => $operation($uploads));
+            $result = DB::transaction(fn () => $operation($uploads));
         } catch (Throwable $error) {
-            foreach ($uploads->paths as $path) {
-                $uploads->discard($path);
-            }
+            $uploads->rollback();
             throw $error;
         }
+
+        if ($uploads->paths !== []) {
+            // A committed savepoint can still be rolled back by any enclosing transaction.
+            foreach (app('db.transactions')->getPendingTransactions()->where('connection', DB::connection()->getName()) as $transaction) {
+                $transaction->addCallbackForRollback($uploads->rollback(...));
+            }
+        }
+
+        return $result;
+    }
+
+    private function rollback(): void
+    {
+        foreach ($this->paths as $path) {
+            $this->discard($path);
+        }
+        $this->paths = [];
     }
 
     public function store(mixed $file, bool $sale = false): string

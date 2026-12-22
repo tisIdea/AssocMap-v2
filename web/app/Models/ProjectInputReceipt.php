@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Policies\ProjectRecordPolicy;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,12 +19,19 @@ class ProjectInputReceipt extends Model
     protected const PROJECT_RELATION = 'input.project';
 
     protected const MEMBER_POSITION = AssociationPosition::Secretary;
+
     protected const ADMIN_ONLY = false;
+
     protected const STAFF_ONLY = false;
 
     public $timestamps = false;
 
     protected $fillable = ['received_on', 'quantity', 'receiver_name'];
+
+    public function scopeEffective(Builder $query): void
+    {
+        $query->whereDoesntHave('replacement')->whereHas('input', fn (Builder $input) => $input->whereNull('voided_at'));
+    }
 
     protected function casts(): array
     {

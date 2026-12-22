@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Association;
 use App\Models\Project;
+use App\Services\Project\Finances;
 use App\Services\ProjectActivityService;
 use App\Services\ProjectInputs;
+use App\Services\ProjectTrainingRecords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -50,41 +52,47 @@ class AdminProjectController extends Controller
         $activeRecord = $project->archived_at === null && $project->association->archived_at === null;
         $actor = $request->user('web');
         $summary = $activeRecord
-            ? $activity->summary($actor, $project, includeClosureReview: true)
+            ? $activity->summary($actor, $project)
             : $activity->archivedSummary($actor, $project);
+        // The old panel treats visits as a prerequisite and submits to the retired closure action.
+        unset($summary['closure']);
         $section = $request->query('records');
         $section = in_array($section, ['visits', 'deliveries', 'trainings', 'harvests', 'sales', 'issues'], true) ? $section : 'visits';
-        $saleFor = $section === 'sales' && $request->filled('harvest')
-            ? $project->harvests()->findOrFail($request->validate(['harvest' => ['required', 'uuid']])['harvest'])
+        $saleFor = null;
+        $harvest = $section === 'sales' && $request->filled('harvest')
+            ? $project->harvests()->effective()->findOrFail($request->validate(['harvest' => ['required', 'uuid']])['harvest'])
             : null;
         $selected = in_array($section, ['deliveries', 'trainings'], true)
             ? $request->validate(['activity' => ['nullable', 'uuid']])['activity'] ?? null : null;
-        $records = $this->activityRecords($project, $section, $inputs, $selected);
+        if ($section === 'deliveries' && $selected !== null) {
+            $selected = $inputs->inputId($project, $selected);
+        }
+        $records = $this->activityRecords($project, $section, $inputs, $selected, $harvest?->id);
         $receipts = collect();
         if ($section === 'deliveries') {
             $records->through($inputs->progress(...));
             if ($selected !== null) {
-                $receipts = $inputs->receipts($project, $records->first(), withPhotos: true);
+                $receipts = $inputs->receipts($project, $records->first(), staff: true);
             }
         }
         $sitesAvailable = $activeRecord && DB::getDriverName() === 'pgsql';
         $photosAvailable = Schema::hasTable('project_photos');
-        $canRecord = $activeRecord && $project->acceptsMonitoring();
+        $canRecord = $activeRecord && $project->acceptsMonitoring() && ! in_array($section, ['sales', 'harvests'], true);
 
         return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'photosAvailable', 'saleFor', 'canRecord', 'selected', 'receipts'));
     }
 
-    private function activityRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected): LengthAwarePaginator
+    private function activityRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected, ?string $harvestId): LengthAwarePaginator
     {
         $records = match ($section) {
             'visits' => $project->visits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),
             'deliveries' => $inputs->records($project),
-            'trainings' => DB::table('project_trainings')->where('project_id', $project->id)->orderByDesc('held_on')
-                ->select('project_trainings.*')->selectSub(fn ($attendance) => $attendance->from('training_attendance')
-                ->whereColumn('training_id', 'project_trainings.id')->selectRaw('COUNT(*)'), 'attendee_count'),
-            'harvests' => $project->harvests()->orderByDesc('harvest_date'),
-            'sales' => $project->harvestSales()->with('harvest:id,unit')->orderByDesc('sale_date'),
-            'issues' => DB::table('project_issues')->where('project_id', $project->id),
+            'trainings' => ProjectTrainingRecords::query($project->id)->orderByDesc('held_on'),
+            'harvests' => $project->harvests()->effective()->select('project_harvests.*')->selectRaw("'kg' as unit")->orderByDesc('harvest_date'),
+            'sales' => Finances::verifiedSales($project->id)
+                ->when($harvestId !== null, fn ($sales) => $sales->where('harvest_id', $harvestId))
+                ->with(['harvest' => fn ($harvest) => $harvest->select('id')->selectRaw("'kg' as unit")])->orderByDesc('sale_date'),
+            'issues' => DB::table('project_issues')->where('project_id', $project->id)->select('project_issues.*', 'submitted_at as created_at'),
         };
 
         if ($selected !== null) {

@@ -18,7 +18,6 @@ class ProjectActivityRequest extends FormRequest
     public function rules(): array
     {
         $text = ['required', 'string', 'not_regex:/[\x00-\x1f\x7f]/'];
-        $note = ['string', 'max:4000', 'not_regex:/\x00/'];
         $date = ['bail', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'];
         $completed = ! $this->filled('status') || $this->input('status') === 'completed';
         $actual = [...$date, $completed ? 'required' : 'prohibited', 'nullable', 'before_or_equal:'.now('Asia/Manila')->toDateString()];
@@ -53,14 +52,6 @@ class ProjectActivityRequest extends FormRequest
                 'membership_ids' => ['required', 'array', 'list', 'max:1000'],
                 'membership_ids.*' => ['bail', 'required', 'uuid', 'distinct'],
             ],
-            'reportIssue', 'logIssue' => ['title' => [...$text, 'max:150'], 'description' => ['required', ...$note]],
-            'reviewIssue' => [
-                'status' => ['required', 'in:logged,duplicate,dismissed'],
-                'issue_id' => ['required_if:status,duplicate', 'exclude_unless:status,duplicate', 'uuid'],
-                'review_reason' => ['required_if:status,dismissed', 'nullable', ...$note],
-            ],
-            'investigateIssue' => ['corrective_action' => ['required', ...$note]],
-            'resolveIssue' => ['resolution' => ['required', ...$note], 'corrective_action' => ['nullable', ...$note]],
         };
     }
 

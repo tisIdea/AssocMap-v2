@@ -15,6 +15,7 @@ use App\Models\ProjectStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 final class ProjectStatusTransitions
@@ -23,19 +24,29 @@ final class ProjectStatusTransitions
 
     public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit) {}
 
-    public function suspend(User $actor, Project $project, string $reason, string $effectiveOn): void
+    public function suspend(User $actor, Project $project, string $reason, string $effectiveOn, ?ProductionOperation $operation = null): void
     {
-        DB::transaction(fn () => $this->transition($actor, $project, 'suspend', $reason, $effectiveOn));
+        DB::transaction(fn () => $this->transition($actor, $project, 'suspend', $reason, $effectiveOn, operation: $operation));
     }
 
-    public function resume(User $actor, Project $project, string $reason, string $effectiveOn): void
+    public function resume(User $actor, Project $project, string $reason, string $effectiveOn, ?ProductionOperation $operation = null): void
     {
-        DB::transaction(fn () => $this->transition($actor, $project, 'resume', $reason, $effectiveOn));
+        DB::transaction(fn () => $this->transition($actor, $project, 'resume', $reason, $effectiveOn, operation: $operation));
     }
 
-    public function complete(User $actor, Project $project, string $reason, string $actualEndOn, bool $bfarConfirmed = false): void
+    public function complete(User $actor, Project $project, string $reason, string $actualEndOn, bool $bfarConfirmed = false, ?ProductionOperation $operation = null): void
     {
-        DB::transaction(fn () => $this->transition($actor, $project, 'complete', $reason, $actualEndOn, $bfarConfirmed));
+        DB::transaction(fn () => $this->transition($actor, $project, 'complete', $reason, $actualEndOn, $bfarConfirmed, $operation));
+    }
+
+    public function auditHistory(User $actor, Project $project): LengthAwarePaginator
+    {
+        return DB::transaction(function () use ($actor, $project) {
+            [$actor, $project] = $this->scoped($actor, $project, 'viewAuditHistory');
+
+            return ProjectAuditLog::query()->visibleTo($actor)->where('project_id', $project->id)
+                ->orderByDesc('submitted_at')->orderByDesc('id')->paginate(25);
+        });
     }
 
     public function eligibility(User $actor, Project $project): array
@@ -58,23 +69,27 @@ final class ProjectStatusTransitions
 
             return [
                 'self_funded_share_percent' => $total->isZero() ? null : (string) $percent->dividedBy($total, 2, RoundingMode::HalfUp),
-                'eligible_for_review' => ! $total->isZero() && $threshold !== null
+                'eligible_for_review' => $total->isPositive() && is_numeric($threshold) && $threshold >= 0 && $threshold <= 100
                     && $percent->isGreaterThanOrEqualTo($total->multipliedBy($threshold)),
             ];
         });
     }
 
-    private function transition(User $actor, Project $project, string $action, string $reason, string $effectiveOn, bool $bfarConfirmed = false): void
+    private function transition(User $actor, Project $project, string $action, string $reason, string $effectiveOn, bool $bfarConfirmed = false, ?ProductionOperation $operation = null): void
     {
         $actor = $this->actor($actor);
         $project = $this->project($project);
         $this->authorize($actor, 'transitionStatus', $project);
+        if ($operation?->previous($project, $actor) !== null) {
+            return;
+        }
         $this->status->ensure($actor, $project, $action);
         $reason = $this->text($reason, 'status change reason');
         $effectiveOn = $this->date($effectiveOn);
         $this->checkTransitionDate($project, $effectiveOn);
 
         $old = $project->workflow_status;
+        $oldEnd = $project->end_date?->toDateString();
         $project->workflow_status = match ($action) {
             'suspend' => ProjectStatus::Suspended,
             'resume' => $this->afterResume($project),
@@ -84,8 +99,9 @@ final class ProjectStatusTransitions
         $project->save();
 
         $this->audit->write($actor, $project, 'project_'.$action, $project, $effectiveOn, $reason,
-            ['status' => $old->value],
-            ['status' => $project->workflow_status->value, 'end_date' => $project->end_date?->toDateString()] + ($action === 'complete' ? ['bfar_confirmed' => $bfarConfirmed] : []));
+            ['status' => $old->value, 'end_date' => $oldEnd],
+            ['status' => $project->workflow_status->value, 'end_date' => $project->end_date?->toDateString()]
+            + ($action === 'complete' ? ['bfar_confirmed' => $bfarConfirmed] : []) + ($operation?->metadata() ?? []));
     }
 
     private function checkTransitionDate(Project $project, string $date): void
@@ -105,17 +121,18 @@ final class ProjectStatusTransitions
 
     private function close(User $actor, Project $project, string $endOn, bool $bfarConfirmed): ProjectStatus
     {
-        if ($project->cycles()->where('status', ProductionCycleStatus::Growing->value)->exists()) {
-            throw new DomainRuleException('Finish all Growing cycles before completing the project.');
-        }
-        if ($this->hasPendingFinance($project)) {
-            throw new DomainRuleException('Resolve pending financial entries before completing the project.');
+        $blockers = $this->completionBlockers($project);
+        if ($blockers !== []) {
+            throw new DomainRuleException($blockers[0]);
         }
         if (! $bfarConfirmed) {
             throw new DomainRuleException('Confirm BFAR graduation before completing the project.');
         }
         if ($project->harvests()->whereNull('voided_at')->where('harvest_date', '>', $endOn)->exists()) {
             throw new DomainRuleException('The end date cannot precede a harvest.');
+        }
+        if ($project->cycles()->where('status', '<>', ProductionCycleStatus::Voided->value)->where('started_on', '>', $endOn)->exists()) {
+            throw new DomainRuleException('The end date cannot precede stocking.');
         }
         $start = max($project->start_date?->toDateString() ?? '', $project->actual_start_date?->toDateString() ?? '');
         if ($endOn < $start) {
@@ -126,6 +143,19 @@ final class ProjectStatusTransitions
         $this->stamp($project, 'closed_at');
 
         return ProjectStatus::Completed;
+    }
+
+    public function completionBlockers(Project $project): array
+    {
+        if ($project->workflow_status !== ProjectStatus::Ongoing) {
+            return ['Only an Ongoing project can be completed.'];
+        }
+
+        return array_values(array_filter([
+            $project->cycles()->where('status', ProductionCycleStatus::Growing)->exists()
+                ? 'Finish all Growing cycles before completing the project.' : null,
+            $this->hasPendingFinance($project) ? 'Resolve pending financial entries before completing the project.' : null,
+        ]));
     }
 
     private function hasPendingFinance(Project $project): bool

@@ -12,7 +12,6 @@ use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectIntakeController;
-use App\Http\Controllers\ProjectVisitController;
 use App\Http\Controllers\ProjectSiteController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
@@ -80,14 +79,14 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
         ->name('admin.projects.sites');
     Route::get('/admin/projects/{project}/approval-document', [ProjectIntakeController::class, 'download'])
         ->name('admin.projects.approval.download');
-    Route::post('/admin/projects/{project}/harvests', [ProjectVisitController::class, 'storeHarvest'])
+    Route::post('/admin/projects/{project}/harvests', [ProductionCycleController::class, 'retired'])
         ->name('admin.projects.harvests.store');
-    Route::post('/admin/projects/{project}/harvests/{harvest}/sales', [ProjectVisitController::class, 'storeSale'])
+    Route::post('/admin/projects/{project}/harvests/{harvest}/sales', [ProductionCycleController::class, 'retired'])
         ->name('admin.projects.harvests.sales.store');
 
     Route::get('/admin/commodities/harvest-windows', [ProductionCycleController::class, 'windows'])->name('admin.commodities.harvest-windows');
-    Route::put('/admin/commodities/{commodity}/harvest-window', [ProductionCycleController::class, 'configure'])
+    Route::put('/admin/commodities/{commodity}/harvest-window', [ProductionCycleController::class, 'retired'])
         ->whereNumber('commodity')->name('admin.commodities.harvest-window');
-    Route::post('/admin/projects/{project}/close', [ProjectActivityController::class, 'close'])
+    Route::post('/admin/projects/{project}/close', [ProjectActivityController::class, 'retired'])
         ->name('admin.projects.close');
 });

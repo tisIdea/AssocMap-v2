@@ -68,7 +68,7 @@ Be direct: lead with the plan, root cause or code, with no filler. For multi-fil
 
 ## Project management and monitoring build
 
-Source of truth: docs/project-workflow.md.
+Source of truth: docs/project-workflow.md v5.
 Follow its business rules, permissions, database safety,
 acceptance criteria and deferred scope.
 
@@ -78,45 +78,105 @@ openspec/changes/project-management-workflow.
 ### Phase status
 
 - Phase 1: DONE — schema, models, enums and policies.
-- Phase 2A: DONE — approvals, receipts, fallback, sites, units, project status and audit services.
-- Phase 2B: DONE — stocking, cycles, harvest, finance, verification, issues and concurrency safeguards.
-- Phase 3: NEXT — Form Requests, controllers, routes and legacy integration.
-- Phase 4: Feature and integration tests.
-- Phase 5: Frontend and mobile verification.
+- Phase 2A–2D: DONE — domain services, integrity,
+  concurrency safeguards and remediation.
+- Phase 3A.1–3A.4: DONE — PDF extraction, approval
+  confirmation, receipts, inventory, sites and units.
+- Phase 3B.1–3B.3: DONE — production, stocking,
+  forecasts, harvests, losses and financial verification.
+- Phase 3C: DONE — issues, status, graduation and audit.
+- Phase 3D: DONE — legacy backend alignment.
+- Phase 4A: NEXT — integration, authorization and
+  acceptance coverage.
+- Phase 4B: PENDING — concurrent writers, retry
+  protection and failure recovery.
+- Supabase development readiness audit: PENDING.
+- Phase 5: PENDING — frontend and mobile integration.
+- Deployment and defense preparation: PENDING.
+
+Consult local OpenSpec tasks and
+docs/testing/test-results.md for verification evidence.
 
 ### Execution rules
 
-- One phase per session. Implement only the requested phase.
+- Implement only the requested phase or subphase.
 - Read only relevant specifications, code and tests.
-- Reuse Phase 2A services and existing domain helpers.
-- Do not rebuild completed phases. Fix confirmed gaps only.
-- No Blade, JS or CSS before Phase 5.
-- Preserve legacy services until Phase 3 replaces callers.
+- Reuse existing domain services, policies and helpers.
+- Do not rebuild completed phases.
+- Fix confirmed defects with regression tests.
+- Never bypass canonical services through legacy writers.
+- Preserve retired HTTP 410 endpoints.
+- No Blade, JS or CSS changes before Phase 5.
 - Preserve existing membership and attendance behavior.
-- Report stale references to removed or renamed schema.
-- Keep proposed BFAR rules configurable. Never invent
-  unconfirmed thresholds.
-- Update OpenSpec tasks and test log once per phase.
-- Do not archive the OpenSpec change until all covered
-  tasks are verified.
-- Never commit, push or migrate unless explicitly authorized.
+- Report stale schema references and incompatible callers.
+- Keep proposed BFAR rules configurable.
+- Never invent unconfirmed thresholds or permissions.
+- Preserve existing restrictive financial visibility
+  until an explicit policy decision is recorded.
+- Update OpenSpec tasks and test logs with evidence.
+- Never mark incomplete acceptance requirements done.
+- Do not archive OpenSpec until all tasks are verified.
+- Never commit, push, migrate or discard uncommitted
+  work unless explicitly authorized.
 
-### Database state
+### Database safety
 
-Phase 1 migrations verified locally on PostgreSQL/PostGIS:
-127.0.0.1:55433 / assocmap_phase1_test.
-Shared Supabase migration pending KD confirmation.
-Follow workflow §0.1 before database operations.
-Never read web/.env.supabase.
+Current authorized database:
 
-- Applied migrations are frozen. Use forward migrations
-  for schema changes. Report unavoidable schema gaps
-  before creating migrations. KD runs shared migrations.
+127.0.0.1:55433/assocmap_phase1_test
+
+Use web/.env.disposable only.
+Follow docs/project-workflow.md §0.1.
+
+- Clear DB_URL and use DB_SSLMODE=disable.
+- Check cached configuration and PHPUnit overrides.
+- Run db:show and verify every effective connection
+  before database writes.
+- Stop on mismatch or uncertainty.
+- Never read web/.env.supabase.
+- Never connect to shared databases.
+- Never use SQLite, migrate:fresh, db:wipe or resets.
+- Use rollback-only synthetic verification.
+- Committed test fixtures require separate explicit
+  authorization, a cleanup plan and preservation checks.
+- Preserve retained fixtures and migration ledger.
+- Applied migrations are frozen.
+- Report schema gaps before creating forward migrations.
+- Shared migrations require a separate approved
+  readiness audit and explicit KD authorization.
+
+### Outstanding verification
+
+- Independent concurrent HTTP writers.
+- Stock overdraw and production unit double-booking.
+- Site and inspection retry protection.
+- Private evidence failure recovery and cleanup.
+- Historical finance reconciliation.
+- SAAD gross visibility policy confirmation.
+- Shared database compatibility.
+- Legacy Blade forms, links and status wording.
+- Real-device camera, GPS and PWA verification.
+
+### Phase 5 frontend rules
+
+- Reuse existing backend routes and domain services.
+- Never duplicate business calculations in JavaScript.
+- Apply server-side authorization regardless of UI.
+- Preserve association and role-specific visibility.
+- Follow approved Stitch references and shared layouts.
+- Implement complete vertical workflows incrementally.
+- Support mobile layouts, loading, empty, validation,
+  permission-denied and retry states.
+- Never cache sensitive records or private evidence.
+- Verify actual workflows through the browser.
+
 ### Token efficiency
 
 - Avoid unrelated repository exploration.
-- Prefer targeted searches over reading entire directories.
-- Do not repeat specifications or print unchanged files.
+- Prefer targeted searches and existing test coverage.
+- Do not repeat specifications or unchanged files.
+- Avoid unnecessary subagents and broad refactoring.
+- Run focused tests and relevant project regressions.
 - Keep plans, progress updates and reports concise.
-- Avoid unnecessary abstractions and unrelated refactoring.
-
+- Report changed files, verification, blockers,
+  deferred debt and recommended next action.

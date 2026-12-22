@@ -84,6 +84,13 @@ class ProjectPolicy
         return $this->withinScope($user, $project, AssociationPosition::Secretary);
     }
 
+    public function viewInputInventory(User $user, Project $project): bool
+    {
+        return $this->recordInput($user, $project)
+            || ($user->recognizedRole() === AccountRole::AssociationMember
+                && $this->withinScope($user, $project, AssociationPosition::Treasurer));
+    }
+
     public function recordInstallation(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project, AssociationPosition::Secretary);
@@ -92,6 +99,12 @@ class ProjectPolicy
     public function recordStocking(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project, AssociationPosition::Treasurer);
+    }
+
+    public function monitorProduction(User $user, Project $project): bool
+    {
+        return in_array($user->recognizedRole(), [AccountRole::FieldOfficer, AccountRole::AssociationMember], true)
+            && $this->recordStocking($user, $project);
     }
 
     public function recordHarvest(User $user, Project $project): bool
@@ -104,6 +117,11 @@ class ProjectPolicy
         return $this->withinScope($user, $project, AssociationPosition::Treasurer);
     }
 
+    public function reviewFinance(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $this->withinScope($user, $project);
+    }
+
     public function reportIssue(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project);
@@ -111,7 +129,7 @@ class ProjectPolicy
 
     public function assessIssue(User $user, Project $project): bool
     {
-        return $this->isStaff($user) && $this->withinScope($user, $project);
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
     }
 
     public function correctEntry(User $user, Project $project): bool
@@ -122,6 +140,11 @@ class ProjectPolicy
     public function transitionStatus(User $user, Project $project): bool
     {
         return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function viewAuditHistory(User $user, Project $project): bool
+    {
+        return $this->transitionStatus($user, $project);
     }
 
     public function recordVisit(User $user, Project $project): bool

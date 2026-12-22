@@ -19,10 +19,15 @@ final class ProductionCycles
 
     public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit) {}
 
-    public function defaults(User $actor, Project $project, ?string $survival, ?string $weight, mixed $days): ProjectProductionDefault
+    public function defaults(User $actor, Project $project, ?string $survival, ?string $weight, mixed $days, ?ProductionOperation $operation = null): ProjectProductionDefault
     {
-        return DB::transaction(function () use ($actor, $project, $survival, $weight, $days) {
+        return DB::transaction(function () use ($actor, $project, $survival, $weight, $days, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            if ($previous = $operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return $this->plan($project)->findOrFail($previous);
+            }
             $this->status->ensure($actor, $project, 'stocking');
             Commodity::query()->lockForUpdate()->findOrFail($project->commodity_id);
             $plan = $this->plan($project)->lockForUpdate()->first() ?? new ProjectProductionDefault;
@@ -30,9 +35,19 @@ final class ProductionCycles
             $plan->forceFill(['commodity_id' => $project->commodity_id, 'production_system' => $project->production_system] + $this->values($survival, $weight, $days))->save();
             $this->audit->write($actor, $project,
                 'production_defaults', $plan, now('Asia/Manila')->toDateString(), old: $old,
-                new: $plan->getAttributes());
+                new: $plan->getAttributes() + ($operation?->metadata() ?? []));
 
             return $plan;
+        });
+    }
+
+    public function currentDefaults(User $actor, Project $project): ?ProjectProductionDefault
+    {
+        return DB::transaction(function () use ($actor, $project) {
+            [$actor, $project] = $this->scoped($actor, $project, 'correctEntry');
+            $this->status->ensure($actor, $project, 'history');
+
+            return $this->plan($project)->first();
         });
     }
 
@@ -78,9 +93,16 @@ final class ProductionCycles
         ?string $survival = null,
         ?string $weight = null,
         mixed $days = null,
+        ?ProductionOperation $operation = null,
     ): void {
-        DB::transaction(function () use ($actor, $project, $cycle, $reason, $survival, $weight, $days) {
+        DB::transaction(function () use ($actor, $project, $cycle, $reason, $survival, $weight, $days, $operation) {
             [$actor, $project] = $this->scoped($actor, $project, 'adjustCycle');
+            if ($operation?->previous($project, $actor)) {
+                $this->status->ensure($actor, $project, 'history');
+
+                return;
+            }
+            $project->units()->whereKey($project->cycles()->whereKey($this->recordId($cycle))->value('unit_id'))->lockForUpdate()->first();
             $cycle = $this->lockedCycle($project, $cycle);
             $this->status->ensure($actor, $project, 'harvest_or_loss', $cycle);
             if ($cycle->status !== ProductionCycleStatus::Growing || ($survival === null && $weight === null && $days === null)) {
@@ -97,11 +119,11 @@ final class ProductionCycles
             $cycle->save();
             $this->audit->write($actor, $project,
                 'cycle_adjusted', $cycle, now('Asia/Manila')->toDateString(), $cycle->adjustment_reason,
-                $old, $cycle->getAttributes());
+                $old, $cycle->getAttributes() + ($operation?->metadata() ?? []));
         });
     }
 
-    private function forecast(ProjectProductionCycle $cycle): array
+    public function forecast(ProjectProductionCycle $cycle): array
     {
         return $this->estimate($cycle->started_on->toDateString(), $cycle->stocked_count, $cycle->adjusted_survival_fraction ?? $cycle->survival_fraction, $cycle->adjusted_expected_kg_each ?? $cycle->expected_kg_each, $cycle->adjusted_culture_duration_days ?? $cycle->culture_duration_days);
     }
@@ -109,22 +131,29 @@ final class ProductionCycles
     public function monitor(User $actor, Project $project, ProjectProductionCycle $cycle): array
     {
         return DB::transaction(function () use ($actor, $project, $cycle) {
-            [$actor, $project] = $this->scoped($actor, $project);
+            [$actor, $project] = $this->scoped($actor, $project, 'monitorProduction');
+            $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
-            $forecast = $this->forecast($cycle);
-            $today = CarbonImmutable::today('Asia/Manila');
-            $days = $forecast['expected_harvest_on'] === null ? null : (int) $today->diffInDays(CarbonImmutable::parse($forecast['expected_harvest_on'], 'Asia/Manila'));
-            $window = config('project-workflow.harvest_due_soon_days');
 
-            return $forecast + ['estimate_flag' => $forecast['expected_kg'] === null ? 'No Estimate' : null, 'schedule' => match (true) {
-                $cycle->status !== ProductionCycleStatus::Growing => null,
-                $days === null => 'No Schedule',
-                $days < 0 => 'Overdue',
-                $days === 0 => 'Harvest Due Today',
-                $window === null => null,
-                $days <= $window => 'Harvest Due Soon',
-                default => 'On Track',
-            }];
+            return $this->monitoring($cycle);
         });
+    }
+
+    public function monitoring(ProjectProductionCycle $cycle): array
+    {
+        $forecast = $this->forecast($cycle);
+        $today = CarbonImmutable::today('Asia/Manila');
+        $days = $forecast['expected_harvest_on'] === null ? null : (int) $today->diffInDays(CarbonImmutable::parse($forecast['expected_harvest_on'], 'Asia/Manila'));
+        $window = config('project-workflow.harvest_due_soon_days');
+
+        return $forecast + ['estimate_flag' => $forecast['expected_kg'] === null ? 'No Estimate' : null, 'schedule' => match (true) {
+            $cycle->status !== ProductionCycleStatus::Growing => null,
+            $days === null => 'No Schedule',
+            $days < 0 => 'Overdue',
+            $days === 0 => 'Harvest Due Today',
+            $window === null => null,
+            $days <= $window => 'Harvest Due Soon',
+            default => 'On Track',
+        }];
     }
 }

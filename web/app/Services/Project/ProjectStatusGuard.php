@@ -10,18 +10,19 @@ use App\Models\ProjectFundingSource;
 use App\Models\ProjectInput;
 use App\Models\ProjectProductionCycle;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 final class ProjectStatusGuard
 {
     private const MATRIX = [
         'Not Started' => [
             'append_approval' => true, 'void_approval' => true, 'input' => true, 'installation' => true,
-            'site' => true, 'withdraw_site' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
+            'site' => true, 'withdraw_site' => true, 'unit_create' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
             'finance' => 'preparation', 'issue' => true, 'history' => true, 'suspend' => true,
         ],
         'Ongoing' => [
             'append_approval' => true, 'void_approval' => true, 'input' => true, 'installation' => true,
-            'site' => true, 'withdraw_site' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
+            'site' => true, 'withdraw_site' => true, 'unit_create' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
             'harvest_or_loss' => true, 'finance' => true, 'issue' => true, 'history' => true,
             'suspend' => true, 'complete' => true, 'void_stocking' => true,
         ],
@@ -57,5 +58,17 @@ final class ProjectStatusGuard
         return $category !== null && ProjectInput::query()->where('project_id', $project->id)
             ->whereKey($expense->input_id)->whereNull('voided_at')
             ->where('funding_source', ProjectFundingSource::Association)->where('category', $category)->exists();
+    }
+
+    public function preparationExpenses(Builder $expenses): void
+    {
+        $expenses->whereNull('cycle_id')->where(function (Builder $purposes): void {
+            $purposes->whereRaw('1 = 0');
+            foreach (config('project-workflow.preparation_expenses') as $purpose => $category) {
+                $purposes->orWhere(fn (Builder $expense) => $expense->whereRaw('lower(category) = ?', [$purpose])
+                    ->whereHas('input', fn (Builder $input) => $input->whereNull('voided_at')
+                        ->where('funding_source', ProjectFundingSource::Association)->where('category', $category)));
+            }
+        });
     }
 }

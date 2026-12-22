@@ -24,7 +24,7 @@ final class Units
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'inspectUnit', $project);
-            $this->status->ensure($actor, $project, 'unit_or_damage');
+            $this->status->ensure($actor, $project, 'unit_create');
             $site = $this->site($project, $site);
             $label = $this->text($label, 'unit label', 100);
             $type = $this->text($type, 'unit type', 50);

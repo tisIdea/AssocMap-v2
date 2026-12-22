@@ -19,15 +19,13 @@ class AssociationActivities
 
         $meetings = DB::table('association_meetings')->where('association_id', $association)
             ->selectRaw("id, title, 'Meeting' AS activity_type, cast(starts_at as text) as activity_date, location, status");
-        $deliveries = $this->projectActivities('project_deliveries', $association)
-            ->where(fn (Builder $query) => $query->whereNotNull('activity.scheduled_on')->orWhereNotNull('activity.delivered_on'))
-            ->whereNull('activity.deferred_reason')
-            ->selectRaw("activity.id, activity.item as title, 'Delivery' as activity_type, cast(coalesce(activity.delivered_on, activity.scheduled_on) as text) as activity_date, activity.location, activity.status");
-        if ($tab !== 'upcoming') {
-            $deliveries->where(fn (Builder $query) => $query->where('activity.is_input_plan', false)->orWhere('activity.status', 'cancelled'));
-        }
+        $deliveries = DB::query()->fromSub(ProjectInputs::receiptEvents(), 'activity')->join('projects as project', 'project.id', '=', 'activity.project_id')
+            ->where('project.association_id', $association)->whereNull('project.archived_at')
+            ->selectRaw("activity.id, activity.item as title, 'Delivery' as activity_type,
+                cast(activity.received_on as text) as activity_date, cast(null as text) as location, 'completed' as status");
         $trainings = $this->projectActivities('project_trainings', $association)
-            ->selectRaw("activity.id, activity.title, 'Training' as activity_type, cast(coalesce(activity.held_on, activity.scheduled_on) as text) as activity_date, activity.location, activity.status");
+            ->selectRaw("activity.id, activity.title, 'Training' as activity_type, cast(activity.held_on as text) as activity_date,
+                cast(null as text) as location, 'completed' as status");
         $visits = $this->projectActivities('project_visits', $association)
             ->selectRaw("activity.id, project.project_name as title, 'Project visit' as activity_type, cast(activity.visit_date as text) as activity_date, cast(null as text) as location, 'completed' as status");
 

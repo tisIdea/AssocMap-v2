@@ -47,8 +47,15 @@ use Tests\TestCase;
 final class ProjectPhase2ATest extends TestCase
 {
     use DatabaseTransactions;
+    use ProjectContinuationHttpScenarios;
+    use ProjectFinanceHttpScenarios;
+    use ProjectHarvestHttpScenarios;
+    use ProjectLegacyHttpScenarios;
     use ProjectPhase2BScenarios;
     use ProjectPhase2DScenarios;
+    use ProjectProductionHttpScenarios;
+    use ProjectReceiptHttpScenarios;
+    use ProjectSiteHttpScenarios;
 
     private User $admin;
 

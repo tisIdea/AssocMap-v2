@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SaveInputReceiptRequest;
+use App\Models\Project;
+use App\Models\ProjectInput;
+use App\Models\ProjectInputCategory;
+use App\Models\ProjectInputReceipt;
+use App\Services\Project\DomainRuleException;
+use App\Services\Project\InputReceipts;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class ProjectInputInventoryController extends Controller
+{
+    public function __construct(private InputReceipts $receipts) {}
+
+    public function index(Request $request, Project $project): JsonResponse
+    {
+        $actor = $request->user('web');
+        abort_unless($actor->can('viewInputInventory', $project), 403);
+
+        try {
+            return response()->json($this->receipts->inventory($actor, $project));
+        } catch (DomainRuleException) {
+            abort(404);
+        }
+    }
+
+    public function history(Request $request, Project $project, ProjectInput $input): JsonResponse
+    {
+        $actor = $request->user('web');
+        abort_unless($actor->can('view', $input), 404);
+
+        try {
+            $data = DB::transaction(function () use ($actor, $project, $input): array {
+                $balance = $this->receipts->balance($actor, $project, $input);
+                $history = $input->receipts()->select([
+                    'id', 'quantity', 'received_on', 'receiver_name', 'recorded_by', 'covered_role',
+                    'fallback_reason', 'submitted_at', 'replaces_receipt_id', 'correction_reason',
+                ])->withExists('replacement')->orderByDesc('received_on')->orderByDesc('id')->simplePaginate(25)
+                    ->through(fn (ProjectInputReceipt $receipt) => array_replace($receipt->toArray(), [
+                        'received_on' => $receipt->received_on->toDateString(),
+                    ]));
+
+                return $history->toArray() + ['input_id' => $input->id, 'balance' => $balance];
+            });
+        } catch (DomainRuleException) {
+            abort(404);
+        }
+
+        return response()->json($data);
+    }
+
+    public function store(SaveInputReceiptRequest $request, Project $project, ProjectInput $input): JsonResponse
+    {
+        $data = $request->validated();
+
+        return $this->save(fn () => $this->receipts->record(
+            $request->user('web'), $project, $input, $data['received_on'], (string) $data['quantity'], $data['unit'],
+            $data['receiver_name'], $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null, $data['operation_key'],
+        ));
+    }
+
+    public function additional(SaveInputReceiptRequest $request, Project $project): JsonResponse
+    {
+        $data = $request->validated();
+
+        return $this->save(fn () => $this->receipts->recordAdditional(
+            $request->user('web'), $project, $data['item'], ProjectInputCategory::from($data['category']),
+            $data['unit'], $data['received_on'], (string) $data['quantity'], $data['receiver_name'],
+            $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null, $data['operation_key'],
+        ));
+    }
+
+    public function correct(SaveInputReceiptRequest $request, Project $project, ProjectInput $input, ProjectInputReceipt $receipt): JsonResponse
+    {
+        $data = $request->validated();
+
+        return $this->save(fn () => $this->receipts->correct(
+            $request->user('web'), $project, $input, $receipt, $data['received_on'], (string) $data['quantity'],
+            $data['unit'], $data['receiver_name'], $data['reason'], $data['operation_key'],
+        ));
+    }
+
+    private function save(Closure $write): JsonResponse
+    {
+        try {
+            $receipt = $write();
+        } catch (DomainRuleException $exception) {
+            throw ValidationException::withMessages(['receipt' => $exception->getMessage()]);
+        }
+
+        return response()->json(['id' => $receipt->id, 'input_id' => $receipt->input_id], 201);
+    }
+}

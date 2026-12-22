@@ -744,3 +744,252 @@ The first Phase 3A.2 run stopped on a gap in the synthetic officer coverage fixt
 The two confirmations used one source document. Replaying Coastal, including with a changed production system, left its inputs and audit history unchanged. A second PostgreSQL backend blocked on the document SHA-256 and allocation fingerprint indexes. Both complete HTTP requests could only be replayed sequentially because another connection cannot read the uncommitted fixtures. Forced project and audit foreign-key failures rolled back the import, returned a sanitized error, retained the authorized review and permitted a successful retry. Neither approval created receipts, stock, cycles, units, sites or financial postings. The supplied PDF's hash stayed unchanged.
 
 There is no schema change. Phase 5 needs to replace the retired submit and preview calls and the Field Officer source PDF link, and render the status and evidence from the scoped endpoints. Before release, exercise the deployed queue worker, scheduler, private storage and HTTP upload limits. The local CLI PHP configuration was 2M upload and 8M POST. The HTTP-kernel tests verified the Laravel 10 MiB validation independently of those server settings. Phase 3A.3 can proceed locally. The OpenSpec change remains open. See the [approval review HTTP and deployment handoff](../../web/README.md#private-approval-review-phase-3a2).
+
+## 2026-12-21 Project workflow Phase 3A.3
+
+### HTTP contract
+
+All endpoints are under `/projects/{project}/inputs` and use the authenticated web session. Nested inputs and receipts resolve through their parents.
+
+| Method and path | Access and result |
+| --- | --- |
+| `GET /` | Admin, assigned Field Officer, current Secretary or Treasurer. Returns paginated approved and additional inputs with funding, approved quantity, void flag, receipt and stocking statuses, balances, and SAAD accomplishment per line. |
+| `GET /{input}/receipts` | Admin, assigned Field Officer or current Secretary. Returns paginated receipt history including actual Manila date, authorship, replacement links, whether each receipt was replaced, and the current balance. |
+| `POST /{input}/receipts` | Current Secretary, assigned FO with Secretary fallback reason, or Admin with justified Secretary fallback. An assigned FO requires the Admin to document the FO's unavailability. Appends the actual quantity and date. |
+| `POST /additional` | Same recording rules. Requires `item` and `category` and creates one association-funded input with its first receipt. |
+| `POST /{input}/receipts/{receipt}/corrections` | Admin only with `reason`. Appends a replacement for an unused, eligible receipt. A zero correction removes its contribution to the balance while retaining history. |
+
+Writes require a client UUID in `operation_key`, plus `received_on`, `quantity`, `unit` and `receiver_name`. Use decimal strings for quantities and `YYYY-MM-DD` dates. Supply `fallback_reason` and, when applicable, `fo_unavailable_reason` for staff coverage. A successful write returns HTTP 201 with `id` and `input_id`. The project must allow input writes. History remains available in suspended and completed projects. Legacy batch scheduling, recording, confirmation and resumption, direct delivery writes and member receipt proof submission return HTTP 410. Existing legacy photo routes retain their access checks where their tables exist.
+
+### Verification
+
+The guarded runner used uncached configuration, cleared DB_URL, disabled SSL and excluded both PHPUnit XML profiles. Artisan and psql confirmed `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. The operation table was absent. Rollback-only tests left retained project, approval document and audit counts at 1, 1 and 12.
+
+| Check | Result |
+| --- | --- |
+| Phase 3A.3 HTTP, Phase 2 service and Phase 3A.2 HTTP regressions | 51 total, 45 passed, 641 assertions, 6 skips, zero errors or failures. The initial focused run exposed a fixture with an incomplete coverage timeline. The final run used an existing valid association fixture. |
+| Phase 3A.1 extraction and parser regressions | 11 total, 10 passed, 101 assertions, 1 skip. The first attempt omitted the guarded PostgreSQL environment and the bootstrap rejected it. |
+| Static checks | PHP lint passed on all 12 PHP files. Pint passed on 10 files. The baseline confirmed existing indentation and import order findings in the two route files. Strict OpenSpec validation and scoped git diff --check passed. |
+
+Four receipt HTTP tests await the operation table. They cover partial receipt retries and identical distinct deliveries, current fallback and replay authorship, append-only correction and used-receipt restrictions, and additional-input rollback on audit failure. The pre-existing committed-fixture stock race remained disabled. Both real-converter tests skipped because the local OpenDataLoader test JAR was unavailable. The deterministic approval checks passed.
+
+### Schema and Phase 5 handoff
+
+Review `2026_12_21_000001_create_project_receipt_operations.php` before enabling the new writes. It scopes operation keys to project, actor and action, and binds each result to an input and receipt in that project. The service checks current permissions and the normalized request under the project lock. The operation mapping, receipt and audit commit together. No migration was executed. Verify the four pending tests and independent-connection receipt contention on the approved disposable target before shared cutover. OpenSpec 2.2c and its parent 2.2 remain open.
+
+Replace the legacy delivery and batch forms and links with the scoped JSON endpoints. Send the session CSRF token, keep private responses outside the PWA cache, confirm actual dates and quantities before submitting, and keep the same operation UUID across retries of an unchanged submission. Generate a new UUID for each separate delivery. Clear the form only after success. Show corrected history and use the server balances and statuses. Legacy delivery detail, calendar, timeline, and activity feed readers still reference `project_deliveries` or related batch tables. Reconcile any retained legacy data and switch the affected displays before shared release. Training and membership route handlers were left in place.
+
+### Disposable verification after migration
+
+Applied only `2026_12_21_000001_create_project_receipt_operations.php` to `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. The ledger gained exactly one entry in batch 5. Preflight confirmed the referenced parent keys already existed. PostgreSQL confirmed the scoped primary key, unique result receipt, allowed actions, restricted actor and composite ancestry foreign keys, and enabled row-level security. The down migration drops only the operation table, which would remove replay history while leaving receipts and audit rows intact. It was reviewed without running it.
+
+| Check | Result |
+| --- | --- |
+| Previously pending receipt HTTP tests | 4 passed, 52 assertions. Covered matching and mismatched replays, distinct keys for identical receipts, fallback authorship and reauthorization, append-only corrections and used-stock restrictions, and atomic additional-input creation and recovery after an audit failure. |
+| Phase 2 and Phase 3A.2 regressions with receipt HTTP tests | 51 total, 49 passed, 693 assertions, zero failures. The committed stocking race remained disabled and the real-PDF HTTP test skipped because the converter JAR was unavailable. Negative coverage includes foreign associations and nested IDs, expired assignments and officer terms, wrong units and dates, and suspended or completed project writes. |
+| Independent PostgreSQL HTTP race | `pg_blocking_pids` confirmed contention between two distinct sessions. Both requests returned HTTP 201 and the same receipt ID. Committed readback found exactly one receipt, one operation with the submitted UUID, and one corresponding receipt audit entry. |
+| PostgreSQL verification | All 40 existing checks and seven operation-table checks passed with final rollback. The new checks exercised valid insertion and rejection of duplicate operation scope, a duplicate result, invalid action, and invalid project, receipt and actor references. |
+| Static checks | PHP lint passed on all 12 phase PHP files. Pint reproduced baseline findings in `shared.php` and `field-officer.php` and passed the other 10 files. Strict OpenSpec and scoped whitespace checks passed. |
+
+Existing disposable fixtures remained at one project, one approval document, one input, one receipt and 12 audit rows. One labeled synthetic race fixture was retained under project `c1def5b8-0b77-4658-bee5-35ea23ea6ef6`, with one new approval document, input, receipt, operation and audit row plus its synthetic reference and access records. Final totals were two projects, two approval documents, two inputs, two receipts, one operation and 13 audit rows. No history was deleted or rewritten.
+
+OpenSpec 2.2c is complete and parent 2.2 remains open. Phase 3D now tracks the legacy backend reader and data alignment. Phase 5 retains frontend integration and walkthroughs.
+
+
+## 2026-12-21 Project workflow Phase 3A.4
+
+### HTTP contract
+
+Internal routes use the authenticated web session, CSRF and current project scope. Paths below are relative to /projects/{project}/sites. Dates use YYYY-MM-DD in Asia/Manila. Lists use 25-record pages.
+
+| Method and path | Access and result |
+| --- | --- |
+| GET / and GET /{site}/units | Admin, assigned Field Officer and current own-association members. Staff can see private pin coordinates. Members receive site names and damage state, plus unit labels, types, statuses and inspection dates. Inactive units remain listed. |
+| GET /{site}/installations | Admin, assigned FO and current Secretary. Returns installation dates, actual recorder, fallback and submission history. |
+| GET /{site}/damage and GET /{site}/units/{unit}/inspections | Admin and assigned FO. Returns protected damage, clearance or inspection history. |
+| POST / | Admin or assigned FO. Create a private pin with name, barangay_id, longitude and latitude. |
+| PATCH /{site}/publication | Admin. Set published and supply checked_on for publication. Withdrawal clears the publication marker. |
+| POST /{site}/installations/start and /complete | Current Secretary, assigned FO with fallback_reason, or Admin with justified fallback. When an FO is assigned, Admin also supplies fo_unavailable_reason. Requires event_on. |
+| POST /{site}/damage and /damage/clear | Admin or assigned FO. Damage requires issue_id, incident_on and findings. Clearance requires the open damage_id, satisfactory confirmation, inspected_on and findings. A retry for an older incident cannot clear a new one. |
+| POST /{site}/units, /{site}/units/{unit}/inspections and /retire | Assigned FO. Creation requires label and unit_type. Inspection and retirement require inspected_on and findings. |
+
+Public GeoJSON, the member map and public profile locations require a live SAAD approval and checked publication. The HTTP checks confirmed longitude-first SRID 4326 storage, an allowlisted guest projection, withdrawal, and disappearance after the final approval void. An older publication without matching verifier and publisher fields requires Admin withdrawal and a fresh checked publication. A void hides a pin through the live-approval filter and preserves the recorded publication marker.
+
+Phase 2 services recheck current authority, status and nested ownership in the transaction that writes the audit. Installation is optional. Damage returns Ready units to Planned, blocks new stocking and registration, and preserves Growing cycles and permitted harvest. Clearance preserves Planned units and suspension. The assigned FO can inspect or retire a unit while Suspended. Suspension blocks new units, placement, publication and installation. Completed allows scoped reads only.
+
+### Verification
+
+The runner loaded only DB_* settings from .env.disposable in the same process, cleared DB_URL, disabled SSL, checked for cached config and excluded the PHPUnit XML overrides. Artisan db:show --env=disposable and psql confirmed 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. The test bootstrap checked each resolved Laravel connection before fixture writes. Before and after rollback-only verification, counts matched at 2 projects, 2 approval documents, 2 inputs, 2 receipts, 1 receipt operation, 13 audits, 1 site, 0 installations, 0 damage rows, 2 units and 2 inspections.
+
+| Check | Result |
+| --- | --- |
+| Phase 3A.4 HTTP | 6 passed, 200 assertions, zero skips, errors or failures. The first run exposed a cache-header expectation, an invalid foreign fixture lookup and the legacy database handler returning text for JSON site writes. The final run confirmed the correct cache policy, scoped fixture and sanitized JSON error. |
+| ProjectPhase2ATest module including Phase 2A, 2B, 2D, 3A.3 and 3A.4 | 44 total, 43 passed, 677 assertions and zero failures or errors. The committed-fixture stocking race was skipped. The rollback-only independent connection Growing-unit index contention check ran. |
+| PostgreSQL workflow verification | 40 checks passed with final ROLLBACK. Catalog review confirmed the case-sensitive project/label key, one open damage per site, one damage report per issue, and the absence of installation event uniqueness or pin and inspection operation keys. |
+| Static checks | PHP lint passed on all 17 changed PHP files. Pint passed 16 and reproduced the baseline indentation and import order findings in shared.php. Strict OpenSpec validation passed after shortening the new requirement. git diff --check passed. |
+
+### Legacy cutover and remaining work
+
+Pin creation and publication use Sites. Legacy pin update, archive, combined installation and readiness review return HTTP 410. The legacy write methods were removed from ProjectSites and ProjectSiteReadiness. Phase 3D owns the old site-readiness page, admin site management reader, GIS directory reconciliation, Field Officer workspace and dashboard, and delivery, batch and stocking readers that still expect legacy readiness or delivery columns. Phase 3B owns production route cutover. Phase 5 owns form and link changes.
+
+The project lock serializes duplicate checks for installation events, unit labels and damage links. A lost response can still duplicate a pin or repeat an inspection. Publication can be replayed between opposing Admin decisions. Durable retry handling requires a forward schema change for scoped operation keys and result references. A case-insensitive database label key, installation event uniqueness, and a same-site foreign key for damage and issue links would reinforce checks currently enforced by the services. Independent HTTP races for these site and unit writes were not exercised. No migration ran.
+
+GO for local Phase 3B. Shared cutover still needs production route cutover, legacy reader alignment and deployment verification. OpenSpec 2.2d is complete. Parent 2.2 remains open.
+
+## 2026-12-21 Project workflow Phase 3B.1
+
+The JSON routes below are under `/projects/{project}/production`. The Phase 3A authenticated development-preview middleware, private response policy and scoped bindings apply. Writes are throttled and accept a client-generated UUID `operation_key`. A same-actor retry of the same project action and values reuses the immutable success audit. A different payload with the same key fails. The project lock serializes the audit lookup and write. Replaying a prior success after a status change requires current authorization and permission to view history.
+
+| Route | Authority |
+| --- | --- |
+| `GET /stockable-inputs`, `GET /ready-units` | Current Treasurer, assigned FO and Admin. The write rechecks candidate balances, readiness and chronology. |
+| `POST /units/{unit}/stocking` | Current Treasurer. Assigned FO or Admin requires valid Treasurer fallback. An Admin covering with an assigned FO must explain the FO's unavailability. |
+| `POST /units/{unit}/registration` | Admin or assigned FO. Optional `input_id` explicitly links stock. |
+| `GET /cycles`, `GET /cycles/{cycle}` | Authorized project readers, including current own-association members. |
+| `GET /cycles/{cycle}/monitoring` | Current Treasurer and assigned FO. |
+| `POST /cycles/{cycle}/stocking/corrections`, `POST /cycles/{cycle}/stocking/void` | Admin with a reason and valid status and dependencies. Stocking dates are permanent. |
+| `GET /defaults`, `PUT /defaults` | Admin. The write applies to the project's commodity and production system. PUT takes all three nullable fields. |
+| `PATCH /cycles/{cycle}/forecast` | Assigned FO with a reason and at least one estimate input. The adjusted forecast leaves the stored baseline intact. |
+
+The guarded runner loaded only DB settings from `.env.disposable`, cleared `DB_URL`, disabled SSL, verified uncached configuration and excluded both PHPUnit XML profiles. Artisan and psql confirmed `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. Each secondary test connection checked its effective database and backend PID. Retained totals before and after matched at 2 projects, 2 approvals, 2 inputs, 2 receipts, 1 receipt operation, 13 audits, 1 site, 0 installations, 0 damage reports, 2 units, 2 inspections, 1 stocking, 1 cycle, 0 defaults, 0 investments and 45 migration ledger rows.
+
+| Check | Result |
+| --- | --- |
+| Phase 3B.1 HTTP | 8 passed, 209 assertions, zero failures, errors or skips. Covered authorization and fallback, foreign and mismatched IDs, inventory and dates, independent units, damage and reinspection, status, existing registration, investments, seaweed, corrections, void, forecasts, audit rollback and retired writers. |
+| Phase 2A, 2B, 2D, 3A.3, 3A.4 and 3B.1 project module | 52 total, 51 passed, 886 assertions, zero failures or errors. The committed-fixture service race was skipped. PostgreSQL's partial unique index blocked an independent competing Growing insert on the same unit. |
+| HTTP lock and retry | An independent PostgreSQL backend locked the stocking table. The HTTP write hit SQLSTATE `55P03`, rolled back its cycle and returned a sanitized response. Once released, the same key succeeded and replayed the same cycle ID. Two simultaneous HTTP writers on committed shared inventory remain unverified in this phase. |
+| PostgreSQL workflow SQL | 40 checks passed with rollback. The first output capture treated psql notices as errors. The guarded rerun captured all notices and confirmed the final rollback and retained counts. |
+| Static checks | All 12 changed PHP files passed lint. Pint passed for 10 files. Both changed route files reproduce their indentation and import-order findings on their pre-phase versions. Existing formatting was preserved to keep the route diff focused. Strict OpenSpec validation and `git diff --check` passed. |
+
+The initial service regression exposed a visibility scope that excluded Treasurer stocking inputs. The fixed lookup uses the stocking policy with explicit project ownership. An initial HTTP damage test called the clearance helper with the wrong signature. The corrected tests and service regressions passed.
+
+The former stocking POST, cycle target PUT and Admin harvest-window PUT return HTTP 410. The prior delivery and receipt writer cutover remains in force. Phase 3D still owns the older `/production` reader (`ProductionCycleSummary` and the read side of `ProjectStocking`), the Admin harvest-window page, and the production and delivery timeline in `WorkspaceProjectEvents`. The old production reader expects delivery IDs, legacy stocking quantities and old harvest-window columns. The timeline should distinguish voided and registered cycles. Phase 5 owns the forms and links.
+
+The verified database already has the Growing-unit index, scoped foreign keys and immutable audit history. This phase requires no migration. A database-enforced operation key and dedicated lookup index remain post-capstone options if other writers bypass the application project lock or audit lookup volume warrants it. Phase 3B.2 can proceed on the disposable environment.
+
+## 2026-12-21 Project workflow Phase 3B.2
+
+The JSON routes extend `/projects/{project}/production/cycles/{cycle}`. The authenticated web routes use scoped bindings, development-preview write protection and private responses. The production write throttle covers all three POST actions.
+
+| Route | Authority and result |
+| --- | --- |
+| `GET /harvests`, `GET /harvests/{harvest}` | Current Treasurer, assigned Field Officer and Administrator. History is paginated and retains void markers. Only Admin detail includes recorder identity and fallback details. |
+| `POST /harvests` | Current Treasurer or documented Treasurer fallback. Takes `operation_key`, `kind`, `harvest_date` and `quantity`, with applicable `weight_basis`, `loss_issue_id`, `remarks`, and fallback reasons. Returns the harvest ID. |
+| `POST /production-loss` | Authorized own-project issue reporter documents an incident for a Growing cycle. Takes `incident_on`, `title` and `description`, and returns the persisted issue ID. |
+| `GET /production-loss` | Current Treasurer, assigned Field Officer and Administrator can recover the documented issue ID and incident date before submitting a zero final. |
+| `POST /harvests/{harvest}/corrections` | Admin with a nonblank `reason`. Takes `harvest_date`, `quantity` and `operation_key`. The original recorder remains on the harvest. |
+| `GET /performance` | Authorized project readers receive cycle totals, outcome and forecast comparison. |
+
+Harvest recording and corrections use the existing production operation key and immutable success audit. Each replay rechecks current actor and project scope, plus current Treasurer or fallback authority for recording. The order is actor, association, project, unit, cycle, then harvest. A final retry returns the same ID after cycle closure. A changed payload using a successful key is rejected, and distinct keys can record otherwise identical partials.
+
+The guarded runner loaded only DB settings from `.env.disposable`, cleared `DB_URL`, disabled SSL, checked uncached configuration and bypassed the PHPUnit XML profiles. Artisan and psql confirmed `127.0.0.1:55433/assocmap_phase1_test` and PostGIS 3.6.2. The first retained-count query needed the explicit `assocmap` search path and stopped before tests. After correction, retained counts and the 45-row migration ledger checksum matched before and after the tests and SQL checks. The tests and SQL used rollback-only fixtures.
+
+| Verification | Result |
+| --- | --- |
+| Phase 3B.2 HTTP | 8 passed, 215 assertions, zero failures, errors or skips. Partial 40 plus final 30 yielded 70 kg. A documented zero final preserved 40 kg of previous yield and closed the cycle as Completed. Documented total loss yielded 0 kg and closed as Lost. Tests covered fallback, expired and reassigned authority, foreign IDs, invalid dates and quantities, damage, suspension, independent units, forecast precision, read projections, corrections, retired routes and audit rollback. |
+| Phase 2A, 2B, 2D, 3A.3, 3A.4, 3B.1 and 3B.2 project regressions | 60 total, 59 passed, 1,101 assertions, zero failures or errors. The separate stocking race that commits fixtures was skipped. |
+| Concurrent PostgreSQL final reservation | A second verified backend attempted a different final INSERT while the first HTTP final remained uncommitted. PostgreSQL returned SQLSTATE `55P03` while waiting on `project_harvests_one_final`. This verified index contention. Two concurrent HTTP writers sharing committed fixtures were outside the rollback-only run. |
+| PostgreSQL workflow SQL | 40 checks passed and rolled back. |
+| Static and specification checks | All 10 changed PHP files passed lint. Pint passed for seven files and reported pre-existing indentation and import-order findings on the three route files. Strict OpenSpec validation and `git diff --check` passed. |
+
+The shared harvest POST and PUT and the Admin and Field Officer harvest POST routes now return HTTP 410 to authenticated callers admitted by their route middleware. Legacy sale and use routes remain for Phase 3B.3. Phase 3D still owns the legacy `ProductionCycleSummary`, Admin harvest/activity list in `AdminProjectController`, `ProjectActivityService` totals, and `WorkspaceProjectEvents` timeline. These readers need to understand active harvests, fresh/dry basis and cycle loss. Legacy `ProjectVisitTest` and `AccountAccessControlTest` still reference retired routes and older fixtures. The corresponding forms and links remain Phase 5 work.
+
+The existing issue service now has a narrow production-loss entry route. General issue intake, evidence, assessment and resolution remain separate integration work. The existing conservative correction checks still block dependent harvests and prevent corrections to closed cycles during suspension. Later-cycle and loss-linked changes need an approved rule before broadening correction eligibility. The existing partial unique index, scoped loss constraints and audit records support Phase 3B.2 without a schema change. Phase 3B.3 can proceed in the disposable environment.
+
+## 2026-12-22 Project workflow Phase 3B.3
+
+The authenticated JSON routes below extend `/projects/{project}`. Nested writes use scoped cycle and harvest bindings. The finance reader and workflow routes resolve each transaction through the selected project and type. All POST actions use the project finance throttle and require a UUID `operation_key`.
+
+| Route | Authority and result |
+| --- | --- |
+| `POST /production/cycles/{cycle}/harvests/{harvest}/sales` and `/uses` | Current Treasurer or authorized Field Officer or Admin with documented Treasurer fallback. Sales accept date, quantity, unit price and optional buyer and multipart evidence. Uses accept date, quantity and purpose. |
+| `POST /finance/expenses` and `/finance/investments` | Same recording authority. Expenses link an association purchase or cycle. Investment accepts a source and planned amount or one eligible existing purchase. |
+| `GET /finance/{type}` and `GET /finance/{type}/{entry}` | Current Treasurer, assigned Field Officer and Admin. Types are sales, uses, expenses and investments. The paginated list omits buyer details. |
+| `GET /finance/{type}/pending` and `POST /finance/{type}/{entry}/review` | Eligible assigned Field Officer or Admin. Applies to sales, uses and expenses. `decision` accepts `verify` or `return`. Return requires a reason. |
+| `POST /finance/{type}/{entry}/resubmissions` | Current Treasurer or valid documented fallback. A returned row goes back to pending with its existing material values. |
+| `POST /finance/{type}/{entry}/corrections` | Admin with a reason and a changed material value. Preserves the original recorder and requires renewed review. |
+| `GET /production/cycles/{cycle}/finance` | Authorized project reader. Treasurer and authorized staff see availability per harvest. President and Vice President see aggregates. |
+| `GET /finance/sales/{entry}/evidence` | Current Treasurer, assigned Field Officer and Admin. Returns an authorized private attachment without disclosing the object key. |
+
+The immutable success audit provides retry results under the existing project lock. Matching replays return the original ID or review response. Changes to the submitted values or evidence bytes conflict. Distinct keys support identical legitimate sales. The service resolves a replay before writing an object or consuming the balance again. Rollback cleanup is registered on enclosing database transactions. A returned entry releases its stock reservation. The reviewer queue and review service use the same submission and participation rules, including historical FO roles. Transactions with no attributable submission audit remain unverified and require reconciliation.
+
+The existing Phase 1 PostgreSQL 18 cluster initially refused the loopback connection. Its data directory and prior loopback host and port were confirmed before it was started. The guarded runner loaded the `.env.disposable` DB settings in-process, cleared `DB_URL`, disabled SSL, checked uncached configuration and excluded both PHPUnit XML profiles. Artisan and psql confirmed `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. Both fixture runs and SQL checks rolled back. Retained fixture counts and the 45-row migration ledger checksum matched before and after.
+
+| Verification | Result |
+| --- | --- |
+| Phase 3B.3 HTTP | 10 passed, 276 assertions, zero failures, errors or skips. Covered fallback, expired terms and reassignment, scoped IDs and privacy, queue eligibility, renewed review, duplicate submissions and decisions, purchase links, status guards and all six retired writers. |
+| Numerical check | From 100 kg harvested, a pending 40 kg sale at PHP 100/kg plus 20 kg pending use left 40.000 kg available and PHP 0.00 gross. Verification raised gross to PHP 4,000.00. A verified PHP 1,000.00 cycle expense produced PHP 3,000.00 estimated net. Over-allocation above 40 kg was rejected. Planned investment did not reduce net. SAAD net was null. |
+| Independent connection | Another verified PostgreSQL backend held a conflicting sale-table lock. The HTTP allocation received SQLSTATE `55P03` and rolled back. The same key succeeded after release. The subsequent sale/use requests proved balance sharing and overdraw rejection. Two simultaneous HTTP allocations against one committed synthetic harvest remain unverified. |
+| Storage | Fake private storage covered content MIME, size, authorized streaming, foreign and wrong-role denials, upload failure after object creation, audit failure, and a nested success followed by enclosing rollback. Matching replay used one file. Changed file bytes conflicted. |
+| Project regressions | 70 total, 69 passed, 1,377 assertions, zero failures or errors. The committed-fixture stocking race was skipped. |
+| PostgreSQL SQL checks | All 40 checks passed and the script ended in rollback. |
+| Static checks | All 15 changed PHP files still present passed lint. Pint passed on 12 files. Its three route-file findings reproduce on the baseline. Strict OpenSpec validation and `git diff --check` passed. |
+
+The first HTTP run exposed a test fixture that transferred only one of the FO's assignments before a role change. It also exposed a fake-file MIME override. The corrected tests transferred all active assignments and uploaded a real text file with a client-declared PDF type. The final tests passed.
+
+The shared sale and use POST and PUT routes and the Admin and Field Officer sale POST routes now return HTTP 410 for callers admitted by their route middleware. The legacy readers remain with Phase 3D. `ProjectActivityService` and `ProductionCycleSummary` still sum sales without verification filtering. The Admin sales activity list needs to display workflow status, and retained legacy rows and tests referencing the retired writers need reconciliation. Phase 5 owns the corresponding forms and links.
+
+The current schema supports the new routes through application project locks, existing unique purchase links and immutable audits. SAAD gross keeps its existing summary behavior pending a policy decision. Process termination during an upload and provider cleanup failures can still leave orphan objects. The tests used fake storage, so provider behavior requires separate verification. Phase 3C can proceed on the disposable target.
+
+
+## 2026-12-22 Project workflow Phase 3C
+
+All paths below are relative to `/projects/{project}`. Reads exclude foreign associations and archived projects. Writes recheck the current actor and project scope under the existing project lock.
+
+| Method and path | Authority and result |
+| --- | --- |
+| `GET /issues`, `GET /issues/{issue}`, `GET /issues/flags` | Current association members, assigned Field Officers and Admins see scoped issue history, details and unresolved, critical-review, damage and loss flags. Linked transactions retain their own read scopes. |
+| `POST /issues` | Same reporting audience. Accepts dated concerns and up to five private JPEG, PNG or WebP photos, with a 5 MB per-file limit. The dedicated production-loss route retains its one-loss-per-cycle rule and accepts an optional retry key for existing clients. |
+| `GET /issues/{issue}/photos/{photo}` | Assigned Field Officers and Admins use the nested, uncached attachment route under the existing photo policy. The legacy gallery excludes issue evidence. |
+| `POST /issues/{issue}/assessment` and `/resolution` | Current assigned Field Officer. Assessment records severity, required action and follow-up. Resolution records an outcome and date. Critical severity raises an Admin review flag. Damage, unit readiness and suspension remain separate decisions. |
+| `GET /status/eligibility` | Authorized project readers see the association-funded share of comparable, non-voided stocked quantities. Eligibility stays disabled while the BFAR threshold is unset. The 40% threshold used in a test was synthetic. |
+| `POST /status/suspend`, `/resume` and `/complete` | Admin only. Resumption uses non-voided stocking history. Completion requires explicit BFAR confirmation, reason, valid actual end date and fresh checks for Growing cycles and pending sales, uses and expenses under lock. |
+| `GET /status/audit` | Admin only. Paginated history includes the recorded actor, role, reason, dates and old/new values. PostgreSQL rejects direct updates and deletes. |
+
+New writes use UUID operation keys. Success audits store replay fingerprints and results under the same project lock and transaction. Issue evidence bytes are part of the fingerprint. Matching retries reuse the result and changed payloads fail validation. Failed uploads or audits roll back the write, and enclosing rollback triggers evidence cleanup. Seven legacy issue, date and closure write routes return HTTP 410. The ordinary Admin gallery rejects uploads and visibility changes after completion.
+
+The guarded runner cleared `DB_URL`, disabled SSL, excluded both PHPUnit XML profiles and checked uncached configuration. Artisan and psql confirmed `127.0.0.1:55433/assocmap_phase1_test` with PostGIS 3.6.2. The PHPUnit bootstrap verified its live connection and the contention test verified its second backend. All fixtures used rollback. Retained table counts and the 45-row migration ledger checksum matched before and after.
+
+| Verification | Result |
+| --- | --- |
+| Phase 3C HTTP | 8 passed, 232 assertions. Covered nested scope, expired membership, reassignment, invalid relationships, evidence privacy, retries, independent damage and loss flags, audit rollback and immutability, completion guards and retired writers. |
+| Project regression | 77 passed of 78, 1,609 assertions, zero failures or errors. The committed-fixture stocking race was skipped. A prior full run had one loopback connection timeout during test setup. The successful rerun used a process-only connection timeout of 15 seconds. |
+| Independent connection | A verified second backend locked the expense table. Completion hit SQLSTATE `55P03` during its blocker check and rolled back. Retrying with newly pending finance failed. After verification and a separate injected audit failure, the same key completed successfully. Two simultaneous HTTP writers against a shared synthetic project remain unverified. |
+| PostgreSQL verification | All 40 checks passed and the transaction ended in rollback. |
+| Static checks | PHP lint passed on 21 files. Pint passed on 18 files and reproduced baseline issues in `shared.php`, `field-officer.php` and `system-admin.php`. Strict OpenSpec validation and `git diff --check` passed. |
+
+Early focused runs surfaced test setup mistakes involving the membership lookup, fake file lifetime, expected audit role and a removed public photo route. The corrected focused run passed. Storage tests used a fake private disk. Live provider behavior and cleanup after process termination remain unverified.
+
+Phase 3D can begin on the disposable target. Align `ProjectActivityService` and the Admin project activity and closure summary with the new status rules and issue model. The legacy summary still queries `project_issue_reports`. Align the Admin open-issue and Field Officer dashboard/workspace readers, `WorkspaceDirectory`, `WorkspaceProjectEvents`, `ProductionCycleSummary` and the existing site, delivery, stocking and finance readers listed in prior phases. Phase 5 owns the Blade issue, date and closure forms and links that now land on JSON. OpenSpec 2.2i is complete. Tasks 2.2e and 2.2 remain open.
+
+Changed files include the continuation controller and request, the issue, status, evidence and retry services, `ProjectPolicy`, `AssociationQueryFailure`, the harvest controller and request, the activity, intake and photo controllers, the activity request and service, four route files, the Phase 2A test harness and the new continuation scenarios. Removed `ProjectDates.php` and `ProjectIssues.php`. Updated the project-management OpenSpec scenario and task files.
+
+
+## 2026-12-22 Project workflow Phase 3D
+
+### Legacy HTTP alignment
+
+- Project activity, Admin records and legacy production use active harvests, current per-unit cycles, forecast snapshots and effective receipts. Project summaries keep fresh and dry harvest weights separate and do not combine unlike input units. Stocking is counted from the canonical cycle once and no longer unions delivery rows.
+- The Admin activity summary reports persisted project status, the canonical Growing-cycle and pending-finance blockers, and separate issue, critical, damage and loss flags. BFAR confirmation, an end date and a reason still belong to the explicit completion action. The obsolete Admin HTML closure panel is hidden. Its replacement belongs to Phase 5.
+- Admin and Field Officer input readers, member activity, the dashboard, calendars, timelines and workspace lists use effective receipt and actual event dates. Replaced receipts stay in canonical receipt history. The local training schema stores only held dates, which readers render as completed events. Old project training and attendance POST/PUT routes return 410 on this workflow. Membership meetings and membership attendance retain their existing routes and behavior.
+- Site-readiness JSON reports actual installation events and current damage without exposing coordinates. The Admin harvest-window JSON reader now lists per-system forecast defaults. Its old HTML editor redirects to Projects. Existing site/production wording and retired-action forms or links in Blade remain Phase 5 work.
+- Canonical finance, private sale and issue evidence, project audit and pin publication keep their existing scopes. Legacy receipt-photo handlers serve authorized retained records only when their old tables exist. They return 404 on the local v5 schema. The service worker caches only an explicit public asset allowlist. Tested protected responses specify private no-store.
+
+### Finance and reconciliation
+
+Legacy income and sale totals include current verified, effective sales only. Pending and verified allocations reserve harvest quantity. Returned allocations release reservations, and a material correction drops out of verified income until an independent reviewer verifies it again. Legacy production retains its staff/current-Treasurer restriction. The canonical aggregate SAAD gross behavior is retained pending the visibility decision, and SAAD cycle net remains hidden. No additional gross audience or visibility rule was added.
+
+Retained local counts were zero sales, zero uses and zero expenses. The count without attributable submission audit was zero in each category. Legacy delivery, batch, receipt-submission, issue-report and date-change tables were absent. On a future authorized data review, keep unaudited submissions out of independent review and retain the original records and reservations. Reconcile author, quantities, dates and provenance against source evidence and document an owner decision before any approved correction. No finance records were backfilled or verified during the retained-data inspection.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Phase 3D focused integration | 4 passed, 147 assertions. Covered verified versus pending and corrected sales, no duplicate income, reservations, status and completion blockers, issue/damage flags, replaced receipts in legacy readers, scoped and revoked access, public privacy and retired writes. |
+| Project regression | 81 passed of 82, 1,756 assertions, zero failures or errors. The committed-fixture stocking race was skipped. |
+| PostgreSQL | All 40 checks passed and ended in rollback. The append-only truncate guards were confirmed before running the rejection checks. |
+| Static checks | PHP lint passed on 25 files. Targeted Pint passed on 24 files. Its Field Officer route indentation finding also reproduced on the branch baseline. Strict OpenSpec and git diff --check passed. |
+
+The first focused run caught the old scheduled-training column in the dashboard and two test fixture assumptions about reviewer independence and inactive municipalities. The revised run passed. Artisan db:show ran first. Artisan, psql and the PHPUnit bootstrap confirmed the disposable loopback target at 127.0.0.1:55433/assocmap_phase1_test with PostGIS 3.6.2. The runner used only the disposable DB settings, cleared DB_URL, disabled SSL and excluded both PHPUnit XML profiles. Tests used rollback-only fixtures. Retained verification counts matched before and after each run, including two projects, two approvals, two inputs, two receipts, one receipt operation, one cycle, one stocking, thirteen audits and the 45-row migration ledger with digest 784bc70cc311504d13a7ce8578e88a67.
+
+Changed files include the legacy activity, production, input, site-readiness, dashboard, timeline, directory and training-reader services and their controllers, effective-record model scopes, canonical finance/issue/status/forecast read helpers, Field Officer and member routes, and the project regression harness and focused scenarios. The OpenSpec requirements and tasks now record the local HTTP cutover. Tasks 2.2e and 2.2 are complete. Phase 4 may begin on the disposable target. Shared-data compatibility, live object storage, physical devices and the Phase 5 UI remain separate verification work.

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Policies\ProjectRecordPolicy;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,11 @@ class ProjectHarvest extends Model
     protected const MEMBER_POSITION = null;
 
     protected $fillable = ['harvest_date', 'quantity', 'kind', 'weight_basis', 'remarks'];
+
+    public function scopeEffective(Builder $query): void
+    {
+        $query->whereNull('voided_at')->whereHas('cycle', fn (Builder $cycle) => $cycle->where('status', '<>', ProductionCycleStatus::Voided));
+    }
 
     protected function casts(): array
     {

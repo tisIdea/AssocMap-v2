@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\Project;
+use App\Models\ProjectInputReceipt;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,64 +23,70 @@ class ProjectInputs
             && ($plan->stock_type === null || $plan->site_id !== null);
     }
 
+    public static function receiptEvents(): Builder
+    {
+        return ProjectInputReceipt::query()->effective()->toBase()
+            ->join('project_inputs as input', 'input.id', '=', 'project_input_receipts.input_id')
+            ->select('project_input_receipts.id', 'input.project_id', 'project_input_receipts.received_on',
+                'project_input_receipts.quantity', 'input.item', 'input.unit');
+    }
+
+    public function inputId(Project $project, string $activity): string
+    {
+        return self::receiptEvents()->where('input.project_id', $project->id)
+            ->where('project_input_receipts.id', $activity)->select('input.id')->value('input.id') ?? $activity;
+    }
+
     public function records(Project $project): Builder
     {
-        $receipts = self::confirmed(DB::table('project_deliveries as receipt'), 'receipt')
-            ->whereColumn('receipt.project_id', 'project_deliveries.project_id')
-            ->whereColumn('receipt.planned_delivery_id', 'project_deliveries.id');
+        $receipts = ProjectInputReceipt::query()->effective()->toBase()
+            ->whereColumn('project_input_receipts.input_id', 'project_inputs.id');
 
-        return DB::table('project_deliveries')->where('project_id', $project->id)->whereNull('planned_delivery_id')
-            ->select('project_deliveries.*')
-            ->selectSub(DB::table('project_deliveries as allocation')->whereColumn('allocation.approval_input_id', 'project_deliveries.id')
-                ->selectRaw('count(*)'), 'batch_count')
-            ->selectSub(DB::table('project_sites')->select('name')->whereColumn('id', 'project_deliveries.site_id'), 'site_name')
-            ->selectSub(DB::table('project_receipt_submissions')->selectRaw('count(*)')->whereNull('confirmed_delivery_id')
-                ->whereColumn('project_id', 'project_deliveries.project_id')
-                ->whereColumn('planned_delivery_id', 'project_deliveries.id'), 'pending_submission_count')
-            ->selectSub((clone $receipts)->selectRaw('sum(receipt.quantity)'), 'received_quantity')
-            ->selectSub($receipts->selectRaw('max(receipt.delivered_on)'), 'last_receipt_on');
+        return DB::table('project_inputs')->where('project_id', $project->id)->whereNull('voided_at')
+            ->select('id', 'item', 'unit', 'approved_quantity')
+            ->selectSub((clone $receipts)->selectRaw('sum(quantity)'), 'received_quantity')
+            ->selectSub($receipts->selectRaw('max(received_on)'), 'last_receipt_on');
     }
 
     public function progress(stdClass $input): stdClass
     {
-        $legacyReceipt = $input->status === 'completed' && ! $input->is_input_plan;
-        $input->planned = $legacyReceipt ? null : (string) $this->decimal($input->quantity);
-        $received = $this->decimal($legacyReceipt ? $input->quantity : $input->received_quantity);
+        $received = BigDecimal::of($input->received_quantity ?? 0)->toScale(3);
+        $approved = $input->approved_quantity === null ? null : BigDecimal::of($input->approved_quantity);
+        $input->planned = $approved === null ? null : (string) $approved;
         $input->received = (string) $received;
-        $input->remaining = $legacyReceipt ? null : (string) $this->decimal($input->quantity)->minus($received);
+        $input->remaining = $approved === null ? null : (string) $approved->minus($received);
         $input->progress = match (true) {
-            $input->status === 'completed' => 'Received',
-            $input->status === 'cancelled' => 'Cancelled',
-            $input->deferred_reason !== null => 'Deferred',
-            $input->scheduled_on === null => 'Unscheduled',
-            $input->stock_type !== null && $input->site_id === null => 'Receiving site required',
-            $received->isPositive() => 'Partially received',
-            $input->scheduled_on < now('Asia/Manila')->toDateString() => 'Awaiting receipt',
-            default => 'Scheduled',
+            $received->isZero() => 'Not received',
+            $approved === null => 'Received',
+            $received->isLessThan($approved) => 'Partially received',
+            $received->isGreaterThan($approved) => 'Excess received',
+            default => 'Fully received',
         };
+
+        foreach (['site_name', 'scheduled_on', 'deferred_reason', 'input_batch_id', 'stock_type', 'location', 'site_id'] as $field) {
+            $input->{$field} = null;
+        }
+        $input->batch_count = $input->pending_submission_count = 0;
+        $input->status = $received->isPositive() ? 'completed' : 'recorded';
+        $input->is_input_plan = true;
+        $input->from_approval = $approved !== null;
+        $input->quantity = $input->planned;
 
         return $input;
     }
 
-    public function receipts(Project $project, stdClass $input, bool $withPhotos): Collection
+    public function receipts(Project $project, stdClass $input, bool $staff): Collection
     {
-        $rows = self::confirmed(DB::table('project_deliveries'))->where('project_id', $project->id)
-            ->where(fn (Builder $query) => $query->where('planned_delivery_id', $input->id)->orWhere('id', $input->id))
-            ->select('project_deliveries.*')
-            ->selectSub(DB::table('project_receipt_submissions')->select('receiver_name')
-                ->whereColumn('confirmed_delivery_id', 'project_deliveries.id'), 'receiver_name')
-            ->orderByDesc('delivered_on')->orderByDesc('id')->get();
-        $photos = $withPhotos ? DB::table('project_delivery_photos')->whereIn('delivery_id', $rows->pluck('id'))
-            ->orderBy('position')->get(['id', 'delivery_id', 'position'])->groupBy('delivery_id') : collect();
+        $fields = ['project_input_receipts.id', 'received_on as delivered_on', 'project_input_receipts.quantity as quantity_display', 'input.unit'];
+        if ($staff) {
+            $fields[] = 'receiver_name';
+        }
 
-        return $rows->each(function (stdClass $receipt) use ($photos): void {
-            $receipt->quantity_display = (string) $this->decimal($receipt->quantity);
-            $receipt->photos = $photos->get($receipt->id, collect());
-        });
-    }
-
-    private function decimal(string|float|int|null $quantity): BigDecimal
-    {
-        return BigDecimal::of($quantity ?? 0)->toScale(2, RoundingMode::HalfUp);
+        return self::receiptEvents()->where('input.project_id', $project->id)->where('input.id', $input->id)
+            ->select($fields)->orderByDesc('received_on')->orderByDesc('project_input_receipts.id')->get()
+            ->each(function (stdClass $receipt): void {
+                $receipt->cycle_id = null;
+                $receipt->photos = collect();
+            });
     }
 }

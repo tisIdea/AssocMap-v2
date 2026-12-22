@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\ProductionCycleStatus;
+use App\Models\ProjectHarvest;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
@@ -24,9 +26,8 @@ class WorkspaceProjectEvents
         $end = ($week ? $date : $date->endOfMonth())->endOfWeek(WeekDay::Sunday);
         $days = iterator_to_array($start->daysUntil($end), false);
         $bounds = [$start->toDateString(), $end->toDateString()];
-        $deliveries = $this->deliveryEvents($associations, 'scheduled_on')->whereNull('activity.planned_delivery_id')->whereNull('activity.deferred_reason')
-            ->whereBetween('activity.scheduled_on', $bounds);
-        $trainings = $this->trainingEvents($associations, 'scheduled_on')->whereBetween('activity.scheduled_on', $bounds);
+        $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds);
+        $trainings = $this->trainingEvents($associations)->whereBetween('activity.held_on', $bounds);
         $deliveries->unionAll($trainings);
         if ($actor->staff_role === null) {
             $deliveries->unionAll($this->meetings($associations, $start, $end));
@@ -44,15 +45,16 @@ class WorkspaceProjectEvents
 
     public function timeline(EloquentBuilder $associations, EloquentBuilder $productionAssociations): LengthAwarePaginator
     {
-        $deliveries = ProjectInputs::confirmed($this->deliveryEvents($associations, 'delivered_on'), 'activity')
-            ->whereNotNull('activity.delivered_on');
-        $trainings = $this->trainingEvents($associations, 'held_on')->where('activity.status', 'completed')->whereNotNull('activity.held_on');
+        $deliveries = $this->deliveryEvents($associations);
+        $trainings = $this->trainingEvents($associations);
         $cycles = $this->projectEvents($productionAssociations, 'project_production_cycles')
+            ->where('activity.status', '<>', ProductionCycleStatus::Voided->value)
             ->selectRaw("'cycle' as kind, cast(activity.started_on as text) as activity_date, 'Cycle started' as title,
                 'completed' as status, cast(null as text) as quantity, cast(null as text) as unit");
         $harvests = $this->projectEvents($productionAssociations, 'project_harvests')
+            ->whereIn('activity.id', ProjectHarvest::query()->effective()->select('id'))
             ->selectRaw("'harvest' as kind, cast(activity.harvest_date as text) as activity_date, 'Harvest recorded' as title,
-                'completed' as status, cast(activity.quantity as text) as quantity, cast(activity.unit as text) as unit");
+                'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit");
 
         return DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($cycles)->unionAll($harvests), 'timeline')
             ->orderByDesc('activity_date')->orderBy('kind')->orderByDesc('id')->paginate(25)
@@ -76,23 +78,28 @@ class WorkspaceProjectEvents
             : $today;
     }
 
-    private function deliveryEvents(EloquentBuilder $associations, string $date): Builder
+    public function deliveryEvents(EloquentBuilder $associations): Builder
     {
-        return $this->projectEvents($associations, 'project_deliveries')
-            ->selectRaw("'deliveries' as kind, cast(activity.{$date} as text) as activity_date, activity.item as title,
-                activity.status, cast(activity.quantity as text) as quantity, cast(activity.unit as text) as unit");
+        return $this->scopedEvents($associations, DB::query()->fromSub(ProjectInputs::receiptEvents(), 'activity'))
+            ->selectRaw("'deliveries' as kind, cast(activity.received_on as text) as activity_date, activity.item as title,
+                'completed' as status, cast(activity.quantity as text) as quantity, cast(activity.unit as text) as unit");
     }
 
-    private function trainingEvents(EloquentBuilder $associations, string $date): Builder
+    private function trainingEvents(EloquentBuilder $associations): Builder
     {
         return $this->projectEvents($associations, 'project_trainings')
-            ->selectRaw("'trainings' as kind, cast(activity.{$date} as text) as activity_date, activity.title,
-                activity.status, cast(null as text) as quantity, cast(null as text) as unit");
+            ->selectRaw("'trainings' as kind, cast(activity.held_on as text) as activity_date, activity.title,
+                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit");
     }
 
     private function projectEvents(EloquentBuilder $associations, string $table): Builder
     {
-        return DB::table($table.' as activity')->join('projects', 'projects.id', '=', 'activity.project_id')
+        return $this->scopedEvents($associations, DB::table($table.' as activity'));
+    }
+
+    private function scopedEvents(EloquentBuilder $associations, Builder $query): Builder
+    {
+        return $query->join('projects', 'projects.id', '=', 'activity.project_id')
             ->join('associations', 'associations.id', '=', 'projects.association_id')
             ->whereIn('projects.association_id', clone $associations)->whereNull('projects.archived_at')
             ->select('activity.id', 'activity.project_id', 'projects.association_id', 'projects.project_name', 'associations.name as association_name');

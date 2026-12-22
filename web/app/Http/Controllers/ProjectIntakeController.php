@@ -8,9 +8,7 @@ use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use App\Services\Project\ApprovalReviewSource;
 use App\Services\ProjectApprovalExtraction;
-use App\Services\ProjectDates;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -50,20 +48,5 @@ class ProjectIntakeController extends Controller
         $document = $project->approvalDocument()->firstOrFail();
 
         return $source->download($document->storage_key, $document->original_filename);
-    }
-
-    public function dates(Request $request, Project $project, ProjectDates $dates): RedirectResponse|Response
-    {
-        abort_unless($request->user('web')->staff_role === 'system_admin', 403);
-        $date = ['date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
-        $data = $request->validate([
-            'start_date' => ['sometimes', 'nullable', ...$date],
-            'end_date' => ['sometimes', 'nullable', ...$date],
-            'actual_start_date' => ['sometimes', 'required', ...$date, 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-            'reason' => ['required_with:actual_start_date', 'string', 'max:2000'],
-        ]);
-        $dates->update($request->user('web'), $project, $data);
-
-        return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Project dates saved.');
     }
 }

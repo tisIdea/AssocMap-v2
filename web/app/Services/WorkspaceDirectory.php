@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class WorkspaceDirectory
 {
-    public function __construct(private AssociationAccountAccess $accounts) {}
+    public function __construct(private AssociationAccountAccess $accounts, private WorkspaceProjectEvents $events) {}
 
     public function records(User $actor, string $page, ?string $associationId = null): ?LengthAwarePaginator
     {
@@ -128,7 +128,7 @@ class WorkspaceDirectory
             ->through(fn (Project $project) => [
                 'title' => $project->project_name,
                 'detail' => $project->association->name,
-                'status' => $project->displayStatus(),
+                'status' => $project->workflow_status->value,
                 'url' => route($route, $project),
             ]);
     }
@@ -140,9 +140,10 @@ class WorkspaceDirectory
 
     private function activities(User $actor, Builder $associations, bool $trainingsOnly): LengthAwarePaginator
     {
-        $activities = $this->scheduledRecords($associations, ProjectActivityType::Training);
+        $activities = $this->scheduledTrainings($associations);
         if (! $trainingsOnly) {
-            $activities->unionAll($this->scheduledRecords($associations, ProjectActivityType::Delivery));
+            $activities->unionAll(DB::query()->fromSub($this->events->deliveryEvents($associations), 'receipt')
+                ->select('id', 'project_id', 'association_id', 'association_name', 'status', 'title', 'activity_date', 'kind'));
             if ($actor->staff_role === null) {
                 $activities->unionAll($this->meetings($associations));
             }
@@ -157,20 +158,13 @@ class WorkspaceDirectory
             ]);
     }
 
-    private function scheduledRecords(Builder $associations, ProjectActivityType $type): QueryBuilder
+    private function scheduledTrainings(Builder $associations): QueryBuilder
     {
-        $training = $type === ProjectActivityType::Training;
-        $title = $training ? 'activity.title' : 'activity.item';
-        $date = $type->completionDateColumn();
-
-        return DB::table($type->value.' as activity')->join('projects', 'projects.id', '=', 'activity.project_id')
+        return DB::table('project_trainings as activity')->join('projects', 'projects.id', '=', 'activity.project_id')
             ->join('associations', 'associations.id', '=', 'projects.association_id')
             ->whereIn('projects.association_id', clone $associations)->whereNull('projects.archived_at')
-            ->when(! $training, fn (QueryBuilder $rows) => $rows->whereNull('activity.planned_delivery_id')->whereNull('activity.deferred_reason')
-                ->where(fn (QueryBuilder $dated) => $dated->whereNotNull('activity.scheduled_on')->orWhereNotNull('activity.delivered_on')))
-            ->select('activity.id', 'activity.project_id', 'projects.association_id', 'associations.name as association_name', 'activity.status', $title.' as title')
-            ->selectRaw("cast(coalesce(activity.{$date}, activity.scheduled_on) as text) as activity_date")
-            ->selectRaw('cast(? as text) as kind', [$training ? 'trainings' : 'deliveries']);
+            ->select('activity.id', 'activity.project_id', 'projects.association_id', 'associations.name as association_name')
+            ->selectRaw("'completed' as status, activity.title, cast(activity.held_on as text) as activity_date, 'trainings' as kind");
     }
 
     private function meetings(Builder $associations): QueryBuilder

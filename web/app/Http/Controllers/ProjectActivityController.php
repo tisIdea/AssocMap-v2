@@ -8,10 +8,10 @@ use App\Models\Project;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\ProjectActivityService;
 use App\Services\ProjectActivityType;
-use App\Services\ProjectIssues;
 use App\Services\ProjectSchedule;
 use App\Services\ProjectScheduleChange;
 use App\Services\ProjectTrainingAttendance;
+use App\Services\ProjectTrainingRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,7 +73,7 @@ class ProjectActivityController extends Controller
             $secretary = $access->lockActor($request->user('web'), null);
             $project = $access->lockProject($project);
             $access->requireOfficer($secretary, $project->association_id, 'secretary');
-            $query = DB::table('project_trainings')->where('project_id', $project->id)->where('status', 'completed');
+            $query = ProjectTrainingRecords::query($project->id);
             $training = $request->filled('training')
                 ? (clone $query)->where('id', $request->validate(['training' => ['uuid']])['training'])->firstOrFail()
                 : null;
@@ -95,62 +95,18 @@ class ProjectActivityController extends Controller
         return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Training attendance saved.');
     }
 
-    public function reportIssue(ProjectActivityRequest $request, Project $project, ProjectIssues $issues): JsonResponse|RedirectResponse
+    public function retired(Request $request): JsonResponse|Response
     {
-        $id = $issues->report($request->user('web'), $project, $request->validated());
+        $message = 'This endpoint has been replaced by the project workflow.';
 
-        return $this->result($request, ['id' => $id], 201, 'Report sent for review.');
-    }
-
-    public function logIssue(ProjectActivityRequest $request, Project $project, ProjectIssues $issues): JsonResponse|RedirectResponse
-    {
-        $id = $issues->log($request->user('web'), $project, $request->validated());
-
-        return $this->result($request, ['id' => $id], 201, 'Official issue logged.');
-    }
-
-    public function reviewIssue(ProjectActivityRequest $request, Project $project, string $report, ProjectIssues $issues): Response|RedirectResponse
-    {
-        $issues->review($request->user('web'), $project, $report, $request->validated());
-
-        return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Report reviewed.');
-    }
-
-    public function investigateIssue(ProjectActivityRequest $request, Project $project, string $issue, ProjectIssues $issues): JsonResponse|RedirectResponse
-    {
-        $issues->investigate($request->user('web'), $project, $issue, $request->validated());
-
-        return $this->result($request, ['id' => $issue, 'status' => 'investigating'], 200, 'Corrective action saved.');
-    }
-
-    public function resolveIssue(ProjectActivityRequest $request, Project $project, string $issue, ProjectIssues $issues): JsonResponse|RedirectResponse
-    {
-        $issues->investigate($request->user('web'), $project, $issue, $request->validated());
-
-        return $this->result($request, ['id' => $issue, 'status' => 'resolved'], 200, 'Issue resolved.');
-    }
-
-    public function issues(Request $request, Project $project, ProjectIssues $issues): JsonResponse|View
-    {
-        $data = $issues->workspace($request->user('web'), $project);
-        if ($request->expectsJson()) {
-            return response()->json($data['issues'] ?? $data['reports']);
-        }
-
-        return view('projects.issues', $data);
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 410)
+            : response($message, 410, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     public function summary(Request $request, Project $project, ProjectActivityService $activity): JsonResponse
     {
         return response()->json($activity->summary($request->user('web'), $project));
-    }
-
-    public function close(Request $request, Project $project, ProjectActivityService $activity): JsonResponse|RedirectResponse
-    {
-        $activity->close($request->user('web'), $project);
-
-        return $request->expectsJson() ? response()->json(['id' => $project->id, 'status' => 'Completed'])
-            : redirect()->route('admin.projects.show', $project, 303)->with('status', 'Project closed.');
     }
 
     private function result(Request $request, array $body, int $code, string $message): JsonResponse|RedirectResponse

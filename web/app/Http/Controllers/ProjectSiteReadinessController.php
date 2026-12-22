@@ -3,17 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\ProjectInstallation;
 use App\Services\AssociationWorkflowAccess;
-use App\Services\ProjectSiteReadiness;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ProjectSiteReadinessController extends Controller
 {
-    public function index(Request $request, Project $project, AssociationWorkflowAccess $access): View
+    public function index(Request $request, Project $project, AssociationWorkflowAccess $access): View|JsonResponse
     {
         $data = DB::transaction(function () use ($request, $project, $access): array {
             $actor = $access->lockActor($request->user('web'), 'system_admin', 'field_officer', null);
@@ -24,36 +23,22 @@ class ProjectSiteReadinessController extends Controller
                 $access->requireStaffScope($actor, $project->association_id);
             }
 
-            return [
-                'project' => $project, 'sites' => ProjectSiteReadiness::sites($project)->orderBy('id')->paginate(20),
-                'role' => $actor->staff_role,
-            ];
+            $installation = ProjectInstallation::query()->whereColumn('site_id', 'project_sites.id');
+            $sites = $project->sites()->whereNull('archived_at')->select(['id', 'name', 'verified_on'])
+                ->selectSub((clone $installation)->selectRaw('min(started_on)'), 'installation_started_on')
+                ->selectSub($installation->selectRaw('max(completed_on)'), 'installation_completed_on')
+                ->withExists(['damageReports as damaged' => fn ($damage) => $damage->whereNull('cleared_at')])
+                ->orderBy('id')->paginate(20)->through(fn ($site) => (object) [
+                    'id' => $site->id, 'name' => $site->name, 'damaged' => $site->damaged,
+                    'readiness' => $site->damaged ? 'damaged' : 'ready', 'readiness_reason' => null,
+                    'installation_started_on' => $site->installation_started_on,
+                    'installation_completed_on' => $site->installation_completed_on,
+                    'verified_on' => $site->verified_on?->toDateString(),
+                ]);
+
+            return ['project' => $project, 'sites' => $sites, 'role' => $actor->staff_role];
         }, 3);
 
-        return view('projects.site-readiness', $data);
-    }
-
-    public function install(Request $request, Project $project, string $site, ProjectSiteReadiness $readiness): RedirectResponse|Response
-    {
-        $today = now('Asia/Manila')->toDateString();
-        $dates = $request->validate([
-            'installation_started_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.$today],
-            'installation_completed_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:installation_started_on', 'before_or_equal:'.$today],
-        ]);
-        $readiness->install($request->user('web'), $project, $site, $dates);
-
-        return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Installation saved.');
-    }
-
-    public function review(Request $request, Project $project, string $site, ProjectSiteReadiness $readiness): RedirectResponse|Response
-    {
-        $decision = $request->validate([
-            'readiness' => ['required', 'in:ready,returned'],
-            'verified_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-            'readiness_reason' => ['required_if:readiness,returned', 'nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
-        ]);
-        $readiness->review($request->user('web'), $project, $site, $decision);
-
-        return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Site review saved.');
+        return $request->expectsJson() ? response()->json($data['sites']) : view('projects.site-readiness', $data);
     }
 }

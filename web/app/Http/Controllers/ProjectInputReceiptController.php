@@ -2,49 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ProjectInputReceiptRequest;
 use App\Models\Project;
 use App\Services\AssociationWorkflowAccess;
-use App\Services\ProjectInputReceiptChange;
-use App\Services\ProjectInputReceipts;
-use App\Services\ProjectReceiptSubmissions;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectInputReceiptController extends Controller
 {
-    public function __construct(
-        private ProjectInputReceipts $receipts,
-        private AssociationWorkflowAccess $access,
-    ) {}
+    public function __construct(private AssociationWorkflowAccess $access) {}
 
-    public function submit(ProjectInputReceiptRequest $request, Project $project, string $delivery, ProjectReceiptSubmissions $submissions): JsonResponse|RedirectResponse
+    public function retired(): JsonResponse
     {
-        $id = $submissions->submit($request->user('web'), $project, $delivery, $request->validated());
-
-        return $request->expectsJson() ? response()->json(['id' => $id], 201) : redirect()
-            ->route('member.project-activity', [$project, 'deliveries', $delivery], 303)
-            ->with('status', 'Receipt proof submitted for Field Officer confirmation.');
-    }
-
-    public function store(ProjectInputReceiptRequest $request, Project $project, string $delivery): JsonResponse|RedirectResponse
-    {
-        $id = $this->receipts->save($request->user('web'), $project, new ProjectInputReceiptChange($delivery, $request->validated()));
-
-        return $this->result($request, $id, 201);
-    }
-
-    public function update(ProjectInputReceiptRequest $request, Project $project, string $delivery, string $receipt): JsonResponse|RedirectResponse
-    {
-        $id = $this->receipts->save($request->user('web'), $project, new ProjectInputReceiptChange($delivery, $request->validated(), $receipt));
-
-        return $this->result($request, $id, 200);
+        return response()->json(['message' => 'This endpoint has been replaced by project input receipts.'], 410);
     }
 
     public function photo(Request $request, Project $project, string $photo): StreamedResponse
@@ -59,6 +34,11 @@ class ProjectInputReceiptController extends Controller
 
     private function scopedPhoto(Request $request, Project $project, string $photo, bool $pending): stdClass
     {
+        $tables = $pending
+            ? ['project_receipt_submission_photos', 'project_receipt_submissions']
+            : ['project_delivery_photos', 'project_deliveries'];
+        abort_unless(Schema::hasTable($tables[0]) && Schema::hasTable($tables[1]), 404);
+
         return DB::transaction(function () use ($request, $project, $photo, $pending): stdClass {
             $actor = $this->access->lockActor($request->user('web'), 'system_admin', 'field_officer');
             if ($actor->staff_role === 'field_officer') {
@@ -88,16 +68,5 @@ class ProjectInputReceiptController extends Controller
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    private function result(ProjectInputReceiptRequest $request, string $id, int $status): JsonResponse|RedirectResponse
-    {
-        if ($request->expectsJson()) {
-            return response()->json(['id' => $id], $status);
-        }
-
-        return redirect()->route('field-officer.projects.schedule', [
-            'project' => $request->route('project'), 'activity' => $request->route('delivery'),
-        ], 303)->with('status', 'Receipt saved.');
     }
 }

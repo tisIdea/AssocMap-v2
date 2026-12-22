@@ -149,6 +149,13 @@ class Project extends Model
         return $this->archived_at === null && $this->approval_document_id !== null;
     }
 
+    public function scopeWithLiveApproval(Builder $query): void
+    {
+        $query->whereExists(ProjectInput::query()->whereColumn('project_inputs.project_id', 'projects.id')
+            ->where('funding_source', ProjectFundingSource::Saad)->whereNotNull('approval_document_id')
+            ->whereNull('voided_at')->toBase());
+    }
+
     public function scopeWithOpenIssues(Builder $query): void
     {
         $query->whereNull('projects.archived_at')
