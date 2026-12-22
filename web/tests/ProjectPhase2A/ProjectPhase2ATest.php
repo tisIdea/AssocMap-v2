@@ -43,6 +43,7 @@ use Mockery;
 use RuntimeException;
 use Tests\Support\TestEnvironmentGuard;
 use Tests\TestCase;
+use Throwable;
 
 final class ProjectPhase2ATest extends TestCase
 {
@@ -172,6 +173,15 @@ final class ProjectPhase2ATest extends TestCase
         $this->assignOfficer($this->association, $this->secretary, $this->today);
         $this->assignOfficer($other, $this->otherSecretary, $this->today);
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    }
+
+    protected function onNotSuccessfulTest(Throwable $error): never
+    {
+        if ($this->name() === 'test_independent_http_writer_race' && getenv('ASSOCMAP_PHASE4B2_COMMIT_CLONE') === '1') {
+            fwrite(STDOUT, ProjectHttpWriterRace::diagnostic('coordinator', $error));
+        }
+
+        parent::onNotSuccessfulTest($error);
     }
 
     public function test_import_reviewed_lines_append_and_reject_replays_and_wrong_actors(): void

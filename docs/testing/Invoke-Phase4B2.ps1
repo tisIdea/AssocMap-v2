@@ -231,6 +231,16 @@ function Assert-Artisan {
         "$output" -notmatch '55433' -or "$output" -match 'supabase') { throw 'Artisan target verification failed. Output withheld.' }
 }
 
+function Invoke-WithPsqlTimeouts([scriptblock] $Command) {
+    $previous = [Environment]::GetEnvironmentVariable('PGOPTIONS', 'Process')
+    try {
+        $env:PGOPTIONS = '-c statement_timeout=60000 -c lock_timeout=5000'
+        & $Command
+    } finally {
+        [Environment]::SetEnvironmentVariable('PGOPTIONS', $previous, 'Process')
+    }
+}
+
 function Invoke-DbSql([string] $Stage, [string] $Path, [string] $Cluster, [string] $Sql, [switch] $Application) {
     $role = 'postgres'
     $prompt = '-W'
@@ -245,9 +255,11 @@ function Invoke-DbSql([string] $Stage, [string] $Path, [string] $Cluster, [strin
         $arguments = @('-X', $prompt, '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=terse',
             '-v', "directory=$Path", '-v', "marker=$Cluster", '-v', "role=$role", '-v', "system_id=$systemId",
             '-d', "host=127.0.0.1 port=55433 dbname=$db user=$role sslmode=disable connect_timeout=5", '-f', $file)
-        $rows = & "$bin/psql.exe" @arguments
-        if ($LASTEXITCODE -ne 0) { throw "PostgreSQL $Stage failed." }
-        $rows
+        Invoke-WithPsqlTimeouts {
+            $rows = & "$bin/psql.exe" @arguments
+            if ($LASTEXITCODE -ne 0) { throw "PostgreSQL $Stage failed." }
+            $rows
+        }
     } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
 }
 
@@ -317,17 +329,45 @@ function Stop-Database([string] $Path) {
 function Get-RaceEvidence([object[]] $Lines, [int] $ExitCode) {
     $results = @{}
     $waits = @{}
+    $prepared = @{}
+    $diagnostics = @{}
     $active = $null
+    $details = @{
+        'PGOPTIONS' = 'Keep psql timeout options out of the test process.'
+        'DB_URL' = 'Clear the database URL override.'
+        'PGHOSTADDR' = 'Remove the PostgreSQL address override.'
+        'PGSERVICE' = 'Remove the PostgreSQL service override.'
+        'PGSERVICEFILE' = 'Remove the PostgreSQL service file override.'
+        'PGSYSCONFDIR' = 'Remove the PostgreSQL system configuration override.'
+        'process-timeout' = 'The PHP worker exceeded its process timeout.'
+        'lock-timeout' = 'PostgreSQL timed out acquiring a lock.'
+        'statement-cancelled' = 'PostgreSQL cancelled a statement.'
+        'integrity-constraint' = 'PostgreSQL rejected a fixture or write under an integrity constraint.'
+        'contention-timeout' = 'Both workers did not reach the expected association lock in time.'
+        'worker-exited' = 'A worker exited before the coordinator observed both requests waiting.'
+        'worker-response' = 'A worker did not return a complete status record.'
+        'details-withheld' = 'Raw exception text withheld.'
+    }
     foreach ($line in $Lines) {
         $text = [string] $line
-        if ($text -cmatch '^Test (Preparation Started|Passed|Failed|Errored|Skipped|Marked Incomplete) \(Tests\\ProjectPhase2A\\ProjectPhase2ATest::test_independent_http_writer_race#([a-z-]+)\)(?:$|:| )') {
+        if ($text -cmatch '^Test (Preparation Started|Prepared|Passed|Failed|Errored|Skipped|Marked Incomplete) \(Tests\\ProjectPhase2A\\ProjectPhase2ATest::test_independent_http_writer_race#([a-z-]+)\)(?:$|:| )') {
             $status = $Matches[1]
             $name = $Matches[2]
             if ($name -cnotin $datasets) { continue }
             if ($status -ceq 'Preparation Started') { $active = $name }
-            $results[$name] = $status
+            if ($status -ceq 'Prepared') { $prepared[$name] = $true }
+            else { $results[$name] = $status }
         } elseif ($active -and $text -cmatch '^Observed both HTTP writers blocked on association lock: (\d+), (\d+) \(coordinator (\d+)\)\.$') {
             if (@(@($Matches[1], $Matches[2], $Matches[3]) | Sort-Object -Unique).Count -eq 3) { $waits[$active] = $text }
+        } elseif ($active -and $text -cmatch '^phase4b2-diagnostic\|(coordinator|worker-(?:input|bootstrap|timeouts|fixture|dispatch|response))\|(AssertionFailedError|QueryException|ProcessTimedOutException|PDOException|JsonException|RuntimeException|TypeError|Throwable)\|([A-Za-z0-9_-]+)$') {
+            $stage = $Matches[1]
+            $class = $Matches[2]
+            $detail = $Matches[3]
+            if (-not $details.ContainsKey($detail)) { continue }
+            if ($stage -ceq 'coordinator') {
+                $stage = if ($prepared.ContainsKey($active)) { 'scenario' } else { 'setup' }
+            }
+            $diagnostics[$active] = @($diagnostics[$active] | Where-Object { $_ }) + "$stage | $class | $($details[$detail])"
         }
     }
     $report = @("PHPUnit process exit code: $ExitCode")
@@ -335,6 +375,7 @@ function Get-RaceEvidence([object[]] $Lines, [int] $ExitCode) {
         $status = if ($results.ContainsKey($name)) { $results[$name] } else { 'Unexecuted' }
         $overlap = if ($waits.ContainsKey($name)) { $waits[$name] } else { 'No verified overlap' }
         $report += "$name | $status | $overlap"
+        if ($diagnostics.ContainsKey($name)) { $report += $diagnostics[$name] }
     }
     [pscustomobject]@{
         Lines = $report
@@ -383,6 +424,44 @@ if ($ValidateOnly) {
     }
     Write-Output "Offline PHP resolution check passed: $phpProbe"
 
+    $environmentProbe = @'
+<?php
+require 'vendor/autoload.php';
+use Symfony\Component\Process\Process;
+use Tests\ProjectPhase2A\ProjectHttpWriterRace;
+use Tests\Support\TestEnvironmentGuard;
+
+try {
+    TestEnvironmentGuard::assertProcessIsSafe();
+} catch (RuntimeException $error) {
+    if ($error->getMessage() !== 'Unsafe test setting: PGOPTIONS. Use the isolated PHPUnit configuration.') {
+        exit(1);
+    }
+    echo 'PGOPTIONS rejected', PHP_EOL;
+    exit(0);
+}
+if (getenv('PGOPTIONS') !== false) {
+    exit(2);
+}
+$worker = new Process([PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\Support\TestEnvironmentGuard::assertProcessIsSafe(); exit(getenv("PGOPTIONS") === false ? 0 : 1);']);
+if ($worker->run() !== 0) {
+    exit(3);
+}
+echo ProjectHttpWriterRace::diagnostic('worker-dispatch', new RuntimeException('synthetic-password=unprintable'));
+'@
+    Push-Location -LiteralPath $web
+    try {
+        $blocked = Invoke-WithPsqlTimeouts { $environmentProbe | & $phpProbe }
+        if ($LASTEXITCODE -ne 0 -or $blocked -cne 'PGOPTIONS rejected') {
+            throw 'Offline environment guard did not reject the psql-only timeout options.'
+        }
+        $compatible = $environmentProbe | & $phpProbe
+        if ($LASTEXITCODE -ne 0 -or $compatible -cne 'phase4b2-diagnostic|worker-dispatch|RuntimeException|details-withheld') {
+            throw 'Offline test process or worker environment compatibility check failed.'
+        }
+    } finally { Pop-Location }
+    Write-Output 'Offline process and worker guard checks passed.'
+
     $sample = foreach ($name in $datasets) {
         "Test Preparation Started (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#$name)"
         'Observed both HTTP writers blocked on association lock: 10, 11 (coordinator 12).'
@@ -394,6 +473,25 @@ if ($ValidateOnly) {
         (Get-RaceEvidence $sample 1).Complete -or (Get-RaceEvidence $sample[0..8] 0).Complete -or
         (Get-RaceEvidence ($sample -replace 'coordinator 12', 'coordinator 10') 0).Complete) {
         throw 'Offline evidence parser check failed.'
+    }
+    $failures = @(
+        'Test Preparation Started (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#stock-overdraw)'
+        'Test Errored (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#stock-overdraw)'
+        'Raw credential=unprintable'
+        'phase4b2-diagnostic|coordinator|RuntimeException|PGOPTIONS'
+        'phase4b2-diagnostic|coordinator|RuntimeException|unprintable'
+        'Test Preparation Started (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#stock-exact-balance)'
+        'Test Prepared (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#stock-exact-balance)'
+        $compatible
+        'Test Failed (Tests\ProjectPhase2A\ProjectPhase2ATest::test_independent_http_writer_race#stock-exact-balance)'
+    )
+    $failureEvidence = Get-RaceEvidence $failures 2
+    $report = $failureEvidence.Lines -join [char]10
+    if ($failureEvidence.Complete -or $report -match 'unprintable|credential=' -or
+        $report -notmatch 'stock-overdraw \| Errored' -or $report -notmatch 'stock-exact-balance \| Failed' -or
+        $report -notmatch 'setup \| RuntimeException \| Keep psql timeout' -or
+        $report -notmatch 'worker-dispatch \| RuntimeException \| Raw exception text withheld') {
+        throw 'Offline failed-dataset reporting or diagnostic redaction check failed.'
     }
     Write-Output 'Offline evidence parser checks passed. No database operation ran.'
     return
@@ -438,7 +536,6 @@ try {
     $env:PGSSLMODE = 'disable'
     $env:PGCLIENTENCODING = 'UTF8'
     $env:PGCONNECT_TIMEOUT = '5'
-    $env:PGOPTIONS = '-c statement_timeout=60000 -c lock_timeout=5000'
     $env:LC_ALL = 'C'
     if ("$env:DB_CONNECTION/$env:DB_HOST/$env:DB_PORT/$env:DB_DATABASE/$env:DB_USERNAME" -cne
         'pgsql/127.0.0.1/55433/assocmap_phase1_test/assocmap_phase1_test') { throw 'Unexpected Laravel database target.' }

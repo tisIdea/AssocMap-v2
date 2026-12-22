@@ -8,14 +8,45 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\AssertionFailedError;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 final class ProjectHttpWriterRace
 {
+    public static function diagnostic(string $stage, Throwable $error): string
+    {
+        $class = match (true) {
+            $error instanceof AssertionFailedError => 'AssertionFailedError',
+            $error instanceof QueryException => 'QueryException',
+            $error instanceof ProcessTimedOutException => 'ProcessTimedOutException',
+            $error instanceof \PDOException => 'PDOException',
+            $error instanceof \JsonException => 'JsonException',
+            $error::class === RuntimeException::class => 'RuntimeException',
+            $error instanceof \TypeError => 'TypeError',
+            default => 'Throwable',
+        };
+        $detail = match (true) {
+            preg_match('/\AUnsafe test setting: (PGOPTIONS|DB_URL|PGHOSTADDR|PGSERVICE|PGSERVICEFILE|PGSYSCONFDIR)\. Use the isolated PHPUnit configuration\.\z/', $error->getMessage(), $match) === 1 => $match[1],
+            $error instanceof ProcessTimedOutException => 'process-timeout',
+            $error instanceof \PDOException && (string) $error->getCode() === '55P03' => 'lock-timeout',
+            $error instanceof \PDOException && (string) $error->getCode() === '57014' => 'statement-cancelled',
+            $error instanceof \PDOException && str_starts_with((string) $error->getCode(), '23') => 'integrity-constraint',
+            $error->getMessage() === 'Timed out waiting for PostgreSQL to report both HTTP writers blocked.' => 'contention-timeout',
+            $error->getMessage() === 'An HTTP worker exited before contention was observed.' => 'worker-exited',
+            $error->getMessage() === 'The HTTP worker did not return a complete response.' => 'worker-response',
+            default => 'details-withheld',
+        };
+
+        return "phase4b2-diagnostic|{$stage}|{$class}|{$detail}".PHP_EOL;
+    }
+
     public static function runId(): string
     {
         $runId = getenv('ASSOCMAP_PHASE4B2_RUN_ID');
@@ -119,7 +150,7 @@ final class ProjectHttpWriterRace
         }
 
         $workers = array_map(fn (array $request) => new Process(
-            [PHP_BINARY, '-d', 'log_errors=0', __DIR__.'/http-writer-race-worker.php'],
+            [PHP_BINARY, '-d', 'log_errors=0', '-d', 'display_errors=0', __DIR__.'/http-writer-race-worker.php'],
             base_path(),
             input: json_encode(['project_id' => $project->id] + $request, JSON_THROW_ON_ERROR),
             timeout: 35,
@@ -157,6 +188,7 @@ final class ProjectHttpWriterRace
             $pids = [];
             foreach ($workers as $worker) {
                 if (! $worker->isRunning()) {
+                    $this->forwardWorkerDiagnostic($worker);
                     throw new RuntimeException('An HTTP worker exited before contention was observed.');
                 }
                 if (preg_match('/\Apid=(\d+)\R/', $worker->getOutput(), $match)) {
@@ -189,9 +221,18 @@ final class ProjectHttpWriterRace
     private function result(Process $worker): array
     {
         if ($worker->wait() !== 0 || ! preg_match('/\Apid=\d+\R([^\r\n]+)\R?\z/', $worker->getOutput(), $match)) {
+            $this->forwardWorkerDiagnostic($worker);
             throw new RuntimeException('The HTTP worker did not return a complete response.');
         }
 
         return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function forwardWorkerDiagnostic(Process $worker): void
+    {
+        $diagnostic = $worker->getErrorOutput();
+        if (preg_match('/\Aphase4b2-diagnostic\|worker-(input|bootstrap|timeouts|fixture|dispatch|response)\|[A-Za-z]+\|[A-Za-z0-9_-]+\R\z/', $diagnostic)) {
+            fwrite(STDOUT, $diagnostic);
+        }
     }
 }

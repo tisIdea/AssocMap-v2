@@ -89,10 +89,11 @@ openspec/changes/project-management-workflow.
 - Phase 4A: DONE — integration, authorization and
   acceptance coverage.
 - Phase 4B.1: DONE — durable pin and inspection retries.
-- Phase 4B.2: BLOCKED — the read-only original-cluster
-  preflight requires interactive `postgres` authentication.
-  The ten concurrent HTTP datasets remain unverified.
-- Supabase development readiness audit: PENDING.
+- Phase 4B.2: DONE — ten concurrent HTTP writer
+  datasets passed on an isolated disposable clone.
+  Original data and permissions were preserved.
+- Supabase development readiness audit: PENDING —
+  GO for a separately authorized read-only audit.
 - Phase 5: PENDING — frontend and mobile integration.
 - Deployment and defense preparation: PENDING.
 
@@ -149,15 +150,17 @@ Follow docs/project-workflow.md §0.1.
 
 ### Outstanding verification
 
-- Independent concurrent HTTP writers.
-- Stock overdraw and production unit double-booking.
-- Site and inspection retry protection.
-- Private evidence failure recovery and cleanup.
-- Historical finance reconciliation.
-- SAAD gross visibility policy confirmation.
-- Shared database compatibility.
-- Legacy Blade forms, links and status wording.
-- Real-device camera, GPS and PWA verification.
+- Verify private R2 recovery and orphan cleanup after
+  provider failures or process termination before release.
+- Identify and reconcile historical finance entries without
+  attributable submission audits before making them reviewable.
+- Keep the current restrictive SAAD financial visibility
+  pending an explicit policy decision. Confirm proposed
+  BFAR rules before operational use.
+- Verify hosted schema, migration ledger and role compatibility
+  in the separately authorized readiness audit.
+- Phase 5 owns legacy Blade cutover and real-device camera,
+  GPS, interrupted-upload and PWA verification.
 
 ### Phase 5 frontend rules
 
