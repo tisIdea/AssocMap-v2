@@ -12,13 +12,10 @@ class AssociationActivities
 {
     public function feed(string $association, string $tab): Paginator
     {
-        // TEMP: remove after the projects migrations are applied
         if (! ProjectSchema::available()) {
             return new \Illuminate\Pagination\Paginator([], 20);
         }
 
-        $meetings = DB::table('association_meetings')->where('association_id', $association)
-            ->selectRaw("id, title, 'Meeting' AS activity_type, cast(starts_at as text) as activity_date, location, status");
         $deliveries = DB::query()->fromSub(ProjectInputs::receiptEvents(), 'activity')->join('projects as project', 'project.id', '=', 'activity.project_id')
             ->where('project.association_id', $association)->whereNull('project.archived_at')
             ->selectRaw("activity.id, activity.item as title, 'Delivery' as activity_type,
@@ -28,10 +25,15 @@ class AssociationActivities
                 cast(null as text) as location, 'completed' as status");
         $visits = $this->projectActivities('project_visits', $association)
             ->selectRaw("activity.id, project.project_name as title, 'Project visit' as activity_type, cast(activity.visit_date as text) as activity_date, cast(null as text) as location, 'completed' as status");
+        $activities = $deliveries->unionAll($trainings)->unionAll($visits);
+        if (ProjectSchema::meetingsAvailable()) {
+            $activities->unionAll(DB::table('association_meetings')->where('association_id', $association)
+                ->selectRaw("id, title, 'Meeting' AS activity_type, cast(starts_at as text) as activity_date, location, status"));
+        }
 
         $future = $tab === 'upcoming';
         // Scheduled activities remain in Upcoming, including those awaiting confirmation.
-        $rows = DB::query()->fromSub($meetings->unionAll($deliveries)->unionAll($trainings)->unionAll($visits), 'activities')
+        $rows = DB::query()->fromSub($activities, 'activities')
             ->where('status', $future ? '=' : '<>', 'scheduled')
             ->orderBy('activity_date', $future ? 'asc' : 'desc')->orderBy('activity_type')->orderBy('id')
             ->simplePaginate(20)->withQueryString();

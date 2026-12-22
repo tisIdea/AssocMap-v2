@@ -6,7 +6,10 @@ use App\Models\Association;
 use App\Models\Membership;
 use App\Models\MembershipApplication;
 use App\Models\User;
+use App\Support\ProjectSchema;
+use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -91,11 +94,17 @@ class MembershipApplications
                 throw ValidationException::withMessages(['application' => 'This application already has a decision.']);
             }
             if ($status === 'approved') {
+                if (! ProjectSchema::membershipAttendanceAvailable()) {
+                    throw ValidationException::withMessages(['application' => 'Approval is unavailable until qualifying meeting attendance can be checked.']);
+                }
                 if (! $this->eligible($application)) {
                     throw ValidationException::withMessages(['application' => 'Approval requires officer verification and attendance at three consecutive qualifying meetings.']);
                 }
                 $this->accept($application, $reviewer, MembershipAcceptance::Manual);
             } else {
+                if ($application->status === 'submitted' && ! ProjectSchema::membershipAttendanceAvailable()) {
+                    throw ValidationException::withMessages(['application' => 'Verify this application before declining it.']);
+                }
                 DB::table('membership_applications')->where('id', $id)->update([
                     'status' => 'declined', 'decided_by' => $reviewer->id, 'decided_at' => AssociationMeetings::databaseInstant(now()),
                     'decline_reason' => $decision['decline_reason'],
@@ -106,7 +115,7 @@ class MembershipApplications
         }, 3);
     }
 
-    public function reviewQueue(User $actor, string $associationId): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function reviewQueue(User $actor, string $associationId): LengthAwarePaginator
     {
         return DB::transaction(function () use ($actor, $associationId) {
             $viewer = $this->access->lockActor($actor, 'field_officer', null);
@@ -118,7 +127,7 @@ class MembershipApplications
         }, 3);
     }
 
-    public function attendanceQueue(User $actor, string $associationId): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function attendanceQueue(User $actor, string $associationId): LengthAwarePaginator
     {
         return DB::transaction(function () use ($actor, $associationId) {
             $secretary = $this->access->lockActor($actor, null);
@@ -200,6 +209,10 @@ class MembershipApplications
 
     private function attendanceStreak(MembershipApplication $application): int
     {
+        if (! ProjectSchema::membershipAttendanceAvailable()) {
+            return 0;
+        }
+
         $cutoff = $application->decided_at ?? AssociationMeetings::databaseInstant(now());
         $meetings = DB::table('association_meetings as meeting')
             ->leftJoin('meeting_attendance as attendance', function ($join) use ($application): void {
@@ -252,7 +265,7 @@ class MembershipApplications
             'contact_number', ...self::REGISTRY,
         ]);
 
-        return UuidRecord::insert(DB::table('memberships'), $fields + \App\Support\RosterIdentity::columns($fields) + [
+        return UuidRecord::insert(DB::table('memberships'), $fields + RosterIdentity::columns($fields) + [
             'joined_on' => now('Asia/Manila')->toDateString(),
         ]);
     }
@@ -272,7 +285,7 @@ class MembershipApplications
                     ->orWhereHas('user', fn (Builder $user) => $user->whereRaw('LOWER(email) = ?', [$details['contact_email']]));
                 if (! empty($details['birth_date'])) {
                     $query->orWhere(fn (Builder $identity) => $identity->whereNull('ended_on')
-                        ->where('identity_key', \App\Support\RosterIdentity::key($details))
+                        ->where('identity_key', RosterIdentity::key($details))
                         ->where('birth_date', $details['birth_date']));
                 }
                 foreach (self::REGISTRY as $column) {

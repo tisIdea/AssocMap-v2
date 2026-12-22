@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\ProjectSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -144,7 +145,7 @@ class WorkspaceDirectory
         if (! $trainingsOnly) {
             $activities->unionAll(DB::query()->fromSub($this->events->deliveryEvents($associations), 'receipt')
                 ->select('id', 'project_id', 'association_id', 'association_name', 'status', 'title', 'activity_date', 'kind'));
-            if ($actor->staff_role === null) {
+            if ($actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
                 $activities->unionAll($this->meetings($associations));
             }
         }

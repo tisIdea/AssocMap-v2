@@ -4,7 +4,8 @@
 
 - [x] 1.1 Align only the pending project migrations and review dependency order and PHP syntax.
 - [x] 1.2 Add relationships, casts and role-scoped policies. Run the four focused access scenarios in `ProjectWorkflowAccessTest`.
-- [ ] 1.3 Have the project owner apply the migrations to the intended test database and verify the Laravel ledger, constraints and PostGIS geometry.
+- [x] 1.3 The project owner applied the 15 project management and monitoring migrations to Supabase development. Read-only verification confirmed 51 tables, 44 migrations through batch 8, validated constraints, SRID 4326 PostGIS geometry and preservation of all 26 baseline tables. The two intentional membership exclusions remain pending. See the [hosted verification](../../../docs/testing/test-results.md#2026-12-22-phase-4c3b-hosted-development-verification).
+- [x] 1.4 Verify project-only runtime compatibility with the two excluded migrations pending on the isolated 51-table rehearsal. Verify shared project activities, unavailable meeting and applicant attendance routes, and preserved membership review and approval rules.
 
 ## 2. Workflow and integration
 

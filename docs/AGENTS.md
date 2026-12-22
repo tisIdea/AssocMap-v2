@@ -92,9 +92,11 @@ openspec/changes/project-management-workflow.
 - Phase 4B.2: DONE — ten concurrent HTTP writer
   datasets passed on an isolated disposable clone.
   Original data and permissions were preserved.
-- Supabase development readiness audit: PENDING —
-  GO for a separately authorized read-only audit.
-- Phase 5: PENDING — frontend and mobile integration.
+- Phase 4C: DONE — the owner applied the 15 project
+  migrations on Supabase development. Read-only verification
+  confirmed 51 tables, 44 migrations through batch 8, two
+  intentional membership exclusions, and preserved data.
+- Phase 5: READY — frontend and mobile integration pending.
 - Deployment and defense preparation: PENDING.
 
 Consult local OpenSpec tasks and
@@ -157,8 +159,12 @@ Follow docs/project-workflow.md §0.1.
 - Keep the current restrictive SAAD financial visibility
   pending an explicit policy decision. Confirm proposed
   BFAR rules before operational use.
-- Verify hosted schema, migration ledger and role compatibility
-  in the separately authorized readiness audit.
+- The development commodity catalog is empty. Supply approved
+  reference data before project-creation acceptance.
+- Meeting and applicant attendance operations and membership
+  approval remain unavailable in the reduced development schema.
+- Verify deployed web and worker privileges if their database
+  role differs from the role verified in Phase 4C.
 - Phase 5 owns legacy Blade cutover and real-device camera,
   GPS, interrupted-upload and PWA verification.
 

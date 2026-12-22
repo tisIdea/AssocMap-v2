@@ -6,6 +6,16 @@ Track approved BFAR livelihood interventions and the inputs, units, production, 
 
 ## ADDED Requirements
 
+### Requirement: Run project workflows while meeting migrations are pending
+
+Shared project activity views SHALL include authorized project activities when meeting tables are unavailable. Meeting operations and applicant attendance SHALL remain unavailable until their schema is present. Membership approval SHALL still require officer verification and the qualifying attendance streak.
+
+#### Scenario: Development runs the project-only migration set
+
+- **GIVEN** the project tables are present and the association meeting migration is pending
+- **WHEN** a member opens shared activity views or an authorized reviewer handles an application
+- **THEN** project activities and application review remain available, meeting and applicant attendance routes return a private unavailable response, and a verified application cannot be approved without qualifying attendance.
+
 ### Requirement: Scope internal project access
 
 AssocMap SHALL derive ownership from the persisted record and actor from the authenticated account. Administrators have system scope, Field Officers have current assignment scope, association accounts have current membership scope, and guests may see approved public output only.

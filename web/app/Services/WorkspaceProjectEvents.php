@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ProductionCycleStatus;
 use App\Models\ProjectHarvest;
 use App\Models\User;
+use App\Support\ProjectSchema;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -29,7 +30,7 @@ class WorkspaceProjectEvents
         $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds);
         $trainings = $this->trainingEvents($associations)->whereBetween('activity.held_on', $bounds);
         $deliveries->unionAll($trainings);
-        if ($actor->staff_role === null) {
+        if ($actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
             $deliveries->unionAll($this->meetings($associations, $start, $end));
         }
         $events = DB::query()->fromSub($deliveries, 'schedule')->orderBy('activity_date')->orderBy('title')->orderBy('id')
