@@ -24,6 +24,8 @@ class ProjectTraining extends Model
 
     public $timestamps = false;
 
+    protected $hidden = ['cancellation_reason', 'cancelled_by', 'cancelled_at'];
+
     protected $fillable = ['held_on', 'title'];
 
     protected function casts(): array

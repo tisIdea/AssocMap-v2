@@ -37,7 +37,8 @@
                         <dl class="admin-record-facts admin-monitoring-facts">
                             <div><dt>Scheduled training date</dt><dd>{{ $record->scheduled_on ?? '—' }}</dd></div>
                             <div><dt>Actual training date</dt><dd>{{ $record->held_on ?? '—' }}</dd></div>
-                            <div><dt>Roster attendance</dt><dd>{{ $record->attendee_count }}</dd></div>
+                            <div><dt>Status</dt><dd>{{ \App\Services\ProjectTrainingRecords::label($record->status, $record->activity_date) }}</dd></div>
+                            <div><dt>Details</dt><dd><a href="{{ route('admin.workspace.schedules', ['project' => $project->id, 'type' => 'trainings', 'training' => $record->id, 'date' => $record->activity_date]) }}">View training</a></dd></div>
                         </dl>
                         @break
                     @case('harvests')

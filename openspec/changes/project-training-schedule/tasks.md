@@ -1,24 +1,26 @@
 ## 1. Schema gate
 
 - [x] 1.1 Confirm the checkout, config cache, PHPUnit overrides, effective disposable Laravel connection and PostgreSQL identity. Inspect training, attendance, audit and retry constraints and identify affected readers and retired routes. Record the confirmed gap in the design.
-- [ ] 1.2 Obtain separate authorization for the forward migration. Recheck changed prerequisites, prepare the migration and agree on the isolated preservation rehearsal before any DDL. Only the owner applies shared migrations after separate review.
-- [ ] 1.3 Rehearse the schema on an approved disposable copy with legacy training, linked attendance and Visit Report fixtures. Verify original-column and ledger preservation and the schema constraints for Scheduled and Cancelled rows.
+- [x] 1.2 Prepare the forward migration and obtain separate authorization for the rollback-only rehearsal on the confirmed disposable PostgreSQL target.
+- [x] 1.3 Rehearse the schema with legacy training, linked attendance and Visit Report fixtures. The corrected rerun rejected 25 invalid rows, verified the upgraded catalog, refused downgrade independently for Scheduled and Cancelled rows, and restored the original schema and data. All 53 retained table digests and the 46-entry ledger matched. See [Phase 5F.1 Step A.2 evidence](../../../docs/testing/test-results.md#2026-12-23-project-workflow-phase-5f1-step-a2).
+- [x] 1.4 Apply only the authorized training migration to the disposable database. Batch 7 added one ledger entry, retained all 46 originals and preserved all data in 53 tables. See [Phase 5F.1 Step A.3 evidence](../../../docs/testing/test-results.md#2026-12-23-project-workflow-phase-5f1-step-a3). Shared application requires a separate review and owner authorization.
 
 ## 2. HTTP lifecycle and readers
 
-- [ ] 2.1 Implement distinct scoped UUID routes, policies, Form Requests and locked training service. Enforce required fields, seven-day scheduling, immutable fields, separate cutoff rules, Suspended creation restrictions and Completed read-only behavior.
-- [ ] 2.2 Write one atomic audit per successful create, edit or cancel. Verify operation-key acknowledgment under concurrent requests before enabling replay. Keep retired training and attendance writes at HTTP 410.
-- [ ] 2.3 Update week/month calendar, Project Details, activity feed and timeline with scoped dates and statuses, project and association filters, staff-only cancellation reason, historical fallback and safe handling of the reduced schema without meetings.
+- [x] 2.1 Implement distinct scoped UUID routes, policies, Form Requests and locked training service. Enforce required fields, seven-day scheduling, immutable fields, separate cutoff rules, Suspended creation restrictions and Completed read-only behavior.
+- [ ] 2.2 The local service writes one atomic audit per successful action, and retired training and attendance writes return HTTP 410. Sequential and interrupted-response replay passed. Independent sessions verified project-lock contention. A full race through commit and replay remains open and requires separate authorization for an isolated clone and committed synthetic fixtures.
+- [x] 2.3 Update week/month calendar, Project Details, activity feed and timeline with scoped dates and statuses, project and association filters, staff-only cancellation reason, historical fallback and safe handling of the reduced schema without meetings.
 
 ## 3. Schedules interface
 
-- [ ] 3.1 Reuse existing Blade navigation, schedule views, shared styles and supported project-write behavior with the supplied desktop and mobile references. Include review, validation, lifecycle and access-dependent controls, suspended-project messaging, and network recovery. Omit reference-only role and preview controls.
-- [ ] 3.2 Update the training-specific workflow text to supersede the stale scheduling and attendance reference. Leave other Phase 5 work, Visit Reports and parent task 2.4 open.
+- [x] 3.1 Reuse existing Blade navigation, schedule views, shared styles and supported project-write behavior with the supplied desktop and mobile references. Include review, validation, lifecycle and access-dependent controls, suspended-project messaging, and network recovery. Omit reference-only role and preview controls.
+- [x] 3.2 Update the training-specific workflow text to supersede the stale scheduling and attendance reference. Leave other Phase 5 work, Visit Reports and parent task 2.4 open.
 
 ## 4. Focused verification
 
-- [ ] 4.1 Use guarded, rollback-only PostgreSQL HTTP coverage for Admin, current and reassigned Field Officer, current officer and ordinary member, expired and inactive accounts, applicant, guest and foreign UUIDs. Verify invalid input, exact Manila cutoffs, project status, attempted changes to immutable fields, retries and audits, unchanged attendance and membership, and legacy 410s.
-- [ ] 4.2 Check direct creation and replacement on Suspended projects for Admin and assigned Field Officer separately, including a stale form and zero writes and audits. Check eligible cancellation before midnight and denial at midnight on independent fixtures. Verify invalid reasons, loss of scope, continued visibility and resumption rules.
-- [ ] 4.3 Check calendar range handling, timeline and feed, read-only Completed history, other event types and the reduced schema. Compare retained digests and ledger before and after rollback and report any unverified concurrency.
-- [ ] 4.4 Walk through staff and member workflows at 1440 and 390 px, including validation, interrupted responses, cancellation and the suspended calendar state. Run focused regressions, PHP lint, Pint on changed PHP, JS syntax checks, Vite build, strict OpenSpec validation and `git diff --check`.
-- [ ] 4.5 Record executed evidence in `docs/testing/test-results.md`. Keep hosted and physical-device acceptance pending.
+- [x] 4.1 Verify scoped roles, expired and inactive accounts, access without current membership, guest and foreign UUID denials, immutable fields, validation, status boundaries, retry audits and legacy 410s using rollback-only PostgreSQL coverage.
+- [x] 4.2 Verify Suspended creation denial for Admin and assigned Field Officer, preserved sessions and unchanged audit count, eligible cancellation before midnight for both roles, midnight denial on a separate fixture, and the normal lead time after resumption.
+- [x] 4.3 Verify calendar ranges, timeline, feed and legacy history. Exercise the reduced-schema read path with the scheduling and meetings capabilities disabled for the test request. All 53 retained table digests and the 47-entry ledger matched after rollback.
+- [x] 4.4 Verify desktop and mobile Edge workflows, including validation, interruption, retry, editing and cancellation. Verify the Suspended calendar state in HTTP coverage. PHP lint, Pint, JS syntax, Vite build, strict OpenSpec validation and `git diff --check` passed.
+- [x] 4.5 Record executed evidence in [Phase 5F.1 Step B](../../../docs/testing/test-results.md#2026-12-23-project-workflow-phase-5f1-step-b).
+- [ ] 4.6 Verify hosted staff-only cancellation reason visibility and physical-device behavior under separate authorization. Parent task 2.4 remains open.

@@ -73,7 +73,9 @@ class ProjectActivityController extends Controller
             $secretary = $access->lockActor($request->user('web'), null);
             $project = $access->lockProject($project);
             $access->requireOfficer($secretary, $project->association_id, 'secretary');
-            $query = ProjectTrainingRecords::query($project->id);
+            $query = ProjectTrainingRecords::query($project->id)->whereNotNull('held_on')
+                ->selectSub(DB::table('training_attendance')->selectRaw('count(*)')
+                    ->whereColumn('training_id', 'activity.id'), 'attendee_count');
             $training = $request->filled('training')
                 ? (clone $query)->where('id', $request->validate(['training' => ['uuid']])['training'])->firstOrFail()
                 : null;

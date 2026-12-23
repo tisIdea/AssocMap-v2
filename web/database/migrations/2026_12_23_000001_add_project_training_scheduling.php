@@ -73,6 +73,7 @@ return new class extends Migration
 
             DB::unprepared(<<<'SQL'
                 ALTER TABLE assocmap.project_trainings ALTER COLUMN held_on SET NOT NULL;
+                DROP INDEX assocmap.project_trainings_association_held_idx;
 
                 ALTER TABLE assocmap.project_trainings
                     DROP CONSTRAINT project_trainings_cancellation_shape_check,

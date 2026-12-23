@@ -4,6 +4,9 @@
     const privateWorkspace = document.body.classList.contains('workspace-page');
 
     function showOfflinePage() {
+        // An open training drawer shields its contents and retains its pending request in memory.
+        if (document.querySelector('dialog[data-training-offline-dialog][open]')) return;
+
         if (navigator.serviceWorker?.controller) {
             window.location.replace(offlineUrl);
             return;

@@ -23,6 +23,14 @@ final class ProjectSchema
         return self::remember(__FUNCTION__, fn (): bool => Schema::hasTable('project_audit_logs'));
     }
 
+    public static function trainingSchedulingAvailable(): bool
+    {
+        return self::remember(__FUNCTION__, fn (): bool => Schema::hasColumns('project_trainings', [
+            'scheduled_on', 'scheduled_time', 'description', 'venue', 'status',
+            'cancellation_reason', 'cancelled_by', 'cancelled_at',
+        ]));
+    }
+
     public static function membershipAttendanceAvailable(): bool
     {
         return self::meetingsAvailable()

@@ -37,7 +37,9 @@
             <dl class="admin-record-facts">
                 <div><dt>Scheduled training date</dt><dd>{{ $training->scheduled_on ?? '—' }}</dd></div>
                 <div><dt>Actual training date</dt><dd>{{ $training->held_on ?? '—' }}</dd></div>
-                <div><dt>Status</dt><dd>{{ ucfirst($training->status) }}</dd></div>
+                <div><dt>Status</dt><dd>{{ \App\Services\ProjectTrainingRecords::label($training->status, $training->activity_date) }}</dd></div>
+                @if ($training->scheduled_time)<div><dt>Time (PHT)</dt><dd>{{ substr($training->scheduled_time, 0, 5) }}</dd></div>@endif
+                @if ($training->description)<div><dt>Objectives</dt><dd>{{ $training->description }}</dd></div>@endif
                 @if ($training->location)<div><dt>Location</dt><dd>{{ $training->location }}</dd></div>@endif
             </dl>
             @if ($canRecordAttendance)

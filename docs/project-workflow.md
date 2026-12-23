@@ -127,6 +127,13 @@ Admin-only corrections with reason. Void stocking only before harvest or other d
 - Admins and the assigned Field Officer can read authorized older notes with the original recorder shown. Association officers and members can read only reports shared through the reviewed form. Older notes and submissions through the original unkeyed contract stay staff-only because their authors did not receive the member-visibility notice.
 - The reviewed form uses the existing project audit trail to mark a shared report and recognize an identical retry. The report and audit commit together. During an interrupted confirmation, retry the same submission in the original tab. If the tab is closed, check visit history before submitting again.
 
+11.5 Training scheduling
+- Project Details links to the existing Schedules workspace. Admins can manage training on scoped projects, and Field Officers can manage training for their current assignments. Current association officers and members can read their own schedules. Cancellation reasons and cancellation attribution are staff-only.
+- Schedule one session for each training day at least seven Manila calendar days ahead. Record title, objectives, date, time and venue. Association, project, date and time are fixed after saving. Edit the title, objectives or venue before the exact start. Cancel with a reason before midnight at the start of the training day. Replacement requires a new schedule and the full lead time.
+- Not Started and Ongoing projects accept new training. Suspended projects retain existing training and allow eligible edits and cancellation, while new sessions and replacements are blocked. Completed projects are read-only. Neither scheduling nor cancellation changes project status, production or membership.
+- Upcoming, Today and Past are derived from the scheduled date in Asia/Manila. Cancellation Locked starts at midnight on the training day. Cancelled training stays in history. Historical Completed records retain their actual dates and attendance links. Training attendance recording and completion confirmation are deferred.
+- Each successful write and its audit commit together under the project lock. A retry in the original tab uses the same operation UUID and payload. Check the calendar before starting a fresh submission after an uncertain save. Private schedules and pending writes stay out of offline storage. Training writes are available only in the authorized local workflow with the scheduling schema present.
+
 12. Validation and recovery
 12.1 Records
 Require fields in §§2–9 and validate linked project, unit, cycle, source, date, amount and measure as applicable. Preserve author, review status and decision history.
@@ -149,7 +156,7 @@ Expected behavior only. Report failed, skipped, manual and deferred checks separ
 7. Partial 40 + final 30 = 70 kg. Reject second final, overselling and undocumented zero yield.
 8. Suspend/resume before and after stocking. Block completion with Growing cycle, pending finance or missing reason.
 9. Deny expired officers, former FOs and foreign association downloads. Check public privacy.
-10. Membership only, deferred (§14). Check scheduling, training permissions and broken/qualifying streaks.
+10. Verify training roles, Manila lead time and cutoffs, reader privacy and write retries (§11.5). Membership qualification remains deferred (§14).
 11. Phase 5 real phone. Deny camera/GPS, interrupt upload and retry without duplicate or false success.
 12. Two dated receipts sum once and remain locked.
 13. FO and Admin register existing → Ongoing, Registered existing. Reject busy or non-Ready unit.
@@ -165,4 +172,4 @@ V5 demo order: day 1 approvals/sites/receipts, day 2 units/stocking, day 3 harve
 14. Deferred
 Skip Terminated status, predictive timelines, observed fish survival, issue reopening/deadlines, payments/cash tracking, project attendance, offline sync, bulk import, full delivery scheduling, advanced reports, exports and OCR. Local suggestions from digitally generated approval PDFs are authorized under §2.4. Keep manual review and §6 forecasts.
 
-Preserve membership logic, association_meetings, meeting_attendance and membership_applications.acceptance_method. Membership reference only: FO schedules meetings/training and records training attendance. Secretary handles applicant meeting attendance with FO fallback. Three consecutive finalized qualifying meetings required. Absence breaks streak. Cancelled meetings and training do not count.
+Preserve membership logic, association_meetings, meeting_attendance and membership_applications.acceptance_method. Membership reference only: FO schedules meetings. Secretary handles applicant meeting attendance with FO fallback. Three consecutive finalized qualifying meetings required. Absence breaks streak. Cancelled meetings do not count. Training schedules follow §11.5 and have no effect on membership qualification.

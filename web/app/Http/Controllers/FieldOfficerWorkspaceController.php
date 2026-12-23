@@ -69,7 +69,7 @@ class FieldOfficerWorkspaceController extends Controller
 
         $activities = ProjectTrainingRecords::query($project->id);
         $selected = isset($activity['activity']) ? (clone $activities)->where('id', $activity['activity'])->firstOrFail() : null;
-        $records = $activities->orderByDesc('id')->paginate(20)->withQueryString();
+        $records = $activities->orderByDesc('activity_date')->orderByDesc('id')->paginate(20)->withQueryString();
 
         return view('field-officer.schedule', compact('project', 'selected', 'records'));
     }

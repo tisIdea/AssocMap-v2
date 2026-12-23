@@ -152,6 +152,12 @@ class ProjectPolicy
         return $user->recognizedRole() === AccountRole::FieldOfficer && $this->viewVisitReports($user, $project);
     }
 
+    public function manageTraining(User $user, Project $project): bool
+    {
+        return $this->isStaff($user) && $project->archived_at === null
+            && $project->association?->archived_at === null && $this->withinScope($user, $project);
+    }
+
     public function viewVisitReports(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project) && $project->archived_at === null

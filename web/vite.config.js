@@ -20,6 +20,7 @@ export default defineConfig({
                 'resources/js/project-finance.js',
                 'resources/js/project-continuation.js',
                 'resources/js/project-visits.js',
+                'resources/js/training-schedule.js',
                 'resources/js/gis-workspace.js',
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',

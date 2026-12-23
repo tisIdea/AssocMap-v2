@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProjectApprovalReviewController;
+use App\Http\Controllers\ProjectTrainingScheduleController;
 use App\Http\Controllers\ProjectWorkspaceController;
 use App\Http\Controllers\WorkspaceDirectoryController;
 use App\Models\AccountRole;
@@ -16,6 +17,14 @@ require __DIR__.'/web/system-admin.php';
 require __DIR__.'/web/field-officer.php';
 require __DIR__.'/web/association-member.php';
 require __DIR__.'/web/shared.php';
+
+Route::prefix('/projects/{project}/training-sessions')->name('projects.training-sessions.')
+    ->middleware(['auth:web', 'development-preview', 'throttle:30,1,project-training-write'])
+    ->controller(ProjectTrainingScheduleController::class)->group(function (): void {
+        Route::post('/', 'store')->name('store');
+        Route::post('/{training}/details', 'update')->name('update');
+        Route::post('/{training}/cancellation', 'cancel')->name('cancel');
+    });
 
 Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin->value.','.AccountRole::FieldOfficer->value])
     ->controller(ProjectApprovalReviewController::class)->group(function (): void {

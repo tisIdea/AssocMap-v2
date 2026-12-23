@@ -141,10 +141,9 @@ class WorkspaceDirectory
 
     private function activities(User $actor, Builder $associations, bool $trainingsOnly): LengthAwarePaginator
     {
-        $activities = $this->scheduledTrainings($associations);
+        $activities = $this->activityRows($this->events->trainingEvents($associations), 'training');
         if (! $trainingsOnly) {
-            $activities->unionAll(DB::query()->fromSub($this->events->deliveryEvents($associations), 'receipt')
-                ->select('id', 'project_id', 'association_id', 'association_name', 'status', 'title', 'activity_date', 'kind'));
+            $activities->unionAll($this->activityRows($this->events->deliveryEvents($associations), 'receipt'));
             if ($actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
                 $activities->unionAll($this->meetings($associations));
             }
@@ -154,18 +153,16 @@ class WorkspaceDirectory
             ->paginate(25)->through(fn (object $activity) => [
                 'title' => $activity->kind === 'deliveries' ? StockingMaterial::deliveryLabel($activity->title) : $activity->title,
                 'detail' => $activity->association_name.' · '.$this->activityDate($activity),
-                'status' => ucfirst($activity->status),
+                'status' => $activity->kind === 'trainings'
+                    ? ProjectTrainingRecords::label($activity->status, $activity->activity_date) : ucfirst($activity->status),
                 'url' => $this->activityUrl($actor, $activity),
             ]);
     }
 
-    private function scheduledTrainings(Builder $associations): QueryBuilder
+    private function activityRows(QueryBuilder $query, string $alias): QueryBuilder
     {
-        return DB::table('project_trainings as activity')->join('projects', 'projects.id', '=', 'activity.project_id')
-            ->join('associations', 'associations.id', '=', 'projects.association_id')
-            ->whereIn('projects.association_id', clone $associations)->whereNull('projects.archived_at')
-            ->select('activity.id', 'activity.project_id', 'projects.association_id', 'associations.name as association_name')
-            ->selectRaw("'completed' as status, activity.title, cast(activity.held_on as text) as activity_date, 'trainings' as kind");
+        return DB::query()->fromSub($query, $alias)
+            ->select('id', 'project_id', 'association_id', 'association_name', 'status', 'title', 'activity_date', 'kind');
     }
 
     private function meetings(Builder $associations): QueryBuilder
@@ -179,6 +176,16 @@ class WorkspaceDirectory
 
     private function activityUrl(User $actor, object $activity): string
     {
+        if ($activity->kind === 'trainings') {
+            $workspace = match ($actor->staff_role) {
+                'system_admin' => 'admin',
+                'field_officer' => 'field-officer',
+                default => 'member',
+            };
+
+            return route("$workspace.workspace.schedules", ['training' => $activity->id, 'date' => $activity->activity_date, 'type' => 'trainings']);
+        }
+
         return match ($actor->staff_role) {
             'system_admin' => route('admin.projects.show', ['project' => $activity->project_id, 'records' => $activity->kind]).'#activity-records',
             'field_officer' => route('field-officer.projects.schedule', [

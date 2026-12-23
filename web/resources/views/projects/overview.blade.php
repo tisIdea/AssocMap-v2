@@ -28,6 +28,9 @@
         <a href="{{ $key === 'overview' ? $overviewUrl : route($showRoute, ['project' => $project, 'tab' => $key] + $context) }}"
             @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
+    @unless ($archived)
+        <a href="{{ route(str($showRoute)->before('.')->append('.workspace.schedules')->toString(), ['project' => $project->id, 'type' => 'trainings']) }}">Training schedules</a>
+    @endunless
 </nav>
 @if (isset($tabs['history']) && ($tab === 'history' || ($tab === 'overview' && ! isset($continuation['eligibility']))))
     <a class="admin-record-name mb-4 inline-block" href="{{ route($showRoute, ['project' => $project, 'tab' => 'history']) }}"

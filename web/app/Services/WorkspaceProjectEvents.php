@@ -17,7 +17,7 @@ class WorkspaceProjectEvents
 {
     private const TIMEZONE = 'Asia/Manila';
 
-    public function schedule(User $actor, EloquentBuilder $associations, mixed $mode, mixed $requestedDate): array
+    public function schedule(User $actor, EloquentBuilder $associations, mixed $mode, mixed $requestedDate, array $filters = []): array
     {
         $view = $mode === 'week' ? 'week' : 'month';
         $today = CarbonImmutable::now(self::TIMEZONE)->startOfDay();
@@ -27,13 +27,28 @@ class WorkspaceProjectEvents
         $end = ($week ? $date : $date->endOfMonth())->endOfWeek(WeekDay::Sunday);
         $days = iterator_to_array($start->daysUntil($end), false);
         $bounds = [$start->toDateString(), $end->toDateString()];
+        $type = $filters['type'] ?? 'all';
+        $project = $filters['project'] ?? null;
         $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds);
-        $trainings = $this->trainingEvents($associations)->whereBetween('activity.held_on', $bounds);
-        $deliveries->unionAll($trainings);
-        if ($actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
-            $deliveries->unionAll($this->meetings($associations, $start, $end));
+        $trainings = $this->trainingEvents($associations)->where(function (Builder $query) use ($bounds): void {
+            $query->whereBetween('activity.held_on', $bounds);
+            if (ProjectSchema::trainingSchedulingAvailable()) {
+                $query->orWhereBetween('activity.scheduled_on', $bounds);
+            }
+        });
+        if ($project !== null) {
+            $deliveries->where('projects.id', $project);
+            $trainings->where('projects.id', $project);
         }
-        $events = DB::query()->fromSub($deliveries, 'schedule')->orderBy('activity_date')->orderBy('title')->orderBy('id')
+        $activities = match ($type) {
+            'trainings' => $trainings,
+            'deliveries' => $deliveries,
+            default => $deliveries->unionAll($trainings),
+        };
+        if ($type === 'all' && $project === null && $actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
+            $activities->unionAll($this->meetings($associations, $start, $end));
+        }
+        $events = DB::query()->fromSub($activities, 'schedule')->orderBy('activity_date')->orderBy('scheduled_time')->orderBy('title')->orderBy('id')
             ->get()->each(fn (object $event) => $this->present($event, $actor, $today))->groupBy('day');
 
         return [
@@ -51,11 +66,11 @@ class WorkspaceProjectEvents
         $cycles = $this->projectEvents($productionAssociations, 'project_production_cycles')
             ->where('activity.status', '<>', ProductionCycleStatus::Voided->value)
             ->selectRaw("'cycle' as kind, cast(activity.started_on as text) as activity_date, 'Cycle started' as title,
-                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit");
+                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
         $harvests = $this->projectEvents($productionAssociations, 'project_harvests')
             ->whereIn('activity.id', ProjectHarvest::query()->effective()->select('id'))
             ->selectRaw("'harvest' as kind, cast(activity.harvest_date as text) as activity_date, 'Harvest recorded' as title,
-                'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit");
+                'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
 
         return DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($cycles)->unionAll($harvests), 'timeline')
             ->orderByDesc('activity_date')->orderBy('kind')->orderByDesc('id')->paginate(25)
@@ -83,14 +98,20 @@ class WorkspaceProjectEvents
     {
         return $this->scopedEvents($associations, DB::query()->fromSub(ProjectInputs::receiptEvents(), 'activity'))
             ->selectRaw("'deliveries' as kind, cast(activity.received_on as text) as activity_date, activity.item as title,
-                'completed' as status, cast(activity.quantity as text) as quantity, cast(activity.unit as text) as unit");
+                'completed' as status, cast(activity.quantity as text) as quantity, cast(activity.unit as text) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
     }
 
-    private function trainingEvents(EloquentBuilder $associations): Builder
+    public function trainingEvents(EloquentBuilder $associations): Builder
     {
+        $date = ProjectTrainingRecords::dateExpression();
+        $status = ProjectTrainingRecords::statusExpression();
+        $time = ProjectSchema::trainingSchedulingAvailable() ? 'activity.scheduled_time' : 'null';
+        $venue = ProjectSchema::trainingSchedulingAvailable() ? 'activity.venue' : 'cast(null as text)';
+        $description = ProjectSchema::trainingSchedulingAvailable() ? 'activity.description' : 'cast(null as text)';
+
         return $this->projectEvents($associations, 'project_trainings')
-            ->selectRaw("'trainings' as kind, cast(activity.held_on as text) as activity_date, activity.title,
-                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit");
+            ->selectRaw("'trainings' as kind, cast($date as text) as activity_date, activity.title,
+                $status as status, cast(null as text) as quantity, cast(null as text) as unit, cast($time as text) as scheduled_time, $venue as venue, $description as description");
     }
 
     private function projectEvents(EloquentBuilder $associations, string $table): Builder
@@ -114,7 +135,7 @@ class WorkspaceProjectEvents
             ->where('activity.starts_at', '<', $end->addDay()->startOfDay()->utc()->toDateTimeString())
             ->selectRaw("activity.id, cast(null as uuid) as project_id, activity.association_id, cast(null as text) as project_name,
                 associations.name as association_name, 'meetings' as kind, cast(activity.starts_at as text) as activity_date,
-                activity.title, activity.status, cast(null as text) as quantity, cast(null as text) as unit");
+                activity.title, activity.status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, activity.location as venue, cast(null as text) as description");
     }
 
     private function present(object $event, User $actor, CarbonImmutable $today): void
@@ -136,6 +157,18 @@ class WorkspaceProjectEvents
             'cancelled' => 'Cancelled',
             default => $date->lt($today) ? 'Awaiting completion' : 'Scheduled',
         };
+        if ($event->kind === 'trainings') {
+            $workspace = match ($actor->staff_role) {
+                'system_admin' => 'admin',
+                'field_officer' => 'field-officer',
+                default => 'member',
+            };
+            $event->state = ProjectTrainingRecords::label($event->status, $event->day);
+            $event->time = $event->scheduled_time === null ? null : CarbonImmutable::parse($event->day.' '.$event->scheduled_time, self::TIMEZONE)->format('g:i A');
+            $event->url = route("$workspace.workspace.schedules", ['training' => $event->id, 'date' => $event->day, 'type' => 'trainings']);
+
+            return;
+        }
         $event->url = match ($actor->staff_role) {
             'system_admin' => route('admin.projects.show', ['project' => $event->project_id, 'records' => $event->kind, 'activity' => $event->id]).'#activity-records',
             'field_officer' => route('field-officer.projects.schedule', ['project' => $event->project_id, 'type' => $event->kind, 'activity' => $event->id]),

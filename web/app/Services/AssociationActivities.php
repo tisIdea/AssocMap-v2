@@ -20,9 +20,12 @@ class AssociationActivities
             ->where('project.association_id', $association)->whereNull('project.archived_at')
             ->selectRaw("activity.id, activity.item as title, 'Delivery' as activity_type,
                 cast(activity.received_on as text) as activity_date, cast(null as text) as location, 'completed' as status");
+        $date = ProjectTrainingRecords::dateExpression();
+        $status = ProjectTrainingRecords::statusExpression();
+        $location = ProjectSchema::trainingSchedulingAvailable() ? 'activity.venue' : 'cast(null as text)';
         $trainings = $this->projectActivities('project_trainings', $association)
-            ->selectRaw("activity.id, activity.title, 'Training' as activity_type, cast(activity.held_on as text) as activity_date,
-                cast(null as text) as location, 'completed' as status");
+            ->selectRaw("activity.id, activity.title, 'Training' as activity_type, cast($date as text) as activity_date,
+                $location as location, $status as status");
         $visits = $this->projectActivities('project_visits', $association)
             ->selectRaw("activity.id, project.project_name as title, 'Project visit' as activity_type, cast(activity.visit_date as text) as activity_date, cast(null as text) as location, 'completed' as status");
         $activities = $deliveries->unionAll($trainings)->unionAll($visits);
@@ -32,9 +35,12 @@ class AssociationActivities
         }
 
         $future = $tab === 'upcoming';
-        // Scheduled activities remain in Upcoming, including those awaiting confirmation.
+        $today = now('Asia/Manila')->toDateString();
         $rows = DB::query()->fromSub($activities, 'activities')
-            ->where('status', $future ? '=' : '<>', 'scheduled')
+            ->when($future, fn (Builder $query) => $query->where('status', 'scheduled')
+                ->where(fn (Builder $query) => $query->where('activity_type', '<>', 'Training')->orWhere('activity_date', '>=', $today)),
+                fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('status', '<>', 'scheduled')
+                    ->orWhere(fn (Builder $query) => $query->where('activity_type', 'Training')->where('activity_date', '<', $today))))
             ->orderBy('activity_date', $future ? 'asc' : 'desc')->orderBy('activity_type')->orderBy('id')
             ->simplePaginate(20)->withQueryString();
 
@@ -49,7 +55,7 @@ class AssociationActivities
             if ($row->activity_type === 'Delivery') {
                 $row->title = StockingMaterial::deliveryLabel($row->title);
             }
-            $row->status_label = match ($row->status) {
+            $row->status_label = $row->activity_type === 'Training' ? ProjectTrainingRecords::label($row->status, $row->activity_date) : match ($row->status) {
                 'completed', 'finalized' => 'Completed',
                 'cancelled' => 'Cancelled',
                 default => $past ? 'Awaiting completion' : 'Scheduled',

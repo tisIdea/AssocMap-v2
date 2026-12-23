@@ -57,7 +57,7 @@ class AdminProjectController extends Controller
         $records = match ($section) {
             'visits' => $project->visits()->with('fieldOfficer:id,first_name,last_name')->orderByDesc('visit_date'),
             'deliveries' => $inputs->records($project),
-            'trainings' => ProjectTrainingRecords::query($project->id)->orderByDesc('held_on'),
+            'trainings' => ProjectTrainingRecords::query($project->id)->orderByDesc('activity_date'),
             'harvests' => $project->harvests()->effective()->select('project_harvests.*')->selectRaw("'kg' as unit")->orderByDesc('harvest_date'),
             'sales' => Finances::verifiedSales($project->id)
                 ->when($harvestId !== null, fn ($sales) => $sales->where('harvest_id', $harvestId))
