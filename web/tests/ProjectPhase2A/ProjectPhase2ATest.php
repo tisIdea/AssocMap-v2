@@ -60,6 +60,7 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectProductionHttpScenarios;
     use ProjectReceiptHttpScenarios;
     use ProjectSiteHttpScenarios;
+    use ProjectVisitHttpScenarios;
 
     private User $admin;
 

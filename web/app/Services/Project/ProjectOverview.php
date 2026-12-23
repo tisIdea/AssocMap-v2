@@ -2,6 +2,7 @@
 
 namespace App\Services\Project;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
@@ -12,6 +13,7 @@ use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use App\Services\ProjectInputs;
+use App\Support\ProjectSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -25,6 +27,8 @@ class ProjectOverview
         private Issues $issues,
         private ProductionWorkspace $production,
         private FinanceWorkspace $finance,
+        private ProjectStatusTransitions $status,
+        private ProjectStatusGuard $statusGuard,
     ) {}
 
     public function data(User $actor, Project $project, mixed $requestedTab, mixed $issueId = null): array
@@ -50,7 +54,7 @@ class ProjectOverview
         $issue = null;
         if ($tab === 'issues' && $issueId !== null) {
             abort_unless(is_string($issueId) && Str::isUuid($issueId), 404);
-            $issue = $this->issues->details($actor, $project, $issueId);
+            $issue = $this->issues->details($actor, $project, $issueId, workspace: true);
         }
 
         $records = match ($tab) {
@@ -59,12 +63,11 @@ class ProjectOverview
             'sites' => $this->sites($project, $staff),
             'production' => $this->production->data($actor, $project, $archived, request()),
             'finance' => $this->finance->data($actor, $project, request()),
-            'issues' => $issue === null ? $this->issues->history($actor, $project)->withQueryString() : null,
+            'issues' => $this->issues->history($actor, $project)->appends(['tab' => 'issues']),
             'history' => $project->auditLogs()->with('actor:id,first_name,last_name')
                 ->orderByDesc('submitted_at')->orderByDesc('id')
                 ->paginate(15, ['id', 'actor_id', 'action', 'effective_on', 'submitted_at'])->withQueryString(),
-            'visits' => $project->visits()->where('field_officer_id', $actor->id)
-                ->orderByDesc('visit_date')->orderByDesc('id')->paginate(15)->withQueryString(),
+            'visits' => $this->visits($actor, $project),
         };
 
         if ($tab === 'production' && request()->boolean('cycle_finance')) {
@@ -73,8 +76,33 @@ class ProjectOverview
             $records['finance'] = $this->finance->data($actor, $project, request(), $cycle);
         }
 
-        return compact('project', 'staff', 'archived', 'tabs', 'tab', 'years', 'records', 'issue') + [
-            'canRecordVisit' => $tab === 'visits' && $project->acceptsMonitoring() && $actor->can('recordVisit', $project),
+        $continuation = [];
+        if (isset($tabs['issues']) && in_array($tab, ['issues', 'overview'], true)) {
+            $canChangeIssue = ! DevelopmentPreview::enabled(request()) && $this->statusGuard->allows($project, 'issue');
+            $continuation = [
+                'flags' => $this->issues->flags($actor, $project),
+                'canReport' => $canChangeIssue && $actor->can('reportIssue', $project),
+                'canAssess' => $canChangeIssue && $actor->can('assessIssue', $project),
+            ];
+        }
+        if ($tab === 'overview' && ! $archived && isset($tabs['production'], $tabs['issues'])) {
+            $canTransition = $actor->can('transitionStatus', $project);
+            $actions = $canTransition && ! DevelopmentPreview::enabled(request())
+                ? array_values(array_filter(['suspend', 'resume', 'complete'], fn ($action) => $this->statusGuard->allows($project, $action)))
+                : [];
+            $showAudit = request()->boolean('audit');
+            abort_if($showAudit && ! $actor->can('viewAuditHistory', $project), 403);
+            $continuation += [
+                'eligibility' => $this->status->eligibility($actor, $project),
+                'actions' => $actions,
+                'blockers' => $canTransition && $this->statusGuard->allows($project, 'complete') ? $this->status->completionBlockers($project) : [],
+                'audit' => $showAudit && isset($tabs['history']) ? $this->status->auditHistory($actor, $project, workspace: true)->appends(['audit' => 1]) : null,
+            ];
+        }
+
+        return compact('project', 'staff', 'archived', 'tabs', 'tab', 'years', 'records', 'issue', 'continuation') + [
+            'canRecordVisit' => $tab === 'visits' && $project->acceptsMonitoring() && $actor->can('recordVisit', $project)
+                && ! DevelopmentPreview::enabled(request()) && ProjectSchema::visitSharingAvailable(),
         ];
     }
 
@@ -89,7 +117,7 @@ class ProjectOverview
                 && ($actor->can('reviewFinance', $project) || $actor->can('recordFinance', $project)) ? 'Financial Records' : null,
             'issues' => ! $archived && Schema::hasTable('project_issues') ? 'Issues' : null,
             'history' => Schema::hasTable('project_audit_logs') && $actor->can('viewAuditHistory', $project) ? 'History' : null,
-            'visits' => ! $archived && Schema::hasTable('project_visits') && $actor->can('recordVisit', $project) ? 'Visit Reports' : null,
+            'visits' => ! $archived && Schema::hasTable('project_visits') && $actor->can('viewVisitReports', $project) ? 'Visit Reports' : null,
         ]);
     }
 
@@ -113,6 +141,34 @@ class ProjectOverview
             'growingCycles' => isset($tabs['production']) ? $project->cycles()->where('status', ProductionCycleStatus::Growing)->count() : null,
             'openIssues' => isset($tabs['issues']) ? $project->issues()->where('status', ProjectIssueStatus::Open)->count() : null,
         ];
+    }
+
+    private function visits(User $actor, Project $project): array
+    {
+        $request = request();
+        $dateRules = ['nullable', 'date_format:Y-m-d', 'after_or_equal:0001-01-01', 'before_or_equal:9999-12-31'];
+        $filters = $request->validate([
+            'visit_from' => $dateRules,
+            'visit_to' => $request->filled('visit_from') ? [...$dateRules, 'after_or_equal:visit_from'] : $dateRules,
+        ]);
+        $filters = array_filter($filters);
+
+        $id = $request->query('visit');
+        abort_unless($id === null || (is_string($id) && Str::isUuid($id)), 404);
+        $authorized = $project->visits()->visibleTo($actor);
+        $today = now('Asia/Manila')->toDateString();
+        $summary = (clone $authorized)->toBase()->selectRaw(
+            'count(*) as total, max(visit_date) as latest, min(case when follow_up_date >= ? then follow_up_date end) as next_follow_up',
+            [$today],
+        )->first();
+        $detail = $id === null ? null : (clone $authorized)->with('fieldOfficer:id,first_name,last_name')->findOrFail($id);
+        $rows = $authorized->with('fieldOfficer:id,first_name,last_name')
+            ->when(isset($filters['visit_from']), fn ($query) => $query->where('visit_date', '>=', $filters['visit_from']))
+            ->when(isset($filters['visit_to']), fn ($query) => $query->where('visit_date', '<=', $filters['visit_to']))
+            ->orderByDesc('visit_date')->orderByDesc('id')->paginate(15)
+            ->appends(['tab' => 'visits'] + $filters);
+
+        return compact('rows', 'summary', 'filters', 'detail');
     }
 
     private function sites(Project $project, bool $staff): array

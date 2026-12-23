@@ -149,7 +149,13 @@ class ProjectPolicy
 
     public function recordVisit(User $user, Project $project): bool
     {
-        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->viewVisitReports($user, $project);
+    }
+
+    public function viewVisitReports(User $user, Project $project): bool
+    {
+        return $this->withinScope($user, $project) && $project->archived_at === null
+            && $project->association?->archived_at === null;
     }
 
     private function isStaff(User $user): bool

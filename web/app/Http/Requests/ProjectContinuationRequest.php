@@ -61,6 +61,11 @@ final class ProjectContinuationRequest extends FormRequest
         }];
     }
 
+    public function messages(): array
+    {
+        return ['photos.*.uploaded' => 'A photo could not be uploaded. Try a smaller file or remove it and submit again.'];
+    }
+
     public function operation(): ProductionOperation
     {
         $values = array_filter($this->safe()->except(['operation_key', 'photos']), fn ($value) => $value !== null);

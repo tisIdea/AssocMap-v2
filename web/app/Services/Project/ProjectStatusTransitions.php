@@ -39,13 +39,33 @@ final class ProjectStatusTransitions
         DB::transaction(fn () => $this->transition($actor, $project, 'complete', $reason, $actualEndOn, $bfarConfirmed, $operation));
     }
 
-    public function auditHistory(User $actor, Project $project): LengthAwarePaginator
+    public function auditHistory(User $actor, Project $project, bool $workspace = false): LengthAwarePaginator
     {
-        return DB::transaction(function () use ($actor, $project) {
+        return DB::transaction(function () use ($actor, $project, $workspace) {
             [$actor, $project] = $this->scoped($actor, $project, 'viewAuditHistory');
 
-            return ProjectAuditLog::query()->visibleTo($actor)->where('project_id', $project->id)
-                ->orderByDesc('submitted_at')->orderByDesc('id')->paginate(25);
+            $query = ProjectAuditLog::query()->visibleTo($actor)->where('project_id', $project->id)
+                ->orderByDesc('submitted_at')->orderByDesc('id');
+            if (! $workspace) {
+                return $query->paginate(25);
+            }
+
+            return $query->with('actor:id,first_name,last_name')
+                ->paginate(25, pageName: 'audit_page')
+                ->through(function (ProjectAuditLog $entry): array {
+                    $transition = in_array($entry->action, ['project_suspend', 'project_resume', 'project_complete'], true);
+
+                    return [
+                        'actor' => trim($entry->actor?->first_name.' '.$entry->actor?->last_name),
+                        'role' => $entry->actor_role,
+                        'action' => $entry->action,
+                        'effective_on' => $entry->effective_on,
+                        'submitted_at' => $entry->submitted_at,
+                        'reason' => $transition ? $entry->reason : null,
+                        'from' => $transition ? ($entry->old_values['status'] ?? null) : null,
+                        'to' => $transition ? ($entry->new_values['status'] ?? null) : null,
+                    ];
+                });
         });
     }
 

@@ -18,6 +18,11 @@ final class ProjectSchema
             && Schema::hasTable('meeting_attendance'));
     }
 
+    public static function visitSharingAvailable(): bool
+    {
+        return self::remember(__FUNCTION__, fn (): bool => Schema::hasTable('project_audit_logs'));
+    }
+
     public static function membershipAttendanceAvailable(): bool
     {
         return self::meetingsAvailable()

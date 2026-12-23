@@ -25,6 +25,93 @@ use Mockery;
 
 trait ProjectContinuationHttpScenarios
 {
+    public function test_phase_5e_issue_workspace_projects_only_scoped_references_and_private_downloads(): void
+    {
+        [$project, , $unit, $treasurer, , $site] = $this->production();
+        $cycle = app(Stocking::class)->register($this->fo, $project, $unit, $this->today, 25, 'Existing stock', ProjectFundingSource::Saad);
+        $harvest = app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Partial, $this->today, 20);
+        $base = "/projects/{$project->id}";
+        $sale = $this->actingAs($treasurer)->postJson($this->financeHarvestUrl($project, $harvest).'/sales', $this->salePayload('5'))
+            ->assertCreated()->json('id');
+        $issue = $this->post("$base/issues", $this->issuePayload() + ['sale_id' => $sale, 'photos' => [$this->issuePhoto()]], ['Accept' => 'application/json'])
+            ->assertCreated()->json('id');
+        $photo = ProjectPhoto::query()->where('issue_id', $issue)->sole();
+        $member = route('member.projects.show', ['project' => $project, 'tab' => 'issues', 'issue' => $issue]);
+        $staff = route('field-officer.projects.show', ['project' => $project, 'tab' => 'issues', 'issue' => $issue]);
+        $download = route('projects.issues.evidence', [$project, $issue, $photo]);
+
+        $this->actingAs($this->secretary)->getJson("$base/issues?reference=sale_id")->assertOk()->assertExactJson(['data' => [], 'has_more' => false]);
+        $this->getJson("$base/issues?reference=cycle_id")->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('data.0.id', $cycle->id)
+            ->assertJsonPath('data.0.label', $site->name.' · '.$unit->label.' · Cycle 1 · '.now('Asia/Manila')->format('M j, Y'));
+        $this->getJson("$base/issues?reference=anything")->assertUnprocessable();
+        $this->get($member)->assertOk()->assertSee('Awaiting assessment')->assertDontSee($sale)
+            ->assertDontSee($download)->assertDontSee('data-continuation-open="assess"', false);
+        $this->actingAs($this->otherSecretary)->getJson("$base/issues?reference=cycle_id")->assertNotFound();
+        $this->actingAs($this->fo)->getJson("$base/issues?reference=sale_id")->assertOk()->assertJsonPath('data.0.id', $sale)
+            ->assertJsonMissingPath('data.0.gross_revenue');
+        $this->get($staff)->assertOk()->assertSee($download)->assertDontSee($photo->path)
+            ->assertSee('data-continuation-open="assess"', false)->assertDontSee('data-continuation-open="resolve"', false);
+        $this->actingAs($this->admin)->get(route('admin.projects.show', ['project' => $project, 'tab' => 'issues', 'issue' => $issue]))
+            ->assertOk()->assertDontSee('data-continuation-open="assess"', false);
+
+        $firstIssue = $project->issues()->findOrFail($issue);
+        for ($number = 1; $number <= 25; $number++) {
+            $firstIssue->replicate()->forceFill([
+                'title' => 'Synthetic issue '.$number,
+                'submitted_at' => $firstIssue->submitted_at->copy()->addSeconds($number),
+            ])->save();
+        }
+        $this->getJson("$base/issues?page=2")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $issue);
+        $this->actingAs($this->secretary)->get($member.'&page=2')->assertOk()
+            ->assertViewHas('records', fn ($records) => $records->currentPage() === 2 && $records->total() === 26)
+            ->assertSee('Back to project issues');
+    }
+
+    public function test_phase_5e_admin_overview_includes_blockers_outside_the_review_queue_and_safe_audit(): void
+    {
+        [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest();
+        $base = "/projects/{$project->id}";
+        $overview = route('admin.projects.show', $project);
+        $this->actingAs($this->admin)->get($overview)->assertOk()->assertSee('Finish all Growing cycles');
+        app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 10);
+        $this->postJson($this->financeHarvestUrl($project, $harvest).'/sales', $this->salePayload('5') + [
+            'fallback_reason' => 'Treasurer away', 'fo_unavailable_reason' => 'Field Officer on leave',
+        ])->assertCreated();
+        $this->get(route('admin.projects.show', ['project' => $project, 'tab' => 'finance', 'finance_view' => 'pending']))
+            ->assertOk()->assertSee('No entries are eligible for your review.');
+        $this->get($overview)->assertOk()->assertSee('Resolve pending financial entries')->assertDontSee('Finish all Growing cycles');
+        $this->postJson("$base/status/complete", $this->completionPayload())->assertUnprocessable();
+        $operation = $this->statusPayload('Review pending entries');
+        $this->postJson("$base/status/suspend", $operation)->assertNoContent();
+        $this->postJson("$base/status/suspend", $operation)->assertNoContent();
+        $this->get($overview.'?audit=1')->assertOk()->assertSee('Review pending entries')
+            ->assertDontSee($operation['operation_key'])->assertDontSee('request_fingerprint')->assertDontSee('old_values');
+        self::assertSame(1, ProjectAuditLog::query()->where('project_id', $project->id)->where('action', 'project_suspend')->count());
+        $this->actingAs($this->fo)->get(route('field-officer.projects.show', ['project' => $project, 'audit' => 1]))->assertForbidden();
+    }
+
+    public function test_phase_5e_explicit_graduation_allows_open_issue_warning_and_unavailable_share(): void
+    {
+        config(['project-workflow.graduation_thresholds.self_funded_share_percent' => null]);
+        $project = $this->approve();
+        // Model an existing project with an actual start but no comparable cycle quantities.
+        $project->forceFill(['workflow_status' => ProjectStatus::Ongoing, 'actual_start_date' => $this->yesterday])->save();
+        $base = "/projects/{$project->id}";
+        $issue = $this->actingAs($this->secretary)->postJson("$base/issues", $this->issuePayload())->assertCreated()->json('id');
+        $overview = route('admin.projects.show', $project);
+        $this->actingAs($this->admin)->getJson("$base/status/eligibility")->assertExactJson([
+            'self_funded_share_percent' => null, 'eligible_for_review' => false,
+        ]);
+        $this->get($overview)->assertOk()->assertSee('Unavailable')
+            ->assertSee('Open issues will remain in the project history.')->assertDontSee('Completion blockers');
+        $form = $this->completionPayload();
+        $this->postJson("$base/status/complete", array_diff_key($form, ['bfar_confirmed' => true]))
+            ->assertUnprocessable()->assertJsonValidationErrors('bfar_confirmed');
+        $this->postJson("$base/status/complete", $form)->assertNoContent();
+        $this->get($overview)->assertOk()->assertSee('records are read-only')->assertDontSee('data-continuation-open="complete"', false);
+        $this->getJson("$base/issues/$issue")->assertOk()->assertJsonPath('status', 'open');
+    }
+
     public function test_issue_http_scope_relationships_and_finance_privacy(): void
     {
         [$project, , $unit, $treasurer, $otherUnit, $site] = $this->production();

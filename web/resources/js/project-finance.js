@@ -1,6 +1,7 @@
 import '../css/projects/inventory.css';
 import '../css/projects/production.css';
 import '../css/projects/finance.css';
+import { prepareProjectWrite, sendProjectWrite } from './project-write';
 
 const messages = {
     400: 'The request could not be read. Check the fields and try again.',
@@ -75,7 +76,6 @@ function configureChoices(form) {
 
 async function submission(form, originalValues) {
     const fields = new FormData(form);
-    fields.delete('_token');
     if (fields.get('evidence') instanceof File && !fields.get('evidence').name) {
         fields.delete('evidence');
     }
@@ -84,25 +84,7 @@ async function submission(form, originalValues) {
             if (name !== 'reason' && fields.get(name) === value) fields.delete(name);
         }
     }
-    fields.set('operation_key', crypto.randomUUID());
-    let body = JSON.stringify(Object.fromEntries(fields));
-    let contentType = 'application/json';
-    if (form.enctype === 'multipart/form-data') {
-        const multipart = new Request(form.action, { method: 'POST', body: fields });
-        contentType = multipart.headers.get('content-type');
-        body = await multipart.blob();
-    }
-    return {
-        path: form.action,
-        expected: Number(form.dataset.expected),
-        body,
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': contentType,
-            'X-CSRF-TOKEN': form.elements._token.value,
-        },
-        uncertain: false,
-    };
+    return prepareProjectWrite(form, fields, Number(form.dataset.expected));
 }
 
 export function financeDrawer(root) {
@@ -237,14 +219,7 @@ export function financeDrawer(root) {
                 pending = await payload;
             }
             controls();
-            const response = await fetch(pending.path, {
-                method: 'POST',
-                headers: pending.headers,
-                body: pending.body,
-                cache: 'no-store',
-                redirect: 'manual',
-                signal: AbortSignal.timeout(15000),
-            });
+            const response = await sendProjectWrite(pending);
             if (response.type === 'opaqueredirect') {
                 if (!pending.uncertain) pending = null;
                 formErrors(form, 'Sign in again to continue.');

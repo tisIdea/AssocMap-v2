@@ -29,7 +29,7 @@
             @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
-@if (isset($tabs['history']) && in_array($tab, ['overview', 'history'], true))
+@if (isset($tabs['history']) && ($tab === 'history' || ($tab === 'overview' && ! isset($continuation['eligibility']))))
     <a class="admin-record-name mb-4 inline-block" href="{{ route($showRoute, ['project' => $project, 'tab' => 'history']) }}"
         @if ($tab === 'history') aria-current="page" @endif>Project Audit History</a>
 @endif
@@ -77,6 +77,10 @@
                 </div>
             @endif
         </dl>
+
+        @if (isset($continuation['eligibility']))
+            @include('projects.status-overview')
+        @endif
 
         <div class="grid min-w-0 gap-4 xl:grid-cols-[3fr_2fr]">
             <section class="workspace-card admin-record-panel min-w-0 break-words" aria-labelledby="project-information">
@@ -130,6 +134,10 @@
     @include('projects.production')
 @elseif ($tab === 'finance')
     @include('projects.finance')
+@elseif ($tab === 'issues')
+    @include('projects.issues')
+@elseif ($tab === 'visits')
+    @include('projects.visits')
 @else
     @include('projects.overview-records')
 @endif

@@ -74,7 +74,7 @@ trait ProjectNavigationHttpScenarios
         $this->actingAs($this->fo)->get($field)->assertOk()->assertSee($project->project_name)
             ->assertDontSee($approval)->assertDontSee(route('field-officer.projects.approval.download', $project));
         $this->get($field.'?tab=history')->assertNotFound();
-        $this->get($field.'?tab=visits')->assertOk()->assertSee('Save visit');
+        $this->get($field.'?tab=visits')->assertOk()->assertSee('Record Visit');
         $issue = $this->actingAs($this->secretary)->postJson("/projects/{$project->id}/issues", $this->issuePayload())
             ->assertCreated()->json('id');
         $issueUrl = route('field-officer.projects.show', ['project' => $project, 'tab' => 'issues', 'issue' => $issue]);

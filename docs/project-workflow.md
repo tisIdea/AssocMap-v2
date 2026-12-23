@@ -112,6 +112,7 @@ Register existing cycle	Yes	Yes	No	No
 Record harvest or loss	No	Yes	Existing cycles only	No
 Submit or verify finances	Preparation costs only	Yes	Yes	No
 Report or resolve issues	Yes	Yes	Yes	No
+Record project visits	Yes	Yes	Yes	No
 View authorized history	Yes	Yes	Yes	Yes
 11.2 Changes of responsibility
 Apply §§1.1 and 8.1. Expired terms and reassignment end prior access immediately. Successors inherit outstanding work within scope, never authorship. If no FO, Admin assigns replacement. Ordinary authorized work continues.
@@ -119,6 +120,13 @@ Apply §§1.1 and 8.1. Expired terms and reassignment end prior access immediate
 Single immutable Admin-readable log for imports, voids, receipts, fallback, corrections, status changes and graduation. Store authenticated actor, role, action, record, timestamp, reason and old/new values. Retain voids, disputes and original authors. Never hard-delete records with dependents.
 
 Admin-only corrections with reason. Void stocking only before harvest or other dependents. Atomically restore balance and recompute earliest start and stocking history. Preserve suspension. Block harvest edits invalidating sales, uses or later cycles. Correct finance only through audited Admin action.
+
+11.4 Project visit reports
+- Project Details → Visit Reports displays scoped history. The Field Officer's Project Visits sidebar entry links to the same project workspace. Only the currently assigned Field Officer can record a visit within their assignment dates. The server records their identity. Submitted visits are read-only.
+- Record the actual visit date in Asia/Manila, observations, recommendations and an optional follow-up date on or after the visit. The upcoming follow-up is the earliest authorized date on or after today. Follow-ups are informational. Recording a visit leaves project status, issues, site condition, production and finance unchanged.
+- Admins and the assigned Field Officer can read authorized older notes with the original recorder shown. Association officers and members can read only reports shared through the reviewed form. Older notes and submissions through the original unkeyed contract stay staff-only because their authors did not receive the member-visibility notice.
+- The reviewed form uses the existing project audit trail to mark a shared report and recognize an identical retry. The report and audit commit together. During an interrupted confirmation, retry the same submission in the original tab. If the tab is closed, check visit history before submitting again.
+
 12. Validation and recovery
 12.1 Records
 Require fields in §§2–9 and validate linked project, unit, cycle, source, date, amount and measure as applicable. Preserve author, review status and decision history.

@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -24,6 +25,18 @@ final class ProjectContinuationController extends Controller
     public function index(Request $request, Project $project): JsonResponse
     {
         $this->authorizeRead($project);
+
+        if ($request->query->has('reference')) {
+            Gate::authorize('reportIssue', $project);
+            $data = $request->validate([
+                'reference' => ['required', Rule::in(array_keys(Issues::LINKS))],
+                'reference_page' => ['sometimes', 'integer', 'min:1', 'max:100000'],
+            ]);
+
+            return response()->json($this->run(fn () => $this->issues->referenceOptions(
+                $request->user('web'), $project, $data['reference'], (int) ($data['reference_page'] ?? 1),
+            )));
+        }
 
         return response()->json($this->run(fn () => $this->issues->history($request->user('web'), $project)));
     }

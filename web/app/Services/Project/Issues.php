@@ -24,6 +24,7 @@ use App\Models\ProjectUnit;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 final class Issues
@@ -46,6 +47,18 @@ final class Issues
         'harvest_use_id' => [ProjectHarvestUse::class, 'used_on'],
     ];
 
+    public const REFERENCE_LABELS = [
+        'site_id' => 'Site',
+        'unit_id' => 'Production unit',
+        'cycle_id' => 'Production cycle',
+        'harvest_id' => 'Harvest',
+        'input_id' => 'Input',
+        'receipt_id' => 'Receipt',
+        'sale_id' => 'Sale',
+        'harvest_use_id' => 'Non-sale use',
+        'expense_id' => 'Expense',
+    ];
+
     private const PARENTS = [
         'sale_id' => ['harvest_id'],
         'harvest_use_id' => ['harvest_id'],
@@ -66,9 +79,9 @@ final class Issues
         });
     }
 
-    public function details(User $actor, Project $project, string $id): array
+    public function details(User $actor, Project $project, string $id, bool $workspace = false): array
     {
-        return DB::transaction(function () use ($actor, $project, $id) {
+        return DB::transaction(function () use ($actor, $project, $id, $workspace) {
             [$actor, $project] = $this->scoped($actor, $project);
             $issue = $project->issues()->findOrFail($id);
             $details = $issue->only([
@@ -76,10 +89,24 @@ final class Issues
                 'follow_up', 'resolution', 'recorded_by', 'submitted_at', 'investigated_by', 'investigated_at',
                 'resolved_by', 'resolved_at', 'resolved_on',
             ]);
-            foreach (array_keys(self::LINKS) as $key) {
-                if ($issue->$key && $this->referenceQuery($project, $key)->visibleTo($actor)->whereKey($issue->$key)->exists()) {
+            $references = [];
+            foreach (array_keys(self::REFERENCE_LABELS) as $key) {
+                if (! $issue->$key) {
+                    continue;
+                }
+                $query = $this->referenceQuery($project, $key)->visibleTo($actor)->whereKey($issue->$key);
+                if ($workspace) {
+                    if ($record = $this->withReferenceContext($query, $key)->first()) {
+                        $references[] = $this->referenceLabel($record, $key);
+                    }
+                } elseif ($query->exists()) {
                     $details[$key] = $issue->$key;
                 }
+            }
+            if ($workspace) {
+                $reporter = $issue->recordedBy()->first(['first_name', 'last_name']);
+                $details['reporter'] = trim($reporter?->first_name.' '.$reporter?->last_name);
+                $details['references'] = $references;
             }
             $details['photos'] = ProjectPhoto::query()->visibleTo($actor)->where('project_id', $project->id)
                 ->where('issue_id', $issue->id)->whereNull('published_at')->orderBy('id')->get(['id', 'caption']);
@@ -166,6 +193,70 @@ final class Issues
                 ->whereHas('harvest', fn ($q) => $q->where('project_id', $project->id)),
             default => $query->where('project_id', $project->id),
         };
+    }
+
+    public function referenceOptions(User $actor, Project $project, string $key, int $page): array
+    {
+        return DB::transaction(function () use ($actor, $project, $key, $page) {
+            [$actor, $project] = $this->scoped($actor, $project, 'reportIssue');
+            $this->status->ensure($actor, $project, 'issue');
+            $query = $this->withReferenceContext($this->referenceQuery($project, $key)->visibleTo($actor), $key);
+            if ($date = self::LINKS[$key][1]) {
+                $query->orderByDesc($date);
+            } else {
+                $query->orderBy(match ($key) {
+                    'site_id' => 'name',
+                    'unit_id' => 'label',
+                    'input_id' => 'item',
+                });
+            }
+            $rows = $query->orderBy('id')->simplePaginate(15, page: $page);
+
+            return [
+                'data' => $rows->getCollection()->map(fn ($record) => [
+                    'id' => $record->id,
+                    'label' => $this->referenceLabel($record, $key),
+                ])->values(),
+                'has_more' => $rows->hasMorePages(),
+            ];
+        });
+    }
+
+    private function withReferenceContext(Builder $query, string $key): Builder
+    {
+        return $query->with(match ($key) {
+            'unit_id' => ['site:id,name'],
+            'cycle_id' => ['unit:id,label,site_id', 'unit.site:id,name'],
+            'harvest_id' => ['cycle:id,cycle_number,unit_id', 'cycle.unit:id,label'],
+            'sale_id', 'harvest_use_id' => ['harvest:id,cycle_id,harvest_date', 'harvest.cycle:id,cycle_number,unit_id', 'harvest.cycle.unit:id,label'],
+            default => [],
+        });
+    }
+
+    private function referenceLabel(Model $record, string $key): string
+    {
+        $parts = match ($key) {
+            'site_id' => [$record->name],
+            'unit_id' => [$record->site?->name, $record->label],
+            'input_id' => [$record->item],
+            'cycle_id' => [$record->unit?->site?->name, $record->unit?->label, 'Cycle '.$record->cycle_number],
+            'harvest_id' => [$record->cycle?->unit?->label, 'Cycle '.$record->cycle?->cycle_number, ucfirst($record->kind->value).' harvest'],
+            'expense_id' => ['Expense', str($record->category)->headline()],
+            'sale_id', 'harvest_use_id' => [
+                $record->harvest?->cycle?->unit?->label,
+                $key === 'sale_id' ? 'Sale' : str($record->purpose->value)->headline(),
+                $record->harvest?->harvest_date?->format('M j, Y').' harvest',
+            ],
+            default => [self::REFERENCE_LABELS[$key]],
+        };
+        if ($date = self::LINKS[$key][1]) {
+            $parts[] = $record->$date?->format('M j, Y');
+        }
+        if (in_array($key, ['receipt_id', 'expense_id', 'sale_id', 'harvest_use_id'], true) && $record->submitted_at) {
+            $parts[] = 'Recorded '.$record->submitted_at->timezone('Asia/Manila')->format('M j, g:i:s A');
+        }
+
+        return implode(' · ', array_filter($parts));
     }
 
     private function links(User $actor, Project $project, string $date, array $links): array
