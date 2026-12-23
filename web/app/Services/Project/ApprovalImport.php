@@ -18,6 +18,7 @@ use App\Models\ProjectStocking;
 use App\Models\User;
 use App\Services\ProjectApprovalExtraction;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +154,29 @@ final class ApprovalImport
         ];
     }
 
+    public function preview(User $actor, Association $association, string $commodityName, string $system): array
+    {
+        $commodity = Commodity::query()->where('name', $commodityName)->firstOrFail();
+        $matches = $this->matches($association->id, $commodity->id, $this->text($system, 'production system', 100))->get();
+        $open = $this->openMatches($matches);
+        $project = $open->count() === 1 ? $open->first() : null;
+
+        return [
+            'state' => match (true) {
+                $open->count() > 1 => 'ambiguous',
+                $project?->workflow_status === ProjectStatus::Suspended => 'suspended',
+                $project !== null => 'append',
+                $matches->isEmpty() => 'new',
+                $actor->recognizedRole() === AccountRole::Admin => 'new_intervention',
+                default => 'administrator_required',
+            },
+            'project' => $project === null ? null : [
+                'id' => $project->id, 'name' => $project->project_name, 'code' => $project->project_code,
+                'status' => $project->workflow_status->value,
+            ],
+        ];
+    }
+
     private function matchProject(User $actor, Association $association, Commodity $commodity, array $review): Project
     {
         if (! $association->barangay()->whereHas('municipality', fn ($query) => $query->inCebu())->exists()) {
@@ -162,12 +186,16 @@ final class ApprovalImport
             ?? throw new DomainRuleException('Select an available commodity.');
         $system = $this->text($review['production_system'] ?? '', 'production system', 100);
         $matches = $this->matches($association->id, $commodity->id, $system)->orderBy('id')->lockForUpdate()->get();
-        $open = $matches->filter(fn (Project $project) => $project->archived_at === null && $project->workflow_status !== ProjectStatus::Completed);
+        $open = $this->openMatches($matches);
         if ($open->count() > 1) {
             throw new DomainRuleException('More than one project matches this approval. Ask an administrator to review it.');
         }
-        if ($open->isNotEmpty()) {
-            return $open->first();
+        $matchingProject = $open->first();
+        if (array_key_exists('expected_project_id', $review) && $review['expected_project_id'] !== $matchingProject?->id) {
+            throw new DomainRuleException('The matching project changed. Review the confirmation again.');
+        }
+        if ($matchingProject !== null) {
+            return $matchingProject;
         }
         if ($matches->isNotEmpty() && (($review['new_intervention_confirmed'] ?? false) !== true || $actor->recognizedRole() !== AccountRole::Admin)) {
             throw new DomainRuleException('An administrator must confirm a new approved intervention for this project.');
@@ -192,6 +220,11 @@ final class ApprovalImport
             'workflow_status' => ProjectStatus::NotStarted,
             'created_by' => $actor->id,
         ]);
+    }
+
+    private function openMatches(Collection $matches): Collection
+    {
+        return $matches->filter(fn (Project $project) => $project->archived_at === null && $project->workflow_status !== ProjectStatus::Completed);
     }
 
     private function matches(string $association, int $commodity, string $system): Builder

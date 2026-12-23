@@ -63,18 +63,22 @@ The web and queue processes share the same application key, private upload disk,
 
 Reviews expire after 24 hours. An extraction attempt that stays pending for 10 minutes can be retried. Laravel's scheduler runs `projects:clean-approval-reviews` hourly to remove expired, unreferenced uploads after a one-hour grace period and prune expired approval entries from the database cache. Run the scheduler on the same release with access to the private disk and cache. A confirmed document can keep its original object in the review upload directory, so that directory needs reference-aware cleanup through the command. Keep private responses and PDFs out of the PWA cache and keep the cache tables inaccessible to public database clients.
 
-Phase 5 should replace the intake form and `project-intake.js` preview calls with this authenticated JSON flow. Send the session CSRF token on writes.
+The **Register approved project** and **Add approved provision** screens use the authenticated JSON flow below. Writes include the session CSRF token.
 
 | Action | Endpoint under `/projects/approval-reviews` |
 | --- | --- |
 | Start | `POST /` with `approval_pdf` or `approval_document_id`. An FO reusing a document also supplies an assigned `association_id` already linked to the document. |
 | Poll | `GET /{review}` returns status, expiry, warnings and the authorized association selector. |
 | Review | `GET /{review}/associations/{association}` returns only the selected beneficiary's suggestions, missing fields and evidence. |
+| Reuse options | `GET /sources/{association}` lists documents available to the actor for that association. Field Officers receive labels for linked documents without the source filename. |
+| Project match | `GET /{review}/associations/{association}/match` checks the reviewed commodity and production system. Confirmation rechecks the expected project under the import transaction. |
 | Retry | `POST /{review}/retry` queues a failed or manual review again while the source is available. |
 | Confirm | `POST /{review}/associations/{association}/confirm` submits the reviewed project fields and allocations, plus `bfar_approved` and `reviewed`. Send `project_index` for distinct groups and `suggestion_index` on each reviewed source line. Document corrections with `review_note` and line `source_reference` as applicable. |
 | Download | `GET /{review}/document` serves the source PDF to the owning administrator. The existing project download also requires an administrator. |
 
-Handle `processing`, `ready`, `manual_review`, and `failed` outcomes, and show an expired or unavailable state for HTTP 410. Keep corrected input available on validation or retryable failures. Display source schedules and pages. The Admin allocation void action uses `POST /projects/{project}/allocations/{input}/void` with `reason` and `event_on`. The legacy create forms still render, and their submit and preview routes now return 410. Remove the FO raw PDF link when wiring the scoped review interface.
+Handle `processing`, `ready`, `manual_review`, and `failed` outcomes, and show an expired or unavailable state for HTTP 410. Keep corrected input available on validation or retryable failures. Display source schedules and pages. The Admin allocation void action uses `POST /projects/{project}/allocations/{input}/void` with `reason` and `event_on`. The retired create and preview write routes return 410. The wizard uses the authorized project URL returned by confirmation and only renders a source download link for Administrators.
+
+For a disposable browser walkthrough, use the verified disposable environment for both the web process and the worker. Set the same application key, `PRIVATE_UPLOADS_DISK=local`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, and a dedicated `DB_QUEUE=assocmap-approval-ui` in both terminals. Set the absolute `APPROVAL_PDF_OPENDATALOADER_JAR` path and Java for the worker. Start the worker from `web/` with `php artisan queue:work database --env=disposable --queue=assocmap-approval-ui --timeout=60`. Use `--no-reload` on the Laravel dev server when passing the disposable settings as process variables.
 
 ## Authenticated workspaces
 

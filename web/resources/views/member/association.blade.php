@@ -33,26 +33,19 @@
             <p>Member</p>
         @endforelse
     </section>
-    @if ($projects->isNotEmpty() || $projects->hasPages())
-    <section class="workspace-card admin-record-panel">
-        <h2>Association projects</h2>
-        @foreach ($projects as $project)
-            <article class="my-4">
-                <h3>{{ $project->project_name }}</h3>
-                <ul>
-                    <li><a href="{{ route('projects.issues.index', $project) }}">Project issues and reports</a></li>
-                    @if (array_intersect(['treasurer', 'secretary'], $positions))
-                        <li><a href="{{ route('projects.production', $project) }}">Production monitoring</a></li>
-                    @endif
-                    @if (in_array('secretary', $positions, true))
-                        <li><a href="{{ route('projects.inputs', $project) }}">Project Inputs</a></li>
-                        <li><a href="{{ route('projects.site-readiness', $project) }}">Site Progress</a></li>
-                        <li><a href="{{ route('member.training-attendance', $project) }}">Training attendance</a></li>
-                    @endif
-                </ul>
-            </article>
-        @endforeach
-        <x-admin.record-pagination :records="$projects" label="Association project pages" />
+    <section class="workspace-card admin-record-panel" aria-labelledby="association-projects">
+        <div class="admin-record-panel-heading">
+            <h2 id="association-projects">Association projects</h2>
+            <a class="admin-record-name" href="{{ route('member.workspace.projects', ['association_id' => $membership->association_id]) }}">View all projects</a>
+        </div>
+        @if ($projectCounts->isEmpty())
+            <p class="admin-record-empty">No projects have been registered for this association.</p>
+        @else
+            <dl class="admin-record-facts">
+                @foreach (\App\Models\ProjectStatus::cases() as $status)
+                    <div><dt>{{ $status->value }}</dt><dd>{{ $projectCounts->get($status->value, 0) }}</dd></div>
+                @endforeach
+            </dl>
+        @endif
     </section>
-    @endif
 @endsection

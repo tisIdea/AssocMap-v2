@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProjectApprovalReviewController;
+use App\Http\Controllers\ProjectWorkspaceController;
 use App\Http\Controllers\WorkspaceDirectoryController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,9 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
     ->controller(ProjectApprovalReviewController::class)->group(function (): void {
         Route::prefix('projects/approval-reviews')->name('projects.approval-reviews.')->group(function (): void {
             Route::post('/', 'store')->middleware('throttle:10,1,approval-review-write')->name('store');
+            Route::get('/sources/{association}', 'sources')->middleware('throttle:60,1,approval-review-read')->name('sources');
+            Route::get('/{review}/associations/{association}/match', 'matchPreview')->whereUuid('review')
+                ->middleware('throttle:60,1,approval-review-read')->name('match');
             Route::get('/{review}', 'show')->middleware('throttle:60,1,approval-review-read')->name('show');
             Route::get('/{review}/associations/{association}', 'select')->middleware('throttle:60,1,approval-review-read')->name('select');
             Route::get('/{review}/document', 'download')->middleware('throttle:10,1,approval-review-download')->name('download');
@@ -56,7 +60,8 @@ foreach (array_keys($contextPages) as $workspace) {
         }
 
         foreach ($pages as $page => $title) {
-            Route::get($page, WorkspaceDirectoryController::class)->name($namePrefix.$page)
+            $action = $page === 'projects' ? [ProjectWorkspaceController::class, 'index'] : WorkspaceDirectoryController::class;
+            Route::get($page, $action)->name($namePrefix.$page)
                 ->defaults('workspace', $workspace)->defaults('page', $page)->defaults('title', $title);
         }
     });

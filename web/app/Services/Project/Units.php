@@ -18,6 +18,13 @@ final class Units
 
     public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit) {}
 
+    public function compatibleTypes(Project $project): array
+    {
+        $system = mb_strtolower(Str::squish($project->production_system));
+
+        return config('project-workflow.unit_types')[$system] ?? [$system];
+    }
+
     public function create(User $actor, Project $project, ProjectSite $site, string $label, string $type): ProjectUnit
     {
         return DB::transaction(function () use ($actor, $project, $site, $label, $type): ProjectUnit {
@@ -28,9 +35,7 @@ final class Units
             $site = $this->site($project, $site);
             $label = $this->text($label, 'unit label', 100);
             $type = $this->text($type, 'unit type', 50);
-            $system = mb_strtolower(Str::squish($project->production_system));
-            $compatible = config('project-workflow.unit_types')[$system] ?? [$system];
-            if (! in_array(mb_strtolower($type), $compatible, true)) {
+            if (! in_array(mb_strtolower($type), $this->compatibleTypes($project), true)) {
                 throw new DomainRuleException('Select the unit type approved for this project.');
             }
             if ($project->units()->whereRaw('lower(label) = ?', [mb_strtolower($label)])->exists()) {

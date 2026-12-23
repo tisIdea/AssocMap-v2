@@ -27,6 +27,61 @@ use Illuminate\Support\Str;
 
 trait ProjectHarvestHttpScenarios
 {
+    public function test_harvest_workspace_projects_full_totals_and_keeps_detail_and_audit_scoped(): void
+    {
+        $this->withoutVite();
+        [$project, $input, $unit, $treasurer] = $this->production();
+        $cycle = app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->yesterday, 30, 'Stocked');
+        $url = $this->harvestCycleUrl($project, $cycle);
+        $workspace = ['project' => $project, 'tab' => 'production', 'cycle' => $cycle->id];
+        $member = route('member.projects.show', $workspace);
+        $production = route('member.projects.show', ['project' => $project, 'tab' => 'production']);
+        $this->actingAs($treasurer);
+        $last = null;
+        foreach (range(1, 26) as $entry) {
+            $last = $this->postJson("$url/harvests", $this->harvestPayload('partial', '1.125'))->assertCreated()->json('id');
+        }
+        ProjectHarvest::findOrFail($last)->forceFill([
+            'voided_by' => $this->admin->id, 'voided_at' => now(), 'void_reason' => 'Synthetic historical void',
+        ])->save();
+        $this->getJson("$url/harvests")->assertOk()->assertJsonCount(25, 'data');
+        $this->getJson("$url/harvests?page=2")->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("$url/performance")->assertOk()->assertJsonMissingPath('partial_count');
+        $this->getJson("$url/performance?workspace=1")->assertOk()
+            ->assertJsonPath('total_kg', '28.125')->assertJsonPath('partial_count', 25)
+            ->assertJsonPath('latest_partial_on', $this->today)->assertJsonPath('performance', null)
+            ->assertJsonPath('expected_harvest_on', null);
+        $this->getJson("$url/harvests/$last?workspace=1")->assertOk()
+            ->assertJsonMissingPath('recorded_by')->assertJsonMissingPath('fallback_reason')->assertJsonMissingPath('correction_block');
+        $this->get($member.'&harvest_view=history')->assertOk()->assertSee('Chronological Harvest Records')->assertSee('Record Harvest');
+        $history = $this->get($production.'&production_view=harvests&harvest_kind=partial&page=2')->assertOk()->viewData('records');
+        self::assertSame(25, $history['harvestHistory']->total());
+        self::assertSame('28.125', $history['totals']->first());
+
+        $this->actingAs($this->secretary)->get($member.'&harvest_view=performance')->assertOk()->assertSee('Harvest Schedule and Performance')
+            ->assertSee('Report Production Loss')->assertDontSee('Chronological Harvest Records');
+        $this->get($member.'&harvest_view=history')->assertForbidden();
+        $this->get($production.'&production_view=harvests')->assertOk()
+            ->assertSee('Individual harvest records require harvest-history access')->assertDontSee('View Harvest Details');
+        $this->getJson("$url/performance?workspace=1")->assertOk()->assertJsonPath('total_kg', '28.125')->assertJsonMissingPath('latest_partial_on');
+        $this->getJson("$url/harvests/$last?workspace=1")->assertForbidden();
+        $this->postJson("$url/production-loss", [
+            'operation_key' => (string) Str::uuid(), 'title' => 'Synthetic production loss',
+            'incident_on' => $this->today, 'description' => 'Synthetic loss following partial harvest.',
+        ])->assertCreated();
+        $this->get($member.'&harvest_view=harvests')->assertOk()
+            ->assertSee('The cycle remains open')->assertDontSee('Report Production Loss')->assertDontSee('Record Zero Final Harvest');
+        $this->actingAs($treasurer)->get($member.'&harvest_view=harvests')->assertOk()->assertSee('Record Zero Final Harvest');
+        $this->actingAs($this->otherSecretary)->get($member.'&harvest_view=performance')->assertNotFound();
+        $this->actingAs($this->admin)->getJson("$url/harvests/$last?workspace=1")->assertOk()
+            ->assertJsonPath('recorded_by', $treasurer->id)->assertJsonPath('correction_block', 'This harvest was voided.')
+            ->assertJsonPath('void_reason', 'Synthetic historical void');
+        $this->getJson("$url/harvests/$last")->assertOk()->assertJsonMissingPath('correction_block')->assertJsonMissingPath('recorder_name');
+        $reason = ['operation_key' => (string) Str::uuid(), 'reason' => 'Synthetic blocked stocking edit'];
+        $this->postJson("$url/stocking/corrections", $reason + ['stocked_count' => 25])->assertUnprocessable();
+        $this->postJson("$url/stocking/void", $reason)->assertUnprocessable();
+    }
+
     public function test_harvest_http_enforces_current_authority_fallback_and_read_projection(): void
     {
         [$project, $input, $unit, $treasurer] = $this->production();
@@ -181,6 +236,8 @@ trait ProjectHarvestHttpScenarios
             ->assertJsonPath('status', 'lost')->assertJsonPath('performance', 'Total Production Loss')
             ->assertJsonPath('expected_harvest_on', $this->today)->assertJsonPath('variance_kg', '-20.000')
             ->assertJsonPath('achievement_percent', '0.00')->assertJsonPath('timing', null)->assertJsonPath('completed_cycles', 1);
+        $this->withoutVite()->get(route('member.projects.show', ['project' => $project, 'tab' => 'production', 'cycle' => $lost->id]))
+            ->assertOk()->assertSee('Documented production loss')->assertDontSee('data-production-open="harvest"', false);
         $this->actingAs($this->admin)->postJson("$lostUrl/harvests/$lostFinal/corrections", $this->harvestCorrection('1'))->assertUnprocessable();
         self::assertNull($mixed->refresh()->loss_issue_id);
         self::assertSame($partialLoss, ProjectHarvest::findOrFail($finalId)->loss_issue_id);
@@ -194,7 +251,8 @@ trait ProjectHarvestHttpScenarios
 
     public function test_harvest_http_preserves_seaweed_basis_and_decimal_precision(): void
     {
-        [$project, , $unit, $treasurer] = $this->production();
+        $this->withoutVite();
+        [$project, , $unit, $treasurer, $second] = $this->production();
         $this->commodity->forceFill(['name' => 'Seaweed'])->save();
         $cycle = app(Stocking::class)->register($this->fo, $project, $unit, $this->today, 30, 'Existing seaweed', ProjectFundingSource::Saad);
         $url = $this->harvestCycleUrl($project, $cycle);
@@ -207,6 +265,11 @@ trait ProjectHarvestHttpScenarios
         $this->postJson("$url/harvests", $final + ['weight_basis' => 'fresh'])->assertCreated();
         $this->getJson("$url/performance")->assertOk()->assertJsonPath('total_kg', '70.579')
             ->assertJsonPath('weight_basis', 'fresh')->assertJsonPath('expected_kg', null)->assertJsonPath('timing', null);
+        $dry = app(Stocking::class)->register($this->fo, $project, $second, $this->today, 30, 'Existing second seaweed unit', ProjectFundingSource::Saad);
+        $this->postJson($this->harvestCycleUrl($project, $dry).'/harvests', $this->harvestPayload('partial', '6.125') + ['weight_basis' => 'dry'])
+            ->assertCreated();
+        $this->get(route('member.projects.show', ['project' => $project, 'tab' => 'production']))
+            ->assertOk()->assertSee('70.579 kg · Fresh')->assertSee('6.125 kg · Dry')->assertDontSee('76.704 kg');
     }
 
     public function test_harvest_http_scopes_nested_cycles_harvests_and_losses(): void
@@ -285,6 +348,9 @@ trait ProjectHarvestHttpScenarios
         $finance->sale($treasurer, $project, $sold, $this->today, 8, 100);
         $finance->useHarvest($treasurer, $project, $used, $this->today, 8, HarvestUsePurpose::Retained);
         app(Issues::class)->report($treasurer, $project, 'harvest', 'Damage', $this->today, 'Observed damage', ['harvest_id' => $linked]);
+        $this->getJson("$url/harvests/{$sold->id}?workspace=1")->assertOk()->assertJsonPath('correction_block', 'Sales are linked to this harvest.');
+        $this->getJson("$url/harvests/{$used->id}?workspace=1")->assertOk()->assertJsonPath('correction_block', 'Stock uses are linked to this harvest.');
+        $this->getJson("$url/harvests/{$linked->id}?workspace=1")->assertOk()->assertJsonPath('correction_block', 'An issue is linked to this harvest.');
         foreach ([$sold, $used, $linked] as $dependent) {
             $this->postJson("$url/harvests/{$dependent->id}/corrections", $this->harvestCorrection('5'))->assertUnprocessable();
             self::assertSame('10.000', $dependent->refresh()->quantity);
@@ -297,6 +363,8 @@ trait ProjectHarvestHttpScenarios
             ->assertJsonPath('performance', 'Above Estimate')->assertJsonPath('variance_kg', '25.125')
             ->assertJsonPath('achievement_percent', '183.75')->assertJsonPath('timing', 'Early');
         $stock->record($treasurer, $project, $unit, $input, $this->today, 10, 'Next cycle');
+        $this->getJson("$url/harvests/$final?workspace=1")->assertOk()
+            ->assertJsonPath('correction_block', 'A later production cycle is recorded on this unit.');
         $this->postJson($changeFinal, $this->harvestCorrection('6'))->assertUnprocessable();
     }
 

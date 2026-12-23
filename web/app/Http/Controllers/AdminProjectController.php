@@ -2,63 +2,36 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Association;
+use App\Http\Requests\ProjectDirectoryRequest;
 use App\Models\Project;
 use App\Services\Project\Finances;
-use App\Services\ProjectActivityService;
+use App\Services\Project\ProjectDirectory;
+use App\Services\Project\ProjectOverview;
 use App\Services\ProjectInputs;
 use App\Services\ProjectTrainingRecords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class AdminProjectController extends Controller
 {
-    public function index(Request $request): View
+    public function index(ProjectDirectoryRequest $request, ProjectDirectory $directory): View
     {
-        $query = $request->query('q');
-        $search = is_string($query) ? mb_substr(trim($query), 0, 100) : '';
-        $openIssues = $request->query('attention') === 'open-issues';
-        $activeOnly = $request->query('attention') === 'active';
-        $associationId = $request->query('association_id');
-        $associationFilter = is_string($associationId) && $associationId !== ''
-            ? Association::query()->whereNull('archived_at')->findOrFail(
-                $request->validate(['association_id' => ['required', 'uuid']])['association_id'],
-                ['id', 'name'],
-            )
-            : null;
-
-        $projects = Project::query()->with('association.barangay.municipality')
-            ->when($openIssues, fn (Builder $query) => $query->withOpenIssues())
-            ->when($activeOnly, fn (Builder $query) => $query->activeForMonitoring())
-            ->when($associationFilter, fn (Builder $query, Association $association) => $query->where('association_id', $association->id))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $query) use ($search): void {
-                    $query->whereLike('project_code', "%{$search}%")->orWhereLike('project_name', "%{$search}%");
-                });
-            })
-            ->orderByDesc('id')->paginate(15)->withQueryString();
-
-        return view('admin.projects.index', compact('projects', 'search', 'openIssues', 'activeOnly', 'associationFilter'));
+        return view('admin.projects.index', $directory->data($request->user('web'), $request->validated()));
     }
 
-    public function show(Request $request, string $project, ProjectActivityService $activity, ProjectInputs $inputs): View
+    public function show(Request $request, string $project, ProjectOverview $overview, ProjectInputs $inputs): View
     {
-        $project = Project::query()->with(['association.barangay.municipality', 'commodity', 'approvalDocument', 'closingAdministrator'])
-            ->findOrFail($project);
-        $activeRecord = $project->archived_at === null && $project->association->archived_at === null;
         $actor = $request->user('web');
-        $summary = $activeRecord
-            ? $activity->summary($actor, $project)
-            : $activity->archivedSummary($actor, $project);
-        // The old panel treats visits as a prerequisite and submits to the retired closure action.
-        unset($summary['closure']);
+        $project = Project::query()->visibleTo($actor)->findOrFail($project);
         $section = $request->query('records');
+        if ($section === null || $request->has('tab')) {
+            return view('admin.projects.show', $overview->data($actor, $project, $request->query('tab'), $request->query('issue')));
+        }
+
+        abort_unless($actor->can('view', $project), 404);
         $section = in_array($section, ['visits', 'deliveries', 'trainings', 'harvests', 'sales', 'issues'], true) ? $section : 'visits';
-        $saleFor = null;
         $harvest = $section === 'sales' && $request->filled('harvest')
             ? $project->harvests()->effective()->findOrFail($request->validate(['harvest' => ['required', 'uuid']])['harvest'])
             : null;
@@ -75,11 +48,8 @@ class AdminProjectController extends Controller
                 $receipts = $inputs->receipts($project, $records->first(), staff: true);
             }
         }
-        $sitesAvailable = $activeRecord && DB::getDriverName() === 'pgsql';
-        $photosAvailable = Schema::hasTable('project_photos');
-        $canRecord = $activeRecord && $project->acceptsMonitoring() && ! in_array($section, ['sales', 'harvests'], true);
 
-        return view('admin.projects.show', compact('project', 'summary', 'records', 'section', 'sitesAvailable', 'photosAvailable', 'saleFor', 'canRecord', 'selected', 'receipts'));
+        return view('admin.projects.legacy-records', compact('project', 'records', 'section', 'selected', 'receipts'));
     }
 
     private function activityRecords(Project $project, string $section, ProjectInputs $inputs, ?string $selected, ?string $harvestId): LengthAwarePaginator

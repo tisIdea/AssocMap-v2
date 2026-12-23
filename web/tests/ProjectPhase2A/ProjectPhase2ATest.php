@@ -54,6 +54,7 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectHarvestHttpScenarios;
     use ProjectHttpWriterRaceScenarios;
     use ProjectLegacyHttpScenarios;
+    use ProjectNavigationHttpScenarios;
     use ProjectPhase2BScenarios;
     use ProjectPhase2DScenarios;
     use ProjectProductionHttpScenarios;

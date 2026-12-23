@@ -16,6 +16,6 @@ class ProjectVisitController extends Controller
         $visit = $this->records->recordVisit($request->user('web'), $project, $request->validated());
 
         return $request->expectsJson() ? response()->json($visit, 201)
-            : redirect()->route('field-officer.projects.show', $project)->with('status', 'Visit recorded.');
+            : redirect()->route('field-officer.projects.show', ['project' => $project, 'tab' => 'visits'])->with('status', 'Visit recorded.');
     }
 }

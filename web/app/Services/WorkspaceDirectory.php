@@ -130,7 +130,7 @@ class WorkspaceDirectory
                 'title' => $project->project_name,
                 'detail' => $project->association->name,
                 'status' => $project->workflow_status->value,
-                'url' => route($route, $project),
+                'url' => route($route, $page === 'visits' ? ['project' => $project, 'tab' => 'visits'] : $project),
             ]);
     }
 

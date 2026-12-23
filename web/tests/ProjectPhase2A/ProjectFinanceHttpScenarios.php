@@ -58,6 +58,10 @@ trait ProjectFinanceHttpScenarios
             ->assertJsonPath('income_status', 'Income Generating')->assertJsonPath("available_kg.{$harvest->id}", '40.000');
         $this->postJson("$finance/expenses/$expense/review", $this->reviewPayload())->assertNoContent();
         $this->getJson($summary)->assertOk()->assertJsonPath('gross', '4000.00')->assertJsonPath('net', '3000.00');
+        $this->actingAs($treasurer)->postJson("$finance/investments", [
+            'operation_key' => (string) Str::uuid(), 'planned_on' => $this->today, 'source' => 'Separate savings', 'amount' => '5000',
+        ])->assertCreated();
+        $this->getJson($summary)->assertOk()->assertJsonPath('net', '3000.00');
         self::assertSame(1, ProjectAuditLog::where('record_id', $sale)->where('action', 'finance_verified')->count());
         $this->getJson("$finance/uses/$use")->assertOk()->assertJsonPath('status', 'pending_verification');
 
@@ -71,6 +75,49 @@ trait ProjectFinanceHttpScenarios
         $this->assignOfficer($this->association, $vicePresident, $this->today, position: 'vice_president');
         $this->actingAs($vicePresident)->getJson($summary)->assertOk()->assertJsonPath('gross', '4000.00')->assertJsonPath('available_kg', null);
         $this->getJson("$finance/uses/$use")->assertForbidden();
+    }
+
+    public function test_finance_workspace_scopes_history_and_withholds_saad_amounts(): void
+    {
+        [$project, $cycle, $treasurer, $partial] = $this->financeHarvest();
+        $final = app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, '20');
+        $base = route('member.projects.show', $project);
+        $history = $base.'?tab=finance';
+        $cycleView = $base.'?tab=production&cycle='.$cycle->id.'&cycle_finance=1';
+        $this->actingAs($treasurer);
+        $sale = $this->postJson($this->financeHarvestUrl($project, $partial).'/sales', $this->salePayload('10') + [
+            'buyer' => 'Private workspace buyer',
+        ])->assertCreated()->json('id');
+        $lastSale = $this->postJson($this->financeHarvestUrl($project, $final).'/sales', $this->salePayload('2'))->assertCreated()->json('id');
+        for ($number = 0; $number < 15; $number++) {
+            $this->postJson($this->financeHarvestUrl($project, $partial).'/sales', $this->salePayload('1'))->assertCreated();
+        }
+        $unit = $project->units()->whereKeyNot($cycle->unit_id)->firstOrFail();
+        $other = app(Stocking::class)->record($treasurer, $project, $unit, $this->input($project), $this->today, 10, 'Second unit');
+        $otherHarvest = app(Harvests::class)->record($treasurer, $project, $other, ProjectHarvestKind::Partial, $this->today, '30');
+        $otherSale = $this->postJson($this->financeHarvestUrl($project, $otherHarvest).'/sales', $this->salePayload('3'))->assertCreated()->json('id');
+        $this->get($history)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee($otherSale)->assertDontSee('Private workspace buyer');
+        $this->get($history.'&finance_page=2')->assertOk()->assertSee($sale)->assertSee($lastSale)->assertDontSee($otherSale);
+        $this->get($cycleView.'&finance_page=2')->assertOk()->assertSee('120 kg')->assertSee($sale)->assertDontSee($otherSale)
+            ->assertDontSee('Verified gross')->assertDontSee('Estimated cycle net');
+        $this->get($cycleView.'&finance_entry='.$otherSale)->assertNotFound();
+        $this->get($history.'&finance_view=pending')->assertNotFound();
+        $this->get($history.'&finance_entry='.$sale)->assertOk()->assertSee('Private workspace buyer')->assertDontSee('₱1,000.00');
+        $this->getJson($this->financeHarvestUrl($project, $partial).'?workspace=1')
+            ->assertOk()->assertJsonPath('finance.available_kg', '75.000')->assertJsonPath('finance.can_record', true);
+        $this->getJson($this->financeHarvestUrl($project, $final).'?workspace=1')
+            ->assertOk()->assertJsonPath('finance.available_kg', '18.000')->assertJsonPath('finance.can_record', true);
+
+        $this->actingAs($this->fo)->postJson($this->financeUrl($project)."/sales/$sale/review", $this->reviewPayload())->assertNoContent();
+        $president = User::factory()->create();
+        $this->assignOfficer($this->association, $president, $this->today, position: 'president');
+        $this->actingAs($president)->get($history)->assertNotFound();
+        $this->get($cycleView)->assertNotFound();
+        $this->getJson($this->financeUrl($project)."/sales/$sale")->assertForbidden();
+        $this->getJson($this->financeHarvestUrl($project, $partial).'?workspace=1')->assertForbidden();
+        $this->getJson($this->productionUrl($project)."/cycles/{$cycle->id}/finance")->assertOk()
+            ->assertJsonPath('gross', '1000.00')->assertJsonPath('net', null)->assertJsonPath('available_kg', null);
     }
 
     public function test_finance_http_current_treasurer_and_fallback_permissions(): void
@@ -235,6 +282,11 @@ trait ProjectFinanceHttpScenarios
             investment: $project->investmentPlans()->findOrFail($planId));
         $this->getJson($this->productionUrl($project)."/cycles/{$cycle->id}/finance")->assertOk()->assertJsonPath('net', '-50.00');
         app(ProjectStatusTransitions::class)->suspend($this->admin, $project, 'Review cycle', $this->today);
+        $this->postJson("$finance/investments", [
+            'operation_key' => (string) Str::uuid(), 'planned_on' => $this->today, 'source' => 'Savings', 'amount' => '20',
+        ])->assertUnprocessable();
+        $this->get(route('member.projects.show', ['project' => $project, 'tab' => 'finance']))
+            ->assertOk()->assertSee('Record expense')->assertDontSee('Plan investment');
         $suspended = $this->postJson("$finance/expenses", $this->expensePayload('5') + ['cycle_id' => $cycle->id])->assertCreated()->json('id');
         $this->actingAs($this->fo)->postJson("$finance/expenses/$suspended/review", $this->reviewPayload())->assertNoContent();
         $this->actingAs($this->admin)->postJson("$finance/expenses/$suspended/corrections", [
@@ -416,6 +468,34 @@ trait ProjectFinanceHttpScenarios
         $this->postJson("$url/sales", $form)->assertCreated()->assertJsonPath('id', $sale);
         $this->getJson($this->productionUrl($project)."/cycles/{$cycle->id}/finance")->assertOk()->assertJsonPath('gross', '1000.00')
             ->assertJsonPath('net', null);
+    }
+
+    public function test_finance_workspace_rejects_zero_and_voided_harvest_allocations(): void
+    {
+        [$project, $cycle, $treasurer, $partial] = $this->financeHarvest();
+        $voided = app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Partial, $this->today, '9');
+        $voided->forceFill(['voided_at' => now(), 'voided_by' => $this->admin->id, 'void_reason' => 'Historical synthetic void'])->save();
+        $base = $this->productionUrl($project)."/cycles/{$cycle->id}";
+        $loss = $this->actingAs($this->secretary)->postJson("$base/production-loss", [
+            'incident_on' => $this->today, 'title' => 'Synthetic loss', 'description' => 'Destroyed remaining stock',
+        ])->assertCreated()->json('id');
+        $zero = $this->actingAs($treasurer)->postJson("$base/harvests", $this->harvestPayload('final', '0') + [
+            'loss_issue_id' => $loss,
+        ])->assertCreated()->json('id');
+        $this->getJson("$base/harvests/$zero?workspace=1")->assertOk()
+            ->assertJsonPath('finance.available_kg', '0.000')->assertJsonPath('finance.can_record', false);
+        $this->getJson("$base/harvests/{$voided->id}?workspace=1")->assertOk()->assertJsonPath('finance', null);
+        foreach ([$zero, $voided->id] as $id) {
+            $this->postJson("$base/harvests/$id/sales", $this->salePayload('1'))->assertUnprocessable();
+            $this->postJson("$base/harvests/$id/uses", $this->usePayload('1'))->assertUnprocessable();
+        }
+        $sale = $this->postJson("$base/harvests/{$partial->id}/sales", $this->salePayload('1'))->assertCreated()->json('id');
+        $this->actingAs($this->admin)->getJson("$base/harvests/{$partial->id}?workspace=1")
+            ->assertOk()->assertJsonPath('finance.available_kg', '99.000');
+        $this->postJson("$base/harvests/{$partial->id}/corrections", [
+            'operation_key' => (string) Str::uuid(), 'harvest_date' => $this->today, 'quantity' => '101', 'reason' => 'Dependent sale exists',
+        ])->assertUnprocessable();
+        $this->getJson($this->financeUrl($project)."/sales/$sale")->assertOk()->assertJsonPath('quantity_sold', '1.000');
     }
 
     private function financeHarvest(string $kg = '100', bool $final = false): array

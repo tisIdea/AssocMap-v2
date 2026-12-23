@@ -40,6 +40,12 @@ AssocMap SHALL retain the private approval and link each approved provision to i
 - **WHEN** authorized staff import a valid supplemental approval for the same eligible association, commodity and system
 - **THEN** new provisions append to the existing project and a duplicate allocation leaves quantities unchanged.
 
+#### Scenario: The registration match changes after review
+
+- **GIVEN** an authorized reviewer reached confirmation for a new project or an existing project match
+- **WHEN** the project match changes before confirmation is processed
+- **THEN** AssocMap requires a fresh review and records no allocation for the previous selection.
+
 ### Requirement: Prepare assisted review from digital approval PDFs
 
 AssocMap SHALL run local extraction on private digital approval PDFs up to 10 MB and use one result across the document's beneficiary schedules during review. A suggestion SHALL keep its source schedule and page where available. A suggestion SHALL require human confirmation before approval import.

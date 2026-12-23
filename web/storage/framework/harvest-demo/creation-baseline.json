@@ -1,0 +1,548 @@
+﻿{
+    "created":  true,
+    "demo":  {
+                 "association":  "Synthetic association 1",
+                 "project":  "Milkfish Cage Culture [Synthetic Harvest Demo]",
+                 "project_id":  "01a2a170-d7da-762d-91b4-a3f5670ae54d",
+                 "project_code":  "AQ-01MAGQ1NX42A0ARZPCXWNK9GM6",
+                 "project_status":  "Ongoing",
+                 "site":  "Synthetic Coastal Production Site",
+                 "cycles":  {
+                                "Cage 01":  {
+                                                "cycle_id":  "01a2a170-d85f-7e45-9b4e-5bfad3cb9689",
+                                                "status":  "growing",
+                                                "stocked":  8500,
+                                                "expected_kg":  "2720.000",
+                                                "available_kg":  "850.000",
+                                                "performance":  null,
+                                                "timing":  null,
+                                                "loss_on":  null,
+                                                "harvests":  [
+                                                                 {
+                                                                     "id":  "01a2a170-d87b-7d26-a2e5-396faf889e1e",
+                                                                     "kind":  "partial",
+                                                                     "date":  "2026-12-10",
+                                                                     "kg":  "350.000"
+                                                                 },
+                                                                 {
+                                                                     "id":  "01a2a170-d88f-772f-8ada-6c4e4e7aa707",
+                                                                     "kind":  "partial",
+                                                                     "date":  "2026-12-20",
+                                                                     "kg":  "500.000"
+                                                                 }
+                                                             ]
+                                            },
+                                "Cage 02":  {
+                                                "cycle_id":  "01a2a170-d8c1-7272-b9cf-4df5d8d8f374",
+                                                "status":  "completed",
+                                                "stocked":  5500,
+                                                "expected_kg":  "1760.000",
+                                                "available_kg":  "1100.000",
+                                                "performance":  "Below Estimate",
+                                                "timing":  "Early",
+                                                "loss_on":  null,
+                                                "harvests":  [
+                                                                 {
+                                                                     "id":  "01a2a170-d8d7-7f53-a7ce-37d6c2b2bb93",
+                                                                     "kind":  "partial",
+                                                                     "date":  "2026-12-12",
+                                                                     "kg":  "400.000"
+                                                                 },
+                                                                 {
+                                                                     "id":  "01a2a170-d8eb-7ee9-aa8c-6a9024b511db",
+                                                                     "kind":  "final",
+                                                                     "date":  "2026-12-20",
+                                                                     "kg":  "700.000"
+                                                                 }
+                                                             ]
+                                            },
+                                "Cage 03":  {
+                                                "cycle_id":  "01a2a170-d920-7f0e-ba97-767f7aa95f07",
+                                                "status":  "lost",
+                                                "stocked":  4500,
+                                                "expected_kg":  "1440.000",
+                                                "available_kg":  "0.000",
+                                                "performance":  "Total Production Loss",
+                                                "timing":  null,
+                                                "loss_on":  "2026-12-21",
+                                                "harvests":  [
+                                                                 {
+                                                                     "id":  "01a2a170-d953-7537-a3e3-434e5385a496",
+                                                                     "kind":  "final",
+                                                                     "date":  "2026-12-23",
+                                                                     "kg":  "0.000"
+                                                                 }
+                                                             ]
+                                            },
+                                "Cage 04":  {
+                                                "cycle_id":  "01a2a170-d982-7bf3-92b8-e9042e10e7e3",
+                                                "status":  "completed",
+                                                "stocked":  5000,
+                                                "expected_kg":  "1600.000",
+                                                "available_kg":  "300.000",
+                                                "performance":  "Below Estimate",
+                                                "timing":  "Early",
+                                                "loss_on":  "2026-12-22",
+                                                "harvests":  [
+                                                                 {
+                                                                     "id":  "01a2a170-d99a-7876-9720-c6838013d112",
+                                                                     "kind":  "partial",
+                                                                     "date":  "2026-12-15",
+                                                                     "kg":  "300.000"
+                                                                 },
+                                                                 {
+                                                                     "id":  "01a2a170-d9bd-7c72-916a-490816d9b267",
+                                                                     "kind":  "final",
+                                                                     "date":  "2026-12-23",
+                                                                     "kg":  "0.000"
+                                                                 }
+                                                             ]
+                                            }
+                            }
+             },
+    "added_rows":  {
+                       "commodities":  1,
+                       "project_approval_documents":  1,
+                       "project_audit_logs":  30,
+                       "project_harvests":  7,
+                       "project_input_receipts":  1,
+                       "project_inputs":  1,
+                       "project_issues":  2,
+                       "project_production_cycles":  4,
+                       "project_production_defaults":  1,
+                       "project_receipt_operations":  1,
+                       "project_sites":  1,
+                       "project_stockings":  4,
+                       "project_unit_inspections":  4,
+                       "project_units":  4,
+                       "projects":  1
+                   },
+    "previous_baseline":  {
+                              "account_email_changes":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "association_meetings":  {
+                                                           "count":  0,
+                                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                       },
+                              "association_position_audits":  {
+                                                                  "count":  0,
+                                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                              },
+                              "association_registration_references":  {
+                                                                          "count":  0,
+                                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                      },
+                              "association_roles":  {
+                                                        "count":  5,
+                                                        "digest":  "5dd84f16f96799fea512a9782bd9b534d0746f777cf579f03e3274d112f56008"
+                                                    },
+                              "associations":  {
+                                                   "count":  3,
+                                                   "digest":  "59149fe5065e38c7cb5c936eeb8fa3c0bd03e5b6b36504be8db440897004f336"
+                                               },
+                              "barangays":  {
+                                                "count":  2,
+                                                "digest":  "2df8b6960d65e73371acc74612ccb14431e8c4d184e8acdcb77511d939902b3b"
+                                            },
+                              "cache":  {
+                                            "count":  0,
+                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                        },
+                              "cache_locks":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "commodities":  {
+                                                  "count":  2,
+                                                  "digest":  "a0f5271062d8b9306ef0138b1b71078ef21c8a341cb8b00d658c61907f8a4c3a"
+                                              },
+                              "failed_jobs":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "field_assignments":  {
+                                                        "count":  5,
+                                                        "digest":  "295178a97ce94106df0dd46194ff7abd8e5324e04176aa70e6248a21f629fb7d"
+                                                    },
+                              "field_officer_invitations":  {
+                                                                "count":  0,
+                                                                "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                            },
+                              "job_batches":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "jobs":  {
+                                           "count":  0,
+                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                       },
+                              "meeting_attendance":  {
+                                                         "count":  0,
+                                                         "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                     },
+                              "membership_activations":  {
+                                                             "count":  0,
+                                                             "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                         },
+                              "membership_application_daily_sequences":  {
+                                                                             "count":  0,
+                                                                             "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                         },
+                              "membership_applications":  {
+                                                              "count":  0,
+                                                              "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                          },
+                              "membership_claims":  {
+                                                        "count":  0,
+                                                        "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                    },
+                              "memberships":  {
+                                                  "count":  4,
+                                                  "digest":  "f38f358f01b9648163a88fc55bd1f429813ef587249d4ad68eb1c2b198b57844"
+                                              },
+                              "migrations":  {
+                                                 "count":  46,
+                                                 "digest":  "5a765748e53a0c4edc54e88084889bd442d26ef791ecde12e0a080e3193e73b6"
+                                             },
+                              "municipalities":  {
+                                                     "count":  2,
+                                                     "digest":  "c1f669531ce40d0ad330de00392d64961b7026ff4df1977b98d03db7e977b322"
+                                                 },
+                              "officer_terms":  {
+                                                    "count":  4,
+                                                    "digest":  "480ddfb77b35602f161ab83786d5857022c53e811d419dde75125357861fc728"
+                                                },
+                              "password_reset_tokens":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_approval_documents":  {
+                                                                 "count":  2,
+                                                                 "digest":  "230a10ca41e7af0e9b5042a21dfd8ce6d886499d2c7118261e24fad7b4b2c70f"
+                                                             },
+                              "project_audit_logs":  {
+                                                         "count":  13,
+                                                         "digest":  "9eb099c87bf47753538bba2abbca005deabefaceefcee7f8a59f3aeeb2829a19"
+                                                     },
+                              "project_expenses":  {
+                                                       "count":  0,
+                                                       "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                   },
+                              "project_harvest_sales":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_harvest_uses":  {
+                                                           "count":  0,
+                                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                       },
+                              "project_harvests":  {
+                                                       "count":  0,
+                                                       "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                   },
+                              "project_input_receipts":  {
+                                                             "count":  2,
+                                                             "digest":  "00ce5c8ec501dc47bfb4d8f2c21aec18f364851e3bd2bee58dcb0dfbf7ec1e6a"
+                                                         },
+                              "project_inputs":  {
+                                                     "count":  2,
+                                                     "digest":  "f0150bff8ff7d8e53bf2a59a156f61bee1d201f7a38a8f74917f3695e7000649"
+                                                 },
+                              "project_installations":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_investment_plans":  {
+                                                               "count":  0,
+                                                               "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                           },
+                              "project_issues":  {
+                                                     "count":  0,
+                                                     "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                 },
+                              "project_photos":  {
+                                                     "count":  0,
+                                                     "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                 },
+                              "project_production_cycles":  {
+                                                                "count":  1,
+                                                                "digest":  "ffd0820b1e7085956ba536b777975d1d50622cc94aee17bc15deac0fe7d0309a"
+                                                            },
+                              "project_production_defaults":  {
+                                                                  "count":  0,
+                                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                              },
+                              "project_receipt_operations":  {
+                                                                 "count":  1,
+                                                                 "digest":  "4e0e5d44cc4ffe66591548dc65ec21c6561cbef4899f102a266f53b67a864464"
+                                                             },
+                              "project_site_damage":  {
+                                                          "count":  0,
+                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                      },
+                              "project_sites":  {
+                                                    "count":  1,
+                                                    "digest":  "f5350617c202d6f6153242d66de336f70b04a42fed242a8a38ae79e16b36cf92"
+                                                },
+                              "project_stockings":  {
+                                                        "count":  1,
+                                                        "digest":  "34c56902fb85156c004a5e676823945e6e846ca45225705181cabb3674f67e6f"
+                                                    },
+                              "project_trainings":  {
+                                                        "count":  0,
+                                                        "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                    },
+                              "project_unit_inspections":  {
+                                                               "count":  2,
+                                                               "digest":  "f655e9d4f2ed241b7c996be6f547a4da0e0ce5fd94545de9a030733470c75b5f"
+                                                           },
+                              "project_units":  {
+                                                    "count":  2,
+                                                    "digest":  "7bf66c533f0b6e2b45f22d5d8502f2f8d57911f1466b8bcff4ba74fe86a5dc98"
+                                                },
+                              "project_visits":  {
+                                                     "count":  0,
+                                                     "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                 },
+                              "projects":  {
+                                               "count":  2,
+                                               "digest":  "336a7c5dd955ac5a675e3d615d203a8cd5c9402101af1f159ca01918530871c8"
+                                           },
+                              "provinces":  {
+                                                "count":  2,
+                                                "digest":  "79735cde87b82f0a02f0f215bd8bc03fce6d75182e6a31679a983a3539084986"
+                                            },
+                              "regions":  {
+                                              "count":  2,
+                                              "digest":  "a4ac94d3f60336ff2875a76f1b4d903325ef109d1855b33a46307e37b6ee1748"
+                                          },
+                              "sessions":  {
+                                               "count":  0,
+                                               "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                           },
+                              "training_attendance":  {
+                                                          "count":  0,
+                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                      },
+                              "users":  {
+                                            "count":  8,
+                                            "digest":  "b847899a201d48ce6deb85d935562c056393ee9db0cb87b6f91b4c8bb1c47624"
+                                        }
+                          },
+    "retained_baseline":  {
+                              "account_email_changes":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "association_meetings":  {
+                                                           "count":  0,
+                                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                       },
+                              "association_position_audits":  {
+                                                                  "count":  0,
+                                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                              },
+                              "association_registration_references":  {
+                                                                          "count":  0,
+                                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                      },
+                              "association_roles":  {
+                                                        "count":  5,
+                                                        "digest":  "5dd84f16f96799fea512a9782bd9b534d0746f777cf579f03e3274d112f56008"
+                                                    },
+                              "associations":  {
+                                                   "count":  3,
+                                                   "digest":  "59149fe5065e38c7cb5c936eeb8fa3c0bd03e5b6b36504be8db440897004f336"
+                                               },
+                              "barangays":  {
+                                                "count":  2,
+                                                "digest":  "2df8b6960d65e73371acc74612ccb14431e8c4d184e8acdcb77511d939902b3b"
+                                            },
+                              "cache":  {
+                                            "count":  0,
+                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                        },
+                              "cache_locks":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "commodities":  {
+                                                  "count":  3,
+                                                  "digest":  "b64b8aa2c941fedd32d722bfc8f96ade33d0bf0723caa6ea71b6ed7d481ef162"
+                                              },
+                              "failed_jobs":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "field_assignments":  {
+                                                        "count":  5,
+                                                        "digest":  "295178a97ce94106df0dd46194ff7abd8e5324e04176aa70e6248a21f629fb7d"
+                                                    },
+                              "field_officer_invitations":  {
+                                                                "count":  0,
+                                                                "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                            },
+                              "job_batches":  {
+                                                  "count":  0,
+                                                  "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                              },
+                              "jobs":  {
+                                           "count":  0,
+                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                       },
+                              "meeting_attendance":  {
+                                                         "count":  0,
+                                                         "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                     },
+                              "membership_activations":  {
+                                                             "count":  0,
+                                                             "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                         },
+                              "membership_application_daily_sequences":  {
+                                                                             "count":  0,
+                                                                             "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                         },
+                              "membership_applications":  {
+                                                              "count":  0,
+                                                              "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                          },
+                              "membership_claims":  {
+                                                        "count":  0,
+                                                        "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                    },
+                              "memberships":  {
+                                                  "count":  4,
+                                                  "digest":  "f38f358f01b9648163a88fc55bd1f429813ef587249d4ad68eb1c2b198b57844"
+                                              },
+                              "migrations":  {
+                                                 "count":  46,
+                                                 "digest":  "5a765748e53a0c4edc54e88084889bd442d26ef791ecde12e0a080e3193e73b6"
+                                             },
+                              "municipalities":  {
+                                                     "count":  2,
+                                                     "digest":  "c1f669531ce40d0ad330de00392d64961b7026ff4df1977b98d03db7e977b322"
+                                                 },
+                              "officer_terms":  {
+                                                    "count":  4,
+                                                    "digest":  "480ddfb77b35602f161ab83786d5857022c53e811d419dde75125357861fc728"
+                                                },
+                              "password_reset_tokens":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_approval_documents":  {
+                                                                 "count":  3,
+                                                                 "digest":  "66f586a4eeb0caa58db30feb59bdc98d48e56404a21d7a2a529200eaccf4c484"
+                                                             },
+                              "project_audit_logs":  {
+                                                         "count":  43,
+                                                         "digest":  "a57da5b08552a1c26623c00201812dd04910d5075b0aa48795e6b720a67ab936"
+                                                     },
+                              "project_expenses":  {
+                                                       "count":  0,
+                                                       "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                   },
+                              "project_harvest_sales":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_harvest_uses":  {
+                                                           "count":  0,
+                                                           "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                       },
+                              "project_harvests":  {
+                                                       "count":  7,
+                                                       "digest":  "100eee739cbac9d16314e09ec01101a648d991321c03802bec975408f28f2aa1"
+                                                   },
+                              "project_input_receipts":  {
+                                                             "count":  3,
+                                                             "digest":  "3001b5266ae3cd97032e0e852a713fdedab2c14d21fa2924ec1aee4e290590db"
+                                                         },
+                              "project_inputs":  {
+                                                     "count":  3,
+                                                     "digest":  "415e537f4221ef1cdd0df9cef2bb4ebd769e275646f059c92cd4fbdc34a77008"
+                                                 },
+                              "project_installations":  {
+                                                            "count":  0,
+                                                            "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                        },
+                              "project_investment_plans":  {
+                                                               "count":  0,
+                                                               "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                           },
+                              "project_issues":  {
+                                                     "count":  2,
+                                                     "digest":  "689d20690c78b5830175225a1a227ae02dfbfa18f6b3834bfae1574e68c01418"
+                                                 },
+                              "project_photos":  {
+                                                     "count":  0,
+                                                     "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                 },
+                              "project_production_cycles":  {
+                                                                "count":  5,
+                                                                "digest":  "de63ff173ebacf36be3a32333fd2e0df998f59a36cfd6383798d1198e8737566"
+                                                            },
+                              "project_production_defaults":  {
+                                                                  "count":  1,
+                                                                  "digest":  "6afa55f81c5c5510ec83ad6b6bd9a97b99d42e3cd810f4a0a6d12c5871473790"
+                                                              },
+                              "project_receipt_operations":  {
+                                                                 "count":  2,
+                                                                 "digest":  "e0ec6d345742c1720dc928b3c188ee78de406efc263e48b426d7c2b5fef02e23"
+                                                             },
+                              "project_site_damage":  {
+                                                          "count":  0,
+                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                      },
+                              "project_sites":  {
+                                                    "count":  2,
+                                                    "digest":  "c8f8eb8e195a9577ef1792d7a05014fe55c05ac60f042c7f66141c23fd9bae80"
+                                                },
+                              "project_stockings":  {
+                                                        "count":  5,
+                                                        "digest":  "77258076cc39d1433a542473d6a0d891036c7fad063129025d78b5d0be4fb02b"
+                                                    },
+                              "project_trainings":  {
+                                                        "count":  0,
+                                                        "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                    },
+                              "project_unit_inspections":  {
+                                                               "count":  6,
+                                                               "digest":  "41e830ba2e0556adcaaa6438f84b5c8ce3be163714fda9dfc7f470897e395441"
+                                                           },
+                              "project_units":  {
+                                                    "count":  6,
+                                                    "digest":  "453ba27855fb076f1e7a287f9c2fe51d85af88123fd7a2e434582911bf1046e8"
+                                                },
+                              "project_visits":  {
+                                                     "count":  0,
+                                                     "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                 },
+                              "projects":  {
+                                               "count":  3,
+                                               "digest":  "ec2247760fbc5601a4bf6d11322460b951dc6fcfaa5596e131171d220ef2bffa"
+                                           },
+                              "provinces":  {
+                                                "count":  2,
+                                                "digest":  "79735cde87b82f0a02f0f215bd8bc03fce6d75182e6a31679a983a3539084986"
+                                            },
+                              "regions":  {
+                                              "count":  2,
+                                              "digest":  "a4ac94d3f60336ff2875a76f1b4d903325ef109d1855b33a46307e37b6ee1748"
+                                          },
+                              "sessions":  {
+                                               "count":  0,
+                                               "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                           },
+                              "training_attendance":  {
+                                                          "count":  0,
+                                                          "digest":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                      },
+                              "users":  {
+                                            "count":  8,
+                                            "digest":  "b847899a201d48ce6deb85d935562c056393ee9db0cb87b6f91b4c8bb1c47624"
+                                        }
+                          }
+}

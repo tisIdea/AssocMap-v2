@@ -1,0 +1,177 @@
+@inject('projectStatus', 'App\Services\Project\ProjectStatusGuard')
+
+@php
+    $actor = auth('web')->user();
+    $role = $actor->recognizedRole();
+    $canWrite = $projectStatus->allowsInputs($project) && ! \App\Http\Middleware\DevelopmentPreview::enabled(request());
+    $canRecord = $canWrite && $actor->can('recordInput', $project);
+    $categories = collect(\App\Models\ProjectInputCategory::cases())->mapWithKeys(fn ($category) => [
+        $category->value => Str::headline($category->value),
+    ]);
+    $inventoryConfig = [
+        'inventory' => route('projects.inputs', $project, false),
+        'history' => route('projects.inputs.receipts', [$project, 'INPUT_ID'], false),
+        'record' => route('projects.inputs.receipts.store', [$project, 'INPUT_ID'], false),
+        'additional' => route('projects.inputs.additional', $project, false),
+        'correct' => route('projects.inputs.receipts.correct', [$project, 'INPUT_ID', 'RECEIPT_ID'], false),
+        'canRecord' => $canRecord,
+        'canViewHistory' => $actor->can('recordInput', $project),
+        'fallback' => $canRecord && $role !== \App\Models\AccountRole::AssociationMember,
+        'foReason' => $canRecord && $role === \App\Models\AccountRole::Admin && $project->association->currentFieldAssignment !== null,
+        'categories' => $categories,
+        'initial' => $records->currentPage() === 1 ? $records->toArray() : null,
+    ];
+    $today = now('Asia/Manila')->toDateString();
+@endphp
+
+@vite('resources/js/project-inventory.js')
+
+<section class="project-inventory" data-project-inventory="{{ json_encode($inventoryConfig, JSON_THROW_ON_ERROR) }}">
+    <header class="inventory-heading">
+        <div>
+            <h2>Inputs and Inventory</h2>
+            <p>Track SAAD-approved deliveries and association-funded inputs.</p>
+        </div>
+        @if ($canRecord)
+            <button type="button" class="workspace-button" data-add-input disabled>Add Association-Funded Input</button>
+        @endif
+    </header>
+    @unless ($canWrite || $project->workflow_status === \App\Models\ProjectStatus::Completed)
+        <p class="workspace-notice">Receipt recording and corrections are unavailable at the current project status.</p>
+    @endunless
+
+    <p class="inventory-notice inventory-success" role="status" data-inventory-success hidden></p>
+    <div class="inventory-notice inventory-warning" data-pending-operation hidden>
+        A receipt submission is awaiting confirmation.
+        <button type="button" class="workspace-button workspace-button-secondary" data-resume-operation>Review and retry</button>
+    </div>
+    <div data-inventory-state role="status">Loading inventory…</div>
+    <button type="button" class="workspace-button workspace-button-secondary" data-retry-inventory hidden>Reload inventory</button>
+
+    <div class="inventory-content" data-inventory-content hidden>
+        <section aria-labelledby="inventory-summary-label">
+            <h3 id="inventory-summary-label">SAAD delivery summary</h3>
+            <dl class="inventory-metrics" data-inventory-summary></dl>
+        </section>
+
+        <section class="inventory-panel" aria-labelledby="saad-inventory-title">
+            <header>
+                <h3 id="saad-inventory-title">SAAD-Approved Inputs</h3>
+                <div class="inventory-filters">
+                    <label>Search<input type="search" placeholder="Search SAAD inputs" data-input-search></label>
+                    <label>Category
+                        <select data-input-category>
+                            <option value="">All categories</option>
+                            @foreach ($categories as $key => $label)
+                                <option value="{{ $key }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label>Receipt status
+                        <select data-input-status>
+                            <option value="">All statuses</option>
+                            <option value="not_received">Not Received</option>
+                            <option value="partially_received">Partially Received</option>
+                            <option value="fully_received">Fully Received</option>
+                            <option value="excess_received">Excess Received</option>
+                            <option value="voided">Voided</option>
+                        </select>
+                    </label>
+                </div>
+            </header>
+            <div data-inventory-saad></div>
+        </section>
+
+        <section class="inventory-panel" aria-labelledby="association-inventory-title">
+            <header>
+                <h3 id="association-inventory-title">Association-Funded Inputs</h3>
+                <p>Association-funded receipts are tracked separately from SAAD delivery accomplishment.</p>
+            </header>
+            <div data-inventory-association></div>
+        </section>
+    </div>
+
+    <noscript>
+        <p>Enable JavaScript to search inventory and use receipt actions.</p>
+        @include('projects.overview-list', ['heading' => 'Input balances', 'items' => $records, 'type' => 'inputs', 'empty' => 'No inputs have been recorded.'])
+    </noscript>
+
+    <dialog class="inventory-dialog inventory-history" aria-labelledby="receipt-history-title" data-receipt-history>
+        <header class="inventory-dialog-header">
+            <div>
+                <h2 id="receipt-history-title" tabindex="-1">Receipt History</h2>
+                <p data-history-input></p>
+            </div>
+            <button type="button" class="workspace-button workspace-button-secondary" data-close-history>Close</button>
+        </header>
+        <div class="inventory-dialog-body">
+            <p class="inventory-notice inventory-success" role="status" data-history-success hidden></p>
+            <div data-history-state role="status"></div>
+            <button type="button" class="workspace-button workspace-button-secondary" data-retry-history hidden>Reload history</button>
+            <div data-history-content></div>
+        </div>
+    </dialog>
+
+    <dialog class="inventory-dialog inventory-drawer" aria-labelledby="receipt-editor-title" data-receipt-editor>
+        <header class="inventory-dialog-header">
+            <div>
+                <h2 id="receipt-editor-title" tabindex="-1" data-receipt-editor-title></h2>
+                <p data-editor-subtitle></p>
+            </div>
+        </header>
+        <form data-receipt-form>
+            @csrf
+            <div class="inventory-dialog-body">
+                <div class="inventory-notice inventory-error" tabindex="-1" role="alert" data-form-errors hidden></div>
+                <div class="inventory-original" data-original-receipt hidden></div>
+                <dl class="inventory-metrics inventory-form-summary" data-receipt-summary hidden></dl>
+                <fieldset data-new-input-fields hidden disabled>
+                    <legend>Input Information</legend>
+                    <label>Item name<input name="item" maxlength="150" required></label>
+                    <div class="inventory-form-grid">
+                        <label>Input category
+                            <select name="category" required>
+                                <option value="">Select a category</option>
+                                @foreach ($categories as $key => $label)
+                                    <option value="{{ $key }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label>Unit of measurement<input name="unit" maxlength="50" required></label>
+                    </div>
+                </fieldset>
+                <fieldset data-receipt-fields>
+                    <legend data-receipt-legend>Delivery Receipt</legend>
+                    <div class="inventory-form-grid">
+                        <label><span data-quantity-label>Quantity received</span><input name="quantity" inputmode="decimal" pattern="[0-9]{1,13}(\.[0-9]{1,3})?" title="Enter up to 13 whole digits and 3 decimal places." required></label>
+                        <label>Actual date received<input name="received_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
+                    </div>
+                    <label>Receiver's full name<input name="receiver_name" maxlength="150" required></label>
+                </fieldset>
+                <fieldset data-fallback-fields hidden disabled>
+                    <legend>Secretary Fallback</legend>
+                    <label>Why is the Secretary unavailable?<textarea name="fallback_reason" rows="2" maxlength="2000" required></textarea></label>
+                    @if ($inventoryConfig['foReason'])
+                        <label>Why is the assigned Field Officer unavailable?<textarea name="fo_unavailable_reason" rows="2" maxlength="2000" required></textarea></label>
+                    @endif
+                </fieldset>
+                <fieldset data-correction-fields hidden disabled>
+                    <label>Reason for correction<textarea name="reason" rows="3" maxlength="2000" required></textarea></label>
+                </fieldset>
+                <div class="inventory-notice" data-editor-notice></div>
+                <p class="inventory-notice inventory-warning" role="status" data-excess-warning hidden>This delivery exceeds the remaining approved quantity. The approved allocation will stay the same.</p>
+                <fieldset data-confirm-fields>
+                    <label class="inventory-confirm">
+                        <input type="checkbox" data-confirm-receipt required>
+                        <span>I confirm that the information above is accurate.</span>
+                    </label>
+                </fieldset>
+                <p class="inventory-recorder" data-recorder>Signed-in recorder <strong>{{ trim($actor->first_name.' '.$actor->last_name) }}</strong></p>
+            </div>
+            <footer class="inventory-dialog-footer">
+                <button type="button" class="workspace-button workspace-button-secondary" data-close-editor>Cancel</button>
+                <button type="submit" class="workspace-button" data-save-receipt>Confirm Receipt</button>
+            </footer>
+        </form>
+    </dialog>
+</section>

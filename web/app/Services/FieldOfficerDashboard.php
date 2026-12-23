@@ -86,8 +86,12 @@ class FieldOfficerDashboard
     {
         [$task, $status, $action, $url] = match ($row->kind) {
             'roster' => ['Roster import awaiting review', 'Pending', 'Review', route('field-officer.associations.roster.create', $row->id)],
-            'issue' => ['Open project issue', 'Open', 'Review', route('projects.issues.show', [$row->project_id, $row->parent_id])],
-            'damage' => ['Site damage', 'Damaged', 'Inspect', route('projects.site-readiness', $row->project_id)],
+            'issue' => ['Open project issue', 'Open', 'Review', route('field-officer.projects.show', [
+                'project' => $row->project_id, 'tab' => 'issues', 'issue' => $row->parent_id,
+            ])],
+            'damage' => ['Site damage', 'Damaged', 'View sites', route('field-officer.projects.show', [
+                'project' => $row->project_id, 'tab' => 'sites',
+            ])],
         };
 
         return compact('task', 'status', 'action', 'url') + ['detail' => $row->detail];

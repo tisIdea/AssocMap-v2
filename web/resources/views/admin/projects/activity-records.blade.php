@@ -9,10 +9,6 @@
         @endforeach
     </nav>
 
-    @if ($canRecord)
-        @include('admin.projects.activity-entry')
-    @endif
-
     <ul class="admin-record-list admin-monitoring-list" role="list">
         @forelse ($records as $record)
             <li class="admin-record-row">
@@ -48,9 +44,6 @@
                         <div><strong>{{ $record->quantity }} {{ $record->unit }}</strong><p class="admin-record-note">{{ $record->harvest_date->format('M j, Y') }}</p></div>
                         <div>
                             @if ($record->remarks)<p class="admin-prewrap">{{ $record->remarks }}</p>@endif
-                            @if ($canRecord)
-                                <a href="{{ route('admin.projects.show', ['project' => $project, 'records' => 'sales', 'harvest' => $record->id]) }}#activity-records">Record a sale for this harvest</a>
-                            @endif
                         </div>
                         @break
                     @case('sales')

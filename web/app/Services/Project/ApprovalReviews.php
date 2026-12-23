@@ -42,7 +42,7 @@ final class ApprovalReviews
     public function start(User $actor, array $data): array
     {
         $anchor = $data['association_id'] ?? null;
-        abort_unless($this->eligible($actor)->when($anchor !== null, fn (Builder $query) => $query->whereKey($anchor))->exists(), 404);
+        abort_unless($this->eligibleAssociations($actor)->when($anchor !== null, fn (Builder $query) => $query->whereKey($anchor))->exists(), 404);
         $id = (string) Str::uuid();
         $documentId = $data['approval_document_id'] ?? null;
         if ($documentId !== null) {
@@ -89,7 +89,7 @@ final class ApprovalReviews
         // The sweep uses the same lock because this exact private object may become the permanent source.
         $project = self::lock($id)->get(function () use ($actor, $id, $associationId, $data): Project {
             $review = $this->open($actor, $id);
-            $association = $this->eligible($actor)->findOrFail($associationId);
+            $association = $this->eligibleAssociations($actor)->findOrFail($associationId);
             abort_if($review['status'] === 'processing', 409, 'Wait for approval extraction to finish.');
             $selection = $this->projectReview($actor, $review, $this->scope($actor), $association->id);
             $this->files->assertAvailable($review['source'], verifyContents: true);
@@ -193,7 +193,7 @@ final class ApprovalReviews
         }
     }
 
-    private function eligible(User $actor): Builder
+    public function eligibleAssociations(User $actor): Builder
     {
         abort_unless($actor->can('reviewApprovals', Project::class), 403);
 
@@ -208,7 +208,7 @@ final class ApprovalReviews
 
     private function scope(User $actor): array
     {
-        return $this->eligible($actor)->orderBy('name')->orderBy('id')->get(['id', 'name', 'acronym'])->toArray();
+        return $this->eligibleAssociations($actor)->orderBy('name')->orderBy('id')->get(['id', 'name', 'acronym'])->toArray();
     }
 
     private function matchingRegistry(User $actor, array $scope): array
@@ -218,17 +218,45 @@ final class ApprovalReviews
             : $this->cebuAssociations()->get(['id', 'name', 'acronym'])->toArray();
     }
 
+    public function sources(User $actor, string $associationId): array
+    {
+        $this->eligibleAssociations($actor)->findOrFail($associationId);
+        $admin = $actor->can('downloadApprovalSource', Project::class);
+
+        return $this->documents($actor, $associationId)->orderByDesc('uploaded_at')->orderBy('id')
+            ->get($admin ? ['id', 'original_filename', 'reference_number'] : ['id', 'issue_date'])
+            ->values()->map(fn (ProjectApprovalDocument $document, int $index) => [
+                'id' => $document->id,
+                'label' => $admin
+                    ? implode(' · ', array_filter([$document->original_filename, $document->reference_number]))
+                    : implode(' · ', array_filter(['Linked approval document '.($index + 1), $document->issue_date?->format('M j, Y')])),
+            ])->all();
+    }
+
+    public function matchPreview(User $actor, string $id, string $associationId, array $selection, ApprovalImport $import): array
+    {
+        $review = $this->open($actor, $id);
+        $association = $this->eligibleAssociations($actor)->findOrFail($associationId);
+        abort_if($review['status'] === 'processing', 409, 'Wait for approval extraction to finish.');
+
+        return $import->preview($actor, $association, $selection['commodity'], $selection['production_system']);
+    }
+
     private function document(User $actor, ?string $associationId, string $id): ProjectApprovalDocument
     {
         abort_if($associationId === null && $actor->recognizedRole() === AccountRole::FieldOfficer, 404);
 
+        return $this->documents($actor, $associationId)->findOrFail($id);
+    }
+
+    private function documents(User $actor, ?string $associationId): Builder
+    {
         return ProjectApprovalDocument::query()->visibleTo($actor)
             ->when($actor->recognizedRole() === AccountRole::FieldOfficer,
                 fn (Builder $documents) => $documents->where(fn (Builder $sources) => $sources
                     ->whereIn('id', Project::query()->visibleTo($actor)->where('association_id', $associationId)->select('approval_document_id'))
                     ->orWhereIn('id', ProjectInput::query()->visibleTo($actor)->whereHas('project',
-                        fn (Builder $projects) => $projects->where('association_id', $associationId))->select('approval_document_id'))))
-            ->findOrFail($id);
+                        fn (Builder $projects) => $projects->where('association_id', $associationId))->select('approval_document_id'))));
     }
 
     private function open(User $actor, string $id): array
@@ -237,7 +265,7 @@ final class ApprovalReviews
         abort_if($review === null || $review['actor_id'] !== $actor->id || $review['expires_at'] <= now()->timestamp,
             410, 'This approval review has expired or is unavailable.');
         $anchor = $review['association_id'];
-        abort_unless($this->eligible($actor)->when($anchor !== null, fn (Builder $query) => $query->whereKey($anchor))->exists(), 404);
+        abort_unless($this->eligibleAssociations($actor)->when($anchor !== null, fn (Builder $query) => $query->whereKey($anchor))->exists(), 404);
         if ($review['document_id'] !== null) {
             $this->document($actor, $review['association_id'], $review['document_id']);
         }

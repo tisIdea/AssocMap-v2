@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Requests\SaveInputReceiptRequest;
 use App\Models\Project;
 use App\Models\ProjectInput;
@@ -9,6 +10,7 @@ use App\Models\ProjectInputCategory;
 use App\Models\ProjectInputReceipt;
 use App\Services\Project\DomainRuleException;
 use App\Services\Project\InputReceipts;
+use App\Services\Project\ProjectStatusGuard;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 final class ProjectInputInventoryController extends Controller
 {
-    public function __construct(private InputReceipts $receipts) {}
+    public function __construct(private InputReceipts $receipts, private ProjectStatusGuard $status) {}
 
     public function index(Request $request, Project $project): JsonResponse
     {
@@ -25,7 +27,7 @@ final class ProjectInputInventoryController extends Controller
         abort_unless($actor->can('viewInputInventory', $project), 403);
 
         try {
-            return response()->json($this->receipts->inventory($actor, $project));
+            return response()->json($this->receipts->inventory($actor, $project, $request->boolean('workspace')));
         } catch (DomainRuleException) {
             abort(404);
         }
@@ -37,15 +39,41 @@ final class ProjectInputInventoryController extends Controller
         abort_unless($actor->can('view', $input), 404);
 
         try {
-            $data = DB::transaction(function () use ($actor, $project, $input): array {
+            $data = DB::transaction(function () use ($request, $actor, $project, $input): array {
                 $balance = $this->receipts->balance($actor, $project, $input);
-                $history = $input->receipts()->select([
+                $workspace = $request->boolean('workspace');
+                $canCorrect = $workspace && $input->voided_at === null && $this->status->allowsInputs($project)
+                    && ! DevelopmentPreview::enabled($request) && $actor->can('correctEntry', $project);
+                $query = $input->receipts()->select([
                     'id', 'quantity', 'received_on', 'receiver_name', 'recorded_by', 'covered_role',
                     'fallback_reason', 'submitted_at', 'replaces_receipt_id', 'correction_reason',
-                ])->withExists('replacement')->orderByDesc('received_on')->orderByDesc('id')->simplePaginate(25)
-                    ->through(fn (ProjectInputReceipt $receipt) => array_replace($receipt->toArray(), [
+                ])->withExists('replacement');
+                if ($workspace) {
+                    $query->with(['recordedBy:id,first_name,last_name', 'replacement:id,replaces_receipt_id']);
+                }
+                if ($canCorrect) {
+                    $query->withExists('issues');
+                }
+                $history = $query->orderByDesc('received_on')->orderByDesc('id')->simplePaginate(25);
+                $locks = $canCorrect ? $this->receipts->correctionLocks($input, $history->getCollection()) : collect();
+                $history->through(function (ProjectInputReceipt $receipt) use ($workspace, $locks, $canCorrect): array {
+                    $row = array_replace($receipt->attributesToArray(), [
                         'received_on' => $receipt->received_on->toDateString(),
-                    ]));
+                    ]);
+                    unset($row['issues_exists']);
+                    if (! $workspace) {
+                        return $row;
+                    }
+
+                    $recorder = $receipt->recordedBy;
+
+                    return $row + [
+                        'recorder_name' => $recorder ? trim($recorder->first_name.' '.$recorder->last_name) : null,
+                        'replacement_id' => $receipt->replacement?->id,
+                        'can_correct' => $canCorrect && $locks[$receipt->id] === null,
+                        'correction_lock' => $locks[$receipt->id] ?? null,
+                    ];
+                });
 
                 return $history->toArray() + ['input_id' => $input->id, 'balance' => $balance];
             });

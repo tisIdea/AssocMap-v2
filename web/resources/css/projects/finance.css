@@ -1,0 +1,69 @@
+.project-finance .production-subnav {
+    margin-top: .75rem;
+}
+
+.project-finance .inventory-badge[data-status="verified"],
+[data-finance-drawer] .inventory-badge[data-status="verified"] {
+    color: #23493a;
+    background: #e4f1e8;
+}
+
+.project-finance .inventory-badge[data-status="pending_verification"],
+[data-finance-drawer] .inventory-badge[data-status="pending_verification"] {
+    color: #754008;
+    background: #f9edda;
+}
+
+.project-finance .inventory-badge[data-status="returned"],
+[data-finance-drawer] .inventory-badge[data-status="returned"] {
+    color: #872c27;
+    background: #fae9e7;
+}
+
+[data-finance-drawer][open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+}
+
+[data-finance-content], .finance-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.finance-form {
+    flex: 1;
+}
+
+[data-finance-content] .inventory-dialog-body {
+    flex: 1;
+    overflow-y: auto;
+    align-content: start;
+}
+
+[data-finance-content] .inventory-dialog-footer {
+    position: static;
+}
+
+[data-finance-content] [hidden] {
+    display: none;
+}
+
+[data-finance-content] [aria-invalid="true"] {
+    border-color: #b03535;
+}
+
+[data-finance-content] input[type="file"] {
+    max-width: 100%;
+}
+
+@media (min-width: 640px) {
+    [data-finance-fields] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    [data-finance-fields] > :not(label), [data-finance-fields] > label:has(textarea, input[type="file"]) {
+        grid-column: 1 / -1;
+    }
+}

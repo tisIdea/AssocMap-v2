@@ -7,7 +7,7 @@
         @else
             <a href="{{ $records->previousPageUrl() }}" rel="prev">Previous</a>
         @endif
-        <span>Page {{ $records->currentPage() }} of {{ $records->lastPage() }}</span>
+        <span>Page {{ $records->currentPage() }}@if ($records instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) of {{ $records->lastPage() }}@endif</span>
         @if ($records->hasMorePages())
             <a href="{{ $records->nextPageUrl() }}" rel="next">Next</a>
         @else

@@ -10,6 +10,7 @@ use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
 use App\Models\ProjectAuditLog;
+use App\Models\ProjectStatus;
 use App\Models\User;
 use App\Services\Project\ApprovalReviews;
 use Illuminate\Database\QueryException;
@@ -99,6 +100,106 @@ final class ApprovalReviewHttpTest extends TestCase
         $this->coral = $this->association(self::CORAL, 'CRFA', $this->otherOfficer);
         Commodity::query()->firstOrCreate(['name' => 'Milkfish']);
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    }
+
+    public function test_phase_5b_admin_and_assigned_officer_register_via_the_review_wizard(): void
+    {
+        $this->fakeLayout();
+        foreach ([[$this->admin, $this->coastal, 'admin'], [$this->otherOfficer, $this->coral, 'field-officer']] as [$actor, $association, $workspace]) {
+            $this->actingAs($actor)->get(route("$workspace.projects.create", ['association' => $association->id]))
+                ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+                ->assertSee('data-project-intake', false)->assertSee(route('projects.approval-reviews.store'))
+                ->assertDontSee(route("$workspace.projects.approval.preview"));
+            $id = $this->start($association)->assertAccepted()->assertJsonPath('status', 'ready')->json('id');
+            $url = $this->selectionUrl($id, $association);
+            if ($workspace === 'field-officer') {
+                $this->getJson($url)->assertOk()->assertDontSee(self::COASTAL)->assertDontSee('storage_key');
+                $this->getJson(self::URL.'/'.$id.'/document')->assertNotFound();
+            }
+
+            $payload = $this->payload($id, $association) + ['expected_project_id' => null];
+            $this->getJson($url.'/match?'.http_build_query([
+                'commodity' => $payload['commodity'], 'production_system' => $payload['production_system'],
+            ]))->assertOk()->assertJsonPath('state', 'new')->assertJsonPath('project', null);
+            $created = $this->postJson($url.'/confirm', $payload)->assertCreated()
+                ->assertJsonPath('status', 'Not Started')->assertJsonPath('created', true)
+                ->assertSessionHas('status', 'Approved project registered.');
+            $project = Project::findOrFail($created->json('id'));
+            $created->assertJsonPath('url', route("$workspace.projects.show", $project));
+            $this->get($created->json('url'))->assertOk()->assertSee('Approved project registered.')
+                ->assertSee('Not Started');
+            $this->assertSame(1, $project->inputs()->count());
+            $this->assertFalse($project->units()->exists());
+            $this->assertFalse($project->cycles()->exists());
+            $this->assertFalse($project->inputs()->firstOrFail()->receipts()->exists());
+            $this->postJson($url.'/confirm', $payload)->assertUnprocessable()->assertJsonValidationErrors('approval');
+            $this->assertSame(1, $project->inputs()->count());
+        }
+    }
+
+    public function test_phase_5b_supplement_checks_its_target_and_preserves_project_identity(): void
+    {
+        $this->fakeLayout();
+        $this->actingAs($this->officer);
+        $first = $this->start($this->coastal)->assertAccepted()->json('id');
+        $projectId = $this->postJson($this->selectionUrl($first).'/confirm', $this->payload($first))
+            ->assertCreated()->json('id');
+        $project = Project::findOrFail($projectId);
+        $documentId = $project->approval_document_id;
+        $this->get(route('field-officer.projects.show', $project))->assertOk()
+            ->assertSee(route('field-officer.projects.create', ['project' => $projectId]));
+        $this->get(route('field-officer.projects.create', ['project' => $projectId]))->assertOk()
+            ->assertSee('Add approved provision');
+        $this->getJson(self::URL.'/sources/'.$this->coastal->id)->assertOk()
+            ->assertJsonPath('documents.0.id', $documentId)->assertDontSee('approval.pdf');
+        $this->getJson(self::URL.'/sources/'.$this->coral->id)->assertNotFound();
+        $this->post(self::URL, ['association_id' => $this->coastal->id, 'approval_document_id' => $documentId])
+            ->assertAccepted();
+
+        $next = $this->start($this->coastal, suffix: 'supplemental')->assertAccepted()->json('id');
+        $url = $this->selectionUrl($next);
+        $payload = $this->payload($next);
+        $match = $url.'/match?'.http_build_query([
+            'commodity' => $payload['commodity'], 'production_system' => $payload['production_system'],
+        ]);
+        $this->getJson($match)->assertOk()->assertJsonPath('state', 'append')->assertJsonPath('project.id', $projectId);
+        $payload['lines'][0]['quantity'] = '1000';
+        $payload['lines'][0]['source_reference'] = 'Signed supplemental schedule p. 2';
+        $payload['lines'][0]['review_note'] = 'Verified the additional share for this association.';
+        $this->postJson($url.'/confirm', $payload + ['expected_project_id' => Str::uuid()->toString()])
+            ->assertUnprocessable()->assertJsonValidationErrors('approval');
+        $this->postJson($url.'/confirm', $payload + ['expected_project_id' => $projectId])
+            ->assertCreated()->assertJsonPath('id', $projectId)->assertJsonPath('created', false)
+            ->assertSessionHas('status', 'Additional approved allocations recorded.');
+        $this->assertSame($documentId, $project->fresh()->approval_document_id);
+        $this->assertSame(2, $project->inputs()->count());
+        $this->postJson($url.'/confirm', $payload + ['expected_project_id' => $projectId])
+            ->assertUnprocessable()->assertJsonValidationErrors('approval');
+        $this->assertSame(2, $project->inputs()->count());
+
+        $project->forceFill(['workflow_status' => ProjectStatus::Suspended])->save();
+        $this->getJson($match)->assertOk()->assertJsonPath('state', 'suspended');
+        $this->get(route('field-officer.projects.create', ['project' => $projectId]))->assertNotFound();
+        $this->postJson($url.'/confirm', $payload + ['expected_project_id' => $projectId])
+            ->assertUnprocessable()->assertJsonValidationErrors('approval');
+        $this->assertSame(2, $project->inputs()->count());
+    }
+
+    public function test_phase_5b_empty_catalog_and_unauthorized_registration(): void
+    {
+        Commodity::query()->whereIn('name', ['Milkfish', 'Tilapia', 'Seaweed'])->get()->each(
+            fn (Commodity $commodity) => $commodity->update(['name' => 'Unavailable in test '.$commodity->id])
+        );
+        $this->actingAs($this->admin)->get(route('admin.projects.create'))->assertOk()
+            ->assertSee('approved commodity catalog has no entries')->assertDontSee('data-project-intake', false);
+        $unassigned = User::factory()->create(['role' => AccountRole::FieldOfficer]);
+        $this->actingAs($unassigned)->get(route('field-officer.projects.create'))->assertOk()
+            ->assertSee('current assignment')->assertDontSee('data-project-intake', false);
+        $this->get(route('field-officer.projects.create', ['association' => $this->coastal->id]))->assertNotFound();
+        $this->actingAs(User::factory()->create(['role' => AccountRole::AssociationMember]));
+        $this->get(route('admin.projects.create'))->assertForbidden();
+        $this->get(route('field-officer.projects.create'))->assertForbidden();
+        $this->getJson(self::URL.'/sources/'.$this->coastal->id)->assertForbidden();
     }
 
     public function test_admin_can_upload_poll_review_and_download_privately(): void

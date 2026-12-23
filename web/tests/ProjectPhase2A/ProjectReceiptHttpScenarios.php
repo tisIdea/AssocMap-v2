@@ -18,6 +18,47 @@ use Illuminate\Support\Str;
 
 trait ProjectReceiptHttpScenarios
 {
+    public function test_receipt_workspace_reads_authoritative_balances_and_separates_funding(): void
+    {
+        $this->requireReceiptOperationSchema();
+        $project = app(ApprovalImport::class)->import(
+            $this->fo, $this->association, $this->commodity, $this->pdf('inventory-workspace'), $this->review('8500'),
+        );
+        $input = $this->input($project);
+        $history = $this->receiptUrl($project, $input);
+        $inventory = "/projects/{$project->id}/inputs";
+        $details = route('member.projects.show', ['project' => $project, 'tab' => 'inputs']);
+
+        $this->actingAs($this->secretary)->get($details)->assertOk()
+            ->assertSee('Inputs and Inventory')->assertSee('Add Association-Funded Input');
+        $first = ['quantity' => '5000'] + $this->receiptPayload();
+        $id = $this->postJson($history, $first)->assertCreated()->json('id');
+        $this->postJson($history, $first)->assertCreated()->assertJsonPath('id', $id);
+        $this->getJson($inventory.'?workspace=1')->assertOk()
+            ->assertJsonPath('data.0.remaining_approved', '3500.000')
+            ->assertJsonPath('data.0.balance.receipt_status', 'partially_received')
+            ->assertJsonPath('data.0.balance.saad_accomplishment_percent', '58.82');
+        $this->postJson($history, ['quantity' => '3500'] + $this->receiptPayload())->assertCreated();
+        $this->getJson($inventory.'?workspace=1')->assertOk()
+            ->assertJsonPath('data.0.balance.receipt_status', 'fully_received')
+            ->assertJsonPath('data.0.balance.saad_accomplishment_percent', '100.00');
+        $this->postJson($history, ['quantity' => '500'] + $this->receiptPayload())->assertCreated();
+        $this->postJson($inventory.'/additional', [
+            'item' => 'Supplementary Feeds', 'category' => ProjectInputCategory::Feed->value, 'unit' => 'bags',
+        ] + $this->receiptPayload())->assertCreated();
+        $this->getJson($inventory.'?workspace=1')->assertOk()
+            ->assertJsonFragment(['item' => 'Supplementary Feeds', 'funding_source' => 'association'])
+            ->assertJsonFragment(['item' => 'Fingerlings', 'approved_quantity' => '8500.000'])
+            ->assertJsonFragment(['receipt_status' => 'excess_received', 'saad_accomplishment_percent' => '105.88'])
+            ->assertJsonFragment(['receipt_status' => 'received', 'saad_accomplishment_percent' => null]);
+        $this->getJson($history.'?workspace=1')->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.can_correct', false)
+            ->assertJsonPath('data.0.recorder_name', $this->secretary->first_name.' '.$this->secretary->last_name);
+        self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
+        self::assertNull($project->actual_start_date);
+        self::assertSame(0, $project->cycles()->count());
+    }
+
     public function test_http_inventory_and_receipt_history_are_scoped_and_calculate_balance(): void
     {
         [$project, $input, $unit, $treasurer] = $this->production();
@@ -28,6 +69,7 @@ trait ProjectReceiptHttpScenarios
         $this->actingAs($this->formerFo)->getJson("/projects/{$project->id}/inputs")->assertForbidden();
         $this->actingAs($this->formerSecretary)->getJson($url)->assertNotFound();
         $this->actingAs($treasurer)->postJson("/projects/{$project->id}/inputs/additional", [])->assertForbidden();
+        $this->postJson($url, $this->receiptPayload())->assertNotFound();
         $this->getJson($url)->assertNotFound();
 
         app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 20, 'Synthetic');
@@ -76,11 +118,16 @@ trait ProjectReceiptHttpScenarios
         $this->postJson($correction, $data)->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->actingAs($this->secretary)->postJson($correction, ['reason' => 'Correction'] + $data)->assertForbidden();
         $project->forceFill(['workflow_status' => ProjectStatus::Suspended])->save();
+        $additional = ['item' => 'Supplementary feed', 'category' => ProjectInputCategory::Feed->value] + $data;
+        $additionalUrl = "/projects/{$project->id}/inputs/additional";
         $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('receipt');
+        $this->postJson($additionalUrl, $additional)->assertUnprocessable()->assertJsonValidationErrors('receipt');
         $this->actingAs($this->admin)->postJson($correction, ['reason' => 'Correction'] + $data)->assertUnprocessable();
+        $this->getJson($url.'?workspace=1')->assertOk()->assertJsonPath('data.0.can_correct', false);
         $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
         $this->actingAs($this->secretary)->getJson($url)->assertOk()->assertJsonCount(1, 'data');
         $this->postJson($url, $data)->assertUnprocessable();
+        $this->postJson($additionalUrl, $additional)->assertUnprocessable()->assertJsonValidationErrors('receipt');
     }
 
     public function test_http_receipts_reject_nested_ids_outside_their_parents_and_retire_legacy_writes(): void
@@ -178,11 +225,18 @@ trait ProjectReceiptHttpScenarios
         $this->postJson($correction, ['operation_key' => Str::uuid()->toString()] + $data)->assertUnprocessable();
         $this->getJson($url)->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('balance.received', '140.000')
             ->assertJsonFragment(['replaces_receipt_id' => $first->id, 'id' => $id]);
+        $history = collect($this->getJson($url.'?workspace=1')->assertOk()->json('data'))->keyBy('id');
+        self::assertFalse($history[$first->id]['can_correct']);
+        self::assertSame($id, $history[$first->id]['replacement_id']);
+        self::assertTrue($history[$id]['can_correct']);
         self::assertSame('20.000', $first->refresh()->quantity);
 
         app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 10, 'Synthetic');
         $this->postJson("$url/$id/corrections", ['operation_key' => Str::uuid()->toString()] + $data)
             ->assertUnprocessable()->assertJsonValidationErrors('receipt');
+        $history = collect($this->getJson($url.'?workspace=1')->assertOk()->json('data'))->keyBy('id');
+        self::assertFalse($history[$id]['can_correct']);
+        self::assertStringContainsString('may have been used', $history[$id]['correction_lock']);
     }
 
     public function test_http_additional_input_and_receipt_roll_back_with_audit_failure_and_retry_once(): void

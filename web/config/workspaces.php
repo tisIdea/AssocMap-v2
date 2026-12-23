@@ -44,7 +44,7 @@ return [
             ['Timeline', 'layers', 'field-officer.workspace.timeline'],
         ],
         'Monitoring' => [
-            ['Project Visits', 'clipboard-check', 'field-officer.workspace.visits', ['field-officer.workspace.visits', 'field-officer.projects.show']],
+            ['Project Visits', 'clipboard-check', 'field-officer.workspace.visits', ['field-officer.workspace.visits']],
             ['Issues', 'bell', 'field-officer.workspace.issues', ['field-officer.workspace.issues', 'projects.issues.index']],
             ['Project Map', 'map-pinned', 'project-map.index', 'project-map.*'],
         ],

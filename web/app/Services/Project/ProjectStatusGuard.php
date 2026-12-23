@@ -33,18 +33,44 @@ final class ProjectStatusGuard
         'Completed' => ['history' => true],
     ];
 
+    public function allowsInputs(Project $project): bool
+    {
+        return self::MATRIX[$project->workflow_status->value]['input'] ?? false;
+    }
+
+    public function allowsSiteAction(Project $project, string $action): bool
+    {
+        return (self::MATRIX[$project->workflow_status->value][$action] ?? false) === true;
+    }
+
+    public function allowsHarvestOperation(Project $project, ProjectProductionCycle $cycle): bool
+    {
+        $rule = self::MATRIX[$project->workflow_status->value]['harvest_or_loss'] ?? false;
+
+        return $rule === true || ($rule === 'existing_cycle' && $this->isGrowingCycle($project, $cycle));
+    }
+
     public function ensure(User $actor, Project $project, string $action, ProjectProductionCycle|ProjectExpense|null $record = null): void
     {
-        $rule = self::MATRIX[$project->workflow_status->value][$action] ?? false;
-        $allowed = match ($rule) {
-            'preparation' => $record instanceof ProjectExpense && $this->isPreparation($project, $record),
-            'existing_cycle' => $record instanceof ProjectProductionCycle && $record->exists
-                && $record->project_id === $project->id && $record->status === ProductionCycleStatus::Growing,
-            default => $rule,
-        };
-        if ($actor->status !== AccountStatus::Active || ! $allowed) {
+        if ($actor->status !== AccountStatus::Active || ! $this->allows($project, $action, $record)) {
             throw new DomainRuleException('This action is unavailable at the current project status.');
         }
+    }
+
+    public function allows(Project $project, string $action, ProjectProductionCycle|ProjectExpense|null $record = null): bool
+    {
+        $rule = self::MATRIX[$project->workflow_status->value][$action] ?? false;
+
+        return match ($rule) {
+            'preparation' => $record instanceof ProjectExpense && $this->isPreparation($project, $record),
+            'existing_cycle' => $record instanceof ProjectProductionCycle && $this->isGrowingCycle($project, $record),
+            default => $rule,
+        };
+    }
+
+    private function isGrowingCycle(Project $project, ProjectProductionCycle $cycle): bool
+    {
+        return $cycle->exists && $cycle->project_id === $project->id && $cycle->status === ProductionCycleStatus::Growing;
     }
 
     private function isPreparation(Project $project, ProjectExpense $expense): bool

@@ -8,6 +8,7 @@ use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\MemberWorkspaceController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectInputReceiptController;
+use App\Http\Controllers\ProjectWorkspaceController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,7 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
         Route::patch('/meetings/{meeting}', [AssociationMeetingController::class, 'decide'])
             ->name('member.meetings.decide');
     });
+    Route::get('/member/projects/{project}', [ProjectWorkspaceController::class, 'show'])->name('member.projects.show');
     Route::get('/member/projects/{project}/training-attendance', [ProjectActivityController::class, 'trainingAttendance'])
         ->name('member.training-attendance');
     Route::get('/member/projects/{project}/activities/{kind}/{activity}', [MemberActivityRecordController::class, 'project'])

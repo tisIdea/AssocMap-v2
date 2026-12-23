@@ -2,47 +2,71 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Requests\ProjectSiteRequest;
+use App\Models\AccountRole;
+use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnit;
+use App\Models\ProjectUnitStatus;
 use App\Services\Project\DomainRuleException;
+use App\Services\Project\ProjectStatusGuard;
 use App\Services\Project\Sites;
 use App\Services\Project\Units;
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class ProjectSiteWorkflowController extends Controller
 {
-    public function __construct(private Sites $sites, private Units $units) {}
+    public function __construct(private Sites $sites, private Units $units, private ProjectStatusGuard $status) {}
 
-    public function index(Project $project): JsonResponse
+    public function index(Request $request, Project $project): JsonResponse
     {
         Gate::authorize('view', $project);
         $columns = ['id', 'name'];
-        if (Gate::allows('manageSite', $project)) {
+        $workspace = $request->boolean('workspace');
+        if (! $workspace && Gate::allows('manageSite', $project)) {
             $columns = [...$columns, 'barangay_id', 'longitude', 'latitude', 'published_at', 'verified_on'];
         }
 
-        return response()->json($project->sites()->whereNull('archived_at')->select($columns)
+        $query = $project->sites()->whereNull('archived_at')->select($columns)
             ->selectRaw('exists (select 1 from project_site_damage where site_id = project_sites.id and cleared_at is null) as damaged')
-            ->withCasts(['verified_on' => 'date:Y-m-d'])
-            ->orderBy('id')->simplePaginate(25));
+            ->withCasts(['verified_on' => 'date:Y-m-d']);
+        if ($workspace) {
+            $query->orderBy('name');
+        }
+        $page = $query->orderBy('id')->simplePaginate(25);
+
+        return response()->json($workspace ? $page->toArray() + $this->workspaceAccess($request, $project) : $page);
     }
 
-    public function installations(Project $project, ProjectSite $site): JsonResponse
+    public function installations(Request $request, Project $project, ProjectSite $site): JsonResponse
     {
         $this->authorizeSite($site, $project, 'recordInstallation');
 
-        return response()->json($site->installations()->select([
+        $query = $site->installations()->select([
             'id', 'started_on', 'completed_on', 'event_on', 'recorded_by', 'covered_role', 'fallback_reason', 'submitted_at',
-        ])->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d', 'event_on' => 'date:Y-m-d'])
-            ->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
+        ])->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d', 'event_on' => 'date:Y-m-d']);
+        if (! $request->boolean('workspace')) {
+            return response()->json($query->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
+        }
+        $page = $query->with('recordedBy:id,first_name,last_name')->orderByDesc('event_on')
+            ->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25)
+            ->through(fn ($event) => $event->attributesToArray() + [
+                'recorder_name' => $event->recordedBy ? trim($event->recordedBy->first_name.' '.$event->recordedBy->last_name) : null,
+            ]);
+        $dates = $site->installations()->selectRaw('min(started_on) as started_on, max(completed_on) as completed_on')
+            ->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d'])->first();
+
+        return response()->json($page->toArray() + ['installation_dates' => $dates->attributesToArray()]);
     }
 
     public function damageHistory(Project $project, ProjectSite $site): JsonResponse
@@ -61,21 +85,71 @@ final class ProjectSiteWorkflowController extends Controller
             ->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
     }
 
-    public function unitIndex(Project $project, ProjectSite $site): JsonResponse
+    public function unitIndex(Request $request, Project $project, ProjectSite $site): JsonResponse
     {
         $this->authorizeSite($site, $project, 'view');
 
-        return response()->json($site->units()->withCasts(['inspected_on' => 'date:Y-m-d'])->orderBy('label')->orderBy('id')
-            ->simplePaginate(25, ['id', 'label', 'unit_type', 'status', 'inspected_on']));
+        $query = $site->units()->withCasts(['inspected_on' => 'date:Y-m-d'])->orderBy('label')->orderBy('id');
+        $columns = ['id', 'label', 'unit_type', 'status', 'inspected_on'];
+        if (! $request->boolean('workspace')) {
+            return response()->json($query->simplePaginate(25, $columns));
+        }
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::enum(ProjectUnitStatus::class)],
+            'unit' => ['nullable', 'uuid'],
+        ]);
+        $counts = $site->units()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $page = $query->select($columns)->withExists(['cycles as growing_cycle' => fn ($cycles) => $cycles->where('status', ProductionCycleStatus::Growing)])
+            ->when(isset($filters['q']), fn ($units) => $units->whereRaw('strpos(lower(label), lower(?)) > 0', [$filters['q']]))
+            ->when($filters['status'] ?? null, fn ($units, $status) => $units->where('status', $status))
+            ->when($filters['unit'] ?? null, fn ($units, $id) => $units->whereKey($id))
+            ->simplePaginate(25);
+
+        return response()->json($page->toArray() + ['unit_counts' => [
+            'total' => $counts->sum(),
+            'planned' => (int) ($counts[ProjectUnitStatus::Planned->value] ?? 0),
+            'ready' => (int) ($counts[ProjectUnitStatus::Ready->value] ?? 0),
+            'inactive' => (int) ($counts[ProjectUnitStatus::Inactive->value] ?? 0),
+        ]]);
     }
 
-    public function inspections(Project $project, ProjectSite $site, ProjectUnit $unit): JsonResponse
+    public function inspections(Request $request, Project $project, ProjectSite $site, ProjectUnit $unit): JsonResponse
     {
         $this->authorizeSite($site, $project, 'manageSite');
 
-        return response()->json($unit->inspections()->select([
+        $query = $unit->inspections()->select([
             'id', 'status', 'inspected_on', 'inspected_by', 'findings', 'submitted_at',
-        ])->withCasts(['inspected_on' => 'date:Y-m-d'])->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
+        ])->withCasts(['inspected_on' => 'date:Y-m-d']);
+        if (! $request->boolean('workspace')) {
+            return response()->json($query->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
+        }
+
+        return response()->json($query->with('inspectedBy:id,first_name,last_name')->orderByDesc('inspected_on')
+            ->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25)->through(fn ($inspection) => $inspection->attributesToArray() + [
+                'inspector_name' => $inspection->inspectedBy ? trim($inspection->inspectedBy->first_name.' '.$inspection->inspectedBy->last_name) : null,
+            ]));
+    }
+
+    private function workspaceAccess(Request $request, Project $project): array
+    {
+        $project->loadMissing('association.currentFieldAssignment');
+        $actor = $request->user('web');
+        $role = $actor->recognizedRole();
+        $installationHistory = $actor->can('recordInstallation', $project);
+        $unitActions = $actor->can('inspectUnit', $project);
+        $writable = $project->archived_at === null && $project->association->archived_at === null && ! DevelopmentPreview::enabled($request);
+
+        return [
+            'installation_history' => $installationHistory,
+            'inspection_history' => $actor->can('manageSite', $project),
+            'record_installation' => $writable && $installationHistory && $this->status->allowsSiteAction($project, 'installation'),
+            'register_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_create'),
+            'inspect_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_or_damage'),
+            'fallback' => $installationHistory && $role !== AccountRole::AssociationMember,
+            'fo_reason' => $role === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
+            'unit_types' => $unitActions ? $this->units->compatibleTypes($project) : [],
+        ];
     }
 
     public function store(ProjectSiteRequest $request, Project $project): JsonResponse

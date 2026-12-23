@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ConfirmApprovalReviewRequest;
+use App\Http\Requests\PreviewApprovalMatchRequest;
 use App\Http\Requests\StartApprovalReviewRequest;
 use App\Http\Requests\VoidApprovalAllocationRequest;
 use App\Models\Project;
@@ -37,6 +38,16 @@ final class ProjectApprovalReviewController extends Controller
         return response()->json($this->reviews->select($request->user('web'), $review, $association));
     }
 
+    public function sources(Request $request, string $association): JsonResponse
+    {
+        return response()->json(['documents' => $this->reviews->sources($request->user('web'), $association)]);
+    }
+
+    public function matchPreview(PreviewApprovalMatchRequest $request, string $review, string $association, ApprovalImport $import): JsonResponse
+    {
+        return response()->json($this->reviews->matchPreview($request->user('web'), $review, $association, $request->validated(), $import));
+    }
+
     public function retry(Request $request, string $review): JsonResponse
     {
         return response()->json($this->reviews->retry($request->user('web'), $review), 202);
@@ -50,7 +61,16 @@ final class ProjectApprovalReviewController extends Controller
             throw ValidationException::withMessages(['approval' => $exception->getMessage()]);
         }
 
-        return response()->json(['id' => $project->id, 'status' => $project->workflow_status->value], 201);
+        $details = $request->user('web')->can('downloadApprovalSource', Project::class)
+            ? 'admin.projects.show' : 'field-officer.projects.show';
+        $request->session()->flash('status', $project->wasRecentlyCreated ? 'Approved project registered.' : 'Additional approved allocations recorded.');
+
+        return response()->json([
+            'id' => $project->id,
+            'status' => $project->workflow_status->value,
+            'created' => $project->wasRecentlyCreated,
+            'url' => route($details, $project),
+        ], 201);
     }
 
     public function download(Request $request, string $review): StreamedResponse

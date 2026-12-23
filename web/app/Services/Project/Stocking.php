@@ -16,7 +16,6 @@ use App\Models\ProjectInputReceipt;
 use App\Models\ProjectInstallation;
 use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectProductionCycle;
-use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectStatus;
 use App\Models\ProjectStocking;
@@ -159,14 +158,20 @@ final class Stocking
             [$actor, $project] = $this->scoped($actor, $project, 'recordStocking');
             $this->status->ensure($actor, $project, 'stocking');
 
-            return $project->units()->where('status', ProjectUnitStatus::Ready)
-                ->where('inspected_on', '<=', now('Asia/Manila')->toDateString())
-                ->whereHas('site', fn (Builder $site) => $site->whereNull('archived_at'))
-                ->whereNotExists(ProjectSiteDamage::query()->whereColumn('site_id', 'project_units.site_id')->whereNull('cleared_at'))
-                ->whereDoesntHave('cycles', fn (Builder $cycle) => $cycle->where('status', ProductionCycleStatus::Growing))
+            return $this->availableUnits($project)
                 ->withCasts(['inspected_on' => 'date:Y-m-d'])->orderBy('label')->orderBy('id')
                 ->simplePaginate(25, ['id', 'site_id', 'label', 'unit_type', 'inspected_on']);
         });
+    }
+
+    public function availableUnits(Project $project): Builder
+    {
+        return $this->withFreshInspection($project->units()->getQuery())
+            ->where('status', ProjectUnitStatus::Ready)
+            ->where('inspected_on', '<=', now('Asia/Manila')->toDateString())
+            ->whereHas('site', fn (Builder $site) => $site->whereNull('archived_at'))
+            ->whereNotExists(ProjectSiteDamage::query()->whereColumn('site_id', 'project_units.site_id')->whereNull('cleared_at'))
+            ->whereDoesntHave('cycles', fn (Builder $cycle) => $cycle->where('status', ProductionCycleStatus::Growing));
     }
 
     private function compatibleInputs(Project $project): Builder
@@ -217,7 +222,7 @@ final class Stocking
         if (! $site || $this->openDamage($site)->exists()) {
             throw new DomainRuleException('The site is unavailable or damaged.');
         }
-        if (! $this->hasFreshInspection($site, $unit)) {
+        if (! $this->withFreshInspection($project->units()->getQuery())->whereKey($unit->id)->exists()) {
             throw new DomainRuleException('A fresh unit inspection is required after site damage clearance.');
         }
         $cycles = $project->cycles()
@@ -232,25 +237,29 @@ final class Stocking
         return $unit;
     }
 
-    private function hasFreshInspection(ProjectSite $site, ProjectUnit $unit): bool
+    private function withFreshInspection(Builder $units): Builder
     {
-        $count = ProjectSiteDamage::query()->where('site_id', $site->id)->whereNotNull('cleared_at')->count();
-        if ($count === 0) {
-            return true;
-        }
-        $date = $unit->inspected_on->toDateString();
-        if ($date < $this->siteClearanceDate($site)) {
-            return false;
-        }
-        $matchingAudit = ProjectAuditLog::query()->where('project_id', $site->project_id)
-            ->where('record_type', $unit->getTable())->where('record_id', $unit->id)
-            ->where('action', 'unit_inspected')->where('effective_on', $date)
-            ->where('new_values->site_id', $site->id)
-            ->where('new_values->cleared_damage_count', (string) $count)->pluck('new_values')
-            ->pluck('inspection_id')->filter()->all();
+        $cleared = ProjectSiteDamage::query()->whereColumn('site_id', 'project_units.site_id')->whereNotNull('cleared_at');
+        $clearanceAfterInspection = ProjectAuditLog::query()->whereColumn('project_id', 'project_units.project_id')
+            ->where('action', 'site_damage_cleared')->where('record_type', (new ProjectSiteDamage)->getTable())
+            ->whereIn('record_id', (clone $cleared)->select('id'))
+            ->whereColumn('effective_on', '>', 'project_units.inspected_on');
+        $inspection = ProjectUnitInspection::query()->whereColumn('unit_id', 'project_units.id')
+            ->whereColumn('inspected_on', 'project_units.inspected_on')->where('status', ProjectUnitStatus::Ready)
+            ->whereRaw("project_unit_inspections.id::text = project_audit_logs.new_values->>'inspection_id'");
+        $clearanceCount = (clone $cleared)->selectRaw('count(*)');
+        $matchingAudit = ProjectAuditLog::query()->whereColumn('project_id', 'project_units.project_id')
+            ->where('record_type', (new ProjectUnit)->getTable())->whereColumn('record_id', 'project_units.id')
+            ->where('action', 'unit_inspected')->whereColumn('effective_on', 'project_units.inspected_on')
+            ->whereRaw("new_values->>'site_id' = project_units.site_id::text")
+            ->whereRaw("new_values->>'cleared_damage_count' = (".$clearanceCount->toSql().')::text', $clearanceCount->getBindings())
+            ->whereExists($inspection);
 
-        return ProjectUnitInspection::query()->where('unit_id', $unit->id)->whereKey($matchingAudit)
-            ->where('status', ProjectUnitStatus::Ready)->where('inspected_on', $date)->exists();
+        // An inspection on the clearance date must account for every clearance, including same-day damage.
+        return $units->where(fn (Builder $eligible) => $eligible->whereNotExists($cleared)
+            ->orWhere(fn (Builder $reinspected) => $reinspected
+                ->whereNotExists((clone $cleared)->whereColumn('incident_on', '>', 'project_units.inspected_on'))
+                ->whereNotExists($clearanceAfterInspection)->whereExists($matchingAudit)));
     }
 
     private function allocation(Project $project, ProjectInput $input, string $date, int $count, mixed $kg, ?string $exclude = null): string
@@ -372,11 +381,29 @@ final class Stocking
         $project->units()->whereKey($project->cycles()->whereKey($id)->value('unit_id'))->lockForUpdate()->first();
         $cycle = $this->lockedCycle($project, $cycle);
         $stock = $query->lockForUpdate()->first();
-        if ($cycle->status !== ProductionCycleStatus::Growing || $cycle->harvests()->exists() || (! $stock && ! $cycle->registered_existing)) {
+        if ($this->correctionBlock($cycle, $stock)) {
             throw new DomainRuleException('Stocking is locked.');
         }
 
         return [$cycle, $stock, $input];
+    }
+
+    public function correctionBlock(ProjectProductionCycle $cycle, ?ProjectStocking $stock): ?string
+    {
+        return match (true) {
+            $cycle->status !== ProductionCycleStatus::Growing => 'Only Growing cycles can be corrected or voided.',
+            $cycle->harvests()->exists() => 'Stocking is locked because this cycle has a harvest record.',
+            ! $stock && ! $cycle->registered_existing => 'This cycle has no active stocking allocation.',
+            default => null,
+        };
+    }
+
+    public function voidBlocked(ProjectProductionCycle $cycle): bool
+    {
+        return $cycle->adjusted_at !== null
+            || $cycle->issues()->exists()
+            || ProjectExpense::query()->where('cycle_id', $cycle->id)->exists()
+            || ProjectInvestmentPlan::query()->where('cycle_id', $cycle->id)->exists();
     }
 
     public function void(User $actor, Project $project, ProjectProductionCycle $cycle, string $reason, ?ProductionOperation $operation = null): void
@@ -391,10 +418,7 @@ final class Stocking
             $this->status->ensure($actor, $project, 'void_stocking');
             [$cycle, $stock] = $this->editable($project, $cycle);
             $reason = $this->text($reason, 'void reason');
-            if ($cycle->adjusted_at
-                || $cycle->issues()->exists()
-                || ProjectExpense::query()->where('cycle_id', $cycle->id)->exists()
-                || ProjectInvestmentPlan::query()->where('cycle_id', $cycle->id)->exists()) {
+            if ($this->voidBlocked($cycle)) {
                 throw new DomainRuleException('The cycle has dependent records.');
             }
             $old = $cycle->getAttributes() + ['quantity_used' => $stock?->quantity_used];

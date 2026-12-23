@@ -10,6 +10,7 @@ use App\Models\ProjectInput;
 use App\Models\ProjectInputCategory;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectStatus;
+use App\Models\ProjectStockingStatus;
 use App\Models\User;
 use App\Services\Project\ApprovalImport;
 use App\Services\Project\Finances;
@@ -89,8 +90,14 @@ trait ProjectProductionHttpScenarios
         $another = "$base/units/{$second->id}/stocking";
         $payload = $this->stockPayload($input, 70);
         $bad = $this->extraStockInput($project, 'Seaweed propagules', 'pieces');
+        $unavailable = app(Units::class)->create($this->fo, $project, $site, 'Unavailable cage', 'Cage');
+        $unavailableUrl = "$base/units/{$unavailable->id}/stocking";
         $this->actingAs($treasurer)->getJson("$base/stockable-inputs")->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $input->id)->assertJsonPath('data.0.available', '100.000');
+        $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(2, 'data');
+        $this->postJson($unavailableUrl, $payload)->assertUnprocessable();
+        app(Units::class)->retire($this->fo, $project, $site, $unavailable, $this->today, 'Synthetic retirement');
+        $this->postJson($unavailableUrl, $payload)->assertUnprocessable();
         $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(2, 'data');
         $this->postJson($stock, ['input_id' => $bad->id] + $payload)->assertUnprocessable();
         $this->postJson($stock, ['stocked_on' => $this->future()] + $payload)->assertUnprocessable();
@@ -102,6 +109,9 @@ trait ProjectProductionHttpScenarios
             ->assertUnprocessable()->assertJsonValidationErrors(['project_id', 'recorded_by', 'available', 'status']);
 
         $id = $this->postJson($stock, $payload)->assertCreated()->json('id');
+        $balance = app(InputReceipts::class)->balance($this->admin, $project, $input);
+        self::assertSame('30.000', $balance['available']);
+        self::assertSame(ProjectStockingStatus::PartiallyStocked, $balance['stocking_status']);
         $this->postJson($stock, $payload)->assertCreated()->assertJsonPath('id', $id);
         $this->postJson($stock, ['stocked_count' => 69] + $payload)->assertUnprocessable();
         $this->postJson($stock, ['operation_key' => (string) Str::uuid()] + $payload)->assertUnprocessable();
@@ -167,8 +177,10 @@ trait ProjectProductionHttpScenarios
         $this->actingAs($treasurer)->postJson($url, $payload)->assertUnprocessable();
         $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(0, 'data');
         app(Sites::class)->clearDamage($this->fo, $project, $site, $this->today, 'Repaired', $damage->id);
+        $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(0, 'data');
         $this->postJson($url, $payload)->assertUnprocessable();
         app(Units::class)->inspect($this->fo, $project, $site, $first, $this->today, 'Reinspected');
+        $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first->id);
         $this->postJson($url, ['stocked_on' => $this->yesterday] + $payload)->assertUnprocessable();
         $id = $this->postJson($url, $payload)->assertCreated()->json('id');
         $correct = "$base/cycles/$id/stocking/corrections";
@@ -348,6 +360,58 @@ trait ProjectProductionHttpScenarios
         $failAudit = false;
         $this->actingAs($treasurer)->postJson($stock, $payload)->assertCreated();
         self::assertSame('90.000', $this->availableStock($project, $input));
+    }
+
+    public function test_production_workspace_exposes_scoped_cycles_and_role_actions(): void
+    {
+        $this->withoutVite();
+        [$project, $input, $first, $treasurer, $second] = $this->production();
+        $base = $this->productionUrl($project);
+        $urls = fn (string $route, array $query = []) => route($route, ['project' => $project, 'tab' => 'production'] + $query);
+        $member = $urls('member.projects.show');
+        $admin = $urls('admin.projects.show');
+        $field = $urls('field-officer.projects.show');
+
+        $this->actingAs($treasurer)->get($base)->assertRedirect($member);
+        $this->get($member)->assertOk()->assertSee('Record Stocking')->assertSee('Available Ready units')
+            ->assertDontSee('Register Existing Cycle')->assertDontSee('Production Defaults');
+        $active = $this->postJson("$base/units/{$first->id}/stocking", $this->stockPayload($input, 30))->assertCreated()->json('id');
+        $history = $this->postJson("$base/units/{$second->id}/stocking", $this->stockPayload($input, 20))->assertCreated()->json('id');
+        app(Harvests::class)->record($treasurer, $project, ProjectProductionCycle::findOrFail($history), ProjectHarvestKind::Final, $this->today, 5);
+
+        $response = $this->get($member.'&cycle_status=completed&unit_search=B')->assertOk();
+        $records = $response->viewData('records');
+        self::assertSame(1, (int) $records['summary']['Growing Cycles']);
+        self::assertSame(1, (int) $records['summary']['Completed Cycles']);
+        self::assertSame(0, (int) $records['summary']['Lost Cycles']);
+        self::assertSame('5.000', $records['totals']->first());
+        self::assertArrayNotHasKey('active', $records);
+        self::assertSame($history, $records['history']->items()[0]['cycle']->id);
+        $this->get($member.'&unit_search=A')->assertOk()->assertSee('record_harvest=1', false)
+            ->assertSee('Active Production Cycles')->assertDontSee('Final Harvest Date');
+        $this->get($member.'&production_view=harvests&harvest_kind=final')->assertOk()
+            ->assertDontSee('data-production-open="harvest"', false)->assertSee('View Harvest Details');
+        $this->get($member.'&production_view=harvests&cycle='.$active.'&page=2&harvest_kind=final')->assertOk()
+            ->assertSee('production_view=harvests&amp;page=2&amp;harvest_kind=final', false);
+
+        $this->get($member.'&cycle='.$active)->assertOk()->assertSee('Production Monitoring')->assertDontSee('Adjust Forecast');
+        $this->actingAs($this->secretary)->get($member.'&cycle='.$active)->assertOk()
+            ->assertSee('Cycle Information')->assertDontSee('View Monitoring')->assertDontSee('Correct Stocking');
+        $this->actingAs($this->otherSecretary)->get($member.'&cycle='.$active)->assertNotFound();
+        $this->actingAs($this->formerFo)->get($field)->assertNotFound();
+        $this->actingAs($this->fo)->get($field.'&cycle='.$active)->assertOk()->assertSee('Adjust Forecast')->assertSee('View Monitoring');
+        $this->get($field)->assertOk()->assertSee('Register Existing Cycle')->assertSee('Record Stocking')->assertDontSee('Production Defaults');
+        $this->actingAs($this->admin)->get($admin.'&cycle='.$active)->assertOk()
+            ->assertSee('Correct Stocking')->assertSee('Void Stocking')->assertDontSee('View Monitoring');
+        $this->get($admin.'&cycle='.Str::uuid())->assertNotFound();
+        $this->get($admin)->assertOk()->assertSee('Production Defaults')->assertSee('Register Existing Cycle');
+
+        app(Harvests::class)->record($treasurer, $project, ProjectProductionCycle::findOrFail($active), ProjectHarvestKind::Partial, $this->today, 5);
+        $this->get($admin.'&cycle='.$active)->assertOk()->assertSee('this cycle has a harvest record')->assertDontSee('Correct Stocking')->assertDontSee('Void Stocking');
+        app(ProjectStatusTransitions::class)->suspend($this->admin, $project, 'Synthetic review', $this->today);
+        $this->get($admin)->assertOk()->assertDontSee('Record Stocking')->assertDontSee('Register Existing Cycle')->assertDontSee('Production Defaults');
+        $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
+        $this->actingAs($this->fo)->get($field.'&cycle='.$active)->assertOk()->assertDontSee('Adjust Forecast');
     }
 
     private function productionUrl(Project $project): string

@@ -24,7 +24,8 @@ final class ConfirmApprovalReviewRequest extends FormRequest
             'new_intervention_confirmed' => ['sometimes', 'accepted'],
             'project_name' => ['required', 'string', 'max:200'],
             'commodity' => ['required', Rule::in(ProjectApprovalExtraction::COMMODITIES)],
-            'production_system' => ['required', 'string', 'max:100', 'regex:/\A[\pL][\pL\pN .()\-]{1,99}\z/u', 'not_regex:/\s+(?:and|or)\s+/i'],
+            'production_system' => self::productionSystemRules(),
+            'expected_project_id' => ['sometimes', 'nullable', 'uuid'],
             'project_duration' => ['required', 'string', 'regex:/\A[1-9][0-9]{0,3} (?:days?|weeks?|months?|years?)\z/i'],
             'target_units' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999.99'],
             'program_year' => ['required', 'integer', 'between:1,9999'],
@@ -41,5 +42,10 @@ final class ConfirmApprovalReviewRequest extends FormRequest
             'lines.*.source_reference' => ['nullable', 'string', 'max:150'],
             'lines.*.review_note' => ['nullable', 'string', 'max:1000'],
         ];
+    }
+
+    public static function productionSystemRules(): array
+    {
+        return ['required', 'string', 'max:100', 'regex:/\A[\pL][\pL\pN .()\-]{1,99}\z/u', 'not_regex:/\s+(?:and|or)\s+/i'];
     }
 }

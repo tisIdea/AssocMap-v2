@@ -2,21 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountRole;
 use App\Models\Project;
 use App\Models\ProjectProductionDefault;
 use App\Services\ProductionCycleSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class ProductionCycleController extends Controller
 {
-    public function index(Request $request, Project $project, ProductionCycleSummary $summary): JsonResponse|View
+    public function index(Request $request, Project $project, ProductionCycleSummary $summary): JsonResponse|RedirectResponse
     {
-        $data = $summary->workspace($request->user('web'), $project);
+        $actor = $request->user('web');
+        if ($request->expectsJson()) {
+            return response()->json($summary->workspace($actor, $project)['cycles']);
+        }
 
-        return $request->expectsJson() ? response()->json($data['cycles']) : view('projects.production', $data);
+        abort_unless($actor->can('view', $project), 404);
+        $route = match ($actor->recognizedRole()) {
+            AccountRole::Admin => 'admin.projects.show',
+            AccountRole::FieldOfficer => 'field-officer.projects.show',
+            default => 'member.projects.show',
+        };
+
+        return redirect()->route($route, ['project' => $project, 'tab' => 'production']);
     }
 
     public function windows(Request $request): JsonResponse|RedirectResponse

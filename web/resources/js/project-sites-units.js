@@ -1,0 +1,617 @@
+import '../css/projects/inventory.css';
+import '../css/projects/sites-units.css';
+
+const actions = {
+    start: { title: 'Record Installation Start', save: 'Record Start', success: 'Installation start recorded.' },
+    complete: { title: 'Record Installation Completion', save: 'Record Completion', success: 'Installation completion recorded.' },
+    register: { title: 'Register Production Unit', save: 'Register Unit', success: 'Production unit registered as Planned.' },
+    inspect: { title: 'Conduct Unit Inspection', save: 'Mark as Ready', success: 'Inspection recorded. The unit is Ready.' },
+    retire: { title: 'Retire Production Unit', save: 'Retire Unit', success: 'Production unit retired.' },
+};
+const dates = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
+const timestamps = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
+
+function date(value) {
+    return value ? dates.format(new Date(value + 'T00:00:00+08:00')) : '—';
+}
+
+function title(value) {
+    return value ? value.charAt(0).toUpperCase() + value.slice(1) : '—';
+}
+
+function node(tag, text = '', className = '') {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.className = className;
+    return element;
+}
+
+function button(label, action, primary = false) {
+    const element = node('button', label, 'workspace-button' + (primary ? '' : ' workspace-button-secondary'));
+    element.type = 'button';
+    element.addEventListener('click', action);
+    return element;
+}
+
+function badge(value) {
+    const element = node('span', title(value), 'inventory-badge site-badge');
+    element.dataset.status = value;
+    return element;
+}
+
+function facts(container, rows) {
+    container.replaceChildren(...rows.map(([name, value]) => {
+        const item = node('div');
+        const detail = node('dd');
+        detail.append(value ?? '—');
+        item.append(node('dt', name), detail);
+        return item;
+    }));
+}
+
+function table(headers, entries, name) {
+    const result = node('table', '', 'inventory-table');
+    result.setAttribute('aria-label', name);
+    result.setAttribute('role', 'table');
+    const head = result.createTHead();
+    head.setAttribute('role', 'rowgroup');
+    const heading = head.insertRow();
+    heading.setAttribute('role', 'row');
+    headers.forEach(text => {
+        const cell = node('th', text);
+        cell.scope = 'col';
+        cell.setAttribute('role', 'columnheader');
+        heading.append(cell);
+    });
+    const body = result.createTBody();
+    body.setAttribute('role', 'rowgroup');
+    entries.forEach(entry => {
+        const row = body.insertRow();
+        row.setAttribute('role', 'row');
+        entry.forEach((value, index) => {
+            const cell = node(index ? 'td' : 'th');
+            cell.setAttribute('role', index ? 'cell' : 'rowheader');
+            if (!index) cell.scope = 'row';
+            if (index && headers[index] !== 'Actions') {
+                const label = node('span', headers[index], 'inventory-mobile-label');
+                label.setAttribute('aria-hidden', 'true');
+                cell.append(label);
+            }
+            cell.append(value ?? '—');
+            row.append(cell);
+        });
+    });
+    return result;
+}
+
+function pageControls(container, result, changePage, name) {
+    if (!result.prev_page_url && !result.next_page_url) return;
+    const pages = node('nav', '', 'inventory-table-footer');
+    pages.setAttribute('aria-label', name);
+    const page = result.current_page;
+    if (result.prev_page_url) pages.append(button('Previous', () => changePage(page - 1)));
+    pages.append(node('span', 'Page ' + page));
+    if (result.next_page_url) pages.append(button('Next', () => changePage(page + 1)));
+    container.append(pages);
+}
+
+class RequestFailure extends Error {
+    constructor(status, errors = {}) {
+        super({
+            401: 'Your session expired. Sign in again and return to this workspace.',
+            403: 'Your role or assignment does not permit this action.',
+            404: 'This record is unavailable to your account.',
+            419: 'Your session expired. Sign in again before retrying.',
+            422: 'Review the information before submitting again.',
+            429: 'Too many requests. Wait a moment and try again.',
+        }[status] ?? 'Records could not be loaded. Check your connection and try again.');
+        this.status = status;
+        this.errors = errors;
+    }
+}
+
+async function read(path, query = {}) {
+    const url = new URL(path, location.origin);
+    url.search = new URLSearchParams({ workspace: '1', ...query });
+    const response = await fetch(url, {
+        cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new RequestFailure(response.status);
+    const result = await response.json();
+    if (!Array.isArray(result.data)) throw new RequestFailure();
+    return result;
+}
+
+function readError(error) {
+    return error instanceof RequestFailure ? error.message : new RequestFailure().message;
+}
+
+function initialize(root) {
+    const routes = JSON.parse(root.dataset.sitesUnits);
+    const get = key => root.querySelector('[data-' + key + ']');
+    const state = get('site-state');
+    const selector = get('site-select');
+    const filter = get('unit-filters');
+    const editor = get('site-editor');
+    const details = get('unit-detail');
+    const form = get('site-form');
+    const errors = form.querySelector('[role="alert"]');
+    const tabs = [...root.querySelectorAll('[data-site-view]')];
+    let access;
+    let sites = [];
+    let site;
+    let section;
+    let currentRequest = 0;
+    let historyRequest = 0;
+    let detail;
+    let detailTrigger;
+    let editorTrigger;
+    let operation;
+    let pending;
+    let busy = false;
+    let reconciled = false;
+
+    function path(action, selected = site, unit = null) {
+        return routes[action].replace('SITE_ID', selected?.id ?? '').replace('UNIT_ID', unit?.id ?? '');
+    }
+
+    function address(view, selected) {
+        const url = new URL(location.href);
+        url.searchParams.set('section', view);
+        if (selected) url.searchParams.set('site', selected.id);
+        else url.searchParams.delete('site');
+        return url;
+    }
+
+    async function loadSites() {
+        access = await read(routes.sites);
+        sites = [...access.data];
+        let page = access;
+        while (page.next_page_url) {
+            page = await read(routes.sites, { page: page.current_page + 1 });
+            sites.push(...page.data);
+        }
+    }
+
+    async function loadWorkspace() {
+        state.textContent = 'Loading project sites…';
+        get('site-controls').hidden = true;
+        get('site-reload').hidden = true;
+        get('installation-view').hidden = true;
+        get('unit-view').hidden = true;
+        try {
+            await loadSites();
+            const query = new URLSearchParams(location.search);
+            site = sites.find(candidate => candidate.id === query.get('site')) ?? sites[0];
+            section = query.get('section') === 'installation' || (!query.has('section') && access.installation_history)
+                ? 'installation' : 'units';
+            if (!site) {
+                state.textContent = 'No project sites have been registered yet. Contact your assigned Field Officer.';
+                return;
+            }
+            selector.replaceChildren(...sites.map(option => new Option(option.name, option.id)));
+            selector.value = site.id;
+            get('site-controls').hidden = false;
+            await loadView();
+        } catch (error) {
+            state.textContent = readError(error);
+            get('site-reload').hidden = false;
+        }
+    }
+
+    async function loadView(page = 1) {
+        const request = ++currentRequest;
+        const selected = site;
+        const installation = section === 'installation';
+        window.history.replaceState(null, '', address(section, selected));
+        tabs.forEach(tab => {
+            tab.href = address(tab.dataset.siteView, selected);
+            if (tab.dataset.siteView === section) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+        });
+        get('site-reload').hidden = true;
+        state.textContent = '';
+        get('installation-view').hidden = !installation;
+        get('unit-view').hidden = installation;
+        if (installation) {
+            get('installation-site').textContent = selected.name;
+            get('installation-history').hidden = true;
+            get('installation-actions').replaceChildren();
+            facts(get('installation-facts'), [['Site condition', badge(condition(selected))]]);
+            if (!access.installation_history) {
+                state.textContent = 'Installation records are available to the current Secretary and authorized staff.';
+                return;
+            }
+            state.textContent = 'Loading installation records…';
+        } else {
+            get('unit-site').textContent = selected.name + ' · ' + title(condition(selected));
+            get('register-unit').hidden = !access.register_unit;
+            get('unit-counts').replaceChildren();
+            get('unit-rows').replaceChildren(node('p', 'Loading production units…', 'inventory-empty'));
+        }
+        try {
+            const query = installation ? { page } : { ...Object.fromEntries(new FormData(filter)), page };
+            const result = await read(path(installation ? 'installations' : 'units', selected), query);
+            if (request !== currentRequest) return;
+            state.textContent = '';
+            if (installation) renderInstallation(result);
+            else renderUnits(result);
+        } catch (error) {
+            if (request !== currentRequest) return;
+            state.textContent = readError(error);
+            if (!installation) get('unit-rows').replaceChildren();
+            get('site-reload').hidden = false;
+        }
+    }
+
+    function condition(selected) {
+        return selected.damaged ? 'damaged' : 'ready';
+    }
+
+    function renderInstallation(page) {
+        const { started_on: start, completed_on: complete } = page.installation_dates;
+        facts(get('installation-facts'), [
+            ['Site condition', badge(condition(site))],
+            ['Installation progress', badge(complete ? 'completed' : start ? 'in progress' : 'not started')],
+            ['Start date', date(start)],
+            ['Completion date', date(complete)],
+        ]);
+        if (access.record_installation && !complete) {
+            const mode = start ? 'complete' : 'start';
+            get('installation-actions').append(button(actions[mode].title, event => openEditor(mode, event.currentTarget, null, start), true));
+        }
+        const rows = get('installation-rows');
+        get('installation-history').hidden = false;
+        rows.replaceChildren(page.data.length ? table(
+            ['Actual Event Date', 'Installation Event', 'Authorized Recorder', 'Recording Capacity'],
+            page.data.map(event => {
+                const capacity = node('div', event.covered_role ? 'Secretary fallback' : 'Direct recording');
+                if (event.fallback_reason) capacity.append(expand('Fallback reason', event.fallback_reason));
+                return [date(event.event_on), badge(event.completed_on ? 'completed' : 'started'), event.recorder_name, capacity];
+            }), 'Installation history',
+        ) : node('p', 'No installation events have been recorded for this site.', 'inventory-empty'));
+        pageControls(rows, page, loadView, 'Installation history pages');
+    }
+
+    function renderUnits(page) {
+        const { total, planned, ready, inactive } = page.unit_counts;
+        facts(get('unit-counts'), [['Total Units', total], ['Ready', ready], ['Planned', planned], ['Inactive', inactive]]);
+        const rows = get('unit-rows');
+        rows.replaceChildren(page.data.length ? table(
+            ['Unit Label', 'Unit Type', 'Project Site', 'Current Status', 'Latest Inspection', 'Actions'],
+            page.data.map(unit => {
+                const status = node('div', '', 'inventory-flags');
+                status.append(badge(unit.status));
+                if (unit.growing_cycle) status.append(node('span', 'Growing cycle', 'inventory-badge'));
+                const commands = unitActions(unit);
+                commands.prepend(button('View Details', event => openDetail(unit, event.currentTarget)));
+                if (access.inspection_history) {
+                    commands.append(button('View Inspection History', event => openDetail(unit, event.currentTarget, true)));
+                }
+                return [unit.label, title(unit.unit_type), site.name, status, unit.inspected_on ? date(unit.inspected_on) : 'No inspection yet', commands];
+            }), 'Production units',
+        ) : node('p', total ? 'No units match the selected filters.' : 'No production units have been registered at this site.', 'inventory-empty'));
+        pageControls(rows, page, loadView, 'Production unit pages');
+    }
+
+    function unitActions(unit) {
+        const commands = node('div', '', 'inventory-actions');
+        if (!access.inspect_unit || unit.status === 'inactive') return commands;
+        if (site.damaged) commands.append(node('small', 'Ready inspection blocked by site damage.'));
+        else commands.append(button('Conduct Inspection', event => openEditor('inspect', event.currentTarget, unit), true));
+        commands.append(button('Retire Unit', event => openEditor('retire', event.currentTarget, unit)));
+        return commands;
+    }
+
+    function openDetail(unit, trigger, historyFirst = false) {
+        detail = unit;
+        detailTrigger = trigger;
+        get('detail-success').hidden = true;
+        renderDetail();
+        details.showModal();
+        details.querySelector('h2').focus();
+        if (historyFirst) get('inspection-history').scrollIntoView({ block: 'nearest' });
+    }
+
+    function renderDetail() {
+        details.querySelector('h2').textContent = detail.label;
+        get('detail-site').textContent = root.dataset.projectName + ' · ' + site.name;
+        facts(get('detail-facts'), [
+            ['Unit type', title(detail.unit_type)], ['Site condition', badge(condition(site))],
+            ['Current unit status', badge(detail.status)], ['Latest inspection', detail.inspected_on ? date(detail.inspected_on) : 'No inspection yet'],
+            ...(detail.growing_cycle ? [['Production cycle', 'Growing']] : []),
+        ]);
+        get('detail-actions').replaceChildren(unitActions(detail));
+        get('inspection-history').hidden = !access.inspection_history;
+        if (access.inspection_history) loadInspectionHistory();
+    }
+
+    async function loadInspectionHistory(page = 1) {
+        const request = ++historyRequest;
+        const rows = get('inspection-rows');
+        rows.replaceChildren(node('p', 'Loading inspections…', 'inventory-empty'));
+        try {
+            const result = await read(path('inspections', site, detail), { page });
+            if (request !== historyRequest) return;
+            rows.replaceChildren(result.data.length ? table(
+                ['Inspection Date', 'Inspecting Field Officer', 'Inspection Findings', 'Resulting Status', 'Submitted (PH)'],
+                result.data.map(row => [
+                    date(row.inspected_on), row.inspector_name, expand('Read findings', row.findings), badge(row.status),
+                    row.submitted_at ? timestamps.format(new Date(row.submitted_at)) : '—',
+                ]), 'Inspection history',
+            ) : node('p', 'No inspections have been recorded for this unit.', 'inventory-empty'));
+            pageControls(rows, result, loadInspectionHistory, 'Inspection history pages');
+        } catch (error) {
+            if (request !== historyRequest) return;
+            rows.replaceChildren(node('p', readError(error), 'inventory-empty'), button('Reload inspections', () => loadInspectionHistory(page)));
+        }
+    }
+
+    function expand(summary, text) {
+        const element = node('details', '', 'site-record-detail');
+        element.append(node('summary', summary), node('p', text));
+        return element;
+    }
+
+    function openEditor(mode, trigger, unit = null, start = null) {
+        if (pending) {
+            resumeEditor(trigger);
+            return;
+        }
+        operation = { mode, selected: site, unit };
+        editorTrigger = trigger;
+        reconciled = false;
+        form.reset();
+        clearError();
+        get('site-success').hidden = true;
+        get('detail-success').hidden = true;
+        const registering = mode === 'register';
+        const installation = mode === 'start' || mode === 'complete';
+        const retiring = mode === 'retire';
+        const fieldsets = {
+            installation,
+            fallback: installation && access.fallback,
+            fo: installation && access.fo_reason,
+            registration: registering,
+            inspection: !installation && !registering,
+        };
+        Object.entries(fieldsets).forEach(([key, visible]) => { get('editor-' + key).hidden = !visible; });
+        editor.classList.toggle('inventory-drawer', registering);
+        editor.querySelector('h2').textContent = actions[mode].title;
+        get('editor-inspection-date').textContent = retiring ? 'Effective inspection date' : 'Actual inspection date';
+        get('editor-findings').textContent = retiring ? 'Findings and retirement justification' : 'Inspection findings';
+        get('editor-confirm').textContent = retiring ? 'I confirm this unit should be retired.' : 'I confirm that I inspected this unit and found it suitable for stocking.';
+        form.elements.event_on.min = start ?? '0001-01-01';
+        form.elements.inspected_on.min = unit?.inspected_on ?? '0001-01-01';
+        form.elements.unit_type.replaceChildren(...access.unit_types.map(type => new Option(title(type), type)));
+        const recorder = installation && access.fallback ? root.dataset.actor + ' · Secretary fallback' : root.dataset.actor;
+        facts(get('editor-facts'), [
+            ['Project site', site.name], ['Site condition', badge(condition(site))],
+            ...(installation ? [['Installation event', mode === 'start' ? 'Start' : 'Completion'], ['Recording as', recorder]] : []),
+            ...(registering ? [['Commodity', root.dataset.commodity || '—'], ['Production system', root.dataset.system], ['Initial status', badge('planned')]] : []),
+            ...(unit ? [
+                ['Production unit', unit.label], ['Unit type', title(unit.unit_type)], ['Current unit status', badge(unit.status)],
+                ['Resulting status', badge(retiring ? 'inactive' : 'ready')], ['Inspecting Field Officer', root.dataset.actor],
+            ] : []),
+        ]);
+        const notice = get('editor-notice');
+        notice.hidden = installation;
+        notice.classList.toggle('inventory-warning', retiring);
+        notice.classList.toggle('inventory-info', !retiring);
+        notice.textContent = registering ? 'New production units require inspection before they can be used for stocking.'
+            : retiring ? 'Retiring this unit prevents future stocking. Existing production and inspection records will be preserved.'
+                : 'Save this inspection to mark the unit Ready.';
+        updateEditor();
+        editor.showModal();
+        editor.scrollTop = 0;
+        editor.querySelector('h2').focus();
+    }
+
+    function updateEditor() {
+        const verifyFirst = pending && operation.mode !== 'inspect';
+        form.querySelectorAll('fieldset').forEach(fields => { fields.disabled = fields.hidden || Boolean(pending) || reconciled; });
+        const submit = get('submit-site');
+        submit.disabled = busy || Boolean(verifyFirst) || reconciled;
+        submit.hidden = reconciled || Boolean(verifyFirst);
+        submit.textContent = busy ? 'Working…' : pending ? 'Retry Same Inspection' : actions[operation.mode].save;
+        get('reconcile-write').hidden = !verifyFirst;
+        get('reconcile-write').disabled = busy;
+        get('close-editor').disabled = busy;
+        get('site-pending').hidden = !pending;
+    }
+
+    function resumeEditor(trigger) {
+        if (!pending || editor.open) return;
+        editorTrigger = trigger;
+        editor.showModal();
+        errors.focus();
+    }
+
+    function clearError() {
+        errors.hidden = true;
+        form.querySelectorAll('[aria-invalid]').forEach(field => {
+            field.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-describedby');
+        });
+    }
+
+    function feedback(message, validation = {}) {
+        errors.replaceChildren(node('strong', message));
+        Object.entries(validation).forEach(([name, messages]) => {
+            const field = form.elements.namedItem(name);
+            if (field && !field.disabled) {
+                field.setAttribute('aria-invalid', 'true');
+                field.setAttribute('aria-describedby', errors.id);
+            }
+            messages.forEach(text => errors.append(node('p', text)));
+        });
+        errors.hidden = false;
+        errors.focus();
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || reconciled || (pending && operation.mode !== 'inspect')) return;
+        const { mode, selected, unit } = operation;
+        clearError();
+        if (!pending) {
+            const data = Object.fromEntries(new FormData(form));
+            delete data._token;
+            if (mode === 'inspect') {
+                if (!globalThis.crypto?.randomUUID) {
+                    feedback('Open AssocMap over HTTPS or localhost to submit an inspection.');
+                    return;
+                }
+                data.operation_key = crypto.randomUUID();
+            }
+            pending = { data, uncertain: false };
+        }
+        busy = true;
+        updateEditor();
+        let success = false;
+        try {
+            const response = await fetch(path(mode, selected, unit), {
+                method: 'POST',
+                body: JSON.stringify(pending.data),
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.elements._token.value },
+                cache: 'no-store',
+                signal: AbortSignal.timeout(20000),
+            });
+            if (mode === 'retire' ? response.status === 204 : response.status === 201 && (await response.json()).id) {
+                pending = null;
+                success = true;
+            } else if (!response.ok && response.status < 500) {
+                const error = new RequestFailure(response.status, response.status === 422 ? (await response.json()).errors : {});
+                if (!pending.uncertain) pending = null;
+                updateEditor();
+                feedback(pending ? 'Inspection still unconfirmed. ' + error.message : error.message, error.errors);
+            } else {
+                throw new RequestFailure(response.status);
+            }
+        } catch {
+            pending.uncertain = true;
+            feedback(mode === 'inspect'
+                ? 'Save unconfirmed. Retry to send the same inspection values and operation key.'
+                : 'Save unconfirmed. Check current records before trying again.');
+        } finally {
+            busy = false;
+            updateEditor();
+        }
+        if (success) {
+            editor.close();
+            await refresh();
+            const message = details.open ? get('detail-success') : get('site-success');
+            message.textContent = actions[mode].success;
+            message.hidden = false;
+            if (details.open) details.querySelector('h2').focus();
+            else selector.focus();
+        }
+    }
+
+    async function reconcile() {
+        if (busy || !pending) return;
+        busy = true;
+        updateEditor();
+        try {
+            const { mode, selected, unit } = operation;
+            const { data } = pending;
+            await loadSites();
+            const available = sites.some(candidate => candidate.id === selected.id);
+            let recorded = false;
+            if (available && (mode === 'start' || mode === 'complete') && access.installation_history) {
+                const result = await read(path('installations', selected));
+                recorded = Boolean(result.installation_dates[mode === 'start' ? 'started_on' : 'completed_on']);
+            } else if (available && mode === 'register') {
+                const label = data.label.trim().replace(/\s+/g, ' ').toLowerCase();
+                const result = await read(path('units', selected), { q: label });
+                recorded = result.data.some(candidate => candidate.label.toLowerCase() === label);
+                let page = result;
+                while (!recorded && page.next_page_url) {
+                    page = await read(path('units', selected), { q: label, page: page.current_page + 1 });
+                    recorded = page.data.some(candidate => candidate.label.toLowerCase() === label);
+                }
+            } else if (available && mode === 'retire') {
+                const result = await read(path('units', selected, unit), { unit: unit.id });
+                recorded = result.data[0]?.status === 'inactive';
+            }
+            const allowed = { start: access.record_installation, complete: access.record_installation,
+                register: access.register_unit, retire: access.inspect_unit }[mode];
+            pending = null;
+            reconciled = recorded || !available || !allowed;
+            feedback(recorded ? 'Current records already show this change. Review the refreshed workspace.'
+                : reconciled ? 'This action is no longer available. Review the current site records.'
+                    : 'No matching change is visible in current records. Review the retained values before submitting again.');
+            await refresh(false);
+        } catch (error) {
+            feedback('Save still unconfirmed. ' + readError(error));
+        } finally {
+            busy = false;
+            updateEditor();
+        }
+    }
+
+    async function refresh(reloadSites = true) {
+        try {
+            if (reloadSites) await loadSites();
+            site = sites.find(candidate => candidate.id === site?.id) ?? sites[0];
+            if (!site) {
+                await loadWorkspace();
+                return;
+            }
+            selector.replaceChildren(...sites.map(option => new Option(option.name, option.id)));
+            selector.value = site.id;
+            await loadView();
+            if (details.open) {
+                const result = await read(path('units', site, detail), { unit: detail.id });
+                detail = result.data[0];
+                if (detail) renderDetail();
+                else details.close();
+            }
+        } catch (error) {
+            state.textContent = readError(error);
+            get('site-reload').hidden = false;
+        }
+    }
+
+    tabs.forEach(tab => tab.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        section = tab.dataset.siteView;
+        loadView();
+    }));
+    selector.addEventListener('change', () => {
+        site = sites.find(candidate => candidate.id === selector.value);
+        filter.reset();
+        get('site-success').hidden = true;
+        loadView();
+    });
+    filter.addEventListener('submit', event => { event.preventDefault(); loadView(); });
+    get('site-reload').addEventListener('click', loadWorkspace);
+    get('register-unit').addEventListener('click', event => openEditor('register', event.currentTarget));
+    get('close-detail').addEventListener('click', () => details.close());
+    details.addEventListener('close', () => {
+        historyRequest++;
+        if (detailTrigger?.isConnected) detailTrigger.focus();
+        else selector.focus();
+    });
+    form.addEventListener('submit', submit);
+    get('close-editor').addEventListener('click', () => editor.close());
+    get('reconcile-write').addEventListener('click', reconcile);
+    get('site-resume').addEventListener('click', event => resumeEditor(event.currentTarget));
+    editor.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+    editor.addEventListener('close', () => {
+        if (editorTrigger?.isConnected && !editorTrigger.hidden) editorTrigger.focus();
+        else if (details.open) details.querySelector('h2').focus();
+        else selector.focus();
+    });
+    window.addEventListener('beforeunload', event => {
+        if (pending) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
+    loadWorkspace();
+}
+
+const workspace = document.querySelector('[data-sites-units]');
+if (workspace) initialize(workspace);

@@ -33,7 +33,7 @@ final class ProjectHarvestController extends Controller
     {
         $this->authorizeRead($project, 'recordHarvest');
 
-        return response()->json($this->run(fn () => $this->harvests->history($request->user('web'), $project, $cycle, $harvest)));
+        return response()->json($this->run(fn () => $this->harvests->history($request->user('web'), $project, $cycle, $harvest, $request->boolean('workspace'))));
     }
 
     public function store(ProjectHarvestRequest $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
@@ -63,7 +63,7 @@ final class ProjectHarvestController extends Controller
     {
         $this->authorizeRead($project, 'recordHarvest');
 
-        return response()->json(['data' => $this->run(fn () => $this->harvests->documentedLoss($request->user('web'), $project, $cycle))]);
+        return response()->json(['data' => $this->run(fn () => $this->harvests->documentedLoss($request->user('web'), $project, $cycle, $request->boolean('workspace')))]);
     }
 
     public function reportLoss(ProjectHarvestRequest $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
@@ -81,7 +81,7 @@ final class ProjectHarvestController extends Controller
     {
         $this->authorizeRead($project, 'view');
 
-        return response()->json($this->run(fn () => $this->harvests->performance($request->user('web'), $project, $cycle)));
+        return response()->json($this->run(fn () => $this->harvests->performance($request->user('web'), $project, $cycle, $request->boolean('workspace'))));
     }
 
     private function authorizeRead(Project $project, string $ability): void

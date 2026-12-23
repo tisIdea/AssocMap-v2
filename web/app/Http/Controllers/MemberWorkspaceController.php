@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Membership;
+use App\Models\Project;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationActivities;
 use App\Support\ProjectSchema;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -43,12 +43,13 @@ class MemberWorkspaceController extends Controller
     {
         $membership = $this->currentMembership($request, $association, $access);
         $positions = $access->positions($membership);
-        // TEMP: remove after the projects migrations are applied
-        $projects = ProjectSchema::available()
-            ? $membership->association->projects()->whereNull('archived_at')->orderBy('project_name')->paginate(20)
-            : new LengthAwarePaginator([], 0, 20);
+        $projectCounts = ProjectSchema::available()
+            ? Project::query()->visibleTo($request->user('web'))->where('association_id', $association)
+                ->groupBy('implementation_status')->selectRaw('implementation_status, count(*) as total')
+                ->pluck('total', 'implementation_status')
+            : collect();
 
-        return view('member.association', compact('membership', 'positions', 'projects'));
+        return view('member.association', compact('membership', 'positions', 'projectCounts'));
     }
 
     public function roster(Request $request, string $association, AssociationAccountAccess $access): Response

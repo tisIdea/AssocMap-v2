@@ -107,9 +107,9 @@ final class InputReceipts
         });
     }
 
-    public function inventory(User $actor, Project $project): Paginator
+    public function inventory(User $actor, Project $project, bool $workspace = false): Paginator
     {
-        return DB::transaction(function () use ($actor, $project): Paginator {
+        return DB::transaction(function () use ($actor, $project, $workspace): Paginator {
             [$actor, $project] = $this->scoped($actor, $project, 'viewInputInventory');
             $this->status->ensure($actor, $project, 'history');
             $inputs = ProjectInput::query()->where('project_id', $project->id)
@@ -126,8 +126,19 @@ final class InputReceipts
                 'approved_quantity' => $input->approved_quantity,
                 'voided' => $input->voided_at !== null,
                 'balance' => $balances[$input->id],
-            ]);
+            ] + ($workspace ? ['remaining_approved' => $this->remainingApproved($input, $balances[$input->id])] : []));
         });
+    }
+
+    private function remainingApproved(ProjectInput $input, array $balance): ?string
+    {
+        if ($input->voided_at !== null || $input->approved_quantity === null) {
+            return null;
+        }
+
+        $remaining = BigDecimal::of($input->approved_quantity)->minus($balance['received']);
+
+        return (string) BigDecimal::max($remaining, '0.000');
     }
 
     public function balance(User $actor, Project $project, ProjectInput $input): array
@@ -237,12 +248,40 @@ final class InputReceipts
 
     private function requireUnused(ProjectInput $input, ProjectInputReceipt $receipt, string $receivedOn): void
     {
-        // Phase 1 allocates against an input balance, so any prior eligible receipt could have supplied the stocking.
         $earliest = min($receipt->received_on->toDateString(), $receivedOn);
-        if (ProjectStocking::query()->where('input_id', $input->id)->whereNull('voided_at')->where('stocked_on', '>=', $earliest)->exists()
-            || ProjectExpense::query()->where('input_id', $input->id)->exists() || $receipt->issues()->exists()) {
+        if ($this->hasCorrectionDependency($earliest, $this->latestStockingDate($input), $this->hasExpenses($input), $receipt->issues()->exists())) {
             throw new DomainRuleException('This receipt may have been used or has a related record and cannot be corrected.');
         }
+    }
+
+    public function correctionLocks(ProjectInput $input, Collection $receipts): Collection
+    {
+        $latestStocking = $this->latestStockingDate($input);
+        $hasExpenses = $this->hasExpenses($input);
+
+        return $receipts->mapWithKeys(fn (ProjectInputReceipt $receipt) => [
+            $receipt->id => match (true) {
+                (bool) $receipt->replacement_exists => 'This receipt has already been corrected.',
+                $this->hasCorrectionDependency($receipt->received_on->toDateString(), $latestStocking, $hasExpenses, $receipt->issues_exists) => 'This receipt may have been used or has a related record and cannot be corrected.',
+                default => null,
+            },
+        ]);
+    }
+
+    private function latestStockingDate(ProjectInput $input): ?string
+    {
+        return ProjectStocking::query()->where('input_id', $input->id)->whereNull('voided_at')->max('stocked_on');
+    }
+
+    private function hasExpenses(ProjectInput $input): bool
+    {
+        return ProjectExpense::query()->where('input_id', $input->id)->exists();
+    }
+
+    private function hasCorrectionDependency(string $date, ?string $latestStocking, bool $hasExpenses, bool $hasIssues): bool
+    {
+        // Any receipt dated on or before the latest stocking could have supplied it.
+        return $hasExpenses || $hasIssues || ($latestStocking !== null && $latestStocking >= $date);
     }
 
     private function saveReceipt(User $actor, Project $project, ProjectInput $input, array $context,

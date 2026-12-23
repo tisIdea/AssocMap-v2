@@ -1,123 +1,223 @@
 @extends($admin ? 'layouts.admin' : 'layouts.field-officer')
+@section('title', $supplement ? 'Add approved provision' : 'Register approved project')
 
-@section('title', 'New Project')
+@push('styles')
+    @vite('resources/css/projects/approval-intake.css')
+@endpush
 
 @section('content')
-    @php($workspace = $admin ? 'admin' : 'field-officer')
-    @php($projectsUrl = route($admin ? 'admin.projects.index' : 'field-officer.workspace.projects'))
-    <p class="admin-record-back"><a href="{{ $projectsUrl }}">Back to Projects</a></p>
-    <header class="dashboard-heading">
-        <div>
-            <h1>New Project</h1>
-            <p>New projects are recorded as Aquaculture, Collective, and Not Started.</p>
-        </div>
-    </header>
+    @php
+        $workspace = $admin ? 'admin' : 'field-officer';
+        $projectsUrl = route($admin ? 'admin.projects.index' : 'field-officer.workspace.projects');
+        $backUrl = $supplement ? route($workspace.'.projects.show', $supplement) : $projectsUrl;
+        $steps = ['Beneficiary', 'Approval document', 'Project details', 'Allocations', 'Confirmation'];
+    @endphp
+    <x-admin.page-header :title="$supplement ? 'Add approved provision' : 'Register approved project'"
+        description="Record an externally approved BFAR SAAD project and its documented beneficiary allocations."
+        :back="$backUrl" :back-label="$supplement ? 'Back to project' : 'Back to projects'" />
 
-    @if ($associations->isEmpty())
-        <section class="workspace-card admin-record-panel" aria-labelledby="project-unavailable-heading">
-            <h2 id="project-unavailable-heading">Project creation unavailable</h2>
-            @if ($admin)
-                <p>Register an association before creating its first project.</p>
-                <a href="{{ route('admin.associations.create') }}">Register Association</a>
+    @if ($supplement)
+        <section class="workspace-card admin-record-panel approval-existing" aria-label="Existing project">
+            <h2>{{ $supplement->project_name }}</h2>
+            <p>{{ $supplement->project_code }} · {{ $selectedAssociation->name }} · {{ $supplement->commodity?->name }} · {{ $supplement->production_system }}</p>
+            <x-project-status :status="$supplement->workflow_status" />
+        </section>
+    @endif
+
+    @if ($associations->isEmpty() || $commodities->isEmpty())
+        <section class="workspace-card admin-record-panel" aria-labelledby="registration-unavailable">
+            <h2 id="registration-unavailable">Registration unavailable</h2>
+            @if ($associations->isEmpty())
+                <p>{{ $admin ? 'An eligible Cebu association is required.' : 'A current assignment to an eligible Cebu association is required.' }}</p>
+                @if ($admin)<a class="admin-record-name" href="{{ route('admin.associations.create') }}">Register an association</a>@endif
             @else
-                <p>You need a current association assignment to create a project.</p>
+                <p>The approved commodity catalog has no entries. Registration becomes available after the approved catalog is populated.</p>
             @endif
         </section>
     @else
-        <form method="POST" action="{{ route($workspace.'.projects.store') }}" enctype="multipart/form-data"
-            class="workspace-card admin-record-panel admin-project-form"
-            data-project-intake data-preview-url="{{ route($workspace.'.projects.approval.preview') }}">
+        <noscript><p class="workspace-notice">Enable JavaScript to upload and review an approval document.</p></noscript>
+        <form data-project-intake class="approval-intake" hidden novalidate
+            data-review-url="{{ route('projects.approval-reviews.store') }}"
+            data-admin="{{ $admin ? 'true' : 'false' }}" data-supplement="{{ $supplement?->id }}">
             @csrf
-            @if ($errors->any())
-                <p class="admin-form-alert" role="alert">The project was not saved. Review the fields below.</p>
-            @endif
-
-            @if (session('existing_project_url'))
-                <p><a href="{{ session('existing_project_url') }}">Open the existing project</a></p>
-            @endif
-            <x-admin.project-field name="association_id" label="Association" type="select" required>
-                <option value="">Select an association</option>
-                @foreach ($associations as $association)
-                    <option value="{{ $association->id }}" @selected(old('association_id', is_scalar($selectedAssociation) ? $selectedAssociation : null) == $association->id)>
-                        {{ $association->name }} ({{ $association->barangay->municipality->name }})
-                    </option>
+            <ol class="workspace-card approval-steps" aria-label="Registration steps">
+                @foreach ($steps as $label)
+                    <li data-step-label @if ($loop->first) aria-current="step" @endif>
+                        <span class="approval-step-number">{{ $loop->iteration }}</span><span>{{ $label }}</span>
+                    </li>
                 @endforeach
-            </x-admin.project-field>
-
-            <fieldset class="admin-form-section">
-                <legend>Approval document</legend>
-                <p>{{ $admin ? 'Upload a PDF up to 10 MB or select an existing approval document.' : 'Upload an approval PDF up to 10 MB.' }}</p>
-                <div class="admin-form-grid">
-                    <x-admin.project-field name="approval_pdf" label="Upload a new PDF" type="file" accept=".pdf,application/pdf" :required="! $admin" />
-                    @if ($admin)
-                        <x-admin.project-field name="approval_document_id" label="Existing approval document" type="select">
-                            <option value="">{{ $approvalDocuments->isEmpty() ? 'No approval documents uploaded yet' : 'Select a document' }}</option>
-                            @foreach ($approvalDocuments as $document)
-                                <option value="{{ $document->id }}" @selected(old('approval_document_id') == $document->id)>
-                                    {{ $document->original_filename }}
-                                    @if ($document->reference_number !== null)
-                                        · {{ $document->reference_number }}
-                                    @endif
-                                    (Document #{{ $document->id }})
-                                </option>
-                            @endforeach
-                        </x-admin.project-field>
-                    @endif
-                    <x-admin.project-field name="approval_reference_number" label="New PDF reference number (optional)" maxlength="100" />
-                    <x-admin.project-field name="approval_issue_date" label="New PDF issue date (optional)" type="date" min="0001-01-01" max="9999-12-31" />
+            </ol>
+            <div class="approval-messages">
+                <p data-live role="status" aria-live="polite" hidden></p>
+                <div data-errors class="approval-errors" role="alert" tabindex="-1" hidden>
+                    <p data-error-summary></p>
+                    <ul data-error-list></ul>
                 </div>
-                <button type="button" class="workspace-button" data-project-preview hidden>Preview extracted values</button>
-                <p data-project-preview-status role="status"></p>
-            </fieldset>
+            </div>
 
-            <fieldset class="admin-form-section">
-                <legend>Review project information</legend>
-                <div class="admin-form-grid">
-                    <x-admin.project-field name="project_name" label="Project name" maxlength="255" required />
-                    <x-admin.project-field name="project_acronym" label="Project acronym (optional)" maxlength="50" />
-                    <x-admin.project-field name="commodity_id" label="Commodity" type="select" required>
-                        <option value="">{{ $commodities->isEmpty() ? 'No commodities recorded' : 'No commodity selected' }}</option>
-                        @foreach ($commodities as $commodity)
-                            <option value="{{ $commodity->id }}" data-commodity="{{ $commodity->name }}" @selected(old('commodity_id') == $commodity->id)>{{ $commodity->name }}</option>
+            <section class="workspace-card admin-record-panel" data-step="0" aria-labelledby="approval-beneficiary">
+                <h2 id="approval-beneficiary" tabindex="-1">Select beneficiary association</h2>
+                <div class="approval-grid">
+                    <x-admin.project-field name="association_id" label="Eligible association" type="select" required :disabled="$supplement !== null">
+                        <option value="">Select an association</option>
+                        @foreach ($associations as $association)
+                            <option value="{{ $association->id }}" @selected($selectedAssociation?->is($association))>
+                                {{ $association->name }} ({{ $association->barangay?->municipality?->name }})
+                            </option>
                         @endforeach
                     </x-admin.project-field>
-                    <x-admin.project-field name="production_system" label="Production system" maxlength="100" required />
-                    <x-admin.project-field name="estimated_delivery_duration" label="Estimated delivery duration" maxlength="100" />
+                    <x-admin.project-field name="selected_year" label="Program year" type="number" min="1" max="9999" step="1" required />
                 </div>
-                <x-admin.project-field name="project_description" label="Description" type="textarea" rows="4" maxlength="4000" />
-            </fieldset>
+                <div class="admin-record-actions approval-actions">
+                    <a href="{{ $backUrl }}">Cancel</a>
+                    <button type="button" class="workspace-button" data-action="beneficiary">Continue to document</button>
+                </div>
+            </section>
 
-            @if ($admin)
-            <fieldset class="admin-form-section">
-                <legend>Planned schedule</legend>
-                <div class="admin-form-grid">
-                    <x-admin.project-field name="start_date" label="Planned start date" type="date" min="0001-01-01" max="9999-12-31" />
-                    <x-admin.project-field name="end_date" label="End date" type="date" min="0001-01-01" max="9999-12-31" />
+            <section class="workspace-card admin-record-panel" data-step="1" aria-labelledby="approval-document" hidden>
+                <h2 id="approval-document" tabindex="-1">Approval document</h2>
+                <p class="admin-record-note">Upload the signed digital BFAR approval PDF or reuse an authorized source.</p>
+                <fieldset class="approval-source-options">
+                    <legend>Document source</legend>
+                    <label><input type="radio" name="source" value="upload" checked> Upload a new PDF</label>
+                    <label><input type="radio" name="source" value="existing"> Select an existing document</label>
+                </fieldset>
+                <div class="approval-upload" data-upload>
+                    <x-admin.project-field name="approval_pdf" label="Browse for approval PDF" type="file"
+                        accept=".pdf,application/pdf" help="Digital PDF only. Maximum file size 10 MiB." />
                 </div>
-                <p data-project-end-suggestion role="status"></p>
-                <button type="button" class="workspace-button" data-project-use-end hidden>Use suggested end date</button>
-            </fieldset>
-            @endif
+                <div data-reuse hidden>
+                    <x-admin.project-field name="approval_document_id" label="Existing approval document" type="select">
+                        <option value="">Select a document</option>
+                    </x-admin.project-field>
+                    <p class="admin-record-note" data-source-note></p>
+                </div>
+                <div class="approval-progress" data-progress hidden>
+                    <label for="approval-upload-progress">Uploading approval PDF</label>
+                    <progress id="approval-upload-progress" max="100"></progress>
+                </div>
+                <div class="approval-note" data-review-state hidden>
+                    <p data-review-message role="status"></p>
+                    <ul data-review-warnings></ul>
+                    @if ($admin)
+                        <a data-source-link class="admin-record-name" hidden>Download private approval PDF</a>
+                    @endif
+                </div>
+                <div class="admin-record-actions approval-actions">
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="back">Back</button>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="restart" hidden>Change document</button>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="poll" hidden>Check extraction status</button>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="retry" hidden>Retry extraction</button>
+                    <button type="button" class="workspace-button" data-action="upload">Submit for extraction</button>
+                    <button type="button" class="workspace-button" data-action="load-review" hidden>Review project details</button>
+                </div>
+            </section>
 
-            <fieldset class="admin-form-section">
-                <legend>Planned inputs</legend>
-                <p>Review quantities, units, and live-input types. Inputs stay unscheduled until a Field Officer sets a delivery date.</p>
-                @error('planned_inputs') <p class="error">{{ $message }}</p> @enderror
-                <div data-project-input-rows>
-                    @foreach (array_values((array) old('planned_inputs', [[]])) as $index => $input)
-                        @include('projects.intake-input-row')
-                    @endforeach
+            <section class="workspace-card admin-record-panel" data-step="2" aria-labelledby="approval-project-details" hidden>
+                <h2 id="approval-project-details" tabindex="-1">Review project details</h2>
+                <p class="admin-record-note" data-match-status></p>
+                <ul data-selection-warnings class="approval-warnings"></ul>
+                @if ($admin)
+                    <p><a data-source-link class="admin-record-name" hidden>Download private approval PDF</a></p>
+                @endif
+                <div data-multiple hidden>
+                    <x-admin.project-field name="suggestion" label="Project from the approval" type="select"></x-admin.project-field>
                 </div>
-                <template data-project-input-template>
-                    @include('projects.intake-input-row', ['index' => '__INDEX__', 'input' => []])
+                <p class="approval-note" data-suggestion-status hidden></p>
+                <div class="admin-record-actions" data-manual hidden>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="manual">Enter verified details manually</button>
+                </div>
+                <div data-project-fields hidden>
+                    <div class="approval-grid">
+                        <x-admin.project-field name="project_name" label="Project name" maxlength="200" required />
+                        <x-admin.project-field name="commodity" label="Commodity" type="select" required>
+                            <option value="">Select a commodity</option>
+                            @foreach ($commodities as $commodity)
+                                <option value="{{ $commodity->name }}">{{ $commodity->name }}</option>
+                            @endforeach
+                        </x-admin.project-field>
+                        <x-admin.project-field name="production_system" label="Production system" maxlength="100" required />
+                        <x-admin.project-field name="target_units" label="Target production units" type="number" min="0.01" max="9999999999.99" step="0.01" required />
+                        <x-admin.project-field name="project_duration" label="Culture duration" maxlength="18" placeholder="e.g. 6 months" required />
+                        <x-admin.project-field name="program_year" label="Program year" type="number" min="1" max="9999" step="1" required />
+                        <x-admin.project-field name="issue_date" label="Approval issue date" type="date" min="0001-01-01" :max="now('Asia/Manila')->toDateString()" required />
+                        <x-admin.project-field name="reference_number" label="Approval reference (optional)" maxlength="100" />
+                    </div>
+                    <x-admin.project-field name="review_note" label="Project review note" type="textarea" maxlength="1000" rows="2"
+                        help="For manual or corrected details, identify where you verified the information." />
+                </div>
+                <div class="admin-record-actions approval-actions">
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="back">Back</button>
+                    <button type="button" class="workspace-button" data-action="allocations" hidden>Review allocations</button>
+                </div>
+            </section>
+
+            <section class="workspace-card admin-record-panel" data-step="3" aria-labelledby="approval-allocations" hidden>
+                <div class="approval-heading-row">
+                    <div>
+                        <h2 id="approval-allocations" tabindex="-1">Review approved allocations</h2>
+                        <p class="admin-record-note">Verify every source line for this beneficiary, including items provided free of charge.</p>
+                    </div>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="add-line">Add documented input</button>
+                </div>
+                <p data-empty-lines>No approved input lines to review yet.</p>
+                <div class="approval-allocation-head" aria-hidden="true">
+                    <span>Input item</span><span>Category</span><span>Quantity</span><span>Unit</span>
+                </div>
+                <div data-lines></div>
+                <template data-line-template>
+                    <fieldset class="approval-allocation" data-line>
+                        <legend data-line-label>Approved input</legend>
+                        <div class="approval-allocation-fields">
+                            <label>Input item <input data-field="item" maxlength="150" required></label>
+                            <label>Category
+                                <select data-field="category" required>
+                                    <option value="">Select category</option>
+                                    @foreach (\App\Models\ProjectInputCategory::cases() as $category)
+                                        <option value="{{ $category->value }}">{{ Str::headline($category->value) }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>Quantity <input data-field="quantity" type="number" min="0.001" max="9999999999999.999" step="0.001" required></label>
+                            <label>Unit <input data-field="unit" maxlength="50" required></label>
+                        </div>
+                        <p class="admin-record-note" data-line-source></p>
+                        <div class="approval-grid">
+                            <label>Evidence reference <input data-field="source_reference" maxlength="150" placeholder="e.g. Schedule A, p. 3"></label>
+                            <label>Correction or manual entry note <input data-field="review_note" maxlength="1000"></label>
+                        </div>
+                        <button type="button" class="workspace-button workspace-button-secondary" data-action="remove-line">Remove input</button>
+                    </fieldset>
                 </template>
-                <button type="button" class="workspace-button" data-project-add-input hidden>Add planned input</button>
-            </fieldset>
+                <div class="admin-record-actions approval-actions">
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="back">Back</button>
+                    <button type="button" class="workspace-button" data-action="confirm-step">Continue to confirmation</button>
+                </div>
+            </section>
 
-            <div class="admin-record-actions admin-record-panel-actions">
-                <button class="workspace-button" type="submit">Create Project</button>
-                <a href="{{ $projectsUrl }}">Cancel</a>
-            </div>
+            <section class="workspace-card admin-record-panel" data-step="4" aria-labelledby="approval-confirmation" hidden>
+                <h2 id="approval-confirmation" tabindex="-1">Confirm approved allocations</h2>
+                <p class="approval-note" data-destination></p>
+                <dl class="approval-grid admin-record-facts" data-confirm-details></dl>
+                <div class="approval-summary-list">
+                    <table>
+                        <caption>Reviewed input allocations</caption>
+                        <thead><tr><th scope="col">Input item</th><th scope="col">Category</th><th scope="col">Approved quantity</th><th scope="col">Evidence</th></tr></thead>
+                        <tbody data-confirm-lines></tbody>
+                    </table>
+                </div>
+                <fieldset class="approval-confirm-options" data-confirm-options>
+                    <legend>Confirmation</legend>
+                    <label data-intervention hidden><input type="checkbox" name="new_intervention_confirmed"> I verified a separately approved new intervention.</label>
+                    <label><input type="checkbox" name="bfar_approved"> I verified the external BFAR approval for this beneficiary.</label>
+                    <label><input type="checkbox" name="reviewed"> I checked the project details and all allocation lines against the approval document.</label>
+                </fieldset>
+                <div class="admin-record-actions approval-actions">
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="back">Back</button>
+                    <button type="button" class="workspace-button workspace-button-secondary" data-action="confirm-step">Refresh project match</button>
+                    <button type="submit" class="workspace-button" data-confirm disabled>Confirm and register</button>
+                </div>
+            </section>
         </form>
     @endif
 @endsection

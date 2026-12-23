@@ -1,0 +1,37 @@
+.site-workspace-bar,
+.site-unit-filters {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.site-workspace-bar { justify-content: space-between; }
+.site-picker { flex: 0 1 19rem; min-width: 0; }
+.site-picker label { margin-bottom: .3rem; }
+.site-workspace-bar .admin-record-tabs { display: flex; flex-wrap: wrap; }
+.site-workspace-content { display: grid; gap: 1rem; min-width: 0; }
+.project-sites-units [data-site-state]:empty { display: none; }
+.site-record .site-facts { padding: 0 1rem 1rem; }
+.site-record .site-facts > div { background: var(--inventory-surface); }
+.site-record .site-facts dd { font-size: .95rem; }
+.site-unit-filters label:first-child { flex: 1 1 12rem; min-width: 0; }
+.site-unit-filters label:nth-child(2) { flex: 0 1 10rem; }
+.site-unit-filters .workspace-button { min-height: 2.6rem; }
+.site-action-dialog:not(.inventory-drawer) { width: 43rem; }
+.site-badge:is([data-status="ready"], [data-status="completed"]) { background: #e4f1e9; color: #20523c; }
+.site-badge:is([data-status="started"], [data-status="in progress"]) { background: #e9f3fc; color: #153f60; }
+.site-badge[data-status="damaged"] { background: #fff0ef; color: #842124; }
+.site-badge[data-status="inactive"] { background: #405262; color: #fff; }
+.site-record-detail summary { cursor: pointer; color: #0d4d72; text-decoration: underline; }
+.site-record-detail p { margin-block-start: .25rem; white-space: pre-wrap; }
+.project-sites-units textarea { resize: vertical; }
+
+@media (max-width: 680px) {
+    .site-picker, .site-workspace-bar .admin-record-tabs { flex-basis: 100%; }
+    .site-workspace-bar .admin-record-tabs a { flex: 1; text-align: center; }
+    .site-action-dialog:not(.inventory-drawer) { width: 100%; }
+    .site-unit-filters label:first-child { flex-basis: 100%; }
+    .site-unit-filters label:nth-child(2) { flex: 1 1 7rem; }
+    .project-sites-units [data-register-unit] { width: 100%; }
+}

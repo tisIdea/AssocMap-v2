@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\ProjectPhase2A;
+
+use App\Models\Project;
+use App\Models\ProjectHarvestKind;
+use App\Models\ProjectStatus;
+use App\Models\User;
+use App\Services\Project\Harvests;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+trait ProjectNavigationHttpScenarios
+{
+    public function test_phase_5a_directories_filter_paginate_and_follow_dashboard_links(): void
+    {
+        $project = $this->approve();
+        $marker = 'Synthetic directory '.Str::ulid();
+        for ($index = 0; $index < 16; $index++) {
+            $copy = $project->replicate();
+            $copy->forceFill([
+                'project_code' => $marker.'-'.$index,
+                'project_name' => $marker,
+                'production_system' => 'Synthetic system '.$index,
+            ])->save();
+        }
+
+        $this->actingAs($this->admin)->get(route('admin'))->assertOk()
+            ->assertSee(route('admin.projects.index'));
+        $query = ['q' => $marker, 'status' => ProjectStatus::NotStarted->value, 'commodity_id' => $project->commodity_id];
+        $this->get(route('admin.projects.index', $query))->assertOk()
+            ->assertViewHas('projects', fn ($projects) => $projects->total() === 16 && $projects->count() === 15
+                && str_contains($projects->nextPageUrl(), 'commodity_id='));
+        $this->get(route('admin.projects.index', $query + ['page' => 2]))->assertOk()
+            ->assertViewHas('projects', fn ($projects) => $projects->count() === 1);
+        $this->get(route('admin.projects.index', ['q' => $project->project_code, 'program_year' => 2026,
+            'municipality_id' => $this->barangay->municipality_id]))->assertOk()
+            ->assertViewHas('projects', fn ($projects) => $projects->getCollection()->modelKeys() === [$project->id])
+            ->assertSee(route('admin.projects.show', $project));
+        $this->get(route('admin.projects.index', ['q' => $marker, 'status' => ProjectStatus::Completed->value]))
+            ->assertOk()->assertSee('No projects match this view.');
+        $this->get(route('admin.projects.index', ['status' => 'Terminated']), ['Accept' => 'application/json'])->assertUnprocessable();
+
+        $this->actingAs($this->fo)->get(route('field-officer.index'))->assertOk()
+            ->assertSee(route('field-officer.workspace.projects'));
+        $this->get(route('field-officer.workspace.projects', ['association_id' => $this->association->id, 'q' => $project->project_code]))
+            ->assertOk()->assertSee(route('field-officer.projects.show', $project));
+        $this->actingAs($this->formerFo)->get(route('field-officer.workspace.projects'))->assertOk()
+            ->assertSee('No projects are available yet.');
+        $this->get(route('field-officer.workspace.projects', ['association_id' => $this->association->id]))->assertNotFound();
+        $this->get(route('field-officer.projects.show', $project))->assertNotFound();
+    }
+
+    public function test_phase_5a_overviews_enforce_current_membership_and_policy_tabs(): void
+    {
+        $project = $this->approve();
+        $site = $this->pin($project);
+        $admin = route('admin.projects.show', $project);
+        $field = route('field-officer.projects.show', $project);
+        $member = route('member.projects.show', $project);
+        $approval = route('admin.projects.approval.download', $project);
+
+        $this->actingAs($this->admin)->get($admin)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee($approval)->assertSee('Not Started')->assertDontSee('Graduation Checklist')
+            ->assertDontSee(route('projects.dates', $project));
+        foreach (['inputs', 'sites', 'production', 'harvests', 'finance', 'issues', 'history'] as $tab) {
+            $this->get($admin.'?tab='.$tab)->assertOk();
+        }
+        $this->get($admin.'?tab=sites')->assertOk()->assertSee($site->name);
+        $this->get(route('admin.projects.create', ['association' => $project->association_id]))->assertOk()
+            ->assertDontSee(route('admin.projects.approval.preview'))->assertDontSee('Create Project');
+        $this->get($admin.'?tab[]=inputs')->assertNotFound();
+
+        $this->actingAs($this->fo)->get($field)->assertOk()->assertSee($project->project_name)
+            ->assertDontSee($approval)->assertDontSee(route('field-officer.projects.approval.download', $project));
+        $this->get($field.'?tab=history')->assertNotFound();
+        $this->get($field.'?tab=visits')->assertOk()->assertSee('Save visit');
+        $issue = $this->actingAs($this->secretary)->postJson("/projects/{$project->id}/issues", $this->issuePayload())
+            ->assertCreated()->json('id');
+        $issueUrl = route('field-officer.projects.show', ['project' => $project, 'tab' => 'issues', 'issue' => $issue]);
+        $this->actingAs($this->fo)->get(route('field-officer.index'))->assertOk()->assertSee($issueUrl);
+        $this->get($issueUrl)->assertOk()->assertSee('Back to project issues');
+        $this->get($field.'?tab=issues&issue='.Str::uuid7())->assertNotFound();
+
+        $this->actingAs($this->secretary)->get(route('member.associations.show', $this->association))
+            ->assertOk()->assertSee(route('member.workspace.projects', ['association_id' => $this->association->id]));
+        $this->get(route('member.workspace.projects'))->assertOk()->assertSee($member);
+        $this->get($member)->assertOk()->assertSee('Inputs & Receipts')->assertDontSee($approval);
+        $this->get($member.'?tab=inputs')->assertOk()->assertSee('Fingerlings');
+        $this->get($member.'?tab=finance')->assertNotFound();
+        $this->actingAs($this->formerSecretary)->get($member)->assertOk()->assertDontSee('Inputs & Receipts');
+        $this->get($member.'?tab=inputs')->assertNotFound();
+
+        $expired = User::factory()->create();
+        DB::table('memberships')->insert([
+            'id' => Str::uuid7()->toString(), 'association_id' => $project->association_id, 'user_id' => $expired->id,
+            'first_name' => 'Synthetic', 'last_name' => 'Former Member',
+            'joined_on' => $this->yesterday, 'ended_on' => $this->today,
+        ]);
+        $this->actingAs($expired)->get($member)->assertNotFound();
+        $this->get(route('member.workspace.projects'))->assertOk()->assertDontSee($project->project_name);
+        $this->actingAs($this->otherSecretary)->get($member)->assertNotFound();
+        $this->get(route('member.workspace.projects', ['association_id' => $project->association_id]))->assertNotFound();
+    }
+
+    public function test_phase_5a_financial_visibility_and_completed_project_read_only_state(): void
+    {
+        [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest();
+        $sale = $this->actingAs($treasurer)->postJson($this->financeHarvestUrl($project, $harvest).'/sales',
+            $this->salePayload('10') + ['buyer' => 'Private synthetic buyer'])->assertCreated()->json('id');
+        $this->actingAs($this->fo)->postJson("/projects/{$project->id}/finance/sales/$sale/review", $this->reviewPayload())->assertNoContent();
+        $this->get(route('field-officer.projects.show', ['project' => $project, 'tab' => 'finance']))
+            ->assertOk()->assertDontSee('1000.00')->assertDontSee('Private synthetic buyer');
+        $member = route('member.projects.show', $project);
+        $this->actingAs($treasurer)->get($member.'?tab=finance')->assertOk()
+            ->assertDontSee('1000.00')->assertDontSee('Private synthetic buyer');
+        $this->get($member.'?tab=harvests')->assertOk()->assertSee('View Harvest Details')
+            ->assertDontSee('>Harvests</a>', false);
+
+        $this->actingAs($this->admin)->get(route('admin.projects.show', ['project' => $project, 'tab' => 'finance']))
+            ->assertOk()->assertDontSee('1000.00');
+        app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 20);
+        $this->postJson("/projects/{$project->id}/status/complete", $this->completionPayload())->assertNoContent();
+        $this->assertSame(ProjectStatus::Completed, Project::findOrFail($project->id)->workflow_status);
+        $this->actingAs($this->fo)->get(route('field-officer.projects.show', ['project' => $project, 'tab' => 'visits']))
+            ->assertOk()->assertSee('records are read-only')->assertDontSee('Save visit')
+            ->assertDontSee(route('field-officer.projects.visits.store', $project));
+        $this->postJson("/projects/{$project->id}/issues", $this->issuePayload())->assertUnprocessable();
+        $this->actingAs($treasurer)->get($member.'?tab=harvests')->assertOk()->assertSee('data-status="final"', false);
+    }
+}

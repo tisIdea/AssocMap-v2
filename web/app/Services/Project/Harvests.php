@@ -22,7 +22,7 @@ final class Harvests
 {
     use WorkflowContext;
 
-    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback) {}
+    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback, private Finances $finances) {}
 
     public function record(
         User $actor,
@@ -126,12 +126,7 @@ final class Harvests
             $this->status->ensure($actor, $project, 'harvest_or_loss', $cycle);
             $date = $this->date($date);
             $harvest = $cycle->harvests()->whereNull('voided_at')->lockForUpdate()->find($harvestId);
-            if (! $harvest
-                || $harvest->loss_issue_id
-                || $harvest->issues()->exists()
-                || ProjectHarvestSale::query()->where('harvest_id', $harvest->id)->exists()
-                || ProjectHarvestUse::query()->where('harvest_id', $harvest->id)->exists()
-                || $project->cycles()->where('unit_id', $cycle->unit_id)->where('cycle_number', '>', $cycle->cycle_number)->where('status', '<>', ProductionCycleStatus::Voided->value)->exists()) {
+            if (! $harvest || $this->correctionBlock($project, $cycle, $harvest)) {
                 throw new DomainRuleException('Harvest unavailable or locked by dependent records.');
             }
             $final = $harvest->kind === ProjectHarvestKind::Final;
@@ -147,9 +142,24 @@ final class Harvests
         });
     }
 
-    public function history(User $actor, Project $project, ProjectProductionCycle $cycle, ?ProjectHarvest $harvest = null): Paginator|ProjectHarvest
+    private function correctionBlock(Project $project, ProjectProductionCycle $cycle, ProjectHarvest $harvest): ?string
     {
-        return DB::transaction(function () use ($actor, $project, $cycle, $harvest) {
+        return match (true) {
+            ! $this->status->allowsHarvestOperation($project, $cycle) => 'Corrections are unavailable at the current project status.',
+            $harvest->voided_at !== null => 'This harvest was voided.',
+            $harvest->loss_issue_id !== null => 'This harvest is linked to documented production loss.',
+            $harvest->issues()->exists() => 'An issue is linked to this harvest.',
+            ProjectHarvestSale::query()->where('harvest_id', $harvest->id)->exists() => 'Sales are linked to this harvest.',
+            ProjectHarvestUse::query()->where('harvest_id', $harvest->id)->exists() => 'Stock uses are linked to this harvest.',
+            $project->cycles()->where('unit_id', $cycle->unit_id)->where('cycle_number', '>', $cycle->cycle_number)
+                ->where('status', '<>', ProductionCycleStatus::Voided)->exists() => 'A later production cycle is recorded on this unit.',
+            default => null,
+        };
+    }
+
+    public function history(User $actor, Project $project, ProjectProductionCycle $cycle, ?ProjectHarvest $harvest = null, bool $workspace = false): Paginator|ProjectHarvest
+    {
+        return DB::transaction(function () use ($actor, $project, $cycle, $harvest, $workspace) {
             [$actor, $project] = $this->scoped($actor, $project, 'recordHarvest');
             $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
@@ -164,54 +174,85 @@ final class Harvests
                 $fields = [...$fields, 'recorded_by', 'covered_role', 'fallback_reason', 'voided_by', 'void_reason'];
             }
 
-            return $query->findOrFail($this->recordId($harvest), $fields);
+            $record = $query->findOrFail($this->recordId($harvest), $fields);
+            if ($workspace) {
+                $record->setAttribute('finance', $this->finances->harvestAllocation($actor, $project, $record));
+            }
+            if ($workspace && $actor->recognizedRole() === AccountRole::Admin) {
+                $record->load('recordedBy:id,first_name,last_name', 'voidedBy:id,first_name,last_name');
+                $record->setAttribute('recorder_name', $record->recordedBy ? trim($record->recordedBy->first_name.' '.$record->recordedBy->last_name) : null);
+                $record->setAttribute('voided_by_name', $record->voidedBy ? trim($record->voidedBy->first_name.' '.$record->voidedBy->last_name) : null);
+                $record->unsetRelation('recordedBy')->unsetRelation('voidedBy');
+                $record->setAttribute('correction_block', $this->correctionBlock($project, $cycle, $record));
+            }
+
+            return $record;
         });
     }
 
-    public function documentedLoss(User $actor, Project $project, ProjectProductionCycle $cycle): ?ProjectIssue
+    public function documentedLoss(User $actor, Project $project, ProjectProductionCycle $cycle, bool $workspace = false): ?ProjectIssue
     {
-        return DB::transaction(function () use ($actor, $project, $cycle) {
+        return DB::transaction(function () use ($actor, $project, $cycle, $workspace) {
             [$actor, $project] = $this->scoped($actor, $project, 'recordHarvest');
             $this->status->ensure($actor, $project, 'history');
 
             return $this->lockedCycle($project, $cycle)->issues()->where('category', 'production_loss')
-                ->withCasts(['incident_on' => 'date:Y-m-d'])->first(['id', 'incident_on']);
+                ->withCasts(['incident_on' => 'date:Y-m-d'])->first($workspace ? ['id', 'incident_on', 'title'] : ['id', 'incident_on']);
         });
     }
 
-    public function performance(User $actor, Project $project, ProjectProductionCycle $cycle): array
+    public function performance(User $actor, Project $project, ProjectProductionCycle $cycle, bool $workspace = false): array
     {
-        return DB::transaction(function () use ($actor, $project, $cycle) {
+        return DB::transaction(function () use ($actor, $project, $cycle, $workspace) {
             [$actor, $project] = $this->scoped($actor, $project);
             $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
             $active = $cycle->harvests()->whereNull('voided_at');
             $total = BigDecimal::of((clone $active)->sum('quantity'))->toScale(3);
             $final = (clone $active)->where('kind', ProjectHarvestKind::Final)->first();
-            $loss = $final && $total->isZero() && $cycle->loss_issue_id;
-            $expected = $final && $cycle->expected_kg !== null && BigDecimal::of($cycle->expected_kg)->isPositive() ? BigDecimal::of($cycle->expected_kg) : null;
-            $due = $cycle->expected_harvest_on;
-
-            return ['total_kg' => (string) $total, 'status' => $cycle->status->value,
-                'final_harvest_date' => $final?->harvest_date->toDateString(),
-                'expected_kg' => $expected === null ? null : (string) $expected,
-                'expected_harvest_on' => $due?->toDateString(),
+            $data = $this->comparison($cycle, (string) $total, $final?->harvest_date->toDateString()) + [
                 'weight_basis' => ($final ?? (clone $active)->where('kind', ProjectHarvestKind::Partial)->first())?->weight_basis?->value,
                 'completed_cycles' => $project->cycles()
                     ->where('status', ProductionCycleStatus::Completed)->count(),
-                'variance_kg' => $expected ? (string) $total->minus($expected) : null,
-                'achievement_percent' => $expected ? (string) $total->multipliedBy(100)->dividedBy($expected, 2, RoundingMode::HalfUp) : null,
-                'performance' => match (true) {
-                    $loss => 'Total Production Loss',
-                    ! $expected => null,
-                    $total->isGreaterThan($expected) => 'Above Estimate',
-                    $total->isLessThan($expected) => 'Below Estimate',
-                    default => 'Met Estimate',
-                },
-                'timing' => ! $final || $loss || ! $due ? null : match ($final->harvest_date->toDateString() <=> $due->toDateString()) {
-                    -1 => 'Early', 0 => 'On Time', 1 => 'Late',
-                }];
+            ];
+
+            if ($workspace) {
+                $partials = (clone $active)->where('kind', ProjectHarvestKind::Partial);
+                $data['partial_count'] = $partials->count();
+                $data['baseline_kg'] = $cycle->expected_kg;
+                if ($actor->can('recordHarvest', $project)) {
+                    $data['latest_partial_on'] = $partials->max('harvest_date');
+                }
+            }
+
+            return $data;
         });
+    }
+
+    public function comparison(ProjectProductionCycle $cycle, string $quantity, ?string $finalDate): array
+    {
+        $total = BigDecimal::of($quantity)->toScale(3);
+        $loss = $finalDate && $total->isZero() && $cycle->loss_issue_id;
+        $expected = $finalDate && $cycle->expected_kg !== null && BigDecimal::of($cycle->expected_kg)->isPositive() ? BigDecimal::of($cycle->expected_kg) : null;
+        $due = $cycle->expected_harvest_on?->toDateString();
+
+        return [
+            'total_kg' => (string) $total, 'status' => $cycle->status->value,
+            'final_harvest_date' => $finalDate, 'expected_kg' => $expected === null ? null : (string) $expected,
+            'expected_harvest_on' => $due,
+            'variance_kg' => $expected ? (string) $total->minus($expected) : null,
+            'achievement_percent' => $expected ? (string) $total->multipliedBy(100)->dividedBy($expected, 2, RoundingMode::HalfUp) : null,
+            'performance' => match (true) {
+                $loss => 'Total Production Loss',
+                ! $expected => null,
+                $total->isGreaterThan($expected) => 'Above Estimate',
+                $total->isLessThan($expected) => 'Below Estimate',
+                default => 'Met Estimate',
+            },
+            'timing' => ! $finalDate || $loss || ! $due ? null : match ($finalDate <=> $due) {
+                -1 => 'Early', 0 => 'On Time', 1 => 'Late',
+            },
+        ];
     }
 
     private function lockHarvestCycle(Project $project, ProjectProductionCycle $cycle): ProjectProductionCycle

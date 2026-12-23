@@ -47,7 +47,7 @@ final class ReviewedApproval
             'source_group' => $group,
             'source_pages' => $suggestion['source_pages'] ?? [],
             'lines' => $lines,
-        ], $review['association_id'] ?? $association->id);
+        ] + array_intersect_key($data, ['expected_project_id' => true]), $review['association_id'] ?? $association->id);
     }
 
     private function suggestion(User $actor, array $selection, array $data): ?array

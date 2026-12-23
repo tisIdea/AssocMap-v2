@@ -139,6 +139,26 @@
     color: #3c5433;
 }
 
+.admin-record-badge.project-status-not-started {
+    background: #e6f1fb;
+    color: #16466b;
+}
+
+.admin-record-badge.project-status-ongoing {
+    background: #e5f2e9;
+    color: #245738;
+}
+
+.admin-record-badge.project-status-suspended {
+    background: #fcebe9;
+    color: #8d2925;
+}
+
+.admin-record-badge.project-status-completed {
+    background: #e6ebef;
+    color: #344859;
+}
+
 .admin-project-description {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

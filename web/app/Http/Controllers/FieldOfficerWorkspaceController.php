@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Association;
 use App\Models\Project;
 use App\Services\FieldOfficerDashboard;
+use App\Services\Project\ProjectOverview;
 use App\Services\ProjectInputs;
 use App\Services\ProjectTrainingRecords;
 use App\Support\ProjectSchema;
@@ -47,13 +48,12 @@ class FieldOfficerWorkspaceController extends Controller
         return view('field-officer.index', compact('associations', 'officer'));
     }
 
-    public function show(Request $request, string $project): View
+    public function show(Request $request, string $project, ProjectOverview $overview): View
     {
-        $project = Project::query()->visibleTo($request->user('web'))->with('association')->findOrFail($project);
-        $visits = $project->visits()->where('field_officer_id', $request->user('web')->id)
-            ->orderByDesc('visit_date')->orderByDesc('id')->paginate(15);
+        $actor = $request->user('web');
+        $project = Project::query()->visibleTo($actor)->findOrFail($project);
 
-        return view('field-officer.project', compact('project', 'visits'));
+        return view('field-officer.project', $overview->data($actor, $project, $request->query('tab'), $request->query('issue')));
     }
 
     public function schedule(Request $request, string $project, ProjectInputs $inputs): View

@@ -26,6 +26,60 @@ use Illuminate\Support\Str;
 
 trait ProjectSiteHttpScenarios
 {
+    public function test_sites_units_workspace_projects_scoped_history_and_full_site_counts(): void
+    {
+        $project = $this->approve();
+        $sites = $this->siteUrl($project);
+        $this->actingAs($this->secretary)->getJson($sites.'?workspace=1')->assertOk()
+            ->assertJsonCount(0, 'data')->assertJsonPath('record_installation', true)
+            ->assertJsonPath('register_unit', false)->assertJsonPath('inspection_history', false);
+        $site = $this->pin($project);
+        $other = $this->pin($project);
+        $siteUrl = $this->siteUrl($project, $site->id);
+        $this->postJson($siteUrl.'/installations/start', ['event_on' => $this->yesterday])->assertCreated();
+        $this->postJson($siteUrl.'/installations/complete', ['event_on' => $this->today])->assertCreated();
+        $this->postJson($siteUrl.'/installations/complete', ['event_on' => $this->today])->assertUnprocessable();
+        $this->getJson($siteUrl.'/installations?workspace=1')->assertOk()
+            ->assertJsonPath('installation_dates.started_on', $this->yesterday)
+            ->assertJsonPath('installation_dates.completed_on', $this->today)
+            ->assertJsonPath('data.0.recorder_name', $this->secretary->first_name.' '.$this->secretary->last_name);
+
+        $service = app(Units::class);
+        $ready = $service->create($this->fo, $project, $site, 'Ready cage', 'cage');
+        $service->inspect($this->fo, $project, $site, $ready, $this->today, 'Clear inspection');
+        for ($number = 1; $number <= 25; $number++) {
+            $service->create($this->fo, $project, $site, 'Cage '.$number, 'cage');
+        }
+        $service->create($this->fo, $project, $other, 'Different site', 'cage');
+        $list = $siteUrl.'/units';
+        $history = $list.'/'.$ready->id.'/inspections?workspace=1';
+        $this->getJson($list.'?workspace=1')->assertOk()->assertJsonCount(25, 'data')
+            ->assertJsonPath('unit_counts.total', 26)->assertJsonPath('unit_counts.ready', 1);
+        $this->getJson($list.'?workspace=1&page=2')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($list.'?workspace=1&q=ready&status=ready')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $ready->id)->assertJsonPath('data.0.growing_cycle', false)
+            ->assertJsonPath('unit_counts.planned', 25);
+        $this->getJson($list.'?workspace=1&status=invalid')->assertUnprocessable();
+        $this->getJson($history)->assertForbidden();
+
+        $this->actingAs($this->admin)->getJson($sites.'?workspace=1')->assertOk()
+            ->assertJsonMissingPath('data.0.longitude')->assertJsonMissingPath('data.0.latitude')
+            ->assertJsonPath('inspection_history', true)->assertJsonPath('inspect_unit', false)
+            ->assertJsonPath('fo_reason', true);
+        $this->getJson($history)->assertOk()->assertJsonPath('data.0.inspector_name', $this->fo->first_name.' '.$this->fo->last_name)
+            ->assertJsonMissingPath('data.0.operation_key');
+        self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
+        self::assertSame($this->yesterday, $project->actual_start_date->toDateString());
+        self::assertSame(0, $project->cycles()->count());
+
+        $project->forceFill(['workflow_status' => ProjectStatus::Suspended])->save();
+        $this->actingAs($this->fo)->getJson($sites.'?workspace=1')->assertOk()
+            ->assertJsonPath('record_installation', false)->assertJsonPath('register_unit', false)->assertJsonPath('inspect_unit', true);
+        $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
+        $this->getJson($sites.'?workspace=1')->assertOk()->assertJsonPath('inspect_unit', false)->assertJsonPath('inspection_history', true);
+        $this->actingAs($this->otherSecretary)->getJson($sites.'?workspace=1')->assertForbidden();
+    }
+
     public function test_site_http_pin_publication_and_last_live_allocation_privacy(): void
     {
         $project = $this->approve();

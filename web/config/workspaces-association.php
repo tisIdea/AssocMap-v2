@@ -2,7 +2,7 @@
 
 $myAssociation = ['My Association', 'building', 'member.associations.show', ['member.index', 'member.legacy', 'member.associations.*']];
 $applicants = ['Association Applicants', 'users', 'membership-applications.index', ['membership-applications.index', 'member.workspace.member-applications']];
-$projects = ['Projects', 'folder-kanban', 'member.workspace.projects', ['member.workspace.projects', 'member.workspace.trainings', 'member.workspace.program-activities', 'member.training-attendance', 'member.activities', 'member.project-activity']];
+$projects = ['My Projects', 'folder-kanban', 'member.workspace.projects', ['member.workspace.projects', 'member.projects.show', 'member.workspace.trainings', 'member.workspace.program-activities', 'member.training-attendance', 'member.activities', 'member.project-activity']];
 $schedule = ['Schedule', 'calendar', 'member.workspace.schedules', ['member.workspace.schedules', 'member.meetings', 'member.meeting-record']];
 $timeline = ['Timeline', 'layers', 'member.workspace.timeline'];
 $projectMap = ['Project Map', 'map-pinned', 'member.project-map.index', ['member.project-map.*', 'member.workspace.gis']];
