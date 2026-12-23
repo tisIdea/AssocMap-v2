@@ -24,6 +24,10 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    'mapbox' => [
+        'public_token' => env('VITE_MAPBOX_ACCESS_TOKEN'),
+    ],
+
     'textbee' => [
         'base_url' => env('TEXTBEE_BASE_URL', 'https://api.textbee.dev/api/v1'),
         'key' => env('TEXTBEE_API_KEY'),

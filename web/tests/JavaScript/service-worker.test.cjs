@@ -84,7 +84,11 @@ test('the page registers the worker and opens the offline page under the Laravel
     const listeners = new Map();
     const registrations = [];
     const redirects = [];
-    const document = { body: { dataset: { serviceWorkerUrl: workerUrl }, classList: { contains: () => false } } };
+    let trainingDialogOpen = false;
+    const document = {
+        body: { dataset: { serviceWorkerUrl: workerUrl }, classList: { contains: () => false } },
+        querySelector: selector => trainingDialogOpen && selector === 'dialog[data-training-offline-dialog][open]' ? {} : null,
+    };
     const window = {
         isSecureContext: true,
         location: { protocol: 'https:', replace: (url) => redirects.push(url.href) },
@@ -103,6 +107,10 @@ test('the page registers the worker and opens the offline page under the Laravel
 
     vm.runInNewContext(registrationSource, { document, window, navigator, URL });
     assert.deepEqual(registrations, [[workerUrl, '/subapp/', 'none']]);
+    trainingDialogOpen = true;
+    listeners.get('offline')();
+    assert.deepEqual(redirects, []);
+    trainingDialogOpen = false;
     listeners.get('offline')();
     assert.deepEqual(redirects, [appUrl + 'offline.html']);
     navigator.onLine = false;
@@ -138,6 +146,8 @@ test('login, admin records and APIs always use the network without caching', asy
         'projects/4/sites', 'projects/4/activity-summary', 'api/members?association=7',
         'projects/4/production', 'projects/4/issues', 'member/associations/7/activities',
         'member/associations/7/meetings', 'associations/7/membership-applications',
+        'map', 'map/project-sites.geojson?association=01970c1e-7083-7f10-a717-abb3d070f176',
+        'map/associations/01970c1e-7083-7f10-a717-abb3d070f176', 'map/photos/01970c1e-7083-7f10-a717-abb3d070f176',
     ]) {
         const response = await worker.request(route);
         assert.equal(await response.text(), 'PRIVATE MEMBER DATA');

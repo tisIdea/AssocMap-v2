@@ -43,20 +43,19 @@
                             <h2 id="project-heading" class="text-[22px] font-semibold leading-[30px] text-[#00274e]">Association projects and activities</h2>
                         </div>
                         <div class="mt-3 grid gap-4 sm:grid-cols-2">
-                            @forelse ($projects as $project)
+                            @forelse ($projects ?? [] as $project)
                                 <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
                                     <h3 class="break-words font-bold text-[#00274e]">{{ $project->project_name }}</h3>
-                                    <p class="mt-2 break-words whitespace-pre-line !text-xs leading-5">{{ $project->project_description ?: 'No project description is available yet.' }}</p>
                                     <p class="mt-2 !text-xs">{{ $project->commodity?->name ?? $project->project_type }} · {{ $project->implementation_status }}</p>
                                     @foreach ($locations->get($project->id, collect())->unique('barangay') as $location)
                                         <p class="mt-1 !text-xs">{{ $location->barangay }}, {{ $location->municipality }}</p>
                                     @endforeach
                                 </article>
                             @empty
-                                <p>No projects are listed for this association yet.</p>
+                                <p>No projects have published sites for this association.</p>
                             @endforelse
                         </div>
-                        @if ($projects->hasPages()) <div class="mt-5">{{ $projects->links() }}</div> @endif
+                        @if ($projects?->hasPages()) <div class="mt-5">{{ $projects->links() }}</div> @endif
                     </section>
                 </div>
                 @include('public.application-help-panel', ['currentStep' => 3])

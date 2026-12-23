@@ -15,7 +15,8 @@ class RequireProjectSchema
             || ($request->routeIs('membership-applications.attendance') && ! ProjectSchema::membershipAttendanceAvailable())
             || ($request->routeIs(
                 'admin.projects.*', 'admin.commodities.*', 'field-officer.projects.*', 'member.projects.*',
-                'member.training-attendance*', 'member.project-activity', 'projects.*', 'project-map.*', 'gis.*', 'public.project-sites',
+                'member.training-attendance*', 'member.project-activity', 'projects.*', 'project-map.*', 'gis.*',
+                'public.project-sites', 'public.map.association', 'public.map.photo',
                 '*.workspace.projects', '*.workspace.monitoring', '*.workspace.visits', '*.workspace.issues',
                 '*.workspace.trainings', '*.workspace.program-activities', '*.workspace.schedules', '*.workspace.timeline',
             ) && ! ProjectSchema::available())) {

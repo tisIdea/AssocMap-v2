@@ -20,8 +20,10 @@ export function makeMap(root) {
     const element = root.querySelector('[data-gis-map]');
     const status = root.querySelector('[data-gis-basemap-status]');
     const toggle = root.querySelector('[data-gis-streets]');
+    const explorer = root.hasAttribute('data-layer-toggle');
     const map = L.map(element, {
         scrollWheelZoom: false,
+        zoomControl: !explorer,
         maxZoom: 19,
         fadeAnimation: false,
         zoomAnimation: false,
@@ -32,9 +34,12 @@ export function makeMap(root) {
         status.textContent = message;
     }
 
+    const pane = explorer ? map.createPane('coastline') : null;
+    if (pane) pane.style.zIndex = '190';
     import('./philippines-coastline.json').then(({ default: land }) => {
         L.geoJSON({ type: 'MultiPolygon', coordinates: land.map((ring) => [ring]) }, {
             interactive: false,
+            ...(pane && { pane: 'coastline' }),
             style: { color: '#819779', fillColor: '#dce6d3', fillOpacity: 1, weight: 1 },
             attribution: 'Coastline: <a href="https://www.naturalearthdata.com/">Natural Earth</a>',
         }).addTo(map);
@@ -45,7 +50,7 @@ export function makeMap(root) {
         maxZoom: 19,
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     });
-    toggle.addEventListener('change', () => {
+    toggle?.addEventListener('change', () => {
         reportBasemap('');
         if (toggle.checked) streets.addTo(map);
         else streets.remove();
@@ -83,8 +88,8 @@ export function addPin(layer, point, { label, type, draggable = false, onSelect 
     return marker;
 }
 
-export function fitPins(map, points) {
-    if (points.length) map.fitBounds(L.latLngBounds(points), { maxZoom: 13, padding: [32, 32], animate: false });
+export function fitPins(map, points, options = {}) {
+    if (points.length) map.fitBounds(L.latLngBounds(points), { maxZoom: 13, padding: [32, 32], animate: false, ...options });
     else map.setView(cebu, 9, { animate: false });
 }
 

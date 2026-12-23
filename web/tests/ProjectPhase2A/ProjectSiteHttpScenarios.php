@@ -9,6 +9,7 @@ use App\Models\ProjectAuditLog;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectHarvestKind;
 use App\Models\ProjectInstallation;
+use App\Models\ProjectPhoto;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectStatus;
 use App\Models\ProjectUnit;
@@ -18,10 +19,12 @@ use App\Services\Project\ApprovalImport;
 use App\Services\Project\Harvests;
 use App\Services\Project\Issues;
 use App\Services\Project\ProjectStatusTransitions;
+use App\Services\Project\Sites;
 use App\Services\Project\Stocking;
 use App\Services\Project\Units;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 trait ProjectSiteHttpScenarios
@@ -124,8 +127,10 @@ trait ProjectSiteHttpScenarios
         self::assertSame([
             'type' => 'Feature', 'id' => $site, 'geometry' => ['type' => 'Point', 'coordinates' => [123.95, 10.3]],
             'properties' => [
-                'name' => 'Synthetic pin', 'project_name' => $project->project_name,
-                'barangay' => $this->barangay->name, 'municipality' => $this->barangay->municipality->name,
+                'name' => 'Synthetic pin', 'project_id' => $project->id, 'project_name' => $project->project_name,
+                'association_id' => $this->association->id, 'association_name' => $this->association->name,
+                'membership_applications_open' => false, 'barangay' => $this->barangay->name,
+                'municipality_id' => $this->barangay->municipality_id, 'municipality' => $this->barangay->municipality->name,
             ],
         ], $feature);
 
@@ -146,6 +151,73 @@ trait ProjectSiteHttpScenarios
         $this->getJson($map)->assertOk()->assertJsonMissing(['id' => $site]);
         $this->actingAs($this->admin)->patchJson($publication, ['published' => false])->assertNoContent();
         $this->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertUnprocessable();
+    }
+
+    public function test_public_map_uuid_filters_details_and_photos_follow_current_publication(): void
+    {
+        $project = $this->approve();
+        $project->forceFill(['project_description' => 'PRIVATE PROJECT DESCRIPTION'])->save();
+        $site = $this->pin($project);
+        $unpublished = app(Sites::class)->placePin($this->fo, $project, $this->barangay, 'Hidden pin', 123.94, 10.29);
+        $this->association->forceFill(['membership_applications_open' => true])->save();
+        $municipality = $this->barangay->municipality;
+        $municipality->forceFill(['is_active' => true])->save();
+        $feed = route('public.project-sites', ['association' => $this->association->id]);
+        $detail = route('public.map.association', $this->association);
+        $profile = route('public.application.profile', [$municipality, $this->association]);
+        $fictional = (string) Str::uuid7();
+
+        $this->getJson(route('public.project-sites', ['association' => 17]))->assertUnprocessable()->assertJsonValidationErrors('association');
+        $this->getJson(route('public.project-sites', ['association' => $fictional]))->assertOk()->assertJsonCount(0, 'features');
+        $this->get(route('public.map.association', $fictional))->assertNotFound();
+        $this->get($detail)->assertNotFound();
+        $this->get($profile)->assertOk()->assertDontSee($project->project_name);
+
+        $photo = ProjectPhoto::query()->forceCreate([
+            'project_id' => $project->id, 'uploaded_by' => $this->admin->id,
+            'path' => 'project-photos/synthetic.png', 'caption' => 'Synthetic public still',
+        ]);
+        $disk = Storage::fake('local');
+        $disk->put($photo->path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII='));
+        $photoUrl = route('public.map.photo', $photo);
+        $this->get($photoUrl)->assertNotFound();
+        $this->actingAs($this->admin)->patch(route('admin.projects.photos.visibility', [$project, $photo]), ['published' => true])->assertRedirect();
+        $this->get($photoUrl)->assertNotFound();
+        $this->patchJson($this->siteUrl($project, $site->id).'/publication', [
+            'published' => true, 'checked_on' => $this->today,
+        ])->assertNoContent();
+        $staffMap = route('gis.locations.show', $unpublished);
+        $memberMap = route('member.project-map.locations.show', $site);
+        $this->get($staffMap)->assertOk()->assertSee('Hidden pin');
+        $this->actingAs($this->fo)->get($staffMap)->assertOk()->assertSee('Hidden pin');
+        $this->actingAs($this->formerFo)->get($staffMap)->assertNotFound();
+        $this->actingAs($this->secretary)->get($memberMap)->assertOk()->assertDontSee('Hidden pin');
+        $this->get(route('member.project-map.locations.show', $unpublished))->assertNotFound();
+        $this->actingAs($this->otherSecretary)->get($memberMap)->assertNotFound();
+        auth('web')->forgetUser();
+        $this->getJson($feed)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonCount(1, 'features')->assertJsonPath('features.0.id', $site->id)
+            ->assertJsonPath('features.0.properties.project_id', $project->id)
+            ->assertJsonPath('features.0.properties.association_id', $this->association->id)
+            ->assertJsonPath('features.0.properties.membership_applications_open', true)
+            ->assertJsonMissing(['id' => $unpublished->id]);
+        $this->get($detail)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee($project->project_name)->assertSee(route('public.application.start', [$municipality, $this->association]))
+            ->assertDontSee('PRIVATE PROJECT DESCRIPTION')->assertDontSee($photo->path);
+        $this->get($profile)->assertOk()->assertSee($project->project_name)->assertDontSee('PRIVATE PROJECT DESCRIPTION');
+        if (function_exists('imagejpeg')) {
+            $response = $this->get($photoUrl)->assertOk()->assertHeader('Content-Type', 'image/jpeg')
+                ->assertHeader('Cache-Control', 'no-store, private');
+            self::assertStringStartsWith("\xFF\xD8", $response->streamedContent());
+        }
+
+        $municipality->forceFill(['is_active' => false])->save();
+        $this->getJson($feed)->assertJsonPath('features.0.properties.membership_applications_open', false);
+        $this->get($detail)->assertOk()->assertDontSee(route('public.application.start', [$municipality, $this->association]));
+        $project->forceFill(['archived_at' => now()])->save();
+        $this->getJson($feed)->assertJsonCount(0, 'features');
+        $this->get($detail)->assertNotFound();
+        $this->get($photoUrl)->assertNotFound();
     }
 
     public function test_site_http_installation_dates_fallback_and_current_recorder(): void

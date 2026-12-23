@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Policies\ProjectRecordPolicy;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,11 @@ class ProjectPhoto extends Model
         return [
             'published_at' => 'datetime',
         ];
+    }
+
+    public function scopePublishedProjectImage(Builder $query): Builder
+    {
+        return $query->whereNull('issue_id')->whereNotNull('published_at');
     }
 
     public function project(): BelongsTo

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Http\Controllers\MembershipTrackingController;
+use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
 use App\Http\Controllers\PublicMembershipApplicationController;
 use App\Http\Middleware\DevelopmentPreview;
@@ -35,5 +36,9 @@ Route::post('/_development/testing', function (Request $request) {
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])
     ->middleware('throttle:60,1,public-project-sites')->name('public.project-sites');
+Route::get('/map/associations/{association}', [AssociationDiscoveryController::class, 'mapDetails'])
+    ->middleware('throttle:60,1,public-map-associations')->name('public.map.association');
+Route::get('/map/photos/{photo}', [ProjectPhotoController::class, 'publicImage'])
+    ->middleware('throttle:60,1,public-map-photos')->name('public.map.photo');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])
     ->middleware('throttle:5,1,membership-application')->name('membership-applications.store');

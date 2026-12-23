@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\ProjectPhoto;
 use App\Services\AssociationWorkflowAccess;
+use App\Services\ProjectSites;
+use ErrorException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +87,34 @@ class ProjectPhotoController extends Controller
         Gate::authorize('view', $record);
 
         return $this->image($record);
+    }
+
+    public function publicImage(string $photo, ProjectSites $sites): StreamedResponse
+    {
+        abort_unless(function_exists('imagecreatefromstring') && Schema::hasTable('project_photos'), 404);
+        $record = ProjectPhoto::query()->publishedProjectImage()
+            ->whereIn('project_id', $sites->publishedSites()->select('projects.id'))->findOrFail($photo, ['id', 'path']);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($record->path) && $disk->size($record->path) <= 5 * 1024 * 1024, 404);
+
+        $bytes = $disk->get($record->path);
+        abort_unless(is_string($bytes), 404);
+        try {
+            $size = getimagesizefromstring($bytes);
+            abort_unless($size && $size[0] * $size[1] <= 12000000
+                && in_array($size['mime'], ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+            $image = imagecreatefromstring($bytes);
+        } catch (ErrorException) {
+            abort(404);
+        }
+        abort_unless($image, 404);
+
+        // Encode only the decoded pixels, excluding embedded coordinates and other source metadata.
+        return response()->stream(fn () => imagejpeg($image, quality: 85), headers: [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function image(ProjectPhoto $photo): StreamedResponse

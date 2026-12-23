@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PublicProjectSitesRequest;
 use App\Models\Barangay;
 use App\Models\Project;
 use App\Services\ProjectSites;
@@ -29,9 +30,9 @@ class ProjectSiteController extends Controller
         return response()->json(['message' => 'This endpoint has been retired. Use the project site workflow.'], 410);
     }
 
-    public function publicGeoJson(ProjectSites $sites): JsonResponse
+    public function publicGeoJson(PublicProjectSitesRequest $request, ProjectSites $sites): JsonResponse
     {
-        return response()->json($sites->publicGeoJson(), headers: [
+        return response()->json($sites->publicGeoJson($request->validated('association')), headers: [
             'Content-Type' => 'application/geo+json',
             'Cache-Control' => 'no-store',
         ]);

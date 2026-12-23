@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Commodity;
 use Database\Seeders\TestAreaSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $this->assertDatabaseHas('barangays', ['psgc_code' => '9999999991', 'name' => 'Kani', 'municipality_id' => $municipality->id]);
     }
 
-    public function test_only_admin_approved_project_photos_are_public(): void
+    public function test_admin_photo_approval_does_not_publish_a_project_without_an_eligible_site(): void
     {
         Storage::fake('local');
         $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
@@ -31,21 +32,23 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $association = $this->existingAssociation(1);
         $project = $association->projects()->forceCreate([
             'project_code' => 'TEST-PHOTO', 'project_name' => 'Test project', 'created_by' => $this->admin->id,
+            'commodity_id' => Commodity::query()->create(['name' => 'Synthetic photo commodity'])->id,
+            'production_system' => 'Cage culture',
         ]);
         $adminPhotos = route('admin.projects.photos.index', $project);
         $image = UploadedFile::fake()->createWithContent('test.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='));
         $this->actingAs($this->officer)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertForbidden();
         $this->actingAs($this->admin)->from($adminPhotos)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertRedirect($adminPhotos);
-        $photo = DB::table('project_photos')->sole();
-        $publicPhoto = route('public.application.photo', $photo->id);
+        $photo = DB::table('project_photos')->where('project_id', $project->id)->sole();
+        $publicPhoto = route('public.map.photo', $photo->id);
         $profile = route('public.application.profile', [$municipality, $association]);
 
         $this->get($publicPhoto)->assertNotFound();
         $this->get($profile)->assertOk()->assertDontSee('Test project picture');
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '1'])->assertRedirect();
-        $this->get($publicPhoto)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        $this->get($profile)->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
-        $this->get(route('public.application.associations', $municipality))->assertOk()->assertSee($publicPhoto);
+        $this->get($publicPhoto)->assertNotFound();
+        $this->get($profile)->assertOk()->assertDontSee('Test project picture')->assertDontSee('Test project');
+        $this->get(route('public.application.associations', $municipality))->assertOk()->assertDontSee($publicPhoto);
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '0'])->assertRedirect();
         $this->get($publicPhoto)->assertNotFound();
     }

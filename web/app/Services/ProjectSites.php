@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\Eloquent\Builder as ProjectQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -27,27 +28,46 @@ class ProjectSites
             ->firstOrFail(['id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at']));
     }
 
-    public function publicGeoJson(): array
+    public function publicGeoJson(?string $associationId = null): array
     {
         abort_unless(DB::getDriverName() === 'pgsql', 503);
-        $published = $this->verifiedPublication($this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id'));
-        $features = $published
+        $features = $this->publishedSites($associationId)
             ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
             ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
-            ->whereNull('project_sites.archived_at')
+            ->join('barangays as association_barangay', 'association_barangay.id', '=', 'associations.barangay_id')
+            ->join('municipalities as association_municipality', 'association_municipality.id', '=', 'association_barangay.municipality_id')
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
-                'projects.project_name', 'barangays.name as barangay', 'municipalities.name as municipality'])
+                'projects.id as project_id', 'projects.project_name', 'projects.association_id',
+                'associations.name as association_name', 'associations.membership_applications_open',
+                'association_municipality.is_active as application_area_active',
+                'barangays.name as barangay', 'municipalities.id as municipality_id', 'municipalities.name as municipality'])
             ->map(fn ($site) => [
                 'type' => 'Feature', 'id' => $site->id,
                 'geometry' => ['type' => 'Point', 'coordinates' => [(float) $site->longitude, (float) $site->latitude]],
                 'properties' => [
-                    'name' => $site->name, 'project_name' => $site->project_name,
-                    'barangay' => $site->barangay, 'municipality' => $site->municipality,
+                    'name' => $site->name, 'project_id' => $site->project_id, 'project_name' => $site->project_name,
+                    'association_id' => $site->association_id, 'association_name' => $site->association_name,
+                    'membership_applications_open' => $site->membership_applications_open && $site->application_area_active,
+                    'barangay' => $site->barangay, 'municipality_id' => $site->municipality_id, 'municipality' => $site->municipality,
                 ],
             ])->all();
 
         return ['type' => 'FeatureCollection', 'features' => $features];
+    }
+
+    public function publishedSites(?string $associationId = null): Builder
+    {
+        return $this->verifiedPublication($this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id'))
+            ->whereNull('project_sites.archived_at')
+            ->when($associationId !== null, fn (Builder $query) => $query->where('projects.association_id', $associationId));
+    }
+
+    public function publicProjects(string $associationId): ProjectQuery
+    {
+        return Project::query()->whereIn('id', $this->publishedSites($associationId)->select('projects.id'))
+            ->with('commodity:id,name')->orderBy('project_name')->orderBy('id')
+            ->select('id', 'project_name', 'project_type', 'commodity_id', 'implementation_status');
     }
 
     private function forStaff(User $actor, Project $project, Closure $operation): mixed
