@@ -148,8 +148,9 @@ class PublicMembershipApplicationController extends Controller
         if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
             throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
         }
-        $submittedAt = now();
+        $submittedAt = now()->utc();
         $tracking = $this->allocateTrackingNumber($data, $submittedAt);
+        $submittedInstant = $submittedAt->toIso8601String();
         // Reuse the existing workflow's duplicate checks and association lock.
         $application = app(MembershipApplications::class)->submit((string) $association->id, [
             'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
@@ -158,14 +159,14 @@ class PublicMembershipApplicationController extends Controller
             'consent' => true,
         ]);
         DB::table('membership_applications')->where('id', $application['id'])->update([
-            'submitted_at' => $submittedAt, 'reference' => $reference,
+            'submitted_at' => $submittedInstant, 'reference' => $reference,
             'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
-            'photo_uploaded_at' => $submittedAt,
+            'photo_uploaded_at' => $submittedInstant,
             'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
             'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
         ]);
 
-        return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedAt->toIso8601String()];
+        return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedInstant];
     }
 
     private function discardUnreferencedDocuments(string $reference): void

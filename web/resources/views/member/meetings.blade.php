@@ -1,12 +1,17 @@
 @extends('layouts.member')
 @section('title', 'Association meetings')
+@push('styles') @vite('resources/css/membership-flow.css') @endpush
 @section('content')
-    <p><a href="{{ route('member.associations.show', $association) }}">Back to {{ $association->name }}</a></p>
-    <h1>Association meetings</h1>
+    <div class="membership-workspace">
+    <x-membership-hero :title="$canSchedule ? 'Schedule and manage association meetings' : 'Association meetings'"
+        :description="$canSchedule ? 'Schedule meetings and indicate whether they qualify for membership.' : 'Record and finalize attendance after a scheduled meeting begins.'">
+        <a href="{{ route('member.associations.show', $association) }}">Back to {{ $association->name }}</a>
+    </x-membership-hero>
     <x-admin.feedback />
+    <div class="grid min-w-0 items-start gap-6 {{ ($canSchedule || $selected) ? 'lg:grid-cols-12' : '' }}">
     @if ($canSchedule)
-    <p><a href="{{ route('member.workspace.schedules') }}">View schedule calendar</a></p>
-    <form method="POST" action="{{ route('member.meetings.schedule', $association) }}" class="workspace-card admin-record-panel admin-project-form">
+    <p class="lg:col-span-12"><a href="{{ route('member.workspace.schedules') }}">View schedule calendar</a></p>
+    <form method="POST" action="{{ route('member.meetings.schedule', $association) }}" class="workspace-card admin-record-panel admin-project-form lg:col-span-5">
         @csrf
         <h2>Schedule a meeting</h2>
         <x-admin.project-field name="title" label="Meeting title" maxlength="150" required />
@@ -21,7 +26,7 @@
     @endif
 
     @if ($selected && $selected->status === 'scheduled')
-        <section class="workspace-card admin-record-panel">
+        <section class="workspace-card admin-record-panel lg:order-2 lg:col-span-7">
             <h2>{{ $selected->title }}</h2>
             @if (\Illuminate\Support\Carbon::parse($selected->starts_at)->isFuture())
                 <p>Attendance opens when the meeting starts.</p>
@@ -29,23 +34,14 @@
                 <form method="POST" action="{{ route('member.meetings.attendance', [$association, $selected->id]) }}">
                     @csrf
                     @method('PUT')
-                    <p>Select everyone present, then save attendance before finalizing.</p>
-                    <fieldset class="mb-4">
-                        <legend>Members present</legend>
-                        @forelse ($members as $member)
-                            <label class="block"><input type="checkbox" name="membership_ids[]" value="{{ $member->id }}"
-                                @checked(in_array((string) $member->id, old('membership_ids', $attendance->pluck('membership_id')->map(fn ($id) => (string) $id)->all()), true))>
-                                {{ $member->first_name }} {{ $member->last_name }}</label>
-                        @empty
-                            <p>No roster members were current on this date.</p>
-                        @endforelse
-                    </fieldset>
+                    @error('application_ids') <p role="alert">{{ $message }}</p> @enderror
+                    <p>Select the applicants who attended. Save with no selections when none attended.</p>
                     <fieldset class="mb-4">
                         <legend>Applicants present</legend>
                         @forelse ($applicants as $applicant)
                             <label class="block"><input type="checkbox" name="application_ids[]" value="{{ $applicant->id }}"
-                                @checked(in_array((string) $applicant->id, old('application_ids', $attendance->pluck('application_id')->map(fn ($id) => (string) $id)->all()), true))>
-                                {{ $applicant->first_name }} {{ $applicant->last_name }} (#{{ $applicant->id }})</label>
+                                @checked(in_array((string) $applicant->id, (array) old('application_ids', $attendance->all()), true))>
+                                {{ implode(' ', array_filter([$applicant->first_name, $applicant->middle_name, $applicant->last_name, $applicant->suffix])) }}</label>
                         @empty
                             <p>No pending applications predate this meeting.</p>
                         @endforelse
@@ -64,13 +60,18 @@
         </section>
     @endif
 
-    <section class="workspace-card admin-record-panel">
-        <h2>Recorded meetings</h2>
-        <ul>
+    <section class="workspace-card admin-record-panel {{ $canSchedule ? ($selected ? 'lg:col-span-12' : 'lg:col-span-7') : ($selected ? 'lg:col-span-5' : '') }}">
+        <h2>Scheduled and past meetings</h2>
+        <ul class="divide-y divide-slate-200">
             @forelse ($meetings as $meeting)
-                <li>
+                <li class="flex flex-wrap items-center justify-between gap-3 py-4">
+                    <div>
+                    <strong class="block break-words">{{ $meeting->title }}</strong>
                     {{ \Illuminate\Support\Carbon::parse($meeting->starts_at)->tz('Asia/Manila')->format('M j, Y, g:i A') }}
-                    &middot; {{ $meeting->title }} &middot; {{ ucfirst($meeting->status) }}
+                    @if ($meeting->location) &middot; {{ $meeting->location }} @endif
+                    <p class="text-sm">{{ $meeting->qualifies_for_membership ? 'Qualifies for membership' : 'Non-qualifying meeting' }}</p>
+                    </div>
+                    <span class="rounded-full bg-[#ebf2fc] px-3 py-1 text-xs font-semibold text-[#00274e]">{{ ucfirst($meeting->status) }}</span>
                     @if ($canRecordAttendance && $meeting->status === 'scheduled')
                         <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage {{ $meeting->title }}</a>
                     @endif
@@ -81,4 +82,6 @@
         </ul>
         <x-admin.record-pagination :records="$meetings" label="Meeting pages" />
     </section>
+    </div>
+    </div>
 @endsection

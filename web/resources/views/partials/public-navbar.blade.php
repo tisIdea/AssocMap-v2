@@ -21,8 +21,9 @@
             <a href="{{ route('home') }}#features">Features</a>
             <a href="{{ route('public.map') }}" @if(request()->routeIs('public.map')) aria-current="page" @endif>Project Map</a>
             <a href="{{ route('home') }}#contact">Contact</a>
-            <a href="{{ route('public.application') }}" class="public-nav-apply" @if(request()->routeIs('public.application')) aria-current="page" @endif>Apply for Membership</a>
+            <a href="{{ route('public.application') }}" class="public-nav-apply" @if(request()->routeIs('public.application.form')) data-change-association @endif @if(request()->routeIs('public.application')) aria-current="page" @endif>Apply for Membership</a>
             <a href="{{ route('login') }}" class="public-nav-access">Login <x-icon name="arrow" /></a>
+            @include('public.application-tracking-link')
         </nav>
     </div>
 </header>

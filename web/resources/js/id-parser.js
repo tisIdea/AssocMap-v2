@@ -41,7 +41,7 @@ export function parseNationalId(text, type = 'PhilSys ID') {
 }
 
 function applyLabel(result, line, following, type) {
-    if (type === "Driver's license" && /^last\s*name\s*[.,]\s*first\s*name/i.test(line)) return;
+    if (type === "Driver's license" && /^last\s*name\s*[.,]?\s*first\s*name\b/i.test(line)) return;
     const label = Object.entries(patterns).find(([, pattern]) => pattern.test(line));
     if (!label) return;
     const [key, pattern] = label;
@@ -52,23 +52,25 @@ function applyLabel(result, line, following, type) {
 
 function readLicenseRows(lines, result) {
     readLicenseName(lines, result);
-    // Some licenses place nationality, gender and birth date in one row.
-    const details = lines.findIndex(line => [/nationality/i, /gender/i, /date\s+of\s+birth/i].every(pattern => pattern.test(line)));
+    const details = lines.findIndex(line => /\bnationality\b.*\b(?:sex|gender)\b.*\bdate\s+of\s+birth\b/i.test(line));
     if (details < 0) return;
     const row = lines[details + 1] || '';
-    const dates = [...row.matchAll(/\b\d{4}[-/]\d{2}[-/]\d{2}\b/g)];
+    const dates = [...row.matchAll(/\b\d{4}\s*[-/]\s*\d{2}\s*[-/]\s*\d{2}\b/g)];
     if (dates.length === 1) {
-        const date = parseBirthDate(dates[0][0]);
+        const date = parseBirthDate(dates[0][0].replace(/\s/g, ''));
         if (date) result.birth_date = date;
     }
-    const sexes = [...row.toUpperCase().matchAll(/\b(?:MALE|FEMALE|M|F)\b/g)].map(match => match[0]);
+    const beforeDate = dates.length === 1 ? row.slice(0, dates[0].index) : row;
+    const sexes = [...beforeDate.toUpperCase().matchAll(/\b(?:MALE|FEMALE|M|F)\b/g)].map(match => match[0]);
     if (sexes.length === 1) result.sex = readSex(sexes[0]);
 }
 
 function readLicenseName(lines, result) {
-    const heading = lines.findIndex(line => /^last\s*name\s*[.,]\s*first\s*name\s*[.,]\s*middle\s*name/i.test(line));
+    const nameHeading = /^last\s*name\s*[.,]?\s*first\s*name\s*[.,]?\s*middle\s*name\b\s*[:.]?\s*/i;
+    const heading = lines.findIndex(line => nameHeading.test(line));
     if (heading < 0) return;
-    const parts = (lines[heading + 1] || '').split(',').map(value => value.trim());
+    const name = lines[heading].replace(nameHeading, '') || lines[heading + 1] || '';
+    const parts = name.split(',').map(value => value.trim());
     if (parts.length < 2 || parts.length > 3) return;
     if (!parts.every(value => /^[\p{L} .'?\-]{2,100}$/u.test(value))) return;
     [result.last_name, result.first_name] = parts;

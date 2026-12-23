@@ -22,10 +22,10 @@
     const previewActions = root.querySelector('[data-id-preview-actions]');
     // These image choices reflect this application's capture design, not an agency requirement.
     const profiles = {
-        'PhilSys ID': { title: 'National ID', front: 'Front of ID', back: 'Back of ID', twoSides: true, art: 'national' },
+        'PhilSys ID': { title: 'National ID', front: 'Front of ID', back: 'Back of ID (optional)', twoSides: true, art: 'national' },
         'ePhilID': { title: 'National ID', front: 'National ID', back: '', twoSides: false, art: 'national' },
         'Philippine passport': { title: 'Passport', front: 'Passport data page', back: '', twoSides: false, art: 'passport' },
-        "Driver's license": { title: "Driver's license", front: 'Front of ID', back: 'Back of ID', twoSides: true, art: 'license' },
+        "Driver's license": { title: "Driver's license", front: 'Front of ID', back: 'Back of ID (optional)', twoSides: true, art: 'license' },
         'UMID': { title: 'UMID', front: 'Front of ID', back: '', twoSides: false, art: 'umid' },
         "Voter's ID": { title: "Voter's ID", front: 'Front of ID', back: '', twoSides: false, art: 'voter' },
         'Other accepted government ID': { title: 'Government ID', front: 'Photo side of ID', back: '', twoSides: false },
@@ -40,7 +40,7 @@
     const type = document.querySelector('[data-id-type]');
     const images = { front: null, back: null };
     const imageFiles = { front: null, back: null };
-    window.AssocMapIdCapture = { image: side => imageFiles[side] };
+    window.AssocMapIdCapture = { image: side => imageFiles[side], isReading: () => Object.values(sideState).includes('pending') };
     const sideState = { front: '', back: '' };
     let side = 'front';
     let stream = null;
@@ -119,6 +119,7 @@
         clearSide(target);
         images[target] = URL.createObjectURL(blob);
         imageFiles[target] = blob;
+        sideState[target] = 'pending';
         preview.src = images[target];
         preview.hidden = false;
         remove.hidden = false;

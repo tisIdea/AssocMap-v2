@@ -72,8 +72,8 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $profile = $browse."/associations/{$association->id}";
 
         $this->get('/application')->assertOk()->assertSee('Select your municipality')->assertSee('Test Municipality')
-            ->assertDontSee('Before you begin')
-            ->assertDontSee('ID and personal information');
+            ->assertSee('Before you begin')
+            ->assertDontSee('data-id-capture', false);
         $this->get('/application/municipalities?municipality='.$municipality)->assertRedirect($browse);
         $this->get($browse)->assertOk()->assertSee($association->name)->assertSee($closed->name)
             ->assertDontSee($archived->name)->assertDontSee($outside->name);

@@ -19,7 +19,7 @@ export function createIdFieldState(getField, names) {
     }
     function canApply(name, field, value, previous) {
         if (!value || !field) return false;
-        if (!previous) return false;
+        if (!previous || previous.revision > 0) return false;
         if (field.value !== previous.value || revisions.get(name) !== previous.revision) return false;
         return !field.value || automatic.get(name) === field.value;
     }

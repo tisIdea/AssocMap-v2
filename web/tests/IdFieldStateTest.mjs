@@ -20,4 +20,6 @@ fields.sex.type('Female');
 fields.sex.type('');
 assert.equal(state.apply({sex:'Male'}, ['sex'], before), 0);
 assert.equal(fields.sex.value, '');
+state.clear(['sex']);
+assert.equal(state.apply({sex:'Male'}, ['sex'], state.snapshot(['sex'])), 0, 'Replacement must preserve an intentional manual clear.');
 console.log('OCR respects manual corrections and clears only unchanged automatic values.');

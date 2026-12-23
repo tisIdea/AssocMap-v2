@@ -40,7 +40,7 @@ class MembershipTrackingController extends Controller
             'tracking_number' => $trackingNumber,
             'association' => $application->association_name,
             'status' => $application->status,
-            'submitted_at' => $application->submitted_at ? Carbon::parse($application->submitted_at, config('app.timezone'))->toIso8601String() : null,
+            'submitted_at' => $application->submitted_at ? Carbon::parse($application->submitted_at, config('app.timezone'))->utc()->toIso8601String() : null,
             'verified_at' => $application->verified_at,
             'decided_at' => $application->decided_at,
             'account_linked' => $application->membership_id !== null && DB::table('memberships')

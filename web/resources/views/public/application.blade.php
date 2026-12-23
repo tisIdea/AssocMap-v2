@@ -5,12 +5,12 @@
 @section('title', 'Apply for membership · AssocMap')
 
 @section('content')
-<div class="bg-[#f4f6fa] px-5 py-10 sm:px-8 sm:py-14">
-    <div class="mx-auto max-w-6xl">
-        @include('public.application-banner', ['applicationIntro' => 'Complete your details and prepare your supporting documents.'])
+@include('public.discovery-hero', ['heading' => 'Apply to join an association', 'intro' => 'Enter your details and upload your documents.'])
+<div class="membership-discovery min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
+    <div class="mx-auto max-w-[960px]">
         @include('public.application-progress', ['currentStep' => 4])
 
-        <section class="mt-6 rounded-xl border border-[#dce3ef] bg-white p-5" aria-labelledby="selected-association">
+        <section class="mt-4 rounded-xl border border-[#dce3ef] bg-white p-4" aria-labelledby="selected-association">
             @csrf
             <h2 id="selected-association" class="text-sm font-semibold">You are applying to</h2>
             <p class="mt-1 text-lg font-bold !text-[#00274e]">{{ $previewOnly ? 'TEST Association (simulated)' : $association->name }}</p>
@@ -25,11 +25,16 @@
             <input type="hidden" data-municipality-id value="{{ $previewOnly ? '' : $municipality->id }}">
         </section>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div class="application-step-layout mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
             <div data-application-step="1" class="space-y-6">
                 <section class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="personal-heading">
-                <div class="border-b border-slate-200 pb-4"><span class="block text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 7</span><h2 id="personal-heading" tabindex="-1" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
-                <p class="mt-2 text-sm leading-6">Fields marked <span class="font-bold text-red-700" aria-hidden="true">*</span> are required.</p></div>
+                <div class="border-b border-slate-200 pb-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <span class="shrink-0 text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 4 of 7</span>
+                        @include('public.application-required-note')
+                    </div>
+                    <h2 id="personal-heading" tabindex="-1" class="text-2xl font-bold text-[#00274e]">ID and personal information</h2>
+                </div>
 
                 <fieldset class="mt-7 space-y-6">
                     <label class="block text-sm font-semibold text-[#00274e]">Valid ID <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
@@ -146,44 +151,11 @@
             </section>
             <section data-application-step="4" hidden class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="review-heading"><span class="text-xs font-bold uppercase tracking-wider text-[#125db2]">Step 7 of 7</span><h2 id="review-heading" tabindex="-1" class="mt-2 text-2xl font-bold text-[#00274e]">Review your application</h2><div data-review class="mt-5 space-y-2 text-sm"></div><div class="mt-6 flex flex-wrap items-center gap-2 text-sm"><input id="privacy-acknowledgement" type="checkbox" data-privacy-check><label for="privacy-acknowledgement">I have read the Privacy Notice and agree to the Terms of Use.</label><button type="button" data-privacy-open class="font-semibold text-[#125db2] underline">Read Privacy Notice and Terms</button></div><div class="mt-8 flex justify-between gap-4 border-t border-slate-200 pt-6"><div class="flex flex-wrap items-center gap-4"><button type="button" data-next-step="3" class="min-h-12 rounded-lg border border-slate-300 px-5 font-semibold">Back</button><span class="text-sm text-slate-600">Step 7 of 7</span></div><button type="button" data-normal-submit data-submission-url="{{ route('public.application.store') }}" disabled class="application-primary min-h-12 rounded-lg px-6 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Submit application</button>@if (config('app.env') === 'local')<button type="button" data-preview-submit hidden disabled class="application-primary min-h-12 rounded-lg bg-[#125db2] px-6 font-semibold !text-white disabled:cursor-not-allowed disabled:opacity-50">Submit application</button>@endif</div><p data-required-submit-note class="mt-3 text-sm text-slate-600">Complete all required fields and accept the Privacy Notice and Terms to submit.</p><p data-normal-submit-message role="status" aria-live="polite" class="mt-3 text-sm text-slate-700">Loading submission options…</p></section>
 
-            <aside class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm lg:sticky lg:top-6" aria-labelledby="prepare-heading">
-                <div class="flex items-center gap-3 border-b border-slate-200 pb-4"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5.25H6.75A2.25 2.25 0 0 0 4.5 7.5v12A2.25 2.25 0 0 0 6.75 21h10.5a2.25 2.25 0 0 0 2.25-1.5v-12a2.25 2.25 0 0 0-2.25-2.25H15M9 5.25A2.25 2.25 0 0 1 11.25 3h1.5A2.25 2.25 0 0 1 15 5.25M9 5.25v1.5h6v-1.5M8.25 12h7.5m-7.5 3h7.5"/></svg><h2 id="prepare-heading" class="text-lg font-bold text-[#00274e]">Before you begin</h2></div>
-                <ul class="mt-4 space-y-4 text-sm leading-6 text-slate-600">
-                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372c1.038 0 2.041-.168 2.979-.478a3 3 0 0 0-5.603-1.172M15 19.128v-.003c0-.462-.105-.9-.292-1.29M15 19.128v.159A12.318 12.318 0 0 1 9.375 20.25c-1.86 0-3.625-.41-5.21-1.142v-.11a5.21 5.21 0 0 1 9.737-2.576M12.75 7.5a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM18.75 10.5a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg><span>Have a valid ID and your personal details ready. Use a clear JPG or PNG ID image up to 5 MB.</span></li>
-                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75A2.25 2.25 0 0 1 4.5 4.5h15a2.25 2.25 0 0 1 2.25 2.25v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75ZM6.75 9h10.5M6.75 12h7.5m-7.5 3h4.5"/></svg><span>Prepare your email, Philippine mobile number, address, and fishing or livelihood background.</span></li>
-                    <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 21h-15a.75.75 0 0 1-.75-.75V3.75A.75.75 0 0 1 4.5 3h9.44a.75.75 0 0 1 .53.22l5.06 5.06a.75.75 0 0 1 .22.53v11.44a.75.75 0 0 1-.75.75ZM14.25 3.75V9h5.25M8.25 13.5h7.5m-7.5 3h7.5"/></svg><span>Prepare a recent 2x2 ID photo and a residency certificate or barangay clearance. All files must be 5 MB or smaller.</span></li>
-                </ul>
-                <button type="button" data-application-next-open class="mt-5 min-h-11 font-semibold text-[#125db2] underline underline-offset-4">Application guide</button>
-                <p class="mt-5 border-t border-slate-200 pt-4 text-sm leading-6">SAAD assistance requires a separate assessment.</p>
-            </aside>
+            @include('public.application-help-panel', ['currentStep' => 4])
         </div>
     </div>
 </div>
 
-<dialog id="application-next-dialog" aria-labelledby="application-next-heading" class="m-auto max-h-[90vh] w-[min(90vw,36rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
-    <h2 id="application-next-heading" class="text-xl font-bold text-[#00274e]">Application guide</h2>
-    <section class="mt-5 rounded-lg border border-blue-200 bg-[#eaf3ff] p-4" aria-labelledby="application-before-heading">
-        <h3 id="application-before-heading" class="font-bold text-[#00274e]">1. Before applying</h3>
-        @include('public.application-requirements')
-    </section>
-    <section class="mt-5" aria-labelledby="application-during-heading">
-        <h3 id="application-during-heading" class="font-bold text-[#00274e]">2. During the application</h3>
-        <ol class="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
-            <li>Choose your valid ID, add the listed image, and correct any details suggested by the scan.</li>
-            <li>Enter your contact, address, and livelihood details. Upload your 2x2 photo and residency certificate or barangay clearance, plus any optional document you have.</li>
-            <li>Review your information and read the Privacy Notice and Terms of Use.</li>
-        </ol>
-    </section>
-    <section class="mt-5" aria-labelledby="application-after-heading">
-        <h3 id="application-after-heading" class="font-bold text-[#00274e]">3. After applying</h3>
-        <ul class="mt-2 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
-            <li>Save your tracking number to check the status of your application.</li>
-            <li>The assigned Field Officer verifies your application and may contact you for more details.</li>
-            <li>Membership approval requires verification and attendance at three consecutive qualifying association meetings after applying. SAAD assistance requires a separate assessment.</li>
-        </ul>
-    </section>
-    <form method="dialog" class="mt-6"><button class="min-h-11 rounded-lg bg-[#125db2] px-5 font-semibold text-white">Close</button></form>
-</dialog>
 <dialog id="submission-confirm-dialog" aria-labelledby="submission-confirm-heading" class="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-200 bg-white p-7 shadow-2xl backdrop:bg-[#00274e]/60">
     <h2 id="submission-confirm-heading" class="text-xl font-bold text-[#00274e]">Confirm application</h2>
     <p class="mt-3 text-sm leading-6 text-slate-700">Please review your details before confirming your application.</p>

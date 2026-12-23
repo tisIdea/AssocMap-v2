@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AssociationMeetingRequest;
-use App\Models\Membership;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationMeetingReference;
 use App\Services\AssociationMeetings;
@@ -12,15 +11,14 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AssociationMeetingController extends Controller
 {
-    public function index(Request $request, string $association, AssociationWorkflowAccess $access, AssociationAccountAccess $accounts): View
+    public function index(Request $request, string $association, AssociationWorkflowAccess $access, AssociationAccountAccess $accounts, AssociationMeetings $workflow): View
     {
-        $data = DB::transaction(function () use ($request, $association, $access, $accounts): array {
+        $data = DB::transaction(function () use ($request, $association, $access, $accounts, $workflow): array {
             $actor = $access->lockActor($request->user('web'), null);
             $association = $access->lockAssociation($association);
             $access->requireOfficer($actor, $association->id, 'secretary', 'president');
@@ -30,20 +28,18 @@ class AssociationMeetingController extends Controller
                 ->orderByDesc('starts_at')->orderByDesc('id')->paginate(15);
 
             $selected = null;
-            $members = $applicants = $attendance = collect();
+            $applicants = $attendance = collect();
             if ($canRecordAttendance && $request->filled('meeting')) {
                 $id = $request->validate(['meeting' => ['uuid']])['meeting'];
                 $selected = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $id)->firstOrFail();
-                $day = Carbon::parse($selected->starts_at)->tz('Asia/Manila')->toDateString();
-                $members = Membership::query()->where('association_id', $association->id)->currentOn($day)
-                    ->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
-                $applicants = DB::table('membership_applications')->where('association_id', $association->id)
-                    ->whereIn('status', ['verified', 'submitted'])->where('consented_at', '<', $selected->starts_at)
-                    ->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
-                $attendance = DB::table('meeting_attendance')->where('meeting_id', $selected->id)->get(['membership_id', 'application_id']);
+                $applicants = $workflow->eligibleApplicants($selected)
+                    ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+                    ->get(['id', 'first_name', 'middle_name', 'last_name', 'suffix']);
+                $attendance = DB::table('meeting_attendance')->where('association_id', $association->id)
+                    ->where('meeting_id', $selected->id)->whereNotNull('application_id')->pluck('application_id');
             }
 
-            return compact('association', 'meetings', 'selected', 'members', 'applicants', 'attendance', 'canSchedule', 'canRecordAttendance');
+            return compact('association', 'meetings', 'selected', 'applicants', 'attendance', 'canSchedule', 'canRecordAttendance');
         }, 3);
 
         return view('member.meetings', $data);

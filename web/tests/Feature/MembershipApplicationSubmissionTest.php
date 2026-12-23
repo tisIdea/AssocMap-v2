@@ -93,6 +93,13 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->postJson('/associations/not-a-uuid/membership-applications', $payload)->assertNotFound();
         $missing = (string) Str::uuid7();
         $this->postJson("/associations/$missing/membership-applications", $payload)->assertUnprocessable()->assertJsonValidationErrors('association_id');
+        $other = UuidRecord::insert(DB::table('associations'), [
+            'name' => 'Other open association', 'barangay_id' => $payload['barangay_id'],
+            'created_by' => User::factory()->create()->id, 'coverage_from' => '2020-01-01',
+            'membership_applications_open' => true,
+        ]);
+        $this->postJson('/application', array_replace($payload, ['association_id' => $other]))
+            ->assertUnprocessable()->assertJsonValidationErrors('association_id');
         $this->postJson('/application', array_replace($payload, ['municipality_id' => 999]))
             ->assertUnprocessable()->assertJsonValidationErrors('municipality_id');
 

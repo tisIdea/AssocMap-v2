@@ -22,6 +22,14 @@ class MembershipApplications
 {
     private const REGISTRY = ['fishr_number', 'rsbsa_number'];
 
+    private const ATTENDANCE_QUEUE_FIELDS = [
+        'id', 'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status', 'submitted_at',
+    ];
+
+    private const DECISION_QUEUE_FIELDS = ['tracking_number', 'decline_reason'];
+
+    private const VERIFICATION_QUEUE_FIELDS = ['contact_email', 'contact_number'];
+
     public function __construct(private AssociationWorkflowAccess $access) {}
 
     public function setOpen(User $actor, string $associationId, bool $open): void
@@ -122,8 +130,15 @@ class MembershipApplications
             $association = $this->access->lockAssociation($associationId);
             $this->requireReviewer($viewer, $association);
 
-            return MembershipApplication::query()->where('association_id', $association->id)
-                ->orderByDesc('id')->paginate(25)->through($this->withAttendanceStreak(...))->withQueryString();
+            $fields = [...self::ATTENDANCE_QUEUE_FIELDS, ...self::DECISION_QUEUE_FIELDS];
+            if (ProjectSchema::membershipAttendanceAvailable()) {
+                $fields[] = 'acceptance_method';
+            }
+            if ($viewer->staff_role === 'field_officer') {
+                $fields = [...$fields, ...self::VERIFICATION_QUEUE_FIELDS];
+            }
+
+            return $this->queue(MembershipApplication::query()->where('association_id', $association->id), $fields);
         }, 3);
     }
 
@@ -134,10 +149,10 @@ class MembershipApplications
             $association = $this->access->lockAssociation($associationId);
             $this->access->requireOfficer($secretary, $association->id, 'secretary');
 
-            return MembershipApplication::query()->where('association_id', $association->id)
-                ->whereIn('status', ['submitted', 'verified'])->orderByDesc('id')
-                ->paginate(25, ['id', 'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status', 'consented_at', 'decided_at'])
-                ->through($this->withAttendanceStreak(...));
+            $pending = MembershipApplication::query()->where('association_id', $association->id)
+                ->whereIn('status', ['submitted', 'verified']);
+
+            return $this->queue($pending, self::ATTENDANCE_QUEUE_FIELDS);
         }, 3);
     }
 
@@ -200,11 +215,15 @@ class MembershipApplications
         return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
     }
 
-    private function withAttendanceStreak(MembershipApplication $application): MembershipApplication
+    private function queue(Builder $applications, array $fields): LengthAwarePaginator
     {
-        $application->attendance_streak = $this->attendanceStreak($application);
+        return $applications->orderByDesc('id')->paginate(25, [...$fields, 'consented_at', 'decided_at'])
+            ->through(function (MembershipApplication $application): MembershipApplication {
+                $application->attendance_streak = $this->attendanceStreak($application);
+                unset($application->consented_at, $application->decided_at);
 
-        return $application;
+                return $application;
+            })->withQueryString();
     }
 
     private function attendanceStreak(MembershipApplication $application): int

@@ -33,7 +33,7 @@
 
     function buttonLabel() {
         if (testMode) return 'Submission unavailable';
-        if (sending) return 'Submitting?';
+        if (sending) return 'Submitting…';
         if (submitted) return 'Application submitted';
         return 'Submit application';
     }
@@ -83,13 +83,14 @@
     }
     const idErrors = new Map([
         ['pending', 'Please wait while we check the ID.'],
-        ['mismatch', 'The ID does not match the selected ID type. Return to Step 1 to update it.'],
+        ['mismatch', 'The ID does not match the selected ID type. Return to Step 4 to update it.'],
     ]);
 
     function submissionError() {
         const idCheck = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
         const idError = idErrors.get(idCheck);
         if (idError) return idError;
+        if (window.AssocMapIdCapture?.isReading?.()) return 'Wait for ID processing to finish before submitting.';
         if (!window.AssocMapIdCapture?.image('front')) return 'Return to Step 4 and add your valid ID image.';
 
         const accepted = document.querySelector('[data-privacy-check]')?.checked;
@@ -101,17 +102,18 @@
     }
 
     function responseError(status, result) {
-        if (status === 422) return Object.values(result.errors || {}).flat()[0] || result.message;
-        return 'Submission could not be completed. Please try again.';
+        const fallback = 'Submission could not be completed. Please try again.';
+        if (status === 422) return Object.values(result?.errors || {}).flat()[0] || result?.message || fallback;
+        return fallback;
     }
 
     async function sendApplication(body) {
         const response = await fetch(button.dataset.submissionUrl, {
-            method: 'POST', body,
+            method: 'POST', body, cache: 'no-store',
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': get('input[name="_token"]') },
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(responseError(response.status, result));
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result) throw new Error(responseError(response.status, result));
         return result;
     }
 

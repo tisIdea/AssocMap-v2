@@ -98,3 +98,6 @@ function initPublicNavigation() {
 }
 
 initPublicNavigation();
+
+const guide = document.querySelector('#application-next-dialog');
+document.querySelector('[data-application-next-open]')?.addEventListener('click', () => guide?.showModal());

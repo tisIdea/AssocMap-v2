@@ -21,6 +21,7 @@ export default defineConfig({
                 'resources/js/project-continuation.js',
                 'resources/js/project-visits.js',
                 'resources/js/training-schedule.js',
+                'resources/css/membership-flow.css',
                 'resources/js/gis-workspace.js',
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',

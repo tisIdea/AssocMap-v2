@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Membership;
 use App\Models\User;
 use App\Support\UuidRecord;
 use Carbon\CarbonImmutable;
@@ -43,29 +42,34 @@ class AssociationMeetings
             $secretary = $this->lockSecretary($actor, $association);
             $meeting = $this->lockMeeting($reference);
             $this->requireHeld($meeting);
-            $members = $data['membership_ids'] ?? [];
+            if (array_key_exists('membership_ids', $data)) {
+                throw ValidationException::withMessages(['membership_ids' => 'Record applicant attendance only.']);
+            }
+
             $applicants = $data['application_ids'] ?? [];
-            $memberCount = Membership::query()->where('association_id', $association)
-                ->currentOn(CarbonImmutable::parse($meeting->starts_at)->tz('Asia/Manila')->toDateString())
-                ->whereIn('id', $members)->count();
-            $applicantCount = DB::table('membership_applications')->where('association_id', $association)
-                ->whereIn('status', ['submitted', 'verified'])->where('consented_at', '<', $meeting->starts_at)
+            $applicantCount = $this->eligibleApplicants($meeting)
                 ->whereIn('id', $applicants)->count();
 
-            if ($memberCount !== count($members) || $applicantCount !== count($applicants)) {
-                throw ValidationException::withMessages(['attendance' => 'Select eligible attendees in this association at the time of the meeting.']);
+            if ($applicantCount !== count($applicants)) {
+                throw ValidationException::withMessages(['application_ids' => 'Select eligible applicants in this association who consented before the meeting started.']);
             }
 
-            DB::table('meeting_attendance')->where('meeting_id', $meeting->id)->delete();
+            DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
+                ->whereNotNull('application_id')->delete();
             $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $secretary->id];
-            $rows = [
-                ...array_map(fn ($id) => $defaults + ['membership_id' => $id, 'application_id' => null], $members),
-                ...array_map(fn ($id) => $defaults + ['membership_id' => null, 'application_id' => $id], $applicants),
-            ];
-            foreach (array_chunk($rows, 200) as $batch) {
-                DB::table('meeting_attendance')->insert(array_map(fn (array $row) => ['id' => (string) Str::uuid7()] + $row, $batch));
+            foreach (array_chunk($applicants, 200) as $batch) {
+                DB::table('meeting_attendance')->insert(array_map(
+                    fn ($id) => $defaults + ['id' => (string) Str::uuid7(), 'application_id' => $id],
+                    $batch,
+                ));
             }
         }, 3);
+    }
+
+    public function eligibleApplicants(stdClass $meeting): Builder
+    {
+        return DB::table('membership_applications')->where('association_id', $meeting->association_id)
+            ->whereIn('status', ['submitted', 'verified'])->where('consented_at', '<', $meeting->starts_at);
     }
 
     public function decide(User $actor, AssociationMeetingReference $reference, string $status): void

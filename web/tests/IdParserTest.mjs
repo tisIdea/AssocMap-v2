@@ -18,3 +18,6 @@ assert.deepEqual(parseNationalId(`Nationality Gender Date of Birth Weight Height
 assert.deepEqual(parseNationalId(`Nationality Gender Date of Birth Weight Height\nPHL F M 1990/01/20 55 1.70`, "Driver's license"), {birth_date:'1990-01-20'});
 assert.deepEqual(parseNationalId(`Apelyido/Last Name\nDELA CRUZ\nMga Pangalan/Given Names\nJUAN\nGitnang Apelyido/Middle Name\nMARTINEZ\nPetsa ng Kapanganakan/Date of Birth\nJANUARY 01, 1990`, 'ePhilID'), {last_name:'DELA CRUZ',first_name:'JUAN',middle_name:'MARTINEZ',birth_date:'1990-01-01'});
 console.log('National ID label, sex, and invalid-date checks passed.');
+assert.deepEqual(parseNationalId('Last Name First Name Middle Name: SAMPLE, MARIA, RIVERA\nNationality Sex Date of Birth\nPHL F 1990 / 01 / 20 M', "Driver's license"), {
+    last_name:'SAMPLE', first_name:'MARIA', middle_name:'RIVERA', birth_date:'1990-01-20', sex:'Female',
+});

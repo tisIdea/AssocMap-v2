@@ -119,6 +119,20 @@ function showStep(number) {
         badge.classList.toggle('bg-[#edf2fa]', !active);
         badge.classList.toggle('text-[#526679]', !active);
     });
+    const currentStep = number + 3;
+    document.querySelectorAll('[data-application-help-step]').forEach(help => {
+        help.hidden = Number(help.dataset.applicationHelpStep) !== currentStep;
+    });
+    document.querySelectorAll('[data-application-progress-segment]').forEach(segment => {
+        const reached = Number(segment.dataset.applicationProgressSegment) <= currentStep;
+        segment.classList.toggle('bg-[#125db2]', reached);
+        segment.classList.toggle('bg-[#dce3ef]', !reached);
+    });
+    document.querySelectorAll('[data-application-progress-connector]').forEach(connector => {
+        const reached = Number(connector.dataset.applicationProgressConnector) < currentStep;
+        connector.classList.toggle('bg-[#125db2]', reached);
+        connector.classList.toggle('bg-[#c3c6d0]', !reached);
+    });
     const heading = steps.find(section => Number(section.dataset.applicationStep) === number)?.querySelector('h2');
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -201,7 +215,7 @@ document.querySelector('[data-test-confirm]')?.addEventListener('click', () => {
         testSubmitDialog.close();
         testReceiptDialog.showModal();
     } catch (_) {
-        error.textContent = 'Unable to prepare the preview. Check that browser session storage is available and try again.';
+        error.textContent = 'Unable to prepare the simulated receipt. Try again.';
     }
 });
 document.querySelector('[data-test-copy-receipt]')?.addEventListener('click', async () => {
@@ -246,8 +260,9 @@ function buildApplicationReview() {
     const documents = createReviewSection('Supporting documents');
     const idImage = window.AssocMapIdCapture?.image('front');
     if (idImage) {
+        const sideLabel = window.AssocMapIdCapture.image('back') ? 'front and optional back' : 'front';
         const row = document.createElement('p');
-        row.textContent = `Valid ID: ${document.querySelector('[data-id-type]')?.selectedOptions?.[0]?.textContent} (front)`;
+        row.textContent = `Valid ID: ${document.querySelector('[data-id-type]')?.selectedOptions?.[0]?.textContent} (${sideLabel})`;
         documents.append(row);
     }
     const files = [...document.querySelectorAll('[data-document]')].filter(input => input.files.length);
@@ -299,6 +314,9 @@ const validateContactStep = () => {
 };
 
 const prepareReview = () => {
+    if (!testMode && window.AssocMapIdCapture?.isReading?.()) {
+        return reportIdError(documentError, 'Wait for ID processing to finish before reviewing your application.');
+    }
     const photo = document.querySelector('[data-photo]');
     if (!testMode && !photo?.files.length) {
         documentError.textContent = 'Please upload your 2?2 ID photo.';
@@ -330,9 +348,6 @@ document.querySelectorAll('[data-next-step]').forEach(button => button.addEventL
     if (!check || check()) showStep(target);
 }));
 
-const nextStepsButton = document.querySelector('[data-application-next-open]');
-const nextStepsDialog = document.querySelector('#application-next-dialog');
-if (nextStepsButton && nextStepsDialog) nextStepsButton.addEventListener('click', () => nextStepsDialog.showModal());
 
 
 const privacyDialog = document.querySelector('#application-privacy-dialog');

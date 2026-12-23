@@ -19,7 +19,7 @@ class AssociationMeetingRequest extends FormRequest
                 'qualifies_for_membership' => ['required', 'boolean'],
             ],
             'attendance' => [
-                'membership_ids' => $ids, 'membership_ids.*' => $id,
+                'membership_ids' => ['missing'],
                 'application_ids' => $ids, 'application_ids.*' => $id,
             ],
             'decide' => ['status' => ['required', 'in:finalized,cancelled']],

@@ -10,27 +10,30 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
 
 class MembershipApplicationController extends Controller
 {
-    public function index(Request $request, string $association, MembershipApplications $applications): JsonResponse|View
+    public function index(Request $request, string $association, MembershipApplications $applications): JsonResponse|Response
     {
         $actor = $request->user('web');
         $queue = $applications->reviewQueue($actor, $association);
 
-        return $request->expectsJson() ? response()->json($queue)
-            : view('memberships.applications', [
+        $response = $request->expectsJson() ? response()->json($queue)
+            : response()->view('memberships.applications', [
                 'queue' => $queue, 'role' => $actor->staff_role, 'canDecide' => $actor->staff_role === null,
             ]);
+
+        return $response->header('Cache-Control', 'no-store, private');
     }
 
-    public function attendance(Request $request, string $association, MembershipApplications $applications): Response
+    public function attendance(Request $request, string $association, MembershipApplications $applications): JsonResponse|Response
     {
         $queue = $applications->attendanceQueue($request->user('web'), $association);
 
-        return response()->view('memberships.applications', ['queue' => $queue, 'role' => null, 'canDecide' => false])
-            ->header('Cache-Control', 'no-store, private');
+        $response = $request->expectsJson() ? response()->json($queue)
+            : response()->view('memberships.applications', ['queue' => $queue, 'role' => null, 'canDecide' => false]);
+
+        return $response->header('Cache-Control', 'no-store, private');
     }
 
     public function setOpen(MembershipApplicationRequest $request, string $association, MembershipApplications $applications): Response|RedirectResponse

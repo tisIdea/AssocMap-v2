@@ -1,0 +1,55 @@
+.membership-workspace { display: grid; gap: 24px; min-width: 0; }
+
+.membership-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #00274e;
+    color: #fff;
+}
+
+.membership-hero-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 16px;
+}
+
+.membership-hero .membership-hero-inner h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.375rem, 3vw, 1.75rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.membership-hero .membership-hero-description { margin: 4px 0 0; color: #d9e8ff; }
+
+.membership-hero .membership-hero-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid #c3c6d0;
+    border-radius: 8px;
+    background: #fff;
+    color: #00274e;
+    font-weight: 700;
+}
+
+.membership-hero .membership-hero-actions a:hover { background: #ebf2fc; }
+
+.membership-discovery .membership-hero { border-radius: 0; }
+.membership-discovery .membership-hero-inner { max-width: 960px; margin-inline: auto; }
+.membership-discovery .application-step-layout > section,
+.membership-discovery .application-step-layout > [data-application-step] > section {
+    min-width: 0;
+    padding: clamp(16px, 2.4vw, 24px);
+}
+
+@media (min-width: 640px) {
+    .membership-hero-inner { padding-inline: 24px; }
+}

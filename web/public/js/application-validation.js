@@ -32,7 +32,11 @@
         const rule = fieldRules.get(field.name);
         if (rule && !rule.pattern.test(value)) return rule.error;
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';
-        if (field.validity && !field.validity.valid) return 'please check this field.';
+        if (field.validity && !field.validity.valid) {
+            return field.matches('[data-ocr-field="birth_date"]') && field.validity.rangeOverflow
+                ? 'enter a birth date that is today or earlier.'
+                : 'please check this field.';
+        }
         return '';
     }
     function createMessage(field) {

@@ -24,8 +24,7 @@ if (root) {
     function clearFields(side) {
         fieldState.clear(fieldNames(side));
     }
-    function message(side, text) {
-        const kind = /could not|couldn.t|not detected|may be the|unavailable|readings disagreed|does not match/i.test(text) ? 'warning' : /detecting|reading|checking/i.test(text) ? 'pending' : 'ready';
+    function message(side, text, kind = 'ready') {
         state[side].message = text;
         state[side].kind = kind;
         if (root.dataset.idSide === side) { status.hidden = false; status.textContent = text; status.dataset.state = kind; }
@@ -162,8 +161,8 @@ if (root) {
         return { result, outlineFound, scannerUnavailable };
     }
 
-    async function readCard(side, { result, outlineFound, scannerUnavailable }, isCurrent) {
-        message(side, outlineFound ? `Reading details from the ${side} image…` : scannerUnavailable ? `Card outline detection is unavailable. Reading the original ${side} image…` : `Could not detect the full outline. Reading the original ${side} image…`);
+    async function readCard(side, { result, outlineFound }, isCurrent) {
+        message(side, outlineFound ? `Reading details from the ${side} image…` : `Reading the original ${side} image…`, 'pending');
         const worker = await createWorker('eng', 1, {
             workerPath: `${location.origin}${base}/worker.min.js`,
             corePath: `${location.origin}${base}/core`,
@@ -186,13 +185,13 @@ if (root) {
     }
 
     async function checkFrontId(worker, image, isCurrent) {
-        message('front', 'Checking the ID type and reading details?');
+        message('front', 'Checking the ID type and reading details…', 'pending');
         const { firstReading, detected } = await inspectIdType(worker, image, isCurrent);
         if (!isCurrent()) return null;
         const classification = compareIdType(type.value, detected);
         root.dataset.idTypeCheck = classification;
         if (classification !== 'mismatch') return { firstReading, classification };
-        message('front', `The ID does not match your selection. This looks like a ${idTypeNames[detected]}. Please select the matching ID type or upload a different ID.`);
+        message('front', `The ID does not match your selection. This looks like a ${idTypeNames[detected]}. Please select the matching ID type or upload a different ID.`, 'warning');
         return null;
     }
 
@@ -201,14 +200,15 @@ if (root) {
         const count = fieldState.apply(reading.values, allowed, fieldSnapshot);
         const feedback = readingFeedback(side, count, reading.conflicts, { outlineFound, scannerUnavailable });
         if (side === 'front') window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
-        message(side, feedback);
+        const needsReview = !count || reading.conflicts.length || (side === 'front' && root.dataset.idTypeCheck === 'unknown');
+        message(side, feedback, needsReview ? 'warning' : 'ready');
     }
 
     function readingFeedback(side, count, conflicts, { outlineFound, scannerUnavailable }) {
         const outlineWarning = outlineFound ? '' : scannerUnavailable ? 'Card outline detection was unavailable; text was read from the original image. ' : 'Could not detect all corners; text was read from the original image. ';
         const conflictWarning = conflicts.length ? 'Some readings disagreed. ' : '';
         const typeWarning = side === 'front' && root.dataset.idTypeCheck === 'unknown' ? 'Could not identify the ID type. Check your selection or try a clearer image. ' : '';
-        const result = count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Details could not be read. Try a clearer image and check the details.';
+        const result = count ? `Read ${count} field${count === 1 ? '' : 's'}. Check and correct the details.` : 'Check the image and enter any missing details yourself.';
         return `${typeWarning}${outlineWarning}${conflictWarning}${result}`;
     }
 
@@ -229,7 +229,7 @@ if (root) {
         }
         message(side, imageLoaded
             ? 'The scan could not read your ID. Check that the image is clear and enter your details yourself.'
-            : `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`);
+            : `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`, 'warning');
     }
 
     window.addEventListener('id-capture-image', async event => {
@@ -237,7 +237,7 @@ if (root) {
         const request = scanRequest(side);
         let imageLoaded = false;
         try {
-            message(side, `Detecting the ${side} image corners…`);
+            message(side, `Checking the ${side} image…`, 'pending');
             const image = await loadImage(event.detail.blob);
             if (!request.isCurrent()) return;
             imageLoaded = true;

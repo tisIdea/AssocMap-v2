@@ -1,18 +1,26 @@
 @extends('layouts.public')
 
 @section('title', 'Track Your Application · AssocMap')
+@push('styles') @vite('resources/css/membership-flow.css') @endpush
 
 @section('content')
-<div class="bg-[#f4f6fa] px-4 py-10 sm:px-6 sm:py-14">
+<div class="membership-discovery">
+    <x-membership-hero title="Track your application" description="Enter the complete tracking number from your receipt." />
+</div>
+<div class="min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
     <div class="mx-auto max-w-[920px]">
         <div data-tracking-entry class="mx-auto max-w-xl">
             <a href="{{ route('public.application') }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#125db2] hover:text-[#00274e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>Back to application</a>
-            <div class="mt-5"><p class="text-xs font-bold uppercase tracking-widest text-[#125db2]">Membership application</p><h1 class="mt-3 text-3xl font-bold tracking-tight text-[#00274e] sm:text-4xl">Track your application</h1><p class="mt-3 text-sm leading-6 text-slate-600">Enter the complete tracking number from your receipt.</p></div>
-            <form data-tracking-form data-url="{{ route('public.application.tracking.lookup') }}" class="mt-7 space-y-5 rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm sm:p-8">
+            <form data-tracking-form data-url="{{ route('public.application.tracking.lookup') }}" class="mt-4 space-y-3 rounded-xl border border-[#dce3ef] bg-white p-4 shadow-sm sm:p-5">
                 @csrf
-                <label class="block text-sm font-semibold text-[#00274e]">Tracking number<input name="tracking_number" required maxlength="100" autocomplete="off" placeholder="Enter your complete tracking number" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4 font-normal uppercase focus:border-[#125db2] focus:outline-2 focus:outline-[#125db2]"></label>
-                <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#125db2] px-6 font-semibold !text-white hover:bg-[#0f4d92]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.35-5.4a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"/></svg>Find application</button>
-                <p data-tracking-message role="status" aria-live="polite" class="text-sm leading-6 text-red-700"></p>
+                <label class="block text-xs font-semibold text-[#00274e]">
+                    Tracking number
+                    <input name="tracking_number" required maxlength="100" autocomplete="off" placeholder="Enter your complete tracking number" class="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 !text-xs font-normal uppercase focus:border-[#125db2] focus:outline-2 focus:outline-[#125db2]">
+                </label>
+                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#125db2] px-4 !text-xs font-semibold !text-white hover:bg-[#0f4d92]">
+                    <x-icon name="magnifying-glass" stroke-width="1.5" class="size-4" /> Find application
+                </button>
+                <p data-tracking-message role="status" aria-live="polite" class="text-xs leading-4 text-red-700"></p>
             </form>
             <p class="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-600"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6A2.25 2.25 0 0 1 6.75 10.5Z"/></svg>Keep your complete tracking number private.</p>
         </div>

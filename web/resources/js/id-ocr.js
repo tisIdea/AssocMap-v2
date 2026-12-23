@@ -45,16 +45,20 @@ export async function readNationalId(worker, primary, original, options = {}) {
     } = options;
     const firstOptions = firstRectangle(primary, { side, type, outlineFound });
     const regions = regionOptions(primary, { side, type, outlineFound, allowSpatial });
-    if (side === 'front') await worker.setParameters({ tessedit_pageseg_mode: '3' });
+    await worker.setParameters({ tessedit_pageseg_mode: side === 'back' ? '11' : '3' });
+    const parseFields = text => {
+        const values = parseNationalId(text, type);
+        return side === 'back' ? (values.sex ? { sex: values.sex } : {}) : values;
+    };
     const { initial, textValues } = await readInitial(worker, primary, {
-        firstOptions, firstReading, regions, type,
+        firstOptions, firstReading, regions, parseFields,
     });
     const required = side === 'back' ? ['sex'] : ['first_name', 'last_name', 'birth_date'];
     if (!isCurrent() || required.every(name => initial.values[name])) return initial;
 
     try {
         return await retryReading(worker, { primary, secondImage: original || primary }, {
-            type, regions, isCurrent, textValues, initial,
+            side, parseFields, regions, isCurrent, textValues, initial,
         });
     } catch {
         // A failed optional retry must not discard a successful first reading.
@@ -62,22 +66,22 @@ export async function readNationalId(worker, primary, original, options = {}) {
     }
 }
 
-async function readInitial(worker, primary, { firstOptions, firstReading, regions, type }) {
+async function readInitial(worker, primary, { firstOptions, firstReading, regions, parseFields }) {
     const output = regions.useRegions ? { tsv: true, text: true } : undefined;
     const reading = firstReading && !firstOptions.rectangle ? firstReading : await worker.recognize(primary, firstOptions, output);
-    const textValues = parseNationalId(reading.data.text, type);
+    const textValues = parseFields(reading.data.text);
     const positions = readPositions(reading, primary, regions, name => textValues[name]);
     const initial = mergeIdReadings(textValues, positions);
     return { initial, textValues };
 }
 
-async function retryReading(worker, { primary, secondImage }, { type, regions, isCurrent, textValues, initial }) {
-    await worker.setParameters({ tessedit_pageseg_mode: '11' });
+async function retryReading(worker, { primary, secondImage }, { side, parseFields, regions, isCurrent, textValues, initial }) {
+    await worker.setParameters({ tessedit_pageseg_mode: side === 'back' ? '3' : '11' });
     if (!isCurrent()) return { values: {}, conflicts: [] };
     const useRetryRegions = regions.useRegions && secondImage === primary;
     const retryOutput = useRetryRegions ? { text: true, tsv: true } : undefined;
     const reading = await worker.recognize(secondImage, {}, retryOutput);
-    const second = parseNationalId(reading.data.text, type);
+    const second = parseFields(reading.data.text);
     const retryPositions = readPositions(reading, primary, { ...regions, useRegions: useRetryRegions }, name => second[name] || textValues[name]);
     if (!isCurrent()) return { values: {}, conflicts: [] };
     return combineReadings(initial, mergeIdReadings(second, retryPositions));

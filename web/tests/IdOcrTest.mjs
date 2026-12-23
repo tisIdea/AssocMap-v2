@@ -62,4 +62,12 @@ const partialTsv=framedTsv.split('\n').filter(line=>!line.includes('\t730\t') &&
 const retryWorker={async recognize(){return {data:{text:'',tsv:framedTsv}}},async setParameters(){}};
 const retryDigital=await readNationalId(retryWorker,{width:1000,height:625},null,{side:'front',type:'ePhilID',outlineFound:false,allowSpatial:true,firstReading:{data:{text:'Given Names\nMARIA',tsv:partialTsv}}});
 assert.equal(retryDigital.values.birth_date,'1990-01-20','retry can recover a missed aligned date');
+const backModes = [];
+const backWorker = {
+    async setParameters(options) { backModes.push(options.tessedit_pageseg_mode); },
+    async recognize() { return {data:{text: backModes.length === 1 ? 'Given Names\nEXAMPLE' : 'Given Names\nEXAMPLE\nSex\nFemale'}}; },
+};
+const back = await readNationalId(backWorker, {width:1000,height:600}, null, {side:'back'});
+assert.deepEqual(backModes, ['11','3']);
+assert.deepEqual(back.values, {sex:'Female'});
 console.log('Multiple OCR passes, conflicting readings, retry failure, and cancellation passed.');
