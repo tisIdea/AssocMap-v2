@@ -1,5 +1,7 @@
 # Membership application integration: PM review
 
+This historical review records the branch and schema context at the time it was written. The findings and unresolved items below retain their original review status. This note does not record a new check or grant approval to apply migrations. See the [PM migration procedure](../README.md#pm-only-upgrade-an-existing-shared-or-hosted-installation) for current responsibilities.
+
 **Do not apply the migrations to Supabase until reviewed.** The connected project has a shared `assocmap.membership_applications` table created by `2026_12_01_000007_create_membership_applications_table`. This branch's older migration had a conflicting create operation. Its revised version adopts an existing table and creates a compatible base only on a new installation. It intentionally does not drop the shared table on rollback.
 
 The new `2026_12_07_031725_extend_membership_applications_for_public_form` migration adds nullable `reference`, `encrypted_details`, and `encrypted_documents` columns to the shared table. It checks for key shared-workflow columns before adding them. On an installation missing the association application-open setting, it also adds `membership_applications_open` defaulting to false. Existing installations and rows require review before migration; this is not a data backfill. Rolling back the extension removes its three fields and their contents. The association setting is intentionally retained on rollback because it may be used by the shared workflow.

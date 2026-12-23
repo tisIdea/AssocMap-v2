@@ -7,6 +7,33 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Developer setup on Windows
+
+Use PHP 8.4 with `pdo_pgsql`, Composer, and Node.js 22.12 or later. Open PowerShell at the repository root and run:
+
+```powershell
+Set-Location web
+composer install
+npm.cmd ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Keep `.env` private. Set `APP_ENV=local`, `APP_URL=http://127.0.0.1:8000`, and `SESSION_SECURE_COOKIE=false` for loopback HTTP. Set `DB_CONNECTION=pgsql` and use the PM-confirmed development project's `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`. The PostgreSQL connection uses the `assocmap` search path. Use the approved TLS settings and CA for that project. Leave `DB_URL` unset when using individual connection fields. Confirm the database is the provisioned development target before opening the app.
+
+Run `php artisan key:generate` only for a new local `.env` with a blank `APP_KEY`. Preserve any existing key. If the development workflow requires a team-provided key to read encrypted records, get it through the approved private channel instead of generating a replacement. Use `MAIL_MAILER=log` for ordinary local work and use controlled addresses for mail checks. Follow the [development invitation procedure](#send-one-development-invitation-on-windows) when checking actual Resend delivery.
+
+```powershell
+php artisan config:clear
+npm.cmd run build
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Open `http://127.0.0.1:8000/up`, then sign in through `/login` with an approved development account. Ask the PM to provision the schema, required reference data, or a test account if any is missing. For a workflow that needs a worker, use the approved development queue and coordinate with its owner before starting a worker. The invitation procedure shows how to use a dedicated queue.
+
+On this checkout, `composer setup` runs both `php artisan key:generate` and `php artisan migrate --force`. Developers must use the explicit sequence above and preserve any existing `APP_KEY`. Only the PM runs shared or hosted migrations. For task-authorized migration tests, use the isolated runner below.
+
+See the [documentation index](docs/README.md) for the PWA guide and historical membership review.
+
 ## Project approval PDFs
 
 The project form accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=12M` or higher to allow the file and the rest of the form. If your web server also limits request bodies, allow at least 12 MB there.
@@ -15,15 +42,15 @@ Public membership applications require both photos of a physical PhilSys ID, dri
 
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Approval PDFs are stored on the private disk under `storage/app/private/project-approvals`. Use persistent storage for that directory when deploying, and back it up with the database.
 
-## Core backend smoke tests
+## Authorized isolated backend smoke tests
 
-From `C:\AssocMap v2\web`, run this in PowerShell:
+Run this from `web/` in PowerShell only when the task authorizes isolated database testing:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
 ```
 
-Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql`, Composer dependencies installed with `composer install`, and a free loopback port 55433. The runner starts a fresh PostGIS container and stops it on exit. The suite covers registration, scoped project work, membership decisions, production cycles, and the member activity feed. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration.
+Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql`, Composer dependencies installed with `composer install`, and a free loopback port 55433. Verify that Docker points to the local engine and that PHPUnit resolves to the disposable container on loopback. Stop if the effective connection or isolation is uncertain. Preserve the existing test guards. The runner rejects connection override variables, starts a fresh PostGIS container, and stops it on exit. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration. The suite covers registration, scoped project work, membership decisions, production cycles, and the member activity feed.
 
 Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted database queue processing, and account security with fake mail. The runner creates the application database from PostgreSQL's pristine `template0` and applies the full migration chain.
 
@@ -35,12 +62,11 @@ Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted data
 - Older project codes, targets and harvests remain available. Historical stocking deliveries can be classified from the project schedule when the Field Officer can verify the source. The upgrade leaves historical harvests with their existing project because their source cycle is unknown.
 - Admins and assigned Field Officers manage sites. Editing a site unpublishes it until it is reviewed again. `GET /map/project-sites.geojson` exposes published pins on approved, unarchived, non-cancelled projects of unarchived associations. Municipality comes from each site’s barangay.
 
-### Upgrade an existing installation
+### PM only: upgrade an existing shared or hosted installation
 
-Confirm the configured Supabase target and take a backup before applying pending migrations. Use PowerShell from `web`.
+Only the PM runs this sequence against shared or hosted databases, including development and production Supabase. Confirm the effective target and take a backup before applying pending migrations. Use PowerShell from `web/`.
 
 ```powershell
-Set-Location 'C:\AssocMap v2\web'
 php artisan migrate:status
 php artisan migrate --force
 php artisan db:seed --class=CommoditySeeder --force
@@ -99,7 +125,7 @@ RESEND_API_KEY=
 - In Resend, verify the sending domain `assocmap.app` and use a **Sending access** key authorized for that domain. Keep click tracking disabled for account links. Exclude invitation URLs, query strings, and request bodies from access logs, error tracking and analytics. [Resend API key permissions](https://resend.com/docs/dashboard/api-keys/introduction)
 - Share the same release, database and schema, TLS settings, `APP_ENV`, `APP_URL`, `APP_KEY`, mailer, sender, Resend key, cache configuration, queue connection and queue name between the web and worker. The web process signs the URL when it issues the invitation. The worker decrypts the queued mail and sends that URL. Changing keys or the public origin can invalidate existing links or queued mail.
 
-### Initialize the production database and start services
+### PM only: initialize the production database and start services
 
 1. In the intended Supabase project, have the database owner provision the private `assocmap` schema before the first Laravel migration. Laravel uses it as its PostgreSQL search path. Provision the `extensions` schema and enable `btree_gist` and `postgis` there using a role allowed to manage extensions. The migrations can install them on a sufficiently privileged PostgreSQL instance and resolve an existing supported extension schema. Keep Supabase-managed extension placements intact. Check placement through `pg_extension` joined to `pg_namespace`. [Supabase extension guide](https://supabase.com/docs/guides/database/extensions)
 2. The migration role needs permission to create and alter objects in `assocmap`, including tables, constraints, routines, indexes, policies and triggers. The application role used by Laravel and its worker needs schema and extension usage, the application routines, table access and sequence privileges. Some tables enable RLS without application-role policies. The current deployment can use the schema/table owner on its private server connection. If you use a separate runtime role, provision and verify its RLS access as well as grants before rollout. Keep `assocmap` outside the Data API's exposed schemas and avoid granting app access to `anon` or `authenticated`.
@@ -137,7 +163,7 @@ php artisan migrate:status
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Resolve any pending development migrations yourself before testing. Sign in at `http://127.0.0.1:8000/login` as a development System Administrator. In the web terminal press Ctrl+C and restart on the same address with a dedicated queue. Your existing session can be reused.
+If migrations are pending, stop and ask the PM to review and apply them before testing. Sign in at `http://127.0.0.1:8000/login` as a development System Administrator. In the web terminal press Ctrl+C and restart on the same address with a dedicated queue. Your existing session can be reused.
 
 ```powershell
 $env:DB_QUEUE = 'assocmap-invite-smoke'
@@ -170,9 +196,7 @@ Use **Projects and monitoring** to review a project's delivery, production, gros
 
 The association detail shows current and historical Field Officer assignments and aggregate new-application states. The administrator can appoint a President, Vice President, Secretary, or Treasurer from the current roster. The assigned Field Officer verifies applications and the current President or Vice President can decide pending applications. Admins review existing roster account claims separately.
 
-Install AssocMap from the browser on HTTPS or localhost. The installed start URL is `/login`, which sends an active session to its role workspace. The service worker keeps only approved public assets in Cache Storage. When offline, retry after reconnecting and resubmit any unfinished form from the workspace.
-
-Run `npm.cmd run build` and `node --test tests/JavaScript/service-worker.test.cjs` from `web/`. The PostgreSQL smoke runner above also exercises the admin forms, PDF authorization, and pin publication through the existing routes.
+See the [PWA guide](docs/pwa.md) for installation, sign-in, updates, offline behavior, and service worker checks. The [isolated backend smoke tests](#authorized-isolated-backend-smoke-tests) also exercise the admin forms, PDF authorization, and pin publication through the existing routes.
 
 ## GIS Mapping
 

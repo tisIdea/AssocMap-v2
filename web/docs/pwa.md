@@ -2,13 +2,14 @@
 
 AssocMap remains an online application. The service worker stores only the static offline notice, its public styles, script and illustrations, the manifest, and a public icon. It does not cache pages, API responses, application forms, ID images, or uploaded documents.
 
-## Local development
+## Local browser checks
 
-1. Run `npm.cmd run build` in `web` so Laravel can resolve the Vite assets.
-2. Run `php artisan serve` and open the localhost URL. Service workers work on localhost as a secure context.
-3. In Chrome or Edge DevTools, check Application > Manifest and Application > Service Workers.
-4. Load a page once, reload so the service worker controls it, then use DevTools Offline and navigate to another route. The offline notice should appear. Reconnect and retry.
-5. Check Application > Cache Storage. Only the `assocmap-public-*` cache and its allowlisted public fallback files should be present from this worker.
+1. Follow the [developer setup](../README.md#developer-setup-on-windows) to build the assets and serve the app locally. Use localhost or HTTPS for service worker checks.
+2. In Chrome or Edge DevTools, check Application > Manifest and Application > Service Workers. Confirm that the worker controls the page after a reload. Where installation is available, launch the installed app and verify that sign-in takes the user to the correct workspace. Verify logout with the worker active.
+3. Use DevTools Offline and navigate to another route. Expect the offline notice. Reconnect and return to the workspace before retrying an unfinished form. Confirm that the app does not report offline writes as successful.
+4. Check Application > Cache Storage. Only the `assocmap-public-*` cache and its allowlisted public fallback files should be present from this worker.
+
+From `web/`, run `node --test tests/JavaScript/service-worker.test.cjs` for the automated worker check. Report this result separately from browser and device checks.
 
 ## Updates and deployment
 
