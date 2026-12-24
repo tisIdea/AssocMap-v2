@@ -8,7 +8,7 @@
 ## 2. HTTP lifecycle and readers
 
 - [x] 2.1 Implement distinct scoped UUID routes, policies, Form Requests and locked training service. Enforce required fields, seven-day scheduling, immutable fields, separate cutoff rules, Suspended creation restrictions and Completed read-only behavior.
-- [ ] 2.2 The local service writes one atomic audit per successful action, and retired training and attendance writes return HTTP 410. Sequential and interrupted-response replay passed. Independent sessions verified project-lock contention. A full race through commit and replay remains open and requires separate authorization for an isolated clone and committed synthetic fixtures.
+- [x] 2.2 Verify one atomic audit per successful write and HTTP 410 for retired training and attendance writers. Phase 6B.1 used two independent HTTP writers to confirm project-lock contention, committed replay and conflicting-key rejection for create, edit and cancellation in an isolated rehearsal database.
 - [x] 2.3 Update week/month calendar, Project Details, activity feed and timeline with scoped dates and statuses, project and association filters, staff-only cancellation reason, historical fallback and safe handling of the reduced schema without meetings.
 
 ## 3. Schedules interface
@@ -24,3 +24,4 @@
 - [x] 4.4 Verify desktop and mobile Edge workflows, including validation, interruption, retry, editing and cancellation. Verify the Suspended calendar state in HTTP coverage. PHP lint, Pint, JS syntax, Vite build, strict OpenSpec validation and `git diff --check` passed.
 - [x] 4.5 Record executed evidence in [Phase 5F.1 Step B](../../../docs/testing/test-results.md#2026-12-23-project-workflow-phase-5f1-step-b).
 - [ ] 4.6 Verify hosted staff-only cancellation reason visibility and physical-device behavior under separate authorization. Parent task 2.4 remains open.
+- [x] 4.7 Verify the default-off deployment setting, explicit enablement, cached configuration and graceful handling of missing scheduling or audit schema. See [Phase 6B.1](../../../docs/testing/test-results.md#2026-12-24-phase-6b1-training-write-gate-remediation).

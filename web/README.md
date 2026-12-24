@@ -176,6 +176,7 @@ MAIL_MAILER=resend
 MAIL_FROM_ADDRESS=info@assocmap.app
 MAIL_FROM_NAME=AssocMap
 RESEND_API_KEY=
+PROJECT_TRAINING_WRITES_ENABLED=false
 ```
 
 - Use the Supabase direct connection when the host can reach it, or the session pooler on port 5432. Use the matching username from that connection option. Leave `DB_URL` unset when using discrete fields. Mount the Supabase CA file and set `PGSSLROOTCERT` to its readable absolute path. [Supabase connection and SSL guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
@@ -183,6 +184,12 @@ RESEND_API_KEY=
 - On Railway, set `TRUSTED_PROXIES` to the verified ingress peer addresses or CIDRs as seen by the Laravel process. Laravel uses Railway's `X-Real-IP` only when the immediate peer matches that list. With no matching entry, the rate limit uses the connection peer IP. Railway's public DNS addresses may differ from the peers that connect to your service. Use a shared Laravel cache across replicas so the limits apply service-wide. [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits)
 - In Resend, verify the sending domain `assocmap.app` and use a **Sending access** key authorized for that domain. Keep click tracking disabled for account links. Exclude invitation URLs, query strings, and request bodies from access logs, error tracking and analytics. [Resend API key permissions](https://resend.com/docs/dashboard/api-keys/introduction)
 - Share the same release, database and schema, TLS settings, `APP_ENV`, `APP_URL`, `APP_KEY`, mailer, sender, Resend key, cache configuration, queue connection and queue name between the web and worker. The web process signs the URL when it issues the invitation. The worker decrypts the queued mail and sends that URL. Changing keys or the public origin can invalidate existing links or queued mail.
+
+### Enable training writes after rollout verification
+
+Training scheduling, editing and cancellation default to disabled. After the owner authorizes enablement, verify the scheduling migration, PostgreSQL runtime grants and RLS, the append-only project audit, and the runtime connection's Read Committed isolation. Set `PROJECT_TRAINING_WRITES_ENABLED=true` in the approved web environment, rebuild Laravel configuration with `php artisan config:cache`, and reload long-running web processes. Use `false` and the same cache rebuild and reload to disable writes. Authorized schedule and history reads remain available while writes are disabled.
+
+For local verification, set the same variable in the authorized disposable process before starting Laravel. Development preview stays read-only, and the database test harness still controls which connections may be used.
 
 ### Initialize the production database and start services
 

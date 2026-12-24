@@ -98,6 +98,12 @@ AssocMap SHALL present read-only historical Completed records and derive Upcomin
 - **WHEN** an authorized user reads the schedule or tries to submit a new training mutation
 - **THEN** historical training remains readable and unsupported writes are safely unavailable.
 
+#### Scenario: Training writes are disabled in the deployment configuration
+
+- **GIVEN** the scheduling and audit schema is available and the training write setting is unset or disabled
+- **WHEN** an authorized staff member opens Schedules or submits a training mutation
+- **THEN** scoped reads remain available, write controls are absent, and the mutation is rejected without changing training or audit history.
+
 ### Requirement: Confirm training writes without duplicates
 
 AssocMap SHALL recheck scope and eligibility under transaction locks and save each successful state change and its non-sensitive audit evidence atomically.

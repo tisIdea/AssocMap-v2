@@ -14,12 +14,45 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 trait ProjectTrainingHttpScenarios
 {
+    public function test_training_write_gate_disables_controls_and_rejects_writes(): void
+    {
+        config(['project-workflow.training_writes_enabled' => false]);
+        $project = $this->approve();
+        $this->trainingClock('2026-12-23 17:00:00');
+        $store = route('projects.training-sessions.store', $project);
+
+        $this->actingAs($this->fo)->get(route('field-officer.workspace.schedules', ['type' => 'trainings']))
+            ->assertOk()->assertDontSee('Schedule training');
+        $this->postJson($store, $this->trainingPayload())->assertServiceUnavailable();
+        $this->actingAs($this->secretary)->postJson($store, $this->trainingPayload())->assertForbidden();
+        self::assertSame(0, $project->trainings()->count());
+        self::assertSame(0, DB::table('project_audit_logs')->where('project_id', $project->id)->where('action', 'training_scheduled')->count());
+    }
+
+    public function test_training_writes_require_the_scheduling_and_audit_schema(): void
+    {
+        config(['project-workflow.training_writes_enabled' => true]);
+        $project = $this->approve();
+        $this->trainingClock('2026-12-23 17:00:00');
+        $store = route('projects.training-sessions.store', $project);
+
+        $schema = Schema::partialMock();
+        $schema->shouldReceive('hasTable')->with('projects')->andReturn(true);
+        $schema->shouldReceive('hasColumns')->with('project_trainings', \Mockery::type('array'))->andReturn(false, true);
+        $schema->shouldReceive('hasTable')->with('project_audit_logs')->once()->andReturn(false);
+        $this->actingAs($this->admin)->postJson($store, $this->trainingPayload())->assertServiceUnavailable();
+        $this->postJson($store, $this->trainingPayload())->assertServiceUnavailable();
+        self::assertSame(0, $project->trainings()->count());
+    }
+
     public function test_training_manila_lead_time_and_idempotent_scheduling(): void
     {
+        config(['project-workflow.training_writes_enabled' => true]);
         $project = $this->approve();
         $this->trainingClock('2026-12-23 17:00:00');
         $url = route('projects.training-sessions.store', $project);
@@ -57,6 +90,7 @@ trait ProjectTrainingHttpScenarios
 
     public function test_training_suspension_cancellation_and_edit_cutoffs(): void
     {
+        config(['project-workflow.training_writes_enabled' => true]);
         $project = $this->approve();
         $this->trainingClock('2026-12-23 17:00:00');
         $store = route('projects.training-sessions.store', $project);
@@ -114,6 +148,7 @@ trait ProjectTrainingHttpScenarios
 
     public function test_training_scoped_readers_keep_history_and_cancellation_reason_private(): void
     {
+        config(['project-workflow.training_writes_enabled' => true]);
         $project = $this->approve();
         $this->trainingClock('2026-12-23 17:00:00');
         $store = route('projects.training-sessions.store', $project);

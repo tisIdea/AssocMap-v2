@@ -11,6 +11,7 @@ return [
     ],
     'harvest_due_soon_days' => null,
     'evidence_max_kb' => 5120,
+    'training_writes_enabled' => env('PROJECT_TRAINING_WRITES_ENABLED', false) === true,
     'preparation_expenses' => [
         'preparation' => ProjectInputCategory::InstallationMaterial->value,
         'purchase' => ProjectInputCategory::StockingMaterial->value,

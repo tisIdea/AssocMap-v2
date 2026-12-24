@@ -24,20 +24,9 @@ final class TrainingSchedule
 
     public static function writesAvailable(Request $request): bool
     {
-        if ((! app()->environment('testing') && ! DevelopmentPreview::available($request)) || DevelopmentPreview::enabled($request)) {
-            return false;
-        }
-        $connection = DB::connection()->getConfig();
-        foreach ([
-            'driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => '55433', 'database' => 'assocmap_phase1_test',
-            'username' => 'assocmap_phase1_test', 'sslmode' => 'disable', 'search_path' => 'assocmap',
-        ] as $key => $value) {
-            if ((string) ($connection[$key] ?? '') !== $value) {
-                return false;
-            }
-        }
-
-        return empty($connection['url']) && ! isset($connection['read']) && ! isset($connection['write'])
+        return config('project-workflow.training_writes_enabled') === true
+            && ! DevelopmentPreview::enabled($request)
+            && DB::getDriverName() === 'pgsql'
             && ProjectSchema::trainingSchedulingAvailable() && ProjectSchema::visitSharingAvailable();
     }
 
