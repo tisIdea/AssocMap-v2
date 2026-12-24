@@ -1,0 +1,31 @@
+{
+	admin off
+	auto_https off
+	frankenphp
+}
+
+:{$PORT:8080} {
+	root * /app/public
+	@otherHost not host {$STAGING_HOST}
+
+	route {
+		header {
+			>Cache-Control "private, no-store"
+			X-Robots-Tag "noindex, nofollow"
+			Strict-Transport-Security "max-age=86400"
+		}
+		basic_auth bcrypt "AssocMap developer staging" {
+			{$STAGING_GATE_USER} {$STAGING_GATE_HASH}
+		}
+		respond @otherHost 421
+		respond /sw.js 404
+		request_header -Authorization
+		encode zstd gzip
+		php_server {
+			env HTTPS on
+			file_server {
+				hide .git .env* storage
+			}
+		}
+	}
+}

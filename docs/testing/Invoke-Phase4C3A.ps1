@@ -7,7 +7,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-$root = 'C:\supabase\backups'
 $php = (Get-Command php.exe -ErrorAction Stop).Source
 
 function Assert-PlainDirectory([string]$Path) {
@@ -40,7 +39,11 @@ if ($Mode -eq 'Validate') {
     exit $LASTEXITCODE
 }
 
-Assert-PlainDirectory 'C:\supabase'
+if ($env:ASSOCMAP_4C3A_BACKUP_ROOT -notmatch '\A[A-Za-z]:[\\/]') {
+    throw 'Set ASSOCMAP_4C3A_BACKUP_ROOT to the approved absolute private backup root.'
+}
+$root = ([IO.Path]::GetFullPath($env:ASSOCMAP_4C3A_BACKUP_ROOT)).TrimEnd([char[]]'\/')
+Assert-PlainDirectory ([IO.Path]::GetDirectoryName($root))
 if (!(Test-Path -LiteralPath $root) -and $Mode -eq 'Backup') { New-PrivateDirectory $root }
 Assert-PlainDirectory $root
 if ($Mode -eq 'Backup') {
@@ -51,7 +54,7 @@ if ($Mode -eq 'Backup') {
 $BackupDirectory = [IO.Path]::GetFullPath($BackupDirectory)
 if ([IO.Path]::GetDirectoryName($BackupDirectory) -ine $root -or
     [IO.Path]::GetFileName($BackupDirectory) -notmatch '^assocmap-dev-\d{8}T\d{6}Z-[0-9a-f]{8}$') {
-    throw 'Expected a Phase 4C.3A backup directory directly under C:\supabase\backups.'
+    throw 'Expected a Phase 4C.3A backup directory directly under the configured private backup root.'
 }
 Assert-PlainDirectory $BackupDirectory
 if ($ResumeCluster) {

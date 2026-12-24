@@ -1,0 +1,24 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+auth.json
+.pgpass
+*.pem
+*.key
+*.p12
+*.pfx
+/.aws/
+
+# Operator notes, backups and private verification evidence
+/.private/
+/backups/
+/docs/private/
+/docs/evidence/
+/docs/testing/private/
+/docs/testing/evidence/
+*.bak
+*.backup
+*.dump
+*.sql.gz
+*.log

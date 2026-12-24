@@ -3,9 +3,9 @@ ini_set('display_errors', 'stderr');
 ini_set('zend.exception_ignore_args', '1');
 
 const PG_BIN = 'C:/Program Files/PostgreSQL/17/bin/';
-const TARGET_REF = 'gqfycvkdzwyvxwmpexcv';
-const TARGET_HOST = 'aws-0-ap-northeast-2.pooler.supabase.com';
-const TARGET_CA = 'C:/supabase/prod-ca-2021.crt';
+define('TARGET_REF', getenv('ASSOCMAP_4C3A_PROJECT_REF') ?: '');
+define('TARGET_HOST', getenv('ASSOCMAP_4C3A_POOLER_HOST') ?: '');
+define('TARGET_CA', getenv('ASSOCMAP_4C3A_CA_PATH') ?: '');
 const LOCAL_DB = 'assocmap_phase4c3a';
 const PROJECT_MIGRATIONS = [
     '2026_11_30_000002_create_commodities_table',
@@ -34,6 +34,25 @@ function requireThat(bool $condition, string $message): void
     if (!$condition) {
         throw new LogicException($message);
     }
+}
+
+function requireHostedProfile(): void
+{
+    requireThat(preg_match('/\A[a-z0-9]{20}\z/', TARGET_REF) === 1
+        && preg_match('/\A[a-z0-9-]+\.pooler\.supabase\.com\z/', TARGET_HOST) === 1
+        && !str_contains(TARGET_CA, ';') && !str_contains(TARGET_CA, "\0")
+        && is_readable(TARGET_CA), 'Set the approved Phase 4C.3A project, pooler hostname and CA path');
+}
+
+function isPrivateBackupDirectory(string $directory): bool
+{
+    $path = realpath($directory);
+    $configuredRoot = getenv('ASSOCMAP_4C3A_BACKUP_ROOT') ?: '';
+    $root = $configuredRoot === '' ? false : realpath($configuredRoot);
+
+    return $directory !== '' && $path !== false && $root !== false && is_dir($path)
+        && !is_link($directory) && strcasecmp(dirname($path), $root) === 0
+        && preg_match('/\Aassocmap-dev-\d{8}T\d{6}Z-[0-9a-f]{8}\z/', basename($path)) === 1;
 }
 
 function pg(string $tool, array $args, array $overrides = [], string $input = 'NUL'): string
@@ -121,6 +140,7 @@ function assertBaseline(array $tables, array $rows): array
 
 function backup(string $directory): void
 {
+    requireHostedProfile();
     $config = Dotenv\Dotenv::parse(file_get_contents('web/.env.supabase'));
     $login = 'postgres.'.TARGET_REF;
     requireThat(($config['DB_CONNECTION'] ?? '') === 'pgsql' && ($config['DB_HOST'] ?? '') === TARGET_HOST
@@ -146,7 +166,7 @@ function backup(string $directory): void
             ['extname'=>'btree_gist','extversion'=>'1.7','nspname'=>'extensions'],
             ['extname'=>'postgis','extversion'=>'3.3.7','nspname'=>'extensions'],
         ], 'Hosted extension versions or placement changed');
-        echo "Verified development project ".TARGET_REF." over verify-full TLS. PostgreSQL 17.12, read-only.\n";
+        echo "Verified the approved development database over verify-full TLS. PostgreSQL 17.12, read-only.\n";
         $tables = tableNames($pdo);
         $rows = ledger($pdo);
         $pending = assertBaseline($tables, $rows);
@@ -361,6 +381,7 @@ function restoreArchive(string $archive, string $directory, int $port, string $p
 
 function rehearse(string $directory, bool $projectsOnly = false, bool $verifyOnly = false): void
 {
+    requireThat(preg_match('/\A[a-z0-9]{20}\z/', TARGET_REF) === 1, 'Set the approved Phase 4C.3A project reference');
     $archive = "$directory/assocmap.dump";
     $manifestPath = "$directory/manifest.json";
     requireThat(is_file($archive) && is_file($manifestPath), 'Completed backup and manifest are required');
@@ -479,8 +500,7 @@ require 'web/vendor/autoload.php';
 $mode = getenv('ASSOCMAP_4C3A_MODE') ?: '';
 $directory = str_replace('\\', '/', getenv('ASSOCMAP_4C3A_DIRECTORY') ?: '');
 try {
-    requireThat((bool) preg_match('~^C:/supabase/backups/assocmap-dev-\d{8}T\d{6}Z-[0-9a-f]{8}$~iD', $directory),
-        'Use the guarded Phase 4C.3A PowerShell runner');
+    requireThat(isPrivateBackupDirectory($directory), 'Use the guarded Phase 4C.3A PowerShell runner');
     if ($mode === 'Backup') {
         backup($directory);
     } elseif (in_array($mode, ['Rehearse', 'RehearseProjects', 'VerifyProjects'], true)) {

@@ -10,12 +10,15 @@ try {
     $mode = $argv[1] ?? '';
     requireThat(in_array($mode, ['preflight', 'apply', 'verify'], true), 'Invalid mode');
     require 'web/vendor/autoload.php';
-    $dir = 'C:/supabase/backups/assocmap-dev-20261222T100355Z-a827e9da';
-    $checksum = '355f66d7828e41be305980b618f4a60b43b8dae41239caf5191e0515e90f70a9';
-    $login = 'postgres.'.TARGET_REF;
     foreach (array_keys(getenv()) as $key) {
         requireThat(!preg_match('/^(DB_|PG[A-Z])|^APP_(ENV|CONFIG_CACHE)$/iD', $key), 'Inherited configuration override');
     }
+    requireHostedProfile();
+    $dir = getenv('ASSOCMAP_4C3B_BACKUP_DIRECTORY') ?: '';
+    $checksum = getenv('ASSOCMAP_4C3B_BACKUP_SHA256') ?: '';
+    requireThat(isPrivateBackupDirectory($dir) && preg_match('/\A[a-f0-9]{64}\z/', $checksum) === 1,
+        'Set the approved Phase 4C.3B backup directory and SHA-256 from the private manifest');
+    $login = 'postgres.'.TARGET_REF;
     requireThat(is_readable('web/.env.supabase'), 'Development environment file is unavailable');
     $env = Dotenv\Dotenv::parse(file_get_contents('web/.env.supabase'));
     requireThat(is_readable(TARGET_CA) && !file_exists('web/bootstrap/cache/config.php')
@@ -94,7 +97,7 @@ try {
             && $pending === $manifest['pending'], 'Unexpected pre-apply state');
         $pdo->commit();
         if ($mode === 'preflight') {
-            echo "PASS: ", TARGET_REF, ", verify-full TLS, backup verified, 26 tables, 29 Ran through batch 7.\n";
+            echo "PASS: approved development database, verify-full TLS, backup verified, 26 tables, 29 Ran through batch 7.\n";
             echo "Allowlisted files in Laravel order:\n", implode(PHP_EOL, PROJECT_MIGRATIONS), PHP_EOL;
             echo "Excluded files:\n", implode(PHP_EOL, EXCLUDED_MIGRATIONS), PHP_EOL;
         } else {

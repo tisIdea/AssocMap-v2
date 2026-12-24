@@ -3,6 +3,8 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$postgresUsername = env('DB_USERNAME', 'root');
+
 return [
 
     /*
@@ -90,12 +92,14 @@ return [
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
+            'username' => $postgresUsername,
             'password' => env('DB_PASSWORD', ''),
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'assocmap',
+            'search_path' => preg_match('/\Aassocmap_(?:web|worker)(?:\.[a-z0-9]{20})?\z/', (string) $postgresUsername)
+                ? 'assocmap, pg_temp'
+                : 'assocmap',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
             'options' => extension_loaded('pdo_pgsql') ? [PDO::ATTR_TIMEOUT => max(2, (int) env('DB_CONNECT_TIMEOUT', 3))] : [],
             'sslrootcert' => env('PGSSLROOTCERT'),

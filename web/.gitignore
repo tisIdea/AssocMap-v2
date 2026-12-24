@@ -1,8 +1,5 @@
 *.log
 .DS_Store
-.env
-.env.backup
-.env.production
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -11,7 +8,6 @@
 /.phpunit.cache
 /.vscode
 /.zed
-/auth.json
 /node_modules
 /public/build
 /public/hot
@@ -24,5 +20,3 @@ Homestead.yaml
 Thumbs.db
 AGENTS.md
 /public/vendor/id-processing
-/.env.disposable
-/.env.supabase

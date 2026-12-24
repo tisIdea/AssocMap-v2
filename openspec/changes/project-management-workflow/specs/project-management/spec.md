@@ -352,3 +352,16 @@ AssocMap SHALL derive project summaries and legacy-facing activity history from 
 - **WHEN** the project has a critical issue, site damage or completion blockers
 - **THEN** the summary reports the current recorded status and applicable flags and blockers independently.
 - **AND** retired project write routes continue to reject requests.
+
+### Requirement: Restricted project database runtime
+
+The web and worker database logins SHALL use separate least-privilege roles. The logins SHALL lack permanent object creation and ownership, escalation through role memberships, migration ledger access and training writes. A platform's existing session-local temporary privilege MAY be retained when trusted name resolution, privileged trigger review and session isolation are verified. Laravel SHALL continue to enforce association and actor scope.
+
+#### Scenario: Inherited temporary privilege preserves trusted resolution
+- **WHEN** an authenticated runtime login creates a session-local relation with the name of an application table
+- **THEN** the default unqualified application name resolves to the permanent AssocMap relation
+- **AND** the second session's temporary schema contains no copy of the first session's relation
+
+#### Scenario: Permanent creation remains available through ambient privileges
+- **WHEN** a candidate runtime login can create a permanent PostgreSQL large object using an inherited routine privilege
+- **THEN** provisioning fails and rolls back the proposed roles and grants

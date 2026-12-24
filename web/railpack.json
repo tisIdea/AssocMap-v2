@@ -1,0 +1,15 @@
+{
+    "$schema": "https://schema.railpack.com",
+    "provider": "php",
+    "packages": { "php": "8.4", "node": "22" },
+    "buildAptPackages": ["curl", "default-jre-headless", "poppler-utils", "supervisor"],
+    "steps": {
+        "install:composer": {
+            "variables": { "COMPOSER_NO_DEV": "1" }
+        },
+        "build": {
+            "secrets": [],
+            "commands": ["npm run build", "sh deploy/railway/install-pdf.sh"]
+        }
+    }
+}

@@ -19,7 +19,7 @@ require __DIR__.'/web/association-member.php';
 require __DIR__.'/web/shared.php';
 
 Route::prefix('/projects/{project}/training-sessions')->name('projects.training-sessions.')
-    ->middleware(['auth:web', 'development-preview', 'throttle:30,1,project-training-write'])
+    ->middleware(['auth:web', 'development-preview', 'throttle:30,1'])
     ->controller(ProjectTrainingScheduleController::class)->group(function (): void {
         Route::post('/', 'store')->name('store');
         Route::post('/{training}/details', 'update')->name('update');

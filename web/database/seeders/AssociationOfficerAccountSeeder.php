@@ -12,17 +12,12 @@ use App\Services\AccountPasswords;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class AssociationOfficerAccountSeeder extends Seeder
 {
-    private const ASSOCIATION_ID = '01a2876e-7fd2-7893-a59d-17d8c3c57659';
-
-    private const EMAILS = [
-        AssociationPosition::VicePresident->value => 'assocmap.mem2@gmail.com',
-        AssociationPosition::Secretary->value => 'assocmap.asc1@gmail.com',
-        AssociationPosition::Treasurer->value => 'assocmap.asc2@gmail.com',
-    ];
+    private const POSITIONS = [AssociationPosition::VicePresident, AssociationPosition::Secretary, AssociationPosition::Treasurer];
 
     public function run(): void
     {
@@ -30,20 +25,32 @@ class AssociationOfficerAccountSeeder extends Seeder
             throw new RuntimeException('Run this seeder in an interactive terminal to enter the password.');
         }
 
+        $associationId = trim((string) $this->command->secret('Association UUID', false));
+        $emails = [];
+        foreach (self::POSITIONS as $position) {
+            $emails[$position->value] = Str::lower(trim((string) $this->command->secret($position->label().' email', false)));
+        }
+
         $password = $this->command->secret('Initial password for the three officer accounts', false);
         $confirmation = $this->command->secret('Confirm the initial password', false);
 
         Validator::make([
+            'association_id' => $associationId,
+            'emails' => $emails,
             'password' => $password,
             'password_confirmation' => $confirmation,
-        ], ['password' => AccountPasswords::rules()])->validate();
+        ], [
+            'association_id' => ['required', 'uuid'],
+            'emails.*' => ['required', 'email:rfc', 'max:255', 'distinct'],
+            'password' => AccountPasswords::rules(),
+        ])->validate();
 
-        DB::transaction(function () use ($password): void {
+        DB::transaction(function () use ($associationId, $emails, $password): void {
             $association = Association::query()->whereNull('archived_at')
-                ->lockForUpdate()->findOrFail(self::ASSOCIATION_ID);
+                ->lockForUpdate()->findOrFail($associationId);
             $today = now('Asia/Manila')->toDateString();
 
-            foreach (self::EMAILS as $position => $email) {
+            foreach ($emails as $position => $email) {
                 $members = $association->memberships()->currentOn($today)
                     ->holdingPositions([$position])->orderBy('memberships.id')->lockForUpdate()->limit(2)->get();
 
