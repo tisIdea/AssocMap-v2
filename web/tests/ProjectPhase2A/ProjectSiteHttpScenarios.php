@@ -212,8 +212,21 @@ trait ProjectSiteHttpScenarios
         }
 
         $municipality->forceFill(['is_active' => false])->save();
+        $this->getJson($feed)->assertJsonPath('features.0.properties.membership_applications_open', true);
+        $this->association->forceFill(['membership_applications_open' => false])->save();
         $this->getJson($feed)->assertJsonPath('features.0.properties.membership_applications_open', false);
+        $this->get($detail)->assertOk()->assertSee('Not accepting applications');
+
+        $this->association->forceFill(['membership_applications_open' => true])->save();
+        $outside = DB::table('provinces')->insertGetId([
+            'region_id' => DB::table('provinces')->where('id', $municipality->province_id)->value('region_id'),
+            'name' => 'Outside Cebu', 'psgc_code' => '0799900000',
+        ]);
+        $municipality->forceFill(['province_id' => $outside, 'is_active' => true])->save();
+        $this->getJson($feed)->assertJsonCount(1, 'features')->assertJsonPath('features.0.properties.membership_applications_open', false);
         $this->get($detail)->assertOk()->assertDontSee(route('public.application.start', [$municipality, $this->association]));
+        $this->get($profile)->assertNotFound();
+
         $project->forceFill(['archived_at' => now()])->save();
         $this->getJson($feed)->assertJsonCount(0, 'features');
         $this->get($detail)->assertNotFound();

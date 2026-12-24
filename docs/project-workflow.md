@@ -174,4 +174,6 @@ Skip Terminated status, predictive timelines, observed fish survival, issue reop
 
 The President schedules meetings for their association. The Secretary records applicant attendance and alone finalizes or cancels meetings. Eligibility requires consent before the meeting starts. Attendance edits preserve historical member rows. Assigned FO attendance fallback stays disabled until explicit Secretary unavailability confirmation and a nonblank reason can be recorded with the actual actor, association, meeting and timestamp in the attendance transaction.
 
+Membership discovery lists Cebu municipalities with at least one unarchived association. Closed associations remain browsable. New associations start with intake closed, and only the current Association President can open or close intake from their association workspace. Applicants must select an association with open intake and reside in the same municipality. The public GIS uses the same membership eligibility and its existing site publication rules.
+
 Membership acceptance requires assigned FO verification and attendance at three consecutive finalized qualifying meetings. A started pending qualifying meeting blocks credit, and absence breaks the streak. Cancelled and nonqualifying meetings and training provide no credit. Training schedules follow §11.5.

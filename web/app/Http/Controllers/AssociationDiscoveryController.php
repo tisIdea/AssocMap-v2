@@ -19,7 +19,7 @@ class AssociationDiscoveryController extends Controller
 
     public function municipalities(Request $request): Response
     {
-        $municipalities = Municipality::query()->where('is_active', true)->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $municipalities = Municipality::query()->forMembershipDiscovery()->orderBy('name')->orderBy('id')->get(['id', 'name']);
         $previewAvailable = DevelopmentPreview::enabled($request);
 
         return $this->page('municipalities', compact('municipalities', 'previewAvailable'));
@@ -28,14 +28,14 @@ class AssociationDiscoveryController extends Controller
     public function chooseMunicipality(Request $request): RedirectResponse
     {
         $validated = $request->validate(['municipality' => ['required', 'integer', 'min:1']]);
-        $municipality = $this->activeMunicipality((string) $validated['municipality']);
+        $municipality = $this->discoverableMunicipality((string) $validated['municipality']);
 
         return redirect()->route('public.application.associations', $municipality);
     }
 
     public function associations(Request $request, string $municipality): Response
     {
-        $municipality = $this->activeMunicipality($municipality);
+        $municipality = $this->discoverableMunicipality($municipality);
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
         $associations = $this->inMunicipality($municipality)->select('associations.*')
@@ -48,7 +48,7 @@ class AssociationDiscoveryController extends Controller
 
     public function profile(string $municipality, string $association, ProjectSites $sites): Response
     {
-        $municipality = $this->activeMunicipality($municipality);
+        $municipality = $this->discoverableMunicipality($municipality);
         $association = $this->inMunicipality($municipality)
             ->withRegisterDetails(now('Asia/Manila')->toDateString())->findOrFail($association);
         $projects = Schema::hasTable('project_sites') ? $sites->publicProjects($association->id)->paginate(12) : null;
@@ -68,9 +68,10 @@ class AssociationDiscoveryController extends Controller
     {
         $association = Association::query()
             ->whereIn('id', $sites->publishedSites($association)->select('projects.association_id'))
-            ->with(['barangay:id,name,municipality_id', 'barangay.municipality:id,name,is_active'])
+            ->with(['barangay:id,name,municipality_id', 'barangay.municipality:id,name'])
             ->firstOrFail(['id', 'name', 'description', 'barangay_id', 'membership_applications_open']);
         $municipality = $association->barangay->municipality;
+        $applicationArea = Municipality::query()->forMembershipDiscovery()->whereKey($municipality->id)->exists();
         $projects = $sites->publicProjects($association->id)->limit(12)->get();
         abort_if($projects->isEmpty(), 404);
         $photos = function_exists('imagecreatefromstring') && Schema::hasTable('project_photos')
@@ -78,12 +79,12 @@ class AssociationDiscoveryController extends Controller
                 ->orderByDesc('id')->limit(12)->get(['id', 'project_id', 'caption'])->groupBy('project_id')
             : collect();
 
-        return $this->page('map-association-details', compact('association', 'municipality', 'projects', 'photos'));
+        return $this->page('map-association-details', compact('association', 'municipality', 'applicationArea', 'projects', 'photos'));
     }
 
     public function start(Request $request, string $municipality, string $association): RedirectResponse
     {
-        $municipality = $this->activeMunicipality($municipality);
+        $municipality = $this->discoverableMunicipality($municipality);
         $association = $this->inMunicipality($municipality)->findOrFail($association);
         abort_unless($association->membership_applications_open, 403, 'This association is not accepting applications.');
         $request->session()->put(self::SELECTION, ['municipality_id' => $municipality->id, 'association_id' => $association->id]);
@@ -94,7 +95,7 @@ class AssociationDiscoveryController extends Controller
     public function form(Request $request): Response|RedirectResponse
     {
         $selection = $request->session()->get(self::SELECTION, []);
-        $municipality = Municipality::query()->where('is_active', true)->find($selection['municipality_id'] ?? 0);
+        $municipality = Municipality::query()->forMembershipDiscovery()->find($selection['municipality_id'] ?? 0);
         $association = $municipality ? $this->inMunicipality($municipality)->with('barangay')->find($selection['association_id'] ?? 0) : null;
         if (! $association?->membership_applications_open) {
             $request->session()->forget(self::SELECTION);
@@ -113,9 +114,9 @@ class AssociationDiscoveryController extends Controller
         return $this->page('application', ['previewOnly' => true]);
     }
 
-    private function activeMunicipality(string $municipality): Municipality
+    private function discoverableMunicipality(string $municipality): Municipality
     {
-        return Municipality::query()->where('is_active', true)->findOrFail($municipality);
+        return Municipality::query()->forMembershipDiscovery()->findOrFail($municipality);
     }
 
     private function inMunicipality(Municipality $municipality): Builder

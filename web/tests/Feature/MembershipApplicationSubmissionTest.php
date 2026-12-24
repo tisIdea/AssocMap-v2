@@ -25,9 +25,11 @@ class MembershipApplicationSubmissionTest extends TestCase
     private function association(): string
     {
         // Create real parent records instead of disabling foreign keys inside a transaction.
-        $region = DB::table('regions')->insertGetId(['name' => 'Example Region', 'psgc_code' => '0700000000']);
-        $province = DB::table('provinces')->insertGetId(['region_id' => $region, 'name' => 'Example Province', 'psgc_code' => '0722000000']);
-        $municipality = DB::table('municipalities')->insertGetId(['province_id' => $province, 'name' => 'Example Municipality', 'psgc_code' => '0722010000', 'is_active' => true]);
+        $region = DB::table('regions')->where('psgc_code', '0700000000')->value('id')
+            ?? DB::table('regions')->insertGetId(['name' => 'Example Region', 'psgc_code' => '0700000000']);
+        $province = DB::table('provinces')->where('psgc_code', '0702200000')->value('id')
+            ?? DB::table('provinces')->insertGetId(['region_id' => $region, 'name' => 'Example Province', 'psgc_code' => '0702200000']);
+        $municipality = DB::table('municipalities')->insertGetId(['province_id' => $province, 'name' => 'Example Municipality', 'psgc_code' => '0722010000']);
         $barangay = DB::table('barangays')->insertGetId(['municipality_id' => $municipality, 'name' => 'Example Barangay', 'psgc_code' => '0722010001']);
         $user = User::factory()->create();
 
@@ -124,6 +126,20 @@ class MembershipApplicationSubmissionTest extends TestCase
         $details = json_decode(Crypt::decryptString(DB::table('membership_applications')->value('encrypted_details')), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('Second Barangay', $details['barangay']);
         $this->assertSame('Example Municipality', $details['municipality']);
+    }
+
+    public function test_stale_selection_cannot_submit_after_the_association_leaves_cebu(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $cebu = DB::table('provinces')->where('psgc_code', '0702200000')->first();
+        $outside = DB::table('provinces')->insertGetId([
+            'region_id' => $cebu->region_id, 'name' => 'Outside Cebu', 'psgc_code' => '0799900000',
+        ]);
+        DB::table('municipalities')->where('id', $payload['municipality_id'])->update(['province_id' => $outside, 'is_active' => true]);
+        $this->postJson('/application', $payload)->assertUnprocessable()->assertJsonValidationErrors('municipality_id');
+        $this->get('/application/form')->assertRedirect('/application');
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_submission_encrypts_details_and_supporting_document_for_later_review(): void

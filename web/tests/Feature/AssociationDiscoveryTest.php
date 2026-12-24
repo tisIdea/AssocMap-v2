@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Commodity;
+use App\Models\User;
+use App\Support\UuidRecord;
 use Database\Seeders\TestAreaSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\UuidFixtures;
 
 class AssociationDiscoveryTest extends AssociationTestCase
 {
@@ -28,7 +31,6 @@ class AssociationDiscoveryTest extends AssociationTestCase
     {
         Storage::fake('local');
         $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
-        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
         $association = $this->existingAssociation(1);
         $project = $association->projects()->forceCreate([
             'project_code' => 'TEST-PHOTO', 'project_name' => 'Test project', 'created_by' => $this->admin->id,
@@ -56,8 +58,8 @@ class AssociationDiscoveryTest extends AssociationTestCase
     public function test_applicant_selects_a_municipality_then_reviews_an_association_before_applying(): void
     {
         $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
-        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
         $association = $this->existingAssociation(1);
+        $this->assertFalse((bool) $association->membership_applications_open);
         $association->forceFill(['description' => 'TEST aquaculture association'])->save();
         $closed = $this->existingAssociation(2);
         $archived = $this->existingAssociation(3);
@@ -92,8 +94,54 @@ class AssociationDiscoveryTest extends AssociationTestCase
             ->assertSee('Before you begin')->assertSee('Physical National ID (PhilSys)')
             ->assertDontSee('FishR registration proof')->assertDontSee('RSBSA reference number');
 
-        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => false]);
+        $association->forceFill(['archived_at' => now()])->save();
+        $closed->forceFill(['archived_at' => now()])->save();
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $this->get('/application')->assertDontSee('Test Municipality');
         $this->get($browse)->assertNotFound();
         $this->get('/application/form')->assertRedirect('/application');
+    }
+
+    public function test_only_the_current_president_can_change_intake_for_their_association(): void
+    {
+        $association = $this->existingAssociation(1);
+        $other = $this->existingAssociation(2);
+        $route = route('membership-applications.open', $association);
+        $this->patchJson($route, ['open' => true])->assertUnauthorized();
+        foreach ([$this->admin, $this->officer] as $staff) {
+            $this->actingAs($staff)->patchJson($route, ['open' => true])->assertForbidden();
+        }
+
+        foreach ([null, 'vice_president', 'secretary', 'treasurer', 'president'] as $position) {
+            $user = User::factory()->create(['staff_role' => null]);
+            $member = UuidRecord::insert(DB::table('memberships'), [
+                'association_id' => $association->id, 'user_id' => $user->id,
+                'first_name' => 'Test', 'last_name' => 'Officer', 'joined_on' => '2026-11-27',
+            ]);
+            if ($position !== null) {
+                UuidFixtures::insert(DB::table('officer_terms'), [
+                    'association_id' => $association->id, 'membership_id' => $member,
+                    'position' => $position, 'starts_on' => '2026-11-27', 'appointed_by' => $this->admin->id,
+                ]);
+            }
+            $this->actingAs($user);
+            if ($position !== 'president') {
+                $this->patchJson($route, ['open' => true])->assertForbidden();
+
+                continue;
+            }
+
+            $this->assertFalse((bool) $association->fresh()->membership_applications_open);
+            $this->patchJson(route('membership-applications.open', $other), ['open' => true])->assertNotFound();
+            $this->patchJson($route, ['open' => true])->assertNoContent();
+            $this->assertTrue((bool) $association->fresh()->membership_applications_open);
+            $this->patchJson($route, ['open' => false])->assertNoContent();
+
+            DB::table('officer_terms')->where('membership_id', $member)->update(['ends_on' => '2026-11-28']);
+            $this->patchJson($route, ['open' => true])->assertForbidden();
+        }
+
+        $this->assertFalse((bool) $association->fresh()->membership_applications_open);
+        $this->assertFalse((bool) $other->fresh()->membership_applications_open);
     }
 }

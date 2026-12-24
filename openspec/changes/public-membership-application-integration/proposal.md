@@ -15,4 +15,4 @@ Applicants need a guided path from association selection to submission and priva
 
 ## Impact
 
-Public Blade views, browser capture and OCR code, and focused verification. No changes to routes, eligibility, database schema or GIS.
+Public Blade views, browser capture and OCR code, and focused verification. The discovery follow-up uses Cebu geography and current association records across public membership entry points and the GIS availability indicator. It preserves the existing routes, database schema, President intake control and GIS publication rules.

@@ -1,7 +1,7 @@
 <div class="map-association-details">
     <div class="map-details-heading">
         <h2>{{ $association->name }}</h2>
-        @if ($municipality->is_active)
+        @if ($applicationArea)
             @include('public.application-availability')
         @else
             <span>Applications unavailable in this municipality</span>
@@ -12,7 +12,7 @@
         <div><dt>Location</dt><dd>{{ $association->barangay->name }}, {{ $municipality->name }}</dd></div>
     </dl>
     <div class="map-details-actions">
-        @if ($municipality->is_active)
+        @if ($applicationArea)
             <a href="{{ route('public.application.profile', [$municipality, $association]) }}">View full profile</a>
             <form method="POST" action="{{ route('public.application.start', [$municipality, $association]) }}">
                 @csrf

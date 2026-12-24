@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 abstract class AssociationTestCase extends TestCase
@@ -32,10 +31,12 @@ abstract class AssociationTestCase extends TestCase
         $this->officer = User::factory()->create([
             'staff_role' => 'field_officer', 'first_name' => 'Assigned', 'last_name' => 'Officer',
         ]);
-        $region = DB::table('regions')->insertGetId(['name' => 'Test Region', 'psgc_code' => '0700000000']);
-        $province = DB::table('provinces')->insertGetId([
-            'region_id' => $region, 'name' => 'Test Province', 'psgc_code' => '0702200000',
-        ]);
+        $region = DB::table('regions')->where('psgc_code', '0700000000')->value('id')
+            ?? DB::table('regions')->insertGetId(['name' => 'Test Region', 'psgc_code' => '0700000000']);
+        $province = DB::table('provinces')->where('psgc_code', '0702200000')->value('id')
+            ?? DB::table('provinces')->insertGetId([
+                'region_id' => $region, 'name' => 'Test Province', 'psgc_code' => '0702200000',
+            ]);
         $municipality = DB::table('municipalities')->insertGetId([
             'province_id' => $province, 'name' => 'Test Municipality', 'psgc_code' => '0702201000',
         ]);

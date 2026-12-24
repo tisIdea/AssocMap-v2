@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Models\Municipality;
 use App\Services\MembershipApplications;
 use App\Support\PublicApplicationRequirements;
 use Carbon\CarbonInterface;
@@ -206,8 +207,8 @@ class PublicMembershipApplicationController extends Controller
     {
         // Check database geography under lock and keep the readable names used by receipts.
         $associationArea = DB::table('barangays')->where('id', $associationBarangay)->sharedLock()->first();
-        $municipality = DB::table('municipalities')->where('id', $application['municipality_id'])
-            ->where('is_active', true)->sharedLock()->first();
+        $municipality = Municipality::query()->forMembershipDiscovery()->whereKey($application['municipality_id'])
+            ->sharedLock()->first();
         if (! $municipality || (int) $associationArea?->municipality_id !== (int) $municipality->id) {
             throw ValidationException::withMessages(['municipality_id' => 'Your municipality of residence must match the selected association.']);
         }

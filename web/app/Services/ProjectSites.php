@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Municipality;
 use App\Models\Project;
 use App\Models\User;
 use Closure;
@@ -35,12 +36,13 @@ class ProjectSites
             ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
             ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
             ->join('barangays as association_barangay', 'association_barangay.id', '=', 'associations.barangay_id')
-            ->join('municipalities as association_municipality', 'association_municipality.id', '=', 'association_barangay.municipality_id')
+            ->leftJoinSub(Municipality::query()->forMembershipDiscovery()->select('id'), 'application_areas',
+                'application_areas.id', '=', 'association_barangay.municipality_id')
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
                 'projects.id as project_id', 'projects.project_name', 'projects.association_id',
                 'associations.name as association_name', 'associations.membership_applications_open',
-                'association_municipality.is_active as application_area_active',
+                'application_areas.id as application_area_id',
                 'barangays.name as barangay', 'municipalities.id as municipality_id', 'municipalities.name as municipality'])
             ->map(fn ($site) => [
                 'type' => 'Feature', 'id' => $site->id,
@@ -48,7 +50,7 @@ class ProjectSites
                 'properties' => [
                     'name' => $site->name, 'project_id' => $site->project_id, 'project_name' => $site->project_name,
                     'association_id' => $site->association_id, 'association_name' => $site->association_name,
-                    'membership_applications_open' => $site->membership_applications_open && $site->application_area_active,
+                    'membership_applications_open' => $site->membership_applications_open && $site->application_area_id !== null,
                     'barangay' => $site->barangay, 'municipality_id' => $site->municipality_id, 'municipality' => $site->municipality,
                 ],
             ])->all();

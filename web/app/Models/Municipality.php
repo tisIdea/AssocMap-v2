@@ -83,6 +83,11 @@ class Municipality extends Model
         };
     }
 
+    public function scopeForMembershipDiscovery(Builder $query): void
+    {
+        $query->inCebu()->has('registeredAssociations');
+    }
+
     public function scopeInCebu(Builder $query): void
     {
         $query->whereIn('province_id', fn ($provinces) => $provinces->from('provinces')
