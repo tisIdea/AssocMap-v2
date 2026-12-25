@@ -79,7 +79,7 @@
             </div>
 
             <nav aria-label="Main navigation" @if ($showNavBadges) data-nav-badge-url="{{ $workspaceBadgeEndpoint }}" @endif>
-                <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation"
+                <x-workspace-navigation :current-route="$currentRoute" :groups="$workspaceNavigation" :collapsible="$collapsibleNavigation ?? true"
                     :route-parameters="$workspaceNavigationParameters ?? []" :show-badges="$showNavBadges" />
             </nav>
             @if (!$compactShell && ($showWorkspaceShortcuts ?? true))

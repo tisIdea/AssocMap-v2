@@ -21,6 +21,8 @@ return [
         'trash-2' => 'trash',
     ],
     'icons' => [
+        'package' => '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5" />',
+        'fish' => '<path d="M6 12C10 5 17 4 22 12c-5 8-12 7-16 0ZM6 12 2 8v8zM16 6.8a9 9 0 0 0 0 10.4M9 8l1-4 5 2" /><circle cx="18" cy="11" r=".6" />',
         'archive-restore' => '<rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h2" /><path d="M20 8v11a2 2 0 0 1-2 2h-2" /><path d="m9 15 3-3 3 3" /><path d="M12 12v9" />',
         'archive' => '<rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" />',
         'arrow-left' => '<path d="m12 19-7-7 7-7" /><path d="M19 12H5" />',

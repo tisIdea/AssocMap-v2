@@ -1,6 +1,7 @@
 @php
     $assignedDirectory = $assignedDirectory ?? false;
     $memberDirectory = $memberDirectory ?? false;
+    $hasFolders = $assignedDirectory && $associations->isNotEmpty();
     $action = route($indexRoute);
     $canRegister = isset($createRoute) && $associations->isNotEmpty()
         && auth('web')->user()->can('reviewApprovals', \App\Models\Project::class);
@@ -16,66 +17,58 @@
 </x-admin.page-header>
 <x-admin.feedback />
 
-<div class="grid min-w-0 gap-5">
-    @if ($assignedDirectory && $associations->isNotEmpty())
-        <nav class="admin-record-tabs flex flex-wrap" aria-label="Assigned associations">
-            <a href="{{ route($indexRoute, \Illuminate\Support\Arr::except($selectedFilters, 'association_id')) }}" @if (! $associationFilter) aria-current="page" @endif>Overview</a>
-            @foreach ($associations as $association)
-                <a href="{{ route($indexRoute, array_merge($selectedFilters, ['association_id' => $association->id])) }}"
-                    @if ($associationFilter?->is($association)) aria-current="page" @endif>{{ $association->name }}</a>
+@if ($hasFolders)
+    @include('field-officer.project-folders')
+@endif
+<div class="grid min-w-0 gap-5" @if ($hasFolders) id="project-folder-panel" role="tabpanel" aria-labelledby="project-current-tab" @endif>
+    @if ($hasFolders && ! $associationFilter)
+        <div class="admin-association-page grid grid-cols-2 gap-3 md:grid-cols-4">
+            @foreach (['Assigned projects' => $stats->sum(), 'Ongoing' => $stats->get('Ongoing', 0), 'Not Started' => $stats->get('Not Started', 0), 'Suspended' => $stats->get('Suspended', 0)] as $label => $count)
+                <section class="admin-association-summary-card">
+                    <h2>{{ $label }}</h2>
+                    <strong class="tabular-nums">{{ $count }}</strong>
+                </section>
             @endforeach
-        </nav>
-        @if ($associationFilter)
-            <section class="workspace-card admin-record-panel">
-                <h2>{{ $associationFilter->name }}</h2>
-                <p>{{ $associationFilter->barangay?->municipality?->name }}</p>
-                <a class="admin-record-name" href="{{ route('field-officer.associations.show', $associationFilter) }}">View association profile</a>
-            </section>
-        @else
-            <dl class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                @foreach (['Assigned projects' => $stats->sum(), 'Ongoing' => $stats->get('Ongoing', 0), 'Not Started' => $stats->get('Not Started', 0), 'Suspended' => $stats->get('Suspended', 0)] as $label => $count)
-                    <div class="workspace-card admin-record-panel">
-                        <dt class="admin-record-note">{{ $label }}</dt>
-                        <dd class="m-0 text-xl font-semibold tabular-nums">{{ $count }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-        @endif
+        </div>
     @endif
 
-    <section class="workspace-card admin-record-panel">
-        <form method="GET" action="{{ $action }}" role="search" aria-label="Find projects" class="grid grid-cols-2 items-end gap-3 xl:grid-cols-4">
-            <div class="admin-field col-span-2 min-w-0 xl:col-span-1">
-                <label for="project-search">Search projects</label>
-                <input type="search" id="project-search" name="q" value="{{ $search }}" maxlength="100" placeholder="Name, code or location">
-            </div>
-            @foreach ([
-                'association_id' => ['Association', $associations->pluck('name', 'id')],
-                'commodity_id' => ['Commodity', $commodities->pluck('name', 'id')],
-                'status' => ['Status', collect(\App\Models\ProjectStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->value])],
-                'municipality_id' => ['Municipality', $municipalities->pluck('name', 'id')],
-                'program_year' => ['Program year', $years->mapWithKeys(fn ($year) => [$year => $year])],
-                'attention' => ['Monitoring', collect(['active' => 'Active projects', 'open-issues' => 'With open issues'])],
-            ] as $key => [$label, $options])
-                @continue($options->isEmpty() || ($key === 'attention' && ($memberDirectory || $assignedDirectory)))
-                <div class="admin-field min-w-0">
-                    <label for="project-{{ $key }}">{{ $label }}</label>
-                    <select id="project-{{ $key }}" name="{{ $key }}" class="w-full">
-                        <option value="">All</option>
-                        @foreach ($options as $value => $option)
-                            <option value="{{ $value }}" @selected((string) ($filters[$key] ?? '') === (string) $value)>{{ $option }}</option>
-                        @endforeach
-                    </select>
+    @if (! $assignedDirectory || ! $associationFilter)
+        <section class="workspace-card admin-record-panel">
+            <form method="GET" action="{{ $action }}" role="search" aria-label="Find projects" class="grid grid-cols-2 items-end gap-3 xl:grid-cols-4">
+                <div class="admin-field col-span-2 min-w-0 xl:col-span-1">
+                    <label for="project-search">Search projects</label>
+                    <input type="search" id="project-search" name="q" value="{{ $search }}" maxlength="100" placeholder="Name, code or location">
                 </div>
-            @endforeach
-            <div class="admin-record-actions col-span-2 xl:col-span-1">
-                <button class="workspace-button" type="submit">Search</button>
-                @if ($selectedFilters)
-                    <a href="{{ $action }}">Clear filters</a>
-                @endif
-            </div>
-        </form>
-    </section>
+                @foreach ([
+                    'association_id' => ['Association', $associations->pluck('name', 'id')],
+                    'commodity_id' => ['Commodity', $commodities->pluck('name', 'id')],
+                    'status' => ['Status', collect(\App\Models\ProjectStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->value])],
+                    'municipality_id' => ['Municipality', $municipalities->pluck('name', 'id')],
+                    'program_year' => ['Program year', $years->mapWithKeys(fn ($year) => [$year => $year])],
+                    'attention' => ['Monitoring', collect(['active' => 'Active projects', 'open-issues' => 'With open issues'])],
+                ] as $key => [$label, $options])
+                    @continue($options->isEmpty() || ($key === 'attention' && ($memberDirectory || $assignedDirectory)) || ($key === 'association_id' && $memberDirectory))
+                    <div class="admin-field min-w-0">
+                        <label for="project-{{ $key }}">{{ $label }}</label>
+                        <select id="project-{{ $key }}" name="{{ $key }}" class="w-full">
+                            <option value="">All</option>
+                            @foreach ($options as $value => $option)
+                                <option value="{{ $value }}" @selected((string) ($filters[$key] ?? '') === (string) $value)>{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endforeach
+                <div class="admin-record-actions col-span-2 xl:col-span-1">
+                    <button class="workspace-button" type="submit">Search</button>
+                    @if ($selectedFilters)
+                        <a href="{{ $action }}">Clear filters</a>
+                    @endif
+                </div>
+            </form>
+        </section>
+    @elseif (count($selectedFilters) > 1)
+        <a class="admin-record-name" href="{{ route($indexRoute, ['association_id' => $associationFilter->id]) }}">Clear project filters</a>
+    @endif
 
     @if ($projects->isEmpty())
         <section class="workspace-card admin-record-panel">
@@ -101,7 +94,7 @@
                                 @php($officer = $project->association->currentFieldAssignment?->officer)
                                 <tr class="border-t border-slate-200 align-top">
                                     <td class="p-3 break-words">
-                                        <a class="admin-record-name" href="{{ route($showRoute, $project) }}">{{ $project->project_name }}</a>
+                                        <a class="admin-record-name" href="{{ route($showRoute, $project) }}" @if ($assignedDirectory) data-open-project @endif>{{ $project->project_name }}</a>
                                         <p class="admin-record-note">{{ $project->project_code }} @if ($project->program_year) &middot; FY {{ $project->program_year }} @endif</p>
                                     </td>
                                     <td class="p-3 break-words">{{ $project->association->name }}
@@ -128,7 +121,7 @@
                             <span class="admin-record-note">{{ $project->project_code }}</span>
                             <x-project-status :status="$project->workflow_status" />
                         </div>
-                        <h2><a class="admin-record-name" href="{{ route($showRoute, $project) }}">{{ $project->project_name }}</a></h2>
+                        <h2><a class="admin-record-name" href="{{ route($showRoute, $project) }}" @if ($assignedDirectory) data-open-project @endif>{{ $project->project_name }}</a></h2>
                         <p>{{ $project->association->name }}</p>
                         <dl class="admin-record-facts">
                             <div><dt>Municipality</dt><dd>{{ $project->association->barangay?->municipality?->name ?? '—' }}</dd></div>

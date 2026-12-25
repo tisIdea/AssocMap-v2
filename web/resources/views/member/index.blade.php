@@ -1,13 +1,7 @@
 @extends('layouts.member')
-@section('title', 'My memberships')
+@section('title', 'My association')
 @section('content')
-    <h1>My memberships</h1>
-    @if (session('status')) <p class="workspace-notice" role="status">{{ session('status') }}</p> @endif
-    @if ($memberships->isNotEmpty())
-        <div class="workspace-card admin-record-panel">
-            @foreach ($memberships as $membership)
-                <p><a href="{{ route('member.associations.show', $membership->association_id) }}">{{ $membership->association->name }}</a></p>
-            @endforeach
-        </div>
-    @endif
+    <h1>My association</h1>
+    <x-admin.feedback />
+    <p class="workspace-card admin-record-panel">Your association workspace is unavailable. Contact a System Administrator to review your membership record.</p>
 @endsection

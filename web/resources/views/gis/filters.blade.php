@@ -13,15 +13,17 @@
             @endforeach
         </select>
     </div>
-    <div class="admin-field">
-        <label for="gis-association">Association</label>
-        <select id="gis-association" name="association">
-            <option value="">All associations</option>
-            @foreach ($projects->unique('association_id') as $option)
-                <option value="{{ $option->association_id }}" @selected(($filters['association'] ?? null) == $option->association_id)>{{ $option->association_name }}</option>
-            @endforeach
-        </select>
-    </div>
+    @unless ($memberMap)
+        <div class="admin-field">
+            <label for="gis-association">Association</label>
+            <select id="gis-association" name="association">
+                <option value="">All associations</option>
+                @foreach ($projects->unique('association_id') as $option)
+                    <option value="{{ $option->association_id }}" @selected(($filters['association'] ?? null) == $option->association_id)>{{ $option->association_name }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endunless
     <div class="admin-field">
         <label for="gis-area">Site municipality</label>
         <select id="gis-area" name="area">

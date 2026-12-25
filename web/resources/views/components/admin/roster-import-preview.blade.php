@@ -112,7 +112,7 @@
                                     <label class="staff-roster-checkbox">
                                         <input type="checkbox" data-review-row value="{{ $rowNumber }}"
                                             @checked(in_array((string) $rowNumber, $reviewedRows, true))>
-                                        Confirm distinct person and any valid membership in another association
+                                        I checked the records and confirmed this is a different person
                                     </label>
                                 @endif
                             </td>

@@ -8,6 +8,7 @@ use App\Models\AccountStatus;
 use App\Models\AssociationPosition;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
@@ -276,7 +277,7 @@ class MembershipAccountTest extends TestCase
         UuidFixtures::insert(DB::table('memberships'), [
             'association_id' => $association, 'first_name' => 'Jos?', 'middle_name' => 'De la', 'last_name' => 'Roe',
             'suffix' => 'Sr.', 'birth_date' => self::BIRTH, 'joined_on' => $this->today,
-            'identity_key' => \App\Support\RosterIdentity::key(['first_name' => 'Jos?', 'middle_name' => 'De la', 'last_name' => 'Roe', 'suffix' => 'Sr.']),
+            'identity_key' => RosterIdentity::key(['first_name' => 'Jos?', 'middle_name' => 'De la', 'last_name' => 'Roe', 'suffix' => 'Sr.']),
         ]);
         $identity = ['first_name' => "JOSE\u{0301}", 'middle_name' => ' de la ', 'suffix' => ' JR '];
         foreach ([['birth_date' => '1990-01-21'], ['middle_name' => ''], ['suffix' => '']] as $different) {
@@ -449,12 +450,12 @@ class MembershipAccountTest extends TestCase
 
     public function test_signed_in_legacy_claim_cannot_link_a_second_current_association(): void
     {
-        [, $existing] = $this->roster('Existing membership', 1, self::EMAIL);
         [$association, $member] = $this->roster('Second association', 2, self::EMAIL);
         $owner = User::factory()->create(['email' => self::EMAIL, 'email_verified_at' => now()]);
-        Membership::findOrFail($existing)->forceFill(['user_id' => $owner->id])->save();
         $this->actingAs($owner)->lookup($association, ['email' => self::EMAIL])->assertRedirect(route('account.signup'));
         $link = Mail::sent(AccountMessage::class)->sole()->link;
+        [, $existing] = $this->roster('Existing membership', 1, self::EMAIL, firstName: 'Other');
+        Membership::findOrFail($existing)->forceFill(['user_id' => $owner->id])->save();
         $this->from($link)->post($link)->assertSessionHasErrors('claim');
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => null]);
     }
@@ -607,7 +608,7 @@ class MembershipAccountTest extends TestCase
         return $match[0];
     }
 
-    private function roster(string $name, int $slot, ?string $email, ?string $phone = null): array
+    private function roster(string $name, int $slot, ?string $email, ?string $phone = null, string $firstName = 'Jane'): array
     {
         $association = UuidRecord::insert(DB::table('associations'), [
             'name' => $name, 'barangay_id' => $this->geography['barangays'],
@@ -619,9 +620,9 @@ class MembershipAccountTest extends TestCase
         ]);
 
         return [$association, UuidRecord::insert(DB::table('memberships'), [
-            'association_id' => $association, 'first_name' => 'Jane', 'last_name' => 'Roe',
+            'association_id' => $association, 'first_name' => $firstName, 'last_name' => 'Roe',
             'joined_on' => $this->today, 'contact_email' => $email, 'contact_number' => $phone, 'birth_date' => self::BIRTH,
-            'identity_key' => \App\Support\RosterIdentity::key(['first_name' => 'Jane', 'last_name' => 'Roe']),
+            'identity_key' => RosterIdentity::key(['first_name' => $firstName, 'last_name' => 'Roe']),
         ])];
     }
 }

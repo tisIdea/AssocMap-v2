@@ -41,12 +41,22 @@
                 <li>No documents are available for this record.</li>
             @endforelse
         </ul>
-        @if ($record->status === 'submitted')
+        @if ($record->membership_overlap)
+            <p role="status">{{ \App\Services\MembershipEligibility::OVERLAP }}</p>
+        @endif
+        @if ($record->status === 'submitted' || ($record->status === 'verified' && $record->distinct_identity_review_needed))
             <form method="POST" action="{{ route('membership-applications.verify', $record->id) }}" class="admin-project-form">
                 @csrf
                 <p>Confirm identity, residence and supporting documents before verifying. Approval also requires three consecutive qualifying meetings.</p>
                 <x-admin.project-field id="review-fishr" name="fishr_number" label="FishR number" :value="$record->fishr_number" maxlength="100" />
                 <x-admin.project-field id="review-rsbsa" name="rsbsa_number" label="RSBSA number" :value="$record->rsbsa_number" maxlength="100" />
+                @if ($record->distinct_identity_review_needed)
+                    <p id="distinct-identity-help">A roster record may match. Check the supporting records with a System Administrator if the record is outside your assigned scope.</p>
+                    <label>
+                        <input type="checkbox" name="distinct_identity_reviewed" value="1" required aria-describedby="distinct-identity-help">
+                        I checked the records and confirmed this is a different person.
+                    </label>
+                @endif
                 <button class="workspace-button" name="verified" value="1">Verify application</button>
             </form>
         @endif

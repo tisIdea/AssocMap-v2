@@ -10,6 +10,7 @@ use App\Models\Association;
 use App\Models\Membership;
 use App\Models\MembershipClaim;
 use App\Models\User;
+use App\Support\RosterIdentity;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -26,6 +27,8 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 class MembershipClaims
 {
+    public function __construct(private MembershipEligibility $eligibility) {}
+
     private const MEMBER_SEND_LIMIT = 5;
 
     private const IP_SEND_LIMIT = 20;
@@ -45,6 +48,7 @@ class MembershipClaims
         if ($member->user_id !== null) {
             throw ValidationException::withMessages(['activation' => 'Membership already activated or awaiting approval. Sign in, reset your password, or contact your association.']);
         }
+        $this->requireEligibleLink($member, null, 'activation', 'Sign-up is unavailable for these details. Contact your association.');
 
         return [
             'identity_version' => 2,
@@ -226,12 +230,18 @@ class MembershipClaims
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw $this->activationUnavailable();
+        } catch (ValidationException $exception) {
+            throw isset($exception->errors()['membership']) ? $this->activationUnavailable() : $exception;
         }
     }
 
     private function linkActivationAccount(array $activation, Membership $member): User
     {
-        $this->lockRegistryMatches($member, null);
+        $this->eligibility->lockWrites();
+        $this->requireEligibleLink($member, null, 'activation', 'Sign-up is unavailable for these details. Contact your association.');
+        if ($this->eligibility->hasOtherRegistryAccount($member->getAttributes(), null)) {
+            throw $this->activationUnavailable();
+        }
         if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
             throw $this->activationUnavailable();
         }
@@ -254,7 +264,7 @@ class MembershipClaims
         $members = $this->activationMatches($details)->orderBy('id')->lockForUpdate()->limit(2)->get();
         $member = $members->first();
         if ($members->count() !== 1 || $member->id !== $activation['membership_id'] || $member->user_id !== null
-            || \App\Support\RosterIdentity::key($member->getAttributes()) !== $member->identity_key
+            || RosterIdentity::key($member->getAttributes()) !== $member->identity_key
             || $this->rosterEmail($member) !== $activation['roster_email']
             || TextBeeSms::normalizeMobile($member->contact_number) !== $activation['roster_phone']
             || DB::table('membership_activations')->where('membership_id', $member->id)->whereNotNull('user_id')->exists()) {
@@ -267,14 +277,14 @@ class MembershipClaims
     private function activationMatches(array $details): Builder
     {
         return Membership::query()->where('association_id', $details['association_id'])
-            ->where('identity_key', \App\Support\RosterIdentity::key($details))
+            ->where('identity_key', RosterIdentity::key($details))
             ->where('birth_date', $details['birth_date'])->currentOn(now('Asia/Manila')->toDateString())
             ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'));
     }
 
     private function rosterIdentitySnapshot(Membership $member): string
     {
-        return hash('sha256', \App\Support\RosterIdentity::key($member->getAttributes()).'|'.$member->birth_date?->toDateString());
+        return hash('sha256', RosterIdentity::key($member->getAttributes()).'|'.$member->birth_date?->toDateString());
     }
 
     private function rosterEmail(Membership $member): ?string
@@ -378,6 +388,8 @@ class MembershipClaims
             ];
 
             if ($approve) {
+                $this->eligibility->lockWrites();
+                $this->requireEligibleLink($member, $owner->id, 'activation');
                 $birthDate = $member->birth_date?->toDateString();
                 if ($birthDate === null || $birthDate > MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString())) {
                     throw ValidationException::withMessages(['birth_date' => 'The member must be at least 18 years old to activate an account.']);
@@ -439,6 +451,13 @@ class MembershipClaims
                 || Str::lower(trim($member->contact_email)) !== $email) {
                 return;
             }
+            $eligibility = $this->eligibility->assess(
+                ['user_id' => $actor?->id] + $member->getAttributes(),
+                $member->joined_on->toDateString(), $member->ended_on?->toDateString(), $member->id,
+            );
+            if ($eligibility['overlap'] || $eligibility['review'] !== null) {
+                return;
+            }
 
             DB::table('membership_claims')->insertOrIgnore($name + [
                 'id' => (string) Str::uuid7(),
@@ -489,6 +508,8 @@ class MembershipClaims
             if (! $member) {
                 throw ValidationException::withMessages(['membership_id' => 'Select a current, unclaimed matching roster entry.']);
             }
+            $this->eligibility->lockWrites();
+            $this->requireEligibleLink($member, $claim->requested_by, 'membership_id');
 
             $token = bin2hex(random_bytes(32));
             DB::table('membership_claims')->where('id', $id)->update([
@@ -524,12 +545,12 @@ class MembershipClaims
                     }
                 }
 
-                $eligible = $this->unclaimedMatches($claim);
-                $this->lockRegistryMatches($eligible->findOrFail($claim->membership_id), $owner);
-                $member = $eligible->lockForUpdate()->findOrFail($claim->membership_id);
-                if (Membership::query()->where('user_id', $owner->id)->where('association_id', '!=', $member->association_id)
-                    ->currentOn(now('Asia/Manila')->toDateString())->exists()) {
-                    throw ValidationException::withMessages(['claim' => 'This account already has a current association membership.']);
+                $member = $this->unclaimedMatches($claim)->lockForUpdate()->findOrFail($claim->membership_id);
+                $this->eligibility->lockWrites();
+                $this->requireEligibleLink($member, $owner->id, 'claim', 'This claim could not be linked. Contact your association.');
+                // Preserve ownership of a registry identity across former memberships.
+                if ($this->eligibility->hasOtherRegistryAccount($member->getAttributes(), $owner->id)) {
+                    throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Contact your association.']);
                 }
 
                 $owner->forceFill(['email_verified_at' => $owner->email_verified_at ?? now()])->save();
@@ -542,6 +563,11 @@ class MembershipClaims
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Sign in if you already have an account or contact the administrator.']);
+        } catch (ValidationException $exception) {
+            if (! isset($exception->errors()['membership'])) {
+                throw $exception;
+            }
+            throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Contact your association.']);
         }
     }
 
@@ -564,23 +590,13 @@ class MembershipClaims
         return $this->matchingMembers($claim->association_id, $claim->only(['first_name', 'middle_name', 'last_name']))->whereNull('user_id');
     }
 
-    private function lockRegistryMatches(Membership $member, ?User $owner): void
+    private function requireEligibleLink(Membership $member, ?string $userId, string $field, ?string $message = null): void
     {
-        $registry = array_filter($member->only(['fishr_number', 'rsbsa_number']), fn ($number) => $number !== null);
-        if ($registry === []) {
-            return;
-        }
-
-        // Lock matching entries in the same order so simultaneous claims see the first linked account.
-        $owners = Membership::query()->where(function (Builder $query) use ($registry): void {
-            foreach ($registry as $column => $number) {
-                $query->orWhere($column, $number);
-            }
-        })->orderBy('id')->lockForUpdate()->pluck('user_id');
-
-        if ($owners->contains(fn ($id) => $id !== null && $id !== $owner?->id)) {
-            throw ValidationException::withMessages(['claim' => 'This roster identity is linked to an existing account. Contact the administrator to claim it with that account.']);
-        }
+        $this->eligibility->requireEligible(
+            ['user_id' => $userId] + $member->getAttributes(),
+            $member->joined_on->toDateString(), $member->ended_on?->toDateString(), $member->id,
+            field: $field, privateMessage: $message,
+        );
     }
 
     private function createAccount(string $email, Membership $member, string $password, string $channel): User

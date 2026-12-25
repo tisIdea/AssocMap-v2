@@ -4,13 +4,17 @@
 
 namespace App\Models;
 
+use App\Services\MembershipEligibility;
+use App\Support\RosterIdentity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property Carbon|null $joined_on
@@ -25,15 +29,6 @@ class Membership extends Model
     public const OFFICER_POSITIONS = AssociationPosition::OFFICER_CODES;
 
     public $timestamps = false;
-
-    protected static function booted(): void
-    {
-        static::saving(function (self $membership): void {
-            if (! $membership->exists || $membership->isDirty(['first_name', 'middle_name', 'last_name', 'suffix'])) {
-                $membership->forceFill(\App\Support\RosterIdentity::columns($membership->getAttributes()));
-            }
-        });
-    }
 
     protected $fillable = ['first_name', 'middle_name', 'last_name', 'suffix'];
 
@@ -50,6 +45,41 @@ class Membership extends Model
             'association_role_set' => 'boolean',
             'association_role_starts_on' => 'date',
         ];
+    }
+
+    public function save(array $options = [])
+    {
+        $names = ['first_name', 'middle_name', 'last_name', 'suffix'];
+        if (! $this->exists || $this->isDirty([...$names, 'identity_key', 'canonical_identity'])) {
+            $this->forceFill(RosterIdentity::columns($this->getAttributes()));
+        }
+        $identityOrPeriod = [...$names, ...MembershipEligibility::REGISTRIES, 'identity_key', 'birth_date', 'association_id', 'joined_on', 'ended_on'];
+        $linkingAccount = $this->user_id !== null && $this->isDirty('user_id');
+        if ($this->exists && ! $linkingAccount && ! $this->isDirty($identityOrPeriod)) {
+            return parent::save($options);
+        }
+
+        try {
+            return $this->getConnection()->transaction(function () use ($options) {
+                $this->joined_on ??= now('Asia/Manila')->toDateString();
+                $start = $this->joined_on->toDateString();
+                $end = $this->ended_on?->toDateString();
+                if ($end !== null && $end <= $start) {
+                    throw ValidationException::withMessages(['ended_on' => 'The end date must be later than the join date.']);
+                }
+
+                $eligibility = app(MembershipEligibility::class);
+                $eligibility->lockWrites();
+                $eligibility->requireEligible($this->getAttributes(), $start, $end, $this->getKey());
+
+                return parent::save($options);
+            }, 3);
+        } catch (QueryException $exception) {
+            if (! MembershipEligibility::isDatabaseOverlap($exception)) {
+                throw $exception;
+            }
+            throw ValidationException::withMessages(['membership' => MembershipEligibility::OVERLAP]);
+        }
     }
 
     public function association(): BelongsTo

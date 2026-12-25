@@ -23,7 +23,7 @@
                 @endforeach
             </select>
         </label>
-        @if ($workspace !== 'member' || $associations->count() > 1)
+        @if ($workspace !== 'member')
             <label>Association
                 <select name="association">
                     <option value="">All authorized associations</option>

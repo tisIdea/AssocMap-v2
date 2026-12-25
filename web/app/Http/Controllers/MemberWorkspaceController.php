@@ -18,9 +18,9 @@ class MemberWorkspaceController extends Controller
     {
         $user = $request->user('web');
         abort_unless($user->is_active && $user->hasVerifiedAssociationIdentity(), 403);
-        $memberships = $access->memberships($user)->with('association')->orderBy('association_id')->get();
+        $membership = $access->memberships($user)->with('association')->first();
 
-        return view('member.index', compact('memberships'));
+        return $membership === null ? view('member.index') : $this->associationPage($request, $membership, $access);
     }
 
     public function activities(Request $request, string $association, AssociationAccountAccess $access, AssociationActivities $activities): View
@@ -42,9 +42,15 @@ class MemberWorkspaceController extends Controller
     public function show(Request $request, string $association, AssociationAccountAccess $access): View
     {
         $membership = $this->currentMembership($request, $association, $access);
+
+        return $this->associationPage($request, $membership, $access);
+    }
+
+    private function associationPage(Request $request, Membership $membership, AssociationAccountAccess $access): View
+    {
         $positions = $access->positions($membership);
         $projectCounts = ProjectSchema::available()
-            ? Project::query()->visibleTo($request->user('web'))->where('association_id', $association)
+            ? Project::query()->visibleTo($request->user('web'))->where('association_id', $membership->association_id)
                 ->groupBy('implementation_status')->selectRaw('implementation_status, count(*) as total')
                 ->pluck('total', 'implementation_status')
             : collect();

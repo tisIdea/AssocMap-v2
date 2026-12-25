@@ -139,6 +139,9 @@ class AssociationEstablishmentController extends Controller
                 throw $exception;
             }
             $payload['rows'] = $roster->refreshReview($payload['rows'], $record?->id);
+            if (isset($exception->errors()['reviewed_rows'])) {
+                $selection['reviewed_rows'] = [];
+            }
 
             return $this->renderPreview($payload, $record, $selection, $exception->errors(), 422);
         }

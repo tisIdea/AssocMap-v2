@@ -326,7 +326,7 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
         $this->get('/admin')->assertSee('No President recorded');
     }
 
-    public function test_cross_association_identifier_match_requires_confirmation_but_is_allowed(): void
+    public function test_cross_association_identifier_match_cannot_be_confirmed(): void
     {
         $other = $this->existingAssociation(1);
         UuidFixtures::insert(DB::table('memberships'), [
@@ -334,13 +334,12 @@ class AssociationRosterImportTest extends AssociationEstablishmentTestCase
             'rsbsa_number' => '0000000001', 'joined_on' => '2026-11-27',
         ]);
         $preview = $this->preview($this->roster());
-        $this->assertTrue($preview['rows'][0]['requires_review']);
+        $this->assertFalse($preview['rows'][0]['requires_review']);
+        $this->assertFalse($preview['rows'][0]['valid']);
 
-        $this->submitRoster($preview['token'], $preview['approved'])->assertStatus(422)->assertSee('Confirm distinct identity');
+        $this->submitRoster($preview['token'], [...$preview['approved'], 2], [2])
+            ->assertStatus(422)->assertSee('This person already has an active association membership.');
+        $this->assertSame(1, Membership::query()->where('rsbsa_number', '0000000001')->count());
         $this->assertDatabaseCount('associations', 1);
-
-        $this->submitRoster($preview['token'], $preview['approved'], [2])->assertRedirectContains('/admin/associations/');
-        $this->assertSame(2, Membership::query()->where('rsbsa_number', '0000000001')->count());
-        $this->assertDatabaseCount('associations', 2);
     }
 }

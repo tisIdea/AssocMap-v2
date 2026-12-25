@@ -12,6 +12,54 @@ use Illuminate\Support\Str;
 
 trait ProjectNavigationHttpScenarios
 {
+    public function test_association_sidebar_groups_and_issue_navigation(): void
+    {
+        $project = $this->approve();
+        $association = $this->association;
+        $roles = ['Association Secretary' => $this->secretary, 'Association Member' => $this->formerSecretary];
+        foreach (['president' => 'President', 'vice_president' => 'Vice President', 'treasurer' => 'Treasurer'] as $position => $label) {
+            $actor = User::factory()->create();
+            $this->assignOfficer($association, $actor, $this->today, null, $position);
+            $roles['Association '.$label] = $actor;
+        }
+        foreach ($roles as $role => $actor) {
+            $member = $role === 'Association Member';
+            $response = $this->actingAs($actor)->get(route('member.workspace.projects'))->assertOk();
+            $nav = Str::between($response->getContent(), '<nav aria-label="Main navigation"', '</nav>');
+            self::assertStringNotContainsString('<details', $nav);
+            self::assertSame(4, substr_count($nav, '<h2 class="workspace-nav-label">'));
+            preg_match_all('/class="workspace-nav-(?:label|text)">([^<]+)</', $nav, $labels);
+            $links = match ($role) {
+                'Association Member' => ['Submit Issues'],
+                'Association Treasurer' => [],
+                default => ['Association Applicants'],
+            };
+            self::assertSame([$role, 'My Association', ...$links, 'Projects & Activities', 'Projects', 'Schedule',
+                'Timeline', 'Monitoring', 'Project Map', 'Project Status', 'Insights', 'Reports and Analytics'],
+                array_map('html_entity_decode', $labels[1]));
+            $schedule = $role === 'Association President' ? route('member.meetings', $association) : route('member.workspace.schedules');
+            self::assertStringContainsString('href="'.$schedule.'"', $nav);
+            $this->get($schedule)->assertOk();
+            if (! $member && $links) {
+                $applicants = route($role === 'Association Secretary' ? 'membership-applications.attendance' : 'membership-applications.index', $association);
+                self::assertStringContainsString('href="'.$applicants.'"', $nav);
+                $this->get($applicants)->assertOk();
+            }
+            foreach (['member.project-map.index', 'member.project-status.index'] as $route) {
+                $this->get(route($route))->assertOk()->assertViewHas('readOnly', true)
+                    ->assertViewHas('showProjectStatus', $route === 'member.project-status.index');
+            }
+        }
+        foreach (['admin' => $this->admin, 'field-officer' => $this->fo] as $workspace => $staff) {
+            $this->actingAs($staff)->get(route($workspace.'.workspace.timeline'))->assertOk()
+                ->assertSee('<details class="workspace-nav-group" open>', false);
+        }
+        $issues = route('member.projects.show', ['project' => $project, 'tab' => 'issues']);
+        $this->actingAs($this->formerSecretary)->get(route('member.workspace.issues'))->assertOk()->assertSee($issues);
+        $this->get($issues)->assertOk()->assertSee('Report issue');
+        $this->actingAs($this->otherSecretary)->get($issues)->assertNotFound();
+    }
+
     public function test_phase_5a_directories_filter_paginate_and_follow_dashboard_links(): void
     {
         $project = $this->approve();

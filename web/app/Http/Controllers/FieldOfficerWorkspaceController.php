@@ -53,7 +53,11 @@ class FieldOfficerWorkspaceController extends Controller
         $actor = $request->user('web');
         $project = Project::query()->visibleTo($actor)->findOrFail($project);
 
-        return view('field-officer.project', $overview->data($actor, $project, $request->query('tab'), $request->query('issue')));
+        $data = $overview->data($actor, $project, $request->query('tab'), $request->query('issue'));
+        $data['associations'] = Association::query()->visibleTo($actor)
+            ->orderBy('name')->orderBy('id')->get(['id', 'name']);
+
+        return view('field-officer.project', $data);
     }
 
     public function schedule(Request $request, string $project, ProjectInputs $inputs): View

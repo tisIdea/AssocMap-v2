@@ -7,7 +7,7 @@
 ])>
     @switch($step)
         @case(1)
-            <li><strong>Eligibility.</strong> Choose the municipality where you live and an association accepting applications there.</li>
+            <li><strong>Eligibility.</strong> Choose an association accepting applications in your municipality. Any current association membership must end before you can join another.</li>
             <li><strong>Valid ID.</strong> Prepare a clear front image of a supported ID. For an ePhilID or Digital National ID, add an image showing your photo and details.</li>
             <li><strong>Personal and contact details.</strong> Full name (with any suffix), birth date, sex, active email, 11-digit Philippine mobile starting with 09, and address (barangay and sitio or street).</li>
             <li><strong>Livelihood.</strong> Prepare a short description of how you earn a living.</li>

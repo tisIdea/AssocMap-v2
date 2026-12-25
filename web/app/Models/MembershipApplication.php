@@ -12,4 +12,6 @@ class MembershipApplication extends Model
     public $timestamps = false;
 
     protected $fillable = ['first_name', 'middle_name', 'last_name', 'suffix'];
+
+    protected $hidden = ['distinct_identity_review'];
 }

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Association;
-use App\Models\Membership;
 use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Support\ProjectSchema;
@@ -11,17 +10,17 @@ use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 
 class MembershipApplications
 {
-    private const REGISTRY = ['fishr_number', 'rsbsa_number'];
-
     private const ATTENDANCE_QUEUE_FIELDS = [
         'id', 'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status', 'submitted_at',
     ];
@@ -30,7 +29,10 @@ class MembershipApplications
 
     private const VERIFICATION_QUEUE_FIELDS = ['contact_email', 'contact_number'];
 
-    public function __construct(private AssociationWorkflowAccess $access) {}
+    public function __construct(
+        private AssociationWorkflowAccess $access,
+        private MembershipEligibility $eligibility,
+    ) {}
 
     public function setOpen(User $actor, string $associationId, bool $open): void
     {
@@ -42,9 +44,9 @@ class MembershipApplications
         }, 3);
     }
 
-    public function submit(string $associationId, array $details): array
+    public function submit(string $associationId, array $details, ?string $userId = null): array
     {
-        return DB::transaction(function () use ($associationId, $details): array {
+        return DB::transaction(function () use ($associationId, $details, $userId): array {
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             if (! $association->membership_applications_open) {
                 throw ValidationException::withMessages(['application' => 'This association is closed to new applications.']);
@@ -53,8 +55,13 @@ class MembershipApplications
             $details['contact_email'] = Str::lower($details['contact_email']);
             $duplicate = DB::table('membership_applications')->where('association_id', $association->id)
                 ->where('contact_email', $details['contact_email'])->exists();
-            if ($duplicate || $this->existingMember($association->id, $details)) {
+            if ($duplicate) {
                 throw ValidationException::withMessages(['application' => 'Contact the association about an existing application or roster entry.']);
+            }
+            $this->eligibility->lockWrites();
+            $match = $this->eligibility->assess(['user_id' => $userId] + $details, now('Asia/Manila')->toDateString());
+            if ($match['overlap']) {
+                throw ValidationException::withMessages(['application' => MembershipEligibility::PUBLIC_UNAVAILABLE]);
             }
 
             $id = UuidRecord::insert(DB::table('membership_applications'), Arr::except($details, 'consent') + [
@@ -71,12 +78,29 @@ class MembershipApplications
         return DB::transaction(function () use ($actor, $id, $details): array {
             $officer = $this->access->lockActor($actor, 'field_officer');
             $application = $this->lockApplication($id, $officer);
-            if ($application->status !== 'submitted') {
+            if (! in_array($application->status, ['submitted', 'verified'], true)) {
                 throw ValidationException::withMessages(['application' => 'The application is not at the required review step.']);
             }
 
-            $registration = Arr::only($details, self::REGISTRY) + Arr::only($application->getAttributes(), self::REGISTRY);
-            $this->requireNewMember($application, $registration);
+            $this->eligibility->lockWrites();
+            $registration = Arr::only($details, MembershipEligibility::REGISTRIES)
+                + Arr::only($application->getAttributes(), MembershipEligibility::REGISTRIES);
+            $match = $this->applicationEligibility($application, $registration);
+            if ($application->status === 'verified' && $match['review'] === $application->distinct_identity_review && ! $match['overlap']) {
+                throw ValidationException::withMessages(['application' => 'The application is already verified.']);
+            }
+            if ($match['overlap']) {
+                throw ValidationException::withMessages(['application' => MembershipEligibility::OVERLAP]);
+            }
+            if ($match['review'] !== null && ! in_array($details['distinct_identity_reviewed'] ?? null, ['yes', 'on', 1, '1', true, 'true'], true)) {
+                throw ValidationException::withMessages(['application' => MembershipEligibility::REVIEW]);
+            }
+            if ($match['review'] !== null || $application->distinct_identity_review !== null) {
+                if (! Schema::hasColumn('membership_applications', 'distinct_identity_review')) {
+                    throw ValidationException::withMessages(['application' => 'Distinct identity review requires the membership policy database update.']);
+                }
+                $registration['distinct_identity_review'] = $match['review'];
+            }
             DB::table('membership_applications')->where('id', $id)->update($registration + [
                 'status' => 'verified', 'verified_by' => $officer->id, 'verified_at' => now(),
             ]);
@@ -162,6 +186,11 @@ class MembershipApplications
             $officer = $this->access->lockActor($actor, 'field_officer');
             $application = $this->lockApplication($id, $officer);
             $application->attendance_streak = $this->attendanceStreak($application);
+            if (in_array($application->status, ['submitted', 'verified'], true)) {
+                $match = $this->applicationEligibility($application);
+                $application->membership_overlap = $match['overlap'];
+                $application->distinct_identity_review_needed = $match['review'] !== null && $match['review'] !== $application->distinct_identity_review;
+            }
 
             return $application;
         }, 3);
@@ -201,11 +230,19 @@ class MembershipApplications
 
     private function acceptIfEligible(MembershipApplication $application, User $trigger): bool
     {
-        if (! $this->eligible($application) || $this->existingMember($application->association_id, $application->getAttributes())) {
+        if (! $this->eligible($application)) {
             return false;
         }
 
-        $this->accept($application, $trigger, MembershipAcceptance::Automatic);
+        try {
+            DB::transaction(fn () => $this->accept($application, $trigger, MembershipAcceptance::Automatic));
+        } catch (ValidationException $exception) {
+            if (! isset($exception->errors()['application'])) {
+                throw $exception;
+            }
+
+            return false;
+        }
 
         return true;
     }
@@ -278,40 +315,26 @@ class MembershipApplications
 
     private function createMembership(MembershipApplication $application): string
     {
-        $this->requireNewMember($application);
+        $this->eligibility->lockWrites();
+        $today = now('Asia/Manila')->toDateString();
         $fields = Arr::only($application->getAttributes(), [
             'association_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'birth_date', 'contact_email',
-            'contact_number', ...self::REGISTRY,
+            'contact_number', ...MembershipEligibility::REGISTRIES,
         ]);
+        $this->eligibility->requireEligible($fields, $today, field: 'application', reviewed: $application->distinct_identity_review);
 
-        return UuidRecord::insert(DB::table('memberships'), $fields + RosterIdentity::columns($fields) + [
-            'joined_on' => now('Asia/Manila')->toDateString(),
-        ]);
-    }
-
-    private function requireNewMember(MembershipApplication $application, array $registration = []): void
-    {
-        if ($this->existingMember($application->association_id, $registration + $application->getAttributes())) {
-            throw ValidationException::withMessages(['application' => 'This application matches an existing roster entry.']);
+        try {
+            return UuidRecord::insert(DB::table('memberships'), $fields + RosterIdentity::columns($fields) + ['joined_on' => $today]);
+        } catch (QueryException $exception) {
+            if (! MembershipEligibility::isDatabaseOverlap($exception)) {
+                throw $exception;
+            }
+            throw ValidationException::withMessages(['application' => MembershipEligibility::OVERLAP]);
         }
     }
 
-    private function existingMember(string $associationId, array $details): bool
+    private function applicationEligibility(MembershipApplication $application, array $registration = []): array
     {
-        return Membership::query()->where('association_id', $associationId)
-            ->where(function (Builder $query) use ($details): void {
-                $query->whereRaw('LOWER(contact_email) = ?', [$details['contact_email']])
-                    ->orWhereHas('user', fn (Builder $user) => $user->whereRaw('LOWER(email) = ?', [$details['contact_email']]));
-                if (! empty($details['birth_date'])) {
-                    $query->orWhere(fn (Builder $identity) => $identity->whereNull('ended_on')
-                        ->where('identity_key', RosterIdentity::key($details))
-                        ->where('birth_date', $details['birth_date']));
-                }
-                foreach (self::REGISTRY as $column) {
-                    if (($details[$column] ?? null) !== null) {
-                        $query->orWhere($column, $details[$column]);
-                    }
-                }
-            })->exists();
+        return $this->eligibility->assess($registration + $application->getAttributes(), now('Asia/Manila')->toDateString());
     }
 }

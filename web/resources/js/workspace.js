@@ -19,7 +19,7 @@ function saveSidebarPreference(collapsed) {
 }
 
 function setUpSidebarRail(railToggle, drawer, narrow) {
-    const groups = [...drawer.querySelectorAll('.workspace-nav-group')];
+    const groups = [...drawer.querySelectorAll('details.workspace-nav-group')];
     let expandedGroups = null;
     let prefersRail = prefersCollapsedSidebar();
 
@@ -276,3 +276,71 @@ function initAssociationTabs() {
 }
 
 initAssociationTabs();
+
+const directory = document.querySelector('[data-open-project]')?.closest('#workspace-content');
+if (directory) {
+    let pending;
+    directory.addEventListener('click', async event => {
+        const link = event.target.closest('a[data-open-project]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey
+            || event.shiftKey || event.altKey || link.origin !== location.origin) return;
+
+        event.preventDefault();
+        pending?.abort();
+        const controller = new AbortController();
+        pending = controller;
+        directory.setAttribute('aria-busy', 'true');
+        const name = link.textContent;
+        link.textContent = 'Opening project...';
+        try {
+            const response = await fetch(link.href, { signal: controller.signal, cache: 'no-store' });
+            if (!response.ok || response.redirected) throw new Error('Project unavailable');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const content = page.querySelector('#workspace-content');
+            if (!content?.querySelector('[data-project-folders]')) throw new Error('Missing project view');
+            if (controller.signal.aborted) return;
+
+            history.pushState({}, '', link.href);
+            window.addEventListener('popstate', () => {
+                if (location.pathname !== link.pathname) location.reload();
+            });
+            directory.replaceChildren(...content.childNodes);
+            initAssociationTabs();
+            directory.focus({ preventScroll: true });
+            window.scrollTo(0, 0);
+            if (directory.querySelector('[data-continuation]')) await import('./project-continuation');
+        } catch {
+            if (!controller.signal.aborted) location.assign(link.href);
+        } finally {
+            link.textContent = name;
+            if (pending === controller) directory.removeAttribute('aria-busy');
+        }
+    });
+}
+
+function initTimeline(form) {
+    const toggle = form.querySelector('[aria-controls="timeline-options"]');
+    const options = form.querySelector('#timeline-options');
+    const narrow = matchMedia('(max-width: 44rem)');
+    function expand(open) {
+        options.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+    }
+    function resize() {
+        toggle.hidden = !narrow.matches;
+        expand(!narrow.matches);
+    }
+    toggle.addEventListener('click', () => expand(options.hidden));
+    narrow.addEventListener('change', resize);
+    resize();
+
+    const { association, project, from, to } = form.elements;
+    association?.addEventListener('change', () => {
+        project.value = '';
+        form.requestSubmit();
+    });
+    from.addEventListener('change', () => { to.min = from.value; });
+    to.min = from.value;
+}
+
+document.querySelectorAll('.timeline-filters').forEach(initTimeline);

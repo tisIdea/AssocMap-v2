@@ -1,6 +1,7 @@
 @use('App\Support\PublicApplicationRequirements')
 
 <ul class="mt-3 list-disc space-y-3 pl-5 text-sm leading-5 text-slate-800">
+    <li><strong>Membership:</strong> Any current association membership must end before you can join another.</li>
     <li><strong>Residence:</strong> Choose the municipality where you live. Have your barangay and sitio or street address ready. Your barangay can differ from the association's barangay if both are in the same municipality.</li>
     <li>
         <strong>One valid ID:</strong> Take a clear photo or have a JPG or PNG ready (up to 5 MB per image). Choose one:

@@ -15,15 +15,15 @@ class AssociationAccountAccess
 {
     public function memberships(User $user): Builder
     {
-        $memberships = Membership::query()->where('user_id', $user->id)->currentOn(now('Asia/Manila')->toDateString())
+        $today = now('Asia/Manila')->toDateString();
+        $memberships = Membership::query()->where('user_id', $user->id)->currentOn($today)
             ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'));
 
         if ($user->role !== AccountRole::AssociationMember || $user->status !== AccountStatus::Active || ! $user->hasVerifiedAssociationIdentity()) {
             return $memberships->whereRaw('1 = 0');
         }
 
-        // Ambiguous historical links grant no access until the roster is reconciled.
-        return $memberships->where((clone $memberships)->selectRaw('count(*)'), '=', 1);
+        return app(MembershipEligibility::class)->withoutCurrentConflicts($memberships, $today);
     }
 
     public function positions(Membership $membership): array

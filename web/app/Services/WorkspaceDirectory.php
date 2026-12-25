@@ -43,6 +43,36 @@ class WorkspaceDirectory
         return $records;
     }
 
+    public function timeline(User $actor, array $validated): array
+    {
+        unset($validated['page']);
+        $filters = array_filter($validated, static fn ($value) => $value !== null && $value !== '');
+        $scope = $this->associationIds($actor);
+        $associations = (clone $scope)->select('id', 'name')->orderBy('name')->orderBy('id')->pluck('name', 'id');
+        if (isset($filters['association'])) {
+            abort_unless($associations->has($filters['association']), 404);
+            $scope->whereKey($filters['association']);
+        }
+
+        $projects = Project::query()->whereIn('association_id', clone $scope)->whereNull('archived_at')
+            ->orderBy('project_name')->orderBy('id')->get(['id', 'project_name', 'association_id']);
+        if (isset($filters['project'])) {
+            $project = $projects->find($filters['project']);
+            abort_if($project === null, 404);
+            $scope->whereKey($project->association_id);
+        }
+
+        $production = $this->productionAssociations($actor, clone $scope);
+        $types = ['deliveries' => 'Delivery receipt', 'trainings' => 'Training'];
+        if ($actor->staff_role !== null || (clone $production)->exists()) {
+            $types += ['cycle' => 'Production cycle', 'harvest' => 'Harvest'];
+        }
+        abort_if(isset($filters['type']) && ! isset($types[$filters['type']]), 404);
+        $rows = $this->events->timeline($scope, $production, $filters);
+
+        return compact('associations', 'projects', 'types', 'filters', 'rows');
+    }
+
     public function associationIds(User $actor): Builder
     {
         return Association::query()->visibleTo($actor)->select('associations.id');
@@ -119,7 +149,7 @@ class WorkspaceDirectory
         $route = match ($page) {
             'monitoring' => $actor->staff_role === 'system_admin' ? 'projects.site-readiness' : 'projects.production',
             'visits' => 'field-officer.projects.show',
-            'issues' => 'projects.issues.index',
+            'issues' => $actor->staff_role === null ? 'member.projects.show' : 'projects.issues.index',
             default => $actor->staff_role === 'field_officer' ? 'field-officer.projects.show' : 'projects.issues.index',
         };
 
@@ -130,7 +160,9 @@ class WorkspaceDirectory
                 'title' => $project->project_name,
                 'detail' => $project->association->name,
                 'status' => $project->workflow_status->value,
-                'url' => route($route, $page === 'visits' ? ['project' => $project, 'tab' => 'visits'] : $project),
+                'url' => route($route, $page === 'visits' || $route === 'member.projects.show'
+                    ? ['project' => $project, 'tab' => $page]
+                    : $project),
             ]);
     }
 

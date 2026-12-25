@@ -10,7 +10,7 @@
     $roleLabel = $officerNavigation ? array_key_first($officerNavigation) : 'Association Member';
     $memberNavigation = $workspaceMembership
         ? ($officerNavigation ?: config('workspaces.member'))
-        : ['Association Members' => [['My Association', 'building', 'member.index', ['member.index', 'member.legacy']]]];
+        : ['Association Member' => [['My Association', 'building', 'member.index', ['member.index', 'member.legacy']]]];
 @endphp
 
 @extends('layouts.workspace', [
@@ -20,6 +20,7 @@
         ['association' => $workspaceMembership->association_id],
     ) : [],
     'showWorkspaceShortcuts' => false,
+    'collapsibleNavigation' => false,
 ])
 @section('workspace-label', 'Association workspace')
 @section('workspace-role', $roleLabel)

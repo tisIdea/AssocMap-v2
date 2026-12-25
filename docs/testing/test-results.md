@@ -1479,3 +1479,71 @@ The hosted preflight was read-only. Provisioning stayed gated pending owner veri
 ## 2026-12-24 Phase 6D.5B.3 post-SSL hosted read-only verification
 
 The follow-up remains paused. Hosted runtime provisioning requires owner approval and current read-only evidence for the approved target. Environment observations and the owner instructions are retained privately.
+
+## 2026-12-24 Field Officer project directory folder tabs
+
+Pint, PHP lint, strict project-management-workflow validation and git diff --check passed. After correcting a temporary script invocation, Edge passed isolated Blade fragment checks at 320, 688 and 1440 px with synthetic data, stubbed URLs and existing built CSS. Checked active folder visibility, panel spacing, summary visibility, arrow navigation, query parameters and page overflow. Empty assignments rendered no tabs. Authenticated routes, stale assignments and permission failures were not exercised. No database access.
+
+## 2026-12-24 Field Officer in-place project details
+
+Vite production build, Node syntax, PHP lint, Pint after LF normalization, strict project-management-workflow validation and diff checks passed. Edge at 320, 688 and 1440 px used built workspace JS, compiled folder markup and synthetic intercepted responses. After correcting the empty-assignment harness expectation, checks passed for the search guard, in-place project opening, selected folder, keyboard navigation and browser Back. Authenticated HTTP, invalid and stale assignment failures, and project actions remain unverified. No database access.
+
+## 2026-12-24 Field Officer project folder card removal
+
+Pint, PHP lint and diff checks passed. Synthetic Blade fragments confirmed the four overview counts and removal of the profile card from list and detail. Edge at 320, 688 and 1440 px passed in-place navigation, selected folder, keyboard and Back with intercepted responses and stubbed project content. Authenticated access and invalid assignments were not exercised.
+
+## 2026-12-25 Shared authenticated Timeline
+
+Verified the disposable PostgreSQL target at 127.0.0.1 port 55433, database assocmap_phase1_test, with db:show and the Phase 2A session guard. Used DatabaseTransactions, synthetic records and no migrations. Five focused tests passed with 146 assertions including the three Timeline scenarios (100 assertions), effective receipt regression and project directory regression. Checked admin and current assignment scope, stale assignments, all association roles, expired terms, ambiguous memberships, Treasurer-only production, voided harvest exclusion, documented zero, distinct same-day records, training links and detail responses, empty and filtered results, invalid and unauthorized filters and 25-record pagination. AssociationAccountAccess grants no records to an account with multiple current memberships. The selector uses only authorized options.
+
+The existing training suspension test returned 403 instead of 201 before edits. Its December 23 clock precedes the December 25 fixture assignment. Running the unchanged test with initial Manila time December 23 at 17:00 passed 57 assertions. Intermediate failures exposed an omitted association name projection, incomplete synthetic void metadata, a mistaken multi-membership expectation and a Blade directive parsing error. All were addressed before the final focused run.
+
+Edge at 1440 and 390 px used captured synthetic Laravel responses with local Vite assets and intercepted requests. Checked Admin (non-default options removed from capture), Field Officer, Treasurer and 25-row layouts, overflow, quantity alignment, mobile keyboard filter disclosure, Field Officer GET submission, association change, clear and training URL. HTTP tests verified server responses separately. No live browser session, physical device, hosted or PWA offline acceptance. PHP lint, targeted Pint, JS syntax, production build, strict project-management-workflow validation and git diff --check passed.
+
+## 2026-12-25 Association sidebar
+
+On the confirmed disposable PostgreSQL target, rollback-only sidebar coverage passed 61 assertions. The final run with Timeline scope coverage passed 2 tests and 126 assertions. Verified all five menu orders, role-specific Schedule and applicant destinations, both read-only map modes, the member Issues form link and cross-association denial. Reports and Analytics retains its existing unavailable notice. No browser or write workflow verification for this change.
+
+## 2026-12-25 Static association sidebar headings
+
+The rollback-only sidebar test passed 75 assertions on the confirmed disposable target after correcting the new staff comparison to use the shared Timeline route. All five association roles rendered four static headings and no disclosure controls. Admin and Field Officer retained collapsible groups. Checked the singular Association Member label, link order and cross-association issue denial. PHP lint, targeted Pint, JS syntax, Vite build, strict association-president-navigation validation and diff checks passed. Browser interactions were not exercised.
+
+## 2026-12-25 Single active association membership
+
+**Audit.** Roster import previously offered a confirmation for cross-association registry matches. Public application verification checked only the target association. Claim completion checked today's linked UUID and handled historical registry ownership separately. Association account queries already rejected multiple current UUID links in unarchived associations. They now also reject current confirmed registry and canonical-identity conflicts. The staff contact editor retains its existing field permissions. Identity and period validation also runs when a membership is saved through the model.
+
+**Disposable preflight.** PostgreSQL 18.1 on `127.0.0.1:55433/assocmap_phase1_test` had PostGIS and btree_gist in `extensions`. The read-only audit found zero confirmed overlap pairs, six ambiguous name pairs and zero missing canonical keys for rows with a birth date. An authorized reviewer should check those six pairs against registry and birth-date documentation. Correct verified errors through an authorized data correction process and preserve supported membership periods. The query reports aggregate counts only.
+
+**Executed.** The initial focused run passed eight tests with 168 assertions. The final guarded run passed 20 tests with 424 assertions and skipped the existing stock-versus-registration test because its committed race fixtures require separate authorization. Coverage included future UUID and registry overlaps, different email addresses, unactivated members, CSV preview and final submission, distinct-person roster approval, claim completion, OTP, manual activation, administrator approval, public error and document cleanup, manual application approval, automatic acceptance of an unrelated applicant, officer promotion, staff scope, and Timeline regressions. Two PostgreSQL sessions verified contention on the common transaction lock. On a rollback-only temporary table, the four proposed constraint definitions rejected overlaps and allowed an adjacent membership period. All 53 retained table digests matched, including the 47-entry migration ledger.
+
+**Static checks.** PHP lint passed for all 18 changed PHP files. Targeted Pint passed for 16 files. Its remaining findings in MembershipClaims.php and MembershipAccountTest.php were confined to baseline formatting. Vite production build, strict OpenSpec validation and git diff check passed.
+
+**Pending.** Run the actual forward migration and rollback in a separately authorized rehearsal. Verify installed constraints, persistence of Field Officer distinct-person review and independent production-path acceptance/import/activation races. Browser rendering and hosted data remain unverified. GO to a separately authorized rehearsal. NO-GO for deployment pending the rehearsal and target conflict preflight.
+
+**Files changed**
+
+- Services under `web/app/Services` include MembershipEligibility.php, MembershipApplications.php, MembershipClaims.php, AssociationRosterService.php, AssociationRegistrationService.php, AssociationOfficerService.php and AssociationAccountAccess.php.
+- HTTP and models include AssociationEstablishmentController.php, MembershipApplicationRequest.php, PublicMembershipApplicationController.php, MemberWorkspaceController.php, Membership.php and MembershipApplication.php.
+- Views under `web/resources/views` include components/admin/roster-import-preview.blade.php, field-officer/application-review.blade.php, gis/filters.blade.php, member/association.blade.php, member/index.blade.php, projects/directory.blade.php, public/application-requirements.blade.php, public/application-step-help.blade.php, workspaces/schedules.blade.php and workspaces/timeline.blade.php.
+- Tests include AssociationRosterImportTest.php, MembershipAccountTest.php, ProjectPhase2ATest.php and SingleActiveMembershipScenarios.php.
+- Database and planning files include the 2026_12_25_000001 membership migration, membership-conflict-audit.sql, this record and the single-active-association-membership OpenSpec change.
+
+## 2026-12-25 Single active association membership clone rehearsal
+
+**Isolation and migration.** Verified a clean offline copy of the stopped disposable PostgreSQL 18.1/PostGIS cluster. Checked the clone's path, postmaster PID and SQL cluster marker before the rehearsal. Applied, rolled back and reapplied only `2026_12_25_000001_enforce_membership_identity_periods.php`. The rollback restored the prior roster constraints and index, and reapplication reproduced the first apply's catalog. All 53 baseline table projections and the 47 historical migration rows matched after each step, both regression runs, and fixture cleanup.
+
+**Independent races.** Observed PostgreSQL lock waits using `pg_blocking_pids` before allowing contenders to proceed. In the approval/import race, approval created one roster entry and import wrote none. In the activation race, the OTP linked the existing roster row once. OTP replay, approval and import were rejected. Four separate concurrent raw-write tests returned PostgreSQL exclusion violations for linked UUID, FishR, RSBSA, and canonical identity with birth date. The four corresponding adjacent cross-association periods succeeded and preserved the first membership. The positive CSV transfer also passed on the installed schema.
+
+**Application and UI.** Seventeen installed-schema tests passed with 395 assertions. The legacy overlap fixture test was skipped in that pass because the database blocked its fixture. It then passed after the authorized rollback, along with two other legacy scenarios, for three tests and 24 assertions. Verified that authorized distinct-person review persists, changed candidate evidence makes the prior review stale, and a fresh review permits automatic acceptance after three qualifying meetings. The meeting regression finalized attendance and accepted an unrelated applicant despite a roster conflict. In Edge, member landing and Timeline scope, both staff Timeline selectors, wrong-association denial, and viewport fit passed at 1440px and 390px. The mobile member menu also passed its open and Escape behavior.
+
+**Ambiguous pairs.** The aggregate read-only audit found zero confirmed overlaps or missing canonical keys on rows with a birth date. Six current pairs came from one normalized name group of four roster rows in two associations. Three pairs are within one association and three cross associations. Each pair has different linked accounts. Both rows in every pair lack birth date, FishR, RSBSA and canonical keys. Account UUIDs establish separate linked accounts. An authorized reviewer needs source documentation to determine the identities. The rehearsal made no corrections to those records.
+
+**Checks and cleanup.** PHP lint on all 19 targeted files, Vite production build, strict OpenSpec validation and git diff check passed. Pint passed on 17 targeted files and reported the two documented baseline formatting findings. Removed committed synthetic fixtures and verified all historical database digests again. Stopped and removed the clone and temporary test files. The original stayed stopped, and all 1,775 original data-directory file hashes matched. No hosted database access occurred.
+
+**Decision.** GO for the next separately authorized hosted read-only conflict audit. The hosted audit and any deployment decision are separate.
+
+**Files changed in the rehearsal**
+
+- `web/tests/ProjectPhase2A/ProjectTimelineHttpScenarios.php` verifies both the installed exclusion behavior and legacy fail-closed Timeline access.
+- `web/tests/ProjectPhase2A/SingleActiveMembershipScenarios.php` checks that a review is saved, becomes stale after new matching evidence, and can be renewed before automatic approval.
+- `openspec/changes/single-active-association-membership/tasks.md` and this record capture the completed rehearsal.

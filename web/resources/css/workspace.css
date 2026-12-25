@@ -1,6 +1,7 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './schedule-calendar.css';
+@import './timeline.css';
 @import './field-officer-dashboard.css';
 
 .workspace-page {

@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Models\AccountRole;
 use App\Models\Municipality;
 use App\Services\MembershipApplications;
 use App\Support\PublicApplicationRequirements;
@@ -51,6 +52,9 @@ class PublicMembershipApplicationController extends Controller
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
         }
         $reference = (string) Str::uuid();
+        $actor = $request->user('web');
+        $userId = $actor?->role === AccountRole::AssociationMember && $actor->is_active && $actor->hasVerifiedAssociationIdentity()
+            ? $actor->id : null;
         $trackingSecret = strtoupper(bin2hex(random_bytes(16)));
         $accessHash = Hash::make($trackingSecret);
         try {
@@ -66,7 +70,7 @@ class PublicMembershipApplicationController extends Controller
             $stored = $this->storeDocuments($reference, $files, $types, $names);
             unset($data['documents'], $data['document_types'], $data['privacy_accepted'], $data['id_front'], $data['id_back']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
-            $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash));
+            $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash, $userId), 3);
         } catch (Throwable $exception) {
             $this->discardUnreferencedDocuments($reference);
             throw $exception;
@@ -136,7 +140,7 @@ class PublicMembershipApplicationController extends Controller
         return $stored;
     }
 
-    private function recordApplication(array $data, string $reference, array $stored, string $accessHash): array
+    private function recordApplication(array $data, string $reference, array $stored, string $accessHash, ?string $userId): array
     {
         // The shared workflow uses the same association lock for opening and submission.
         $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
@@ -158,7 +162,7 @@ class PublicMembershipApplicationController extends Controller
             'last_name' => $data['last_name'], 'suffix' => $data['suffix'] ?? null, 'birth_date' => $data['birth_date'],
             'contact_email' => $email, 'contact_number' => $data['mobile'],
             'consent' => true,
-        ]);
+        ], $userId);
         DB::table('membership_applications')->where('id', $application['id'])->update([
             'submitted_at' => $submittedInstant, 'reference' => $reference,
             'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,

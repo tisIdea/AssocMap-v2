@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TimelineRequest;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\TrainingCalendar;
 use App\Services\WorkspaceDirectory;
-use App\Services\WorkspaceProjectEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,7 +13,7 @@ use Illuminate\View\View;
 
 class WorkspaceDirectoryController extends Controller
 {
-    public function __invoke(Request $request, AssociationWorkflowAccess $access, WorkspaceDirectory $directory, WorkspaceProjectEvents $events, TrainingCalendar $training): View
+    public function __invoke(Request $request, AssociationWorkflowAccess $access, WorkspaceDirectory $directory, TrainingCalendar $training): View
     {
         $workspace = $request->route('workspace');
         $page = $request->route('page');
@@ -25,16 +25,13 @@ class WorkspaceDirectoryController extends Controller
         };
         $associationId = $this->selectedAssociation($request, $role, $page);
 
-        $data = DB::transaction(function () use ($request, $access, $directory, $events, $training, $role, $page, $associationId): array {
+        $data = DB::transaction(function () use ($request, $access, $directory, $training, $role, $page, $associationId): array {
             $actor = $access->lockActor($request->user('web'), $role);
             abort_if($role === null && ! $actor->hasVerifiedAssociationIdentity(), 403);
 
             return match ($page) {
                 'schedules' => $training->data($request, $actor, $directory->associationIds($actor)),
-                'timeline' => ['rows' => $events->timeline(
-                    $directory->associationIds($actor),
-                    $directory->productionAssociations($actor, $directory->associationIds($actor)),
-                )],
+                'timeline' => $directory->timeline($actor, app(TimelineRequest::class)->validated()),
                 default => ['rows' => $directory->records($actor, $page, $associationId)],
             };
         }, 3);

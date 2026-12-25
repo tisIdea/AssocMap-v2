@@ -59,7 +59,7 @@ class WorkspaceProjectEvents
         ];
     }
 
-    public function timeline(EloquentBuilder $associations, EloquentBuilder $productionAssociations): LengthAwarePaginator
+    public function timeline(EloquentBuilder $associations, EloquentBuilder $productionAssociations, array $filters): LengthAwarePaginator
     {
         $deliveries = $this->deliveryEvents($associations);
         $trainings = $this->trainingEvents($associations);
@@ -72,8 +72,28 @@ class WorkspaceProjectEvents
             ->selectRaw("'harvest' as kind, cast(activity.harvest_date as text) as activity_date, 'Harvest recorded' as title,
                 'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
 
-        return DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($cycles)->unionAll($harvests), 'timeline')
-            ->orderByDesc('activity_date')->orderBy('kind')->orderByDesc('id')->paginate(25)
+        $events = DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($cycles)->unionAll($harvests), 'timeline');
+        if (isset($filters['q'])) {
+            $term = '%'.addcslashes($filters['q'], '\\\\%_').'%';
+            $events->where(fn (Builder $query) => $query->whereLike('project_name', $term)
+                ->orWhereLike('title', $term)
+                ->orWhereRaw("replace(lower(title), 'seaweed seedlings', 'seaweed propagules') like lower(?)", [$term]));
+        }
+        if (isset($filters['project'])) {
+            $events->where('project_id', $filters['project']);
+        }
+        if (isset($filters['type'])) {
+            $events->where('kind', $filters['type']);
+        }
+        if (isset($filters['from'])) {
+            $events->where('activity_date', '>=', $filters['from']);
+        }
+        if (isset($filters['to'])) {
+            $events->where('activity_date', '<=', $filters['to']);
+        }
+
+        return $events->orderByDesc('activity_date')->orderBy('kind')->orderByDesc('id')
+            ->paginate(25)->appends($filters)
             ->through(function (object $event): object {
                 if ($event->kind === 'deliveries') {
                     $event->title = StockingMaterial::deliveryLabel($event->title);

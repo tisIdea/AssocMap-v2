@@ -14,6 +14,7 @@ class MembershipApplicationRequest extends FormRequest
             'setOpen' => ['open' => ['required', 'boolean']],
             'verify' => [
                 'verified' => ['accepted'],
+                'distinct_identity_reviewed' => ['sometimes', 'accepted'],
                 'fishr_number' => $registryNumber,
                 'rsbsa_number' => $registryNumber,
             ],

@@ -8,7 +8,9 @@ use App\Models\AssociationRole;
 use App\Models\Barangay;
 use App\Models\FieldAssignment;
 use App\Models\User;
+use App\Support\RosterIdentity;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +19,7 @@ class AssociationRegistrationService
 {
     public function __construct(
         private AssociationRosterService $roster,
+        private MembershipEligibility $eligibility,
         private AssociationRegistrationReferences $references,
         private AssociationWorkflowAccess $access,
         private AccountAudit $audit,
@@ -54,7 +57,7 @@ class AssociationRegistrationService
             $this->access->lockStaffAssignment($current, $associationId);
             abort_unless($association->initial_roster_pending, 409, 'The initial roster has already been imported.');
 
-            $this->serializeRosterImports();
+            $this->eligibility->lockWrites();
             $today = now('Asia/Manila')->toDateString();
             $approval = $this->roster->approvedMembers($rows, $selection['approved_rows'], $selection['reviewed_rows'] ?? [], $today, $association->id);
             $this->saveApprovedRoster($association, $current, $approval['members'], count($rows), $today);
@@ -84,7 +87,7 @@ class AssociationRegistrationService
         $members = [];
         $presidentRow = $approval?->presidentRow;
         if ($approval !== null) {
-            $this->serializeRosterImports();
+            $this->eligibility->lockWrites();
             $result = $this->roster->approvedMembers($approval->previewRows, $approval->approvedRows, $approval->reviewedRows, $today);
             $members = $this->applyPresidentSelection($result['members'], $presidentRow);
         }
@@ -139,16 +142,6 @@ class AssociationRegistrationService
         if ($barangay === null) {
             throw ValidationException::withMessages(['barangay_id' => 'Select a barangay in the selected Cebu municipality.']);
         }
-    }
-
-    private function serializeRosterImports(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            return;
-        }
-
-        // Serialize establishment imports so cross-association review checks see prior commits.
-        DB::select('SELECT pg_catalog.pg_advisory_xact_lock(?, ?)', [1095978320, 1]);
     }
 
     private function applyPresidentSelection(array $members, int|string|null $presidentRow): array
@@ -230,8 +223,15 @@ class AssociationRegistrationService
         $roles = AssociationRole::query()->pluck('id', 'code')->all();
         $rows = $this->prepareRosterRows($association, $members, $roles, $today);
 
-        foreach (array_chunk($rows, 250) as $chunk) {
-            DB::table('memberships')->insert($chunk);
+        try {
+            foreach (array_chunk($rows, 250) as $chunk) {
+                DB::table('memberships')->insert($chunk);
+            }
+        } catch (QueryException $exception) {
+            if (! MembershipEligibility::isDatabaseOverlap($exception)) {
+                throw $exception;
+            }
+            throw ValidationException::withMessages(['approved_rows' => MembershipEligibility::OVERLAP]);
         }
 
         $terms = $this->recordOfficerTerms($rows, $actor, $today);
@@ -256,7 +256,7 @@ class AssociationRegistrationService
         foreach ($members as $member) {
             $id = (string) Str::uuid7();
             $position = $member['position_code'];
-            $rows[] = array_intersect_key($member['data'], $fields) + \App\Support\RosterIdentity::columns($member['data']) + [
+            $rows[] = array_intersect_key($member['data'], $fields) + RosterIdentity::columns($member['data']) + [
                 'id' => $id, 'association_id' => $association->id, 'joined_on' => $today,
                 'association_role_id' => $roles[$position], 'association_role_set' => true,
                 'position' => $position,

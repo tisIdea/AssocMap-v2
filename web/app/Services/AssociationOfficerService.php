@@ -16,7 +16,11 @@ class AssociationOfficerService
 {
     public const POSITIONS = Membership::OFFICER_POSITIONS;
 
-    public function __construct(private AssociationAccountAccess $accounts, private AccountAudit $audit) {}
+    public function __construct(
+        private AssociationAccountAccess $accounts,
+        private AccountAudit $audit,
+        private MembershipEligibility $eligibility,
+    ) {}
 
     public function changePosition(User $actor, Association $association, string $membershipId, AssociationPosition $position, AssociationPosition $outgoingPosition = AssociationPosition::Member): void
     {
@@ -133,6 +137,15 @@ class AssociationOfficerService
     /** @param list<array{Membership, AssociationPosition, AssociationPosition}> $changes */
     private function applyPositions(Association $association, User $actor, string $today, array $changes): void
     {
+        $this->eligibility->lockWrites();
+        foreach ($changes as [$member, , $position]) {
+            if ($position !== AssociationPosition::Member) {
+                $this->eligibility->requireEligible(
+                    $member->getAttributes(), $today, $member->ended_on?->toDateString(), $member->id, 'membership_id',
+                );
+            }
+        }
+
         $ids = array_map(fn (array $change) => $change[0]->id, $changes);
         // Close [start, end) terms and clear both roster slots before assigning either position.
         OfficerTerm::query()->where('association_id', $association->id)->whereIn('membership_id', $ids)

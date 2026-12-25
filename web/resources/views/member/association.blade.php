@@ -1,7 +1,6 @@
 @extends('layouts.member')
 @section('title', $membership->association->name)
 @section('content')
-    <p><a href="{{ route('member.index') }}">Back to my memberships</a></p>
     <h1>{{ $membership->association->name }}</h1>
     <x-admin.feedback />
     <nav aria-label="Association workspace" class="flex flex-wrap gap-4">
