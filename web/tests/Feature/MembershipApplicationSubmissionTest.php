@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\PublicProjectSiteFixture;
 
 class MembershipApplicationSubmissionTest extends TestCase
 {
     use RefreshDatabase;
+    use PublicProjectSiteFixture;
 
     private function association(): int
     {
@@ -34,6 +36,7 @@ class MembershipApplicationSubmissionTest extends TestCase
             'name' => 'Example Association', 'barangay_id' => $barangay, 'created_by' => $user->id,
             'coverage_from' => '2020-01-01', 'membership_applications_open' => true, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->addPublicProjectSite($association, $barangay, $user->id);
         $this->post("/application/municipalities/{$municipality}/associations/{$association}/apply")->assertRedirect('/application/form');
 
         return $association;
@@ -54,6 +57,35 @@ class MembershipApplicationSubmissionTest extends TestCase
             'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('residency.pdf', '%PDF-1.4 example')],
             'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ];
+    }
+
+    public function test_submission_is_rejected_if_the_last_public_pin_is_removed_after_starting(): void
+    {
+        Storage::fake('local');
+        $association = $this->association();
+        DB::table('project_sites')->whereIn('project_id', DB::table('projects')->where('association_id', $association)->select('id'))
+            ->update(['published_at' => null, 'published_by' => null]);
+
+        $this->postJson('/application', $this->application($association))
+            ->assertUnprocessable()->assertJsonValidationErrors('application');
+        $this->assertDatabaseCount('membership_applications', 0);
+    }
+
+    public function test_tracking_shows_only_the_applicant_facing_decline_reason(): void
+    {
+        Storage::fake('local');
+        $receipt = $this->postJson('/application', $this->application($this->association()))->assertCreated();
+        $tracking = ['tracking_number' => $receipt->json('tracking_number')];
+        DB::table('membership_applications')->update([
+            'status' => 'declined', 'decline_reason' => 'Private historical note',
+        ]);
+        $this->postJson(route('public.application.tracking.lookup'), $tracking)
+            ->assertOk()->assertJsonPath('decline_reason', null)->assertDontSee('Private historical note');
+
+        DB::table('membership_applications')->update(['applicant_decline_reason_code' => 'withdrew']);
+        $this->postJson(route('public.application.tracking.lookup'), $tracking)
+            ->assertOk()->assertJsonPath('decline_reason', 'Your request to withdraw the application was recorded.')
+            ->assertDontSee('Private historical note');
     }
 
     public function test_id_and_residency_are_required_and_id_is_encrypted_with_a_server_chosen_name(): void

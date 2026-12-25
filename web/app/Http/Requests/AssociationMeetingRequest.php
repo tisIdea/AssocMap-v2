@@ -8,9 +8,6 @@ class AssociationMeetingRequest extends FormRequest
 {
     public function rules(): array
     {
-        $ids = ['nullable', 'array', 'list', 'max:1000'];
-        $id = ['required', 'integer', 'min:1', 'distinct'];
-
         return match ($this->route()->getActionMethod()) {
             'schedule' => [
                 'title' => ['required', 'string', 'max:150', 'not_regex:/[\x00-\x1f\x7f]/'],
@@ -19,10 +16,19 @@ class AssociationMeetingRequest extends FormRequest
                 'qualifies_for_membership' => ['required', 'boolean'],
             ],
             'attendance' => [
-                'membership_ids' => $ids, 'membership_ids.*' => $id,
-                'application_ids' => $ids, 'application_ids.*' => $id,
+                'membership_ids' => ['missing'],
+                'application_ids' => ['missing'],
+                'members' => ['sometimes', 'array', 'max:1000'],
+                'members.*' => ['required', 'in:present,absent'],
+                'applicants' => ['sometimes', 'array', 'max:1000'],
+                'applicants.*' => ['required', 'in:present,absent'],
+                'late_reason' => ['nullable', 'string', 'max:1000'],
+                'substitution_reason' => ['nullable', 'string', 'max:1000'],
             ],
-            'decide' => ['status' => ['required', 'in:finalized,cancelled']],
+            'decide' => [
+                'status' => ['required', 'in:finalized,cancelled'],
+                'substitution_reason' => ['nullable', 'string', 'max:1000'],
+            ],
         };
     }
 }

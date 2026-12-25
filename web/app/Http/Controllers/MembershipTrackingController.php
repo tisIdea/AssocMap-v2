@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Support\MembershipDeclineReason;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,9 @@ class MembershipTrackingController extends Controller
             'tracking_number' => $trackingNumber,
             'association' => $application->association_name,
             'status' => $application->status,
+            'decline_reason' => $application->status === 'declined'
+                ? MembershipDeclineReason::tryFrom($application->applicant_decline_reason_code ?? '')?->message()
+                : null,
             'submitted_at' => $application->submitted_at ? Carbon::parse($application->submitted_at, config('app.timezone'))->toIso8601String() : null,
             'verified_at' => $application->verified_at,
             'decided_at' => $application->decided_at,

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Association;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\MembershipDeclineReason;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,9 @@ class MembershipApplications
             $president = $this->access->lockActor($actor, null);
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->requirePresident($president, $association->id);
+            if ($open && app(MembershipIntake::class)->closedAt($association) !== null) {
+                throw ValidationException::withMessages(['open' => 'The qualifying meeting cutoff has passed. Applications cannot reopen.']);
+            }
             $association->forceFill(['membership_applications_open' => $open])->save();
         }, 3);
     }
@@ -33,8 +37,11 @@ class MembershipApplications
     {
         return DB::transaction(function () use ($associationId, $details): array {
             $association = $this->access->lockAssociation($associationId, exclusive: true);
-            if (! $association->membership_applications_open) {
+            if (! app(MembershipIntake::class)->isOpen($association)) {
                 throw ValidationException::withMessages(['application' => 'This association is closed to new applications.']);
+            }
+            if (! app(ProjectSites::class)->publicAssociationIds()->where('projects.association_id', $association->id)->exists()) {
+                throw ValidationException::withMessages(['application' => 'This association needs an eligible public project site before accepting applications.']);
             }
 
             $details['contact_email'] = Str::lower($details['contact_email']);
@@ -55,23 +62,21 @@ class MembershipApplications
 
     public function verify(User $actor, string $id, array $details): array
     {
-        return DB::transaction(function () use ($actor, $id, $details): array {
+        return DB::transaction(function () use ($actor, $id): array {
             $officer = $this->access->lockActor($actor, 'field_officer');
             $application = $this->lockApplication($id, $officer);
             if ($application->status !== 'submitted') {
                 throw ValidationException::withMessages(['application' => 'The application is not at the required review step.']);
             }
 
-            $registration = Arr::only($details, self::REGISTRY) + Arr::only((array) $application, self::REGISTRY);
-            $this->requireNewMember($application, $registration);
-            DB::table('membership_applications')->where('id', $id)->update($registration + [
+            $this->requireNewMember($application);
+            DB::table('membership_applications')->where('id', $id)->update([
                 'status' => 'verified', 'verified_by' => $officer->id, 'verified_at' => now(),
             ]);
 
+            // Verification records the Field Officer's check; only an association decision approves membership.
             $application = DB::table('membership_applications')->where('id', $id)->firstOrFail();
-            $accepted = $this->acceptIfEligible($application, $officer);
-
-            return ['id' => $application->id, 'status' => $accepted ? 'approved' : 'verified'];
+            return ['id' => $application->id, 'status' => 'verified'];
         }, 3);
     }
 
@@ -94,9 +99,11 @@ class MembershipApplications
                 }
                 $this->accept($application, $reviewer, MembershipAcceptance::Manual);
             } else {
+                $reason = MembershipDeclineReason::from($decision['decline_reason']);
                 DB::table('membership_applications')->where('id', $id)->update([
                     'status' => 'declined', 'decided_by' => $reviewer->id, 'decided_at' => AssociationMeetings::databaseInstant(now()),
-                    'decline_reason' => $decision['decline_reason'],
+                    'decline_reason' => $reason->label(),
+                    'applicant_decline_reason_code' => $reason->value,
                 ]);
             }
 
@@ -152,28 +159,6 @@ class MembershipApplications
         $this->access->requireOfficer($actor, $association->id, 'president', 'vice_president');
     }
 
-    public function recheckVerified(int $associationId, User $actor): void
-    {
-        // Call while holding the association lock, also taken by submission, verification and decision.
-        DB::table('membership_applications')->where('association_id', $associationId)->where('status', 'verified')
-            ->orderBy('id')->lockForUpdate()->chunkById(100, function ($applications) use ($actor): void {
-                foreach ($applications as $application) {
-                    $this->acceptIfEligible($application, $actor);
-                }
-            });
-    }
-
-    private function acceptIfEligible(stdClass $application, User $trigger): bool
-    {
-        if (! $this->eligible($application) || $this->existingMember($application->association_id, (array) $application)) {
-            return false;
-        }
-
-        $this->accept($application, $trigger, MembershipAcceptance::Automatic);
-
-        return true;
-    }
-
     private function eligible(stdClass $application): bool
     {
         return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
@@ -192,7 +177,7 @@ class MembershipApplications
             ->where('meeting.starts_at', '>', $application->consented_at)
             ->where('meeting.starts_at', '<=', $cutoff)
             ->orderByDesc('meeting.starts_at')->orderByDesc('meeting.id')
-            ->select(['meeting.status', 'meeting.finalized_at', 'attendance.id as attendance_id']);
+            ->select(['meeting.status', 'meeting.finalized_at', 'meeting.attendance_submitted_at', 'attendance.present']);
 
         $streak = 0;
         foreach ($meetings->cursor() as $meeting) {
@@ -207,13 +192,14 @@ class MembershipApplications
 
     private function countsTowardStreak(stdClass $meeting, string $cutoff): bool
     {
-        $attended = $meeting->attendance_id !== null;
+        $attended = (bool) $meeting->present;
         $finalized = $meeting->status === 'finalized';
         if (! $attended || ! $finalized) {
             return false;
         }
 
-        return Carbon::parse($meeting->finalized_at)->lte($cutoff);
+        return Carbon::parse($meeting->finalized_at)->lte($cutoff)
+            && ($meeting->attendance_submitted_at === null || Carbon::parse($meeting->attendance_submitted_at)->lte($cutoff));
     }
 
     private function accept(stdClass $application, User $actor, MembershipAcceptance $method): void

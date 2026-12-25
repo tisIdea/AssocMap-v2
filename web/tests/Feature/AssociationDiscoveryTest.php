@@ -3,13 +3,69 @@
 namespace Tests\Feature;
 
 use Database\Seeders\TestAssociationSeeder;
+use Illuminate\Support\Carbon;
+use App\Services\AssociationMeetings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\PublicProjectSiteFixture;
 
 class AssociationDiscoveryTest extends AssociationTestCase
 {
+    use PublicProjectSiteFixture;
+
+    public function test_intake_closes_at_five_pm_manila_on_the_day_before_the_first_qualifying_meeting(): void
+    {
+        $association = $this->existingAssociation(1);
+        $municipality = $association->barangay->municipality_id;
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $association->forceFill(['membership_applications_open' => true])->save();
+        $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
+        foreach ([['2026-12-18 09:00', false], ['2026-12-20 09:00', true]] as [$start, $qualifies]) {
+            DB::table('association_meetings')->insert([
+                'association_id' => $association->id, 'title' => 'Test meeting',
+                'starts_at' => AssociationMeetings::databaseInstant(Carbon::parse($start, 'Asia/Manila')),
+                'qualifies_for_membership' => $qualifies, 'recorded_by' => $this->admin->id,
+            ]);
+        }
+        $start = route('public.application.start', [$municipality, $association]);
+        $browse = route('public.application.associations', $municipality);
+
+        $this->travelTo(Carbon::parse('2026-12-19 16:59:59', 'Asia/Manila'));
+        $this->post($start)->assertRedirect(route('public.application.form'));
+        $this->get($browse)->assertOk()->assertSee('Accepting applications');
+
+        $this->travelTo(Carbon::parse('2026-12-19 17:00:00', 'Asia/Manila'));
+        $this->post($start)->assertForbidden();
+        $this->get($browse)->assertOk()->assertSee('Not accepting applications');
+        $this->get(route('public.application.form'))->assertRedirect(route('public.application'));
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(\App\Services\MembershipApplications::class)->submit((string) $association->id, []);
+    }
+
+    public function test_public_discovery_requires_at_least_one_project_with_an_eligible_pin(): void
+    {
+        $association = $this->existingAssociation(1);
+        $municipality = $association->barangay->municipality_id;
+        DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
+        $association->forceFill(['membership_applications_open' => true])->save();
+        $first = $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
+        $second = $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
+        $browse = route('public.application.associations', $municipality);
+        $start = route('public.application.start', [$municipality, $association]);
+
+        $firstProject = DB::table('project_sites')->where('id', $first)->value('project_id');
+        DB::table('projects')->where('id', $firstProject)->update(['implementation_status' => 'Cancelled']);
+        $this->get($browse)->assertOk()->assertSee($association->name);
+        $this->post($start)->assertRedirect(route('public.application.form'));
+
+        DB::table('project_sites')->where('id', $second)->update(['published_at' => null, 'published_by' => null]);
+        $this->get($browse)->assertOk()->assertDontSee($association->name);
+        $this->post($start)->assertNotFound();
+        $this->get(route('public.application.form'))->assertRedirect(route('public.application'));
+    }
+
     public function test_public_map_uses_the_shared_navigation(): void
     {
         $response = $this->get(route('public.map'))->assertOk()
@@ -25,6 +81,10 @@ class AssociationDiscoveryTest extends AssociationTestCase
         DB::table('municipalities')->where('id', $association->barangay->municipality_id)->update(['is_active' => true]);
         $association->forceFill(['description' => 'Community aquaculture'])->save();
         $url = route('public.map.association', $association);
+        $site = $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
+        DB::table('project_sites')->where('id', $site)->update(['published_at' => null, 'published_by' => null]);
+        $this->get($url)->assertNotFound();
+        DB::table('project_sites')->where('id', $site)->update(['published_at' => now(), 'published_by' => $this->officer->id]);
 
         $this->get($url)->assertOk()->assertSee('Community aquaculture')->assertSee('Assigned Officer')
             ->assertSee('Not accepting applications')->assertSee('disabled', false);
@@ -58,6 +118,7 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $project = $association->projects()->forceCreate([
             'project_code' => 'TEST-PHOTO', 'project_name' => 'Test project', 'created_by' => $this->admin->id,
         ]);
+        $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
         $adminPhotos = route('admin.projects.photos.index', $project);
         $image = UploadedFile::fake()->createWithContent('test.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII='));
         $this->actingAs($this->officer)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertForbidden();
@@ -96,6 +157,9 @@ class AssociationDiscoveryTest extends AssociationTestCase
         ]);
         $outside = $this->existingAssociation(4);
         $outside->forceFill(['barangay_id' => $outsideBarangay])->save();
+        foreach ([$association, $closed, $archived, $outside] as $record) {
+            $this->addPublicProjectSite($record->id, $record->barangay_id, $this->officer->id);
+        }
         $browse = "/application/municipalities/{$municipality}";
         $profile = $browse."/associations/{$association->id}";
 

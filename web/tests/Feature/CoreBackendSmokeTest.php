@@ -144,7 +144,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($president)->getJson($submit)->assertOk()->assertJsonPath('data.0.status', 'verified');
         $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
         $this->assertDatabaseCount('memberships', 1);
-        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'fishr_number' => '000015']);
+        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'fishr_number' => null]);
         $this->assertDatabaseCount('membership_claims', 0);
     }
 
@@ -152,7 +152,8 @@ class CoreBackendSmokeTest extends AssociationTestCase
     {
         Storage::fake('local');
         $association = $this->existingAssociation(1);
-        [$president] = $this->president($association->id);
+        $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
+        [$president, $presidentMember] = $this->president($association->id);
         $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
         $this->app['auth']->guard()->logout();
 
@@ -198,10 +199,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
                 'title' => 'Qualifying meeting', 'starts_at' => $start, 'qualifies_for_membership' => true,
             ])->assertCreated()->json('id');
             $this->travelTo(Carbon::parse($start, 'Asia/Manila')->addHour());
-            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", ['application_ids' => [$application->id]])->assertNoContent();
+            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", [
+                'members' => [$presidentMember => 'absent', $secretaryMember => 'present'],
+                'applicants' => [$application->id => 'present'],
+            ])->assertNoContent();
             $this->patchJson("$meetings/$meeting", ['status' => 'finalized'])->assertNoContent();
         }
-        $this->assertDatabaseHas('membership_applications', ['id' => $application->id, 'status' => 'approved', 'acceptance_method' => 'automatic']);
+        $this->actingAs($president)->postJson("/member/membership-applications/{$application->id}/decision", ['decision' => 'approved'])->assertOk();
+        $this->assertDatabaseHas('membership_applications', ['id' => $application->id, 'status' => 'approved', 'acceptance_method' => 'manual']);
         Mail::fake();
         $this->post('/logout');
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])
@@ -222,6 +227,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
     public function test_declining_a_verified_application_keeps_the_decision_without_creating_a_member(): void
     {
         $association = $this->existingAssociation(1);
+        $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
         [$president] = $this->president($association->id);
         $this->actingAs($president)->patchJson("/member/associations/{$association->id}/membership-applications", ['open' => true])->assertNoContent();
         $this->app['auth']->guard()->logout();
@@ -235,11 +241,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
         ])->assertOk();
         $decide = "/member/membership-applications/{$application}/decision";
         $this->actingAs($president)->postJson($decide, ['decision' => 'declined'])->assertUnprocessable()->assertJsonValidationErrors('decline_reason');
-        $this->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'No available membership slots.'])
+        $this->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'residency'])
             ->assertOk()->assertJsonPath('status', 'declined');
         $this->assertDatabaseHas('membership_applications', [
             'id' => $application, 'verified_by' => $this->officer->id, 'decided_by' => $president->id,
-            'decline_reason' => 'No available membership slots.', 'membership_id' => null,
+            'applicant_decline_reason_code' => 'residency', 'membership_id' => null,
         ]);
         $this->assertDatabaseCount('memberships', 1);
     }

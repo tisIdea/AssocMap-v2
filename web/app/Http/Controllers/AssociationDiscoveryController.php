@@ -6,6 +6,7 @@ use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Models\Municipality;
 use App\Models\ProjectPhoto;
+use App\Services\MembershipIntake;
 use App\Services\ProjectSites;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +40,11 @@ class AssociationDiscoveryController extends Controller
         $municipality = $this->activeMunicipality($municipality);
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
-        $associations = $this->inMunicipality($municipality)->select('associations.*')
+        $associations = $this->inMunicipality($municipality)->select('associations.*')->addSelect([
+            'first_qualifying_meeting_start' => DB::table('association_meetings')->selectRaw('MIN(starts_at)')
+                ->whereColumn('association_id', 'associations.id')->where('qualifies_for_membership', true)
+                ->where('status', '<>', 'cancelled'),
+        ])
             // Discovery can run before the optional photo table is deployed.
             ->when(Schema::hasTable('project_photos'), function (Builder $query): void {
                 $coverPhoto = ProjectPhoto::query()->publiclyVisible()->select('project_photos.id')
@@ -108,7 +113,7 @@ class AssociationDiscoveryController extends Controller
     {
         $municipality = $this->activeMunicipality($municipality);
         $association = $this->inMunicipality($municipality)->findOrFail($association);
-        abort_unless($association->membership_applications_open, 403, 'This association is not accepting applications.');
+        abort_unless(app(MembershipIntake::class)->isOpen($association), 403, 'This association is not accepting applications.');
         $request->session()->put(self::SELECTION, ['municipality_id' => $municipality->id, 'association_id' => $association->id]);
 
         return redirect()->route('public.application.form', status: 303);
@@ -119,7 +124,7 @@ class AssociationDiscoveryController extends Controller
         $selection = $request->session()->get(self::SELECTION, []);
         $municipality = Municipality::query()->where('is_active', true)->find($selection['municipality_id'] ?? 0);
         $association = $municipality ? $this->inMunicipality($municipality)->with('barangay')->find($selection['association_id'] ?? 0) : null;
-        if (! $association?->membership_applications_open) {
+        if (! $association || ! app(MembershipIntake::class)->isOpen($association)) {
             $request->session()->forget(self::SELECTION);
 
             return redirect()->route('public.application')->with('status', 'Choose an association that is accepting applications to continue.');
@@ -150,7 +155,8 @@ class AssociationDiscoveryController extends Controller
 
     private function inMunicipality(Municipality $municipality): Builder
     {
-        return Association::query()->whereNull('archived_at')
+        return Association::query()
+            ->whereIn('associations.id', app(ProjectSites::class)->publicAssociationIds())
             ->whereHas('barangay', fn (Builder $query) => $query->where('municipality_id', $municipality->id));
     }
 

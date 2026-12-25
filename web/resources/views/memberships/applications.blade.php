@@ -33,7 +33,12 @@
                 <summary class="cursor-pointer font-semibold text-[#125db2]">Review decision</summary>
                 <form method="POST" action="{{ route('membership-applications.decide', $application->id) }}" class="admin-project-form mt-3">
                     @csrf
-                    <x-admin.project-field :id="'decline-'.$application->id" name="decline_reason" label="Reason for declining" type="textarea" maxlength="2000" />
+                    <x-admin.project-field :id="'decline-'.$application->id" name="decline_reason" label="Reason shown to the applicant when declining" type="select">
+                        <option value="">Choose a reason</option>
+                        @foreach (\App\Support\MembershipDeclineReason::cases() as $reason)
+                            <option value="{{ $reason->value }}" @selected(old('decline_reason') === $reason->value)>{{ $reason->label() }}</option>
+                        @endforeach
+                    </x-admin.project-field>
                     <div class="flex flex-wrap gap-3">
                         <button class="workspace-button" name="decision" value="declined">Decline application</button>
                         @if ($application->status === 'verified' && $application->attendance_streak >= 3)

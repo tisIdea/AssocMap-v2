@@ -6,7 +6,7 @@
     <x-admin.feedback />
     <nav aria-label="Association workspace" class="flex flex-wrap gap-4">
         <a href="{{ route('member.activities', $membership->association_id) }}">Association Activities</a>
-        @if (array_intersect(['secretary', 'president'], $positions))
+        @if (array_intersect(['secretary', 'president', 'vice_president'], $positions))
             <a href="{{ route('member.meetings', $membership->association_id) }}">Manage meetings</a>
         @endif
         @if (array_intersect(['president', 'vice_president'], $positions))
@@ -14,14 +14,23 @@
         @endif
     </nav>
     @if (in_array('president', $positions, true))
+        @php
+            $intake = app(\App\Services\MembershipIntake::class);
+            $applicationsOpen = $intake->isOpen($membership->association);
+            $intakeClosed = $intake->closedAt($membership->association) !== null;
+        @endphp
         <form method="POST" action="{{ route('membership-applications.open', $membership->association_id) }}" class="workspace-card admin-record-panel">
             @csrf
             @method('PATCH')
             <h2>New membership applications</h2>
-            <p>Applications are {{ $membership->association->membership_applications_open ? 'open' : 'closed' }}.</p>
-            <button class="workspace-button" name="open" value="{{ $membership->association->membership_applications_open ? '0' : '1' }}">
-                {{ $membership->association->membership_applications_open ? 'Close applications' : 'Open applications' }}
-            </button>
+            <p>Applications are {{ $applicationsOpen ? 'open' : 'closed' }}.</p>
+            @if ($intakeClosed)
+                <p class="text-sm">The qualifying meeting cutoff has passed.</p>
+            @else
+                <button class="workspace-button" name="open" value="{{ $applicationsOpen ? '0' : '1' }}">
+                    {{ $applicationsOpen ? 'Close applications' : 'Open applications' }}
+                </button>
+            @endif
         </form>
     @endif
     <section class="workspace-card admin-record-panel">

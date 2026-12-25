@@ -19,7 +19,7 @@
             <li>Look for the <strong>Accepting applications</strong> badge. Choose <strong>View association</strong> to check its location and projects before applying.</li>
             @break
         @case(3)
-            @if ($association->membership_applications_open)
+            @if (app(\App\Services\MembershipIntake::class)->isOpen($association))
                 <li>Check the association’s barangay and projects. Choose <strong>Apply for membership</strong> to start.</li>
                 <li>Have one of these ready for the next step. A PhilSys card, Philippine driver’s license, or voter’s ID needs both sides. An ePhilID or Digital National ID needs one image showing your photo and details.</li>
             @else

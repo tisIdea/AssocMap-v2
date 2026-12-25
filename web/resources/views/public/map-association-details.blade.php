@@ -17,7 +17,7 @@
         @if ($municipality->is_active)<a href="{{ route('public.application.profile', [$municipality, $association]) }}">View full profile</a>@endif
         <form method="POST" action="{{ route('public.application.start', [$municipality, $association]) }}">
             @csrf
-            <button type="submit" @disabled(! $municipality->is_active || ! $association->membership_applications_open)>Apply for membership</button>
+            <button type="submit" @disabled(! $municipality->is_active || ! app(\App\Services\MembershipIntake::class)->isOpen($association))>Apply for membership</button>
         </form>
     </div>
     <details>

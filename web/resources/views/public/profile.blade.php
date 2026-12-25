@@ -26,7 +26,7 @@
                             <a href="{{ route('public.application.map', [$municipality, $association]) }}" class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#c3c6d0] bg-white px-3 !text-xs font-semibold !text-[#00274e] hover:bg-[#ebf2fc]"><x-icon name="map-outline" stroke-width="1.5" class="size-4 text-[#125db2]" /> View project map</a>
                             <form method="POST" action="{{ route('public.application.start', [$municipality, $association]) }}">
                                 @csrf
-                                <button @disabled(! $association->membership_applications_open) class="application-primary inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#125db2] px-3 !text-xs font-semibold !text-white hover:bg-[#00274e] disabled:cursor-not-allowed disabled:opacity-50"><x-icon name="clipboard-check-outline" stroke-width="1.5" class="size-4" /> Apply for membership</button>
+                                <button @disabled(! app(\App\Services\MembershipIntake::class)->isOpen($association)) class="application-primary inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#125db2] px-3 !text-xs font-semibold !text-white hover:bg-[#00274e] disabled:cursor-not-allowed disabled:opacity-50"><x-icon name="clipboard-check-outline" stroke-width="1.5" class="size-4" /> Apply for membership</button>
                             </form>
                         </div>
                     </div>

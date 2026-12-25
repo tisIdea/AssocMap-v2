@@ -26,6 +26,7 @@
             <div class="admin-record-actions admin-record-panel-actions">
                 <a class="workspace-button" href="{{ route('admin.associations.members.index', $association) }}"><x-workspace-icon name="members" /> View roster and edit members</a>
                 <a href="{{ route('admin.associations.president.edit', $association) }}">Appoint an officer</a>
+                <a href="{{ route('member.meetings', $association) }}">View meeting attendance</a>
             </div>
         </section>
 
@@ -53,14 +54,15 @@
         <section class="workspace-card admin-record-panel" aria-labelledby="applications-heading">
             <div class="admin-record-panel-heading">
                 <h2 id="applications-heading">New membership applications</h2>
-                <x-admin.status :active="(bool) $association->membership_applications_open">{{ $association->membership_applications_open ? 'Accepting applications' : 'Closed to applications' }}</x-admin.status>
+                @php($applicationsOpen = app(\App\Services\MembershipIntake::class)->isOpen($association))
+                <x-admin.status :active="$applicationsOpen">{{ $applicationsOpen ? 'Accepting applications' : 'Closed to applications' }}</x-admin.status>
             </div>
             <dl class="admin-record-facts">
                 @foreach (['submitted' => 'Awaiting verification', 'verified' => 'Awaiting decision', 'approved' => 'Approved', 'declined' => 'Declined'] as $status => $label)
                     <div><dt>{{ $label }}</dt><dd>{{ number_format($applications->get($status, 0)) }}</dd></div>
                 @endforeach
             </dl>
-            <p class="admin-record-note admin-record-panel-actions">The assigned Field Officer verifies applications. The Association President makes the decision.</p>
+            <p class="admin-record-note admin-record-panel-actions">The assigned Field Officer verifies applications. The President or Vice President makes the decision.</p>
         </section>
     </div>
 @endsection

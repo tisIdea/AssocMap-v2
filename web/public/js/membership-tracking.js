@@ -49,7 +49,14 @@
             const content = document.createElement('div'); content.className = 'min-w-0';
             const text = document.createElement('p'); text.className = 'text-sm font-bold text-[#00274e]'; text.textContent = title;
             const time = document.createElement('p'); time.className = 'mt-1 text-xs leading-5 text-slate-600'; time.textContent = date(timestamp);
-            content.append(text, time); item.append(marker, content); timeline.append(item);
+            content.append(text, time);
+            if (title === 'Application declined' && application.decline_reason) {
+                const reason = document.createElement('p');
+                reason.className = 'mt-1 text-sm text-slate-700';
+                reason.textContent = application.decline_reason;
+                content.append(reason);
+            }
+            item.append(marker, content); timeline.append(item);
         }
         if (!['approved', 'declined'].includes(application.status)) {
             const next = document.createElement('li'); next.className = 'flex items-start gap-3 text-sm text-slate-600';
