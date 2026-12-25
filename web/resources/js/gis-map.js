@@ -30,6 +30,19 @@ export function makeMap(root) {
         markerZoomAnimation: animate,
     }).setView(cebu, 9);
 
+    const credits = root.querySelector('[data-map-credits]');
+    if (credits) {
+        // Move the live control so credits still follow the active layers and fallbacks.
+        map.attributionControl.setPrefix(false);
+        credits.append(map.attributionControl.getContainer());
+
+        const toggle = root.querySelector('[data-map-credits-toggle]');
+        toggle.addEventListener('click', () => {
+            const expanded = toggle.getAttribute('aria-expanded') === 'true';
+            toggle.setAttribute('aria-expanded', String(!expanded));
+        });
+    }
+
     const status = root.querySelector('[data-gis-basemap-status]');
     const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -56,10 +69,25 @@ export function makeMap(root) {
     let active;
     let coastline;
     let tileWait;
+    let outgoing;
+    let fadeWait;
 
     function setLayer(key, message = '') {
+        if (key === active && key) {
+            status.textContent = message;
+            return;
+        }
         clearTimeout(tileWait);
-        if (active) layers[active].remove();
+        clearTimeout(fadeWait);
+        if (outgoing && (outgoing === key || !key || fadeWait != null)) {
+            layers[outgoing].remove();
+            outgoing = undefined;
+        }
+        fadeWait = undefined;
+        if (active) {
+            if (animate && key && !outgoing) outgoing = active;
+            else layers[active].remove();
+        }
         active = key;
         status.textContent = message;
         for (const [name, input] of Object.entries(inputs)) {
@@ -100,6 +128,16 @@ export function makeMap(root) {
         layer?.on('loading', () => { loaded = false; });
         layer?.on('tileload', () => {
             if (active !== key) return;
+            if (!loaded && outgoing && fadeWait === undefined) {
+                // Leaflet fades each new tile over the old style before we remove it.
+                const fadingLayer = outgoing;
+                fadeWait = setTimeout(() => {
+                    if (outgoing !== fadingLayer) return;
+                    layers[fadingLayer].remove();
+                    outgoing = undefined;
+                    fadeWait = undefined;
+                }, 220);
+            }
             loaded = true;
             clearTimeout(tileWait);
             coastline?.remove();
@@ -181,9 +219,9 @@ export function addPin(layer, point, { label, type, draggable = false, onSelect 
     return marker;
 }
 
-export function fitPins(map, points) {
-    if (points.length) map.fitBounds(L.latLngBounds(points), { maxZoom: 13, padding: [32, 32], animate: false });
-    else map.setView(cebu, 9, { animate: false });
+export function fitPins(map, points, animate = false) {
+    if (points.length) map.fitBounds(L.latLngBounds(points), { maxZoom: 13, padding: [32, 32], animate });
+    else map.setView(cebu, 9, { animate });
 }
 
 export function connectPinEditor(map, form) {

@@ -12,7 +12,7 @@
         $formContext = ['workspace' => 'gis', 'selected_project' => $filters['project'] ?? null] + Arr::except($browseParams, 'project');
     @endphp
     <x-admin.page-header title="GIS Mapping" description="Find, map, and review project locations.">
-        @if ($projects->isNotEmpty())
+        @if ($staff->staff_role === 'field_officer' && $projects->isNotEmpty())
             <a class="workspace-button" href="{{ route('gis.index', array_merge($browseParams, ['view' => 'map', 'mode' => 'add'])) }}#location-details">
                 <x-workspace-icon name="plus" /> Add location
             </a>
@@ -67,9 +67,9 @@
             @if ($selected)
                 @include('gis.details')
             @endif
-            @if ($editing)
+            @if ($editing && ($selected || $staff->staff_role === 'field_officer'))
                 @include('gis.editor')
-            @elseif ($mode === 'add')
+            @elseif ($mode === 'add' && $staff->staff_role === 'field_officer')
                 <form class="admin-stacked-form" method="GET" action="{{ route('gis.index') }}">
                     @foreach (Arr::except($filters, 'project') as $key => $value)
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">

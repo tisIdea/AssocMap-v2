@@ -54,6 +54,8 @@ Route::post('/_development/testing', function (Request $request) {
 
 Route::view('/map', 'public-map')->name('public.map');
 Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicGeoJson'])->name('public.project-sites');
+Route::post('/map/project-sites/{site}/route', [ProjectSiteController::class, 'publicRoute'])
+    ->whereNumber('site')->middleware('throttle:10,1,public-project-route')->name('public.project-sites.route');
 Route::get('/map/associations/{association}', [AssociationDiscoveryController::class, 'mapDetails'])->whereNumber('association')->name('public.map.association');
 Route::get('/application/municipalities/{municipality}/associations/{association}/map', [AssociationDiscoveryController::class, 'map'])
     ->whereNumber(['municipality', 'association'])->name('public.application.map');
@@ -189,7 +191,6 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
         Route::get('/sites', [ProjectSiteController::class, 'index'])->name('projects.sites.index');
         Route::post('/sites', [ProjectSiteController::class, 'store'])->name('projects.sites.store');
         Route::put('/sites/{site}', [ProjectSiteController::class, 'update'])->name('projects.sites.update');
-        Route::patch('/sites/{site}/publication', [ProjectSiteController::class, 'setPublication'])->name('projects.sites.publication');
         Route::delete('/sites/{site}', [ProjectSiteController::class, 'destroy'])->name('projects.sites.destroy');
     });
 

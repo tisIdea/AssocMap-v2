@@ -9,28 +9,50 @@ const locationErrors = {
     3: 'Location request timed out. Try again.',
 };
 
-export function connectMyLocation(root, map, onLocated) {
+export function connectMyLocation(root, map, onLocated, showVectorLocation) {
     const button = root.querySelector('[data-map-locate]');
     if (!button) return;
 
     const status = root.querySelector('[data-location-status]');
-    const location = L.layerGroup().addTo(map);
+    const location = map ? L.layerGroup().addTo(map) : null;
+    let dismissTimer;
+    let fade;
 
     function report(message, state) {
+        // Cancel the previous toast so a retry cannot dismiss its own feedback early.
+        clearTimeout(dismissTimer);
+        fade?.cancel();
         status.textContent = message;
         button.dataset.locationState = state;
         button.setAttribute('aria-busy', String(state === 'loading'));
         button.setAttribute('aria-disabled', String(state === 'loading'));
+        if (state === 'loading') return;
+
+        dismissTimer = setTimeout(() => {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                status.textContent = '';
+                return;
+            }
+            fade = status.animate([{ opacity: 1 }, { opacity: 0 }], 200);
+            fade.onfinish = () => { status.textContent = ''; };
+        }, 5000);
     }
 
     function showPosition({ coords }) {
         const point = L.latLng(coords.latitude, coords.longitude);
         if (!projectArea.contains(point)) {
-            location.clearLayers();
+            location?.clearLayers();
+            showVectorLocation?.(null);
             report('You are outside the project map area. You can still browse published sites.', 'error');
             return;
         }
 
+        if (showVectorLocation) {
+            showVectorLocation(point, coords.accuracy);
+            onLocated();
+            report('Location found.', 'located');
+            return;
+        }
         location.clearLayers();
         let zoom = Math.max(map.getZoom(), 16);
         if (Number.isFinite(coords.accuracy) && coords.accuracy > 0) {

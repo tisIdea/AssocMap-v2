@@ -91,6 +91,7 @@ class AssociationDiscoveryController extends Controller
     {
         // A site can still be browsed when its municipality is closed to applications.
         $association = Association::query()->whereNull('archived_at')
+            ->whereIn('associations.id', app(ProjectSites::class)->publicAssociationIds())
             ->withRegisterDetails(now('Asia/Manila')->toDateString())->findOrFail($association);
         $municipality = $association->barangay->municipality;
         $projects = $association->projects()->whereNull('archived_at')->with('commodity:id,name')

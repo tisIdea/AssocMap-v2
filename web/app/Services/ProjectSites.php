@@ -8,11 +8,14 @@ use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use stdClass;
 
 class ProjectSites
 {
+    private const STAFF_COLUMNS = [
+        'id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at',
+    ];
+
     public function __construct(private AssociationWorkflowAccess $access) {}
 
     public function index(User $actor, Project $project): array
@@ -23,50 +26,36 @@ class ProjectSites
     public function page(User $actor, Project $project): LengthAwarePaginator
     {
         return $this->forStaff($actor, $project, fn (Project $project) => $this->sites($project)
-            ->select('id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at')
+            ->select(self::STAFF_COLUMNS)
             ->orderBy('id')->paginate(25));
     }
 
     public function get(User $actor, Project $project, string $siteId): stdClass
     {
         return $this->forStaff($actor, $project, fn (Project $project) => $this->sites($project)->where('id', $siteId)
-            ->firstOrFail(['id', 'barangay_id', 'name', 'longitude', 'latitude', 'published_at']));
+            ->firstOrFail(self::STAFF_COLUMNS));
     }
 
     public function create(User $actor, Project $project, array $data): int
     {
-        return $this->forStaff($actor, $project, function (Project $project) use ($data): int {
+        return $this->forStaff($actor, $project, function (Project $project, User $staff) use ($data): int {
+            abort_unless($staff->staff_role === 'field_officer', 403);
             $this->requireMappingEligibility($project);
 
-            return DB::table('project_sites')->insertGetId($data + ['project_id' => $project->id]);
+            return DB::table('project_sites')->insertGetId($data + [
+                'project_id' => $project->id, 'published_at' => now(), 'published_by' => $staff->id,
+            ]);
         });
     }
 
     public function update(User $actor, Project $project, string $siteId, array $data): void
     {
-        $this->forStaff($actor, $project, function (Project $project) use ($siteId, $data): void {
+        $this->forStaff($actor, $project, function (Project $project, User $staff) use ($siteId, $data): void {
             $this->requireMappingEligibility($project);
             $site = $this->lockSite($project, $siteId);
-            // Coordinate or label changes require a fresh publication decision.
-            $this->sites($project)->where('id', $site->id)->update($data + $this->unpublishedFields());
-        });
-    }
-
-    public function setPublication(User $actor, Project $project, string $siteId, bool $publish): void
-    {
-        $this->forStaff($actor, $project, function (Project $project, User $staff) use ($siteId, $publish): void {
-            $site = $this->lockSite($project, $siteId);
-            if ($publish && ! $this->eligibleProjects()->where('projects.id', $project->id)->exists()) {
-                throw ValidationException::withMessages(['published' => 'Publish only sites on approved, eligible projects.']);
-            }
-
-            if ($publish === ($site->published_at !== null)) {
-                return;
-            }
-
-            $this->sites($project)->where('id', $site->id)->update($publish
-                ? ['published_at' => now(), 'published_by' => $staff->id, 'updated_at' => now()]
-                : $this->unpublishedFields());
+            $publication = $staff->staff_role === 'field_officer' && $site->published_at === null
+                ? ['published_at' => now(), 'published_by' => $staff->id] : [];
+            $this->sites($project)->where('id', $site->id)->update($data + $publication + ['updated_at' => now()]);
         });
     }
 
@@ -92,16 +81,18 @@ class ProjectSites
 
     public function publicGeoJson(?int $associationId = null): array
     {
-        // Public discovery exposes only the fields below from eligible, published sites.
         abort_unless(DB::getDriverName() === 'pgsql', 503);
-        $features = $this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
+
+        // Public discovery exposes only the fields below from eligible, published sites.
+        $features = $this->publishedSites()
+            ->leftJoin('commodities', 'commodities.id', '=', 'projects.commodity_id')
             ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
             ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
-            ->whereNotNull('project_sites.published_at')->whereNull('project_sites.archived_at')
             ->when($associationId !== null, fn (Builder $query) => $query->where('projects.association_id', $associationId))
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
-                'projects.project_name', 'projects.association_id', 'associations.name as association_name', 'associations.membership_applications_open', 'barangays.name as barangay', 'municipalities.name as municipality'])
+                'projects.project_name', 'projects.association_id', 'associations.name as association_name', 'associations.membership_applications_open',
+                'barangays.name as barangay', 'municipalities.name as municipality', 'commodities.name as species', 'projects.production_system'])
             ->map(fn ($site) => [
                 'type' => 'Feature', 'id' => $site->id,
                 'geometry' => ['type' => 'Point', 'coordinates' => [(float) $site->longitude, (float) $site->latitude]],
@@ -111,10 +102,32 @@ class ProjectSites
                     'association_name' => $site->association_name,
                     'membership_applications_open' => (bool) $site->membership_applications_open,
                     'barangay' => $site->barangay, 'municipality' => $site->municipality,
+                    'species' => $site->species, 'farming_method' => $site->production_system,
                 ],
             ])->all();
 
         return ['type' => 'FeatureCollection', 'features' => $features];
+    }
+
+    public function publicCoordinates(int $siteId): array
+    {
+        abort_unless(DB::getDriverName() === 'pgsql', 503);
+
+        $site = $this->publishedSites()->where('project_sites.id', $siteId)
+            ->firstOrFail(['project_sites.longitude', 'project_sites.latitude']);
+
+        return [(float) $site->longitude, (float) $site->latitude];
+    }
+
+    public function publicAssociationIds(): Builder
+    {
+        return $this->publishedSites()->select('projects.association_id');
+    }
+
+    private function publishedSites(): Builder
+    {
+        return $this->eligibleProjects()->join('project_sites', 'project_sites.project_id', '=', 'projects.id')
+            ->whereNotNull('project_sites.published_at')->whereNull('project_sites.archived_at');
     }
 
     private function forStaff(User $actor, Project $project, Closure $operation): mixed

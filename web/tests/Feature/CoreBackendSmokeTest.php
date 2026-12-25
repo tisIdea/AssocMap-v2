@@ -9,13 +9,17 @@ use App\Services\MembershipApplications;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\PublicProjectSiteFixture;
 
 class CoreBackendSmokeTest extends AssociationTestCase
 {
+    use PublicProjectSiteFixture;
+
     private const DAY = '2026-11-28';
 
     public function test_admin_establishes_an_association_and_registers_an_approved_project(): void
@@ -59,20 +63,26 @@ class CoreBackendSmokeTest extends AssociationTestCase
 
     private function assertAdminPinWorkflow(Project $project): void
     {
+        DB::table('commodities')->insertOrIgnore(['name' => 'Milkfish']);
+        $project->forceFill([
+            'commodity_id' => DB::table('commodities')->where('name', 'Milkfish')->value('id'),
+            'production_system' => 'Fish cage',
+        ])->save();
+
         $editor = route('admin.projects.sites', $project);
         $sites = route('projects.sites.store', $project);
         $headers = ['Accept' => 'text/html'];
         $pin = ['name' => 'Smoke test pin', 'barangay_id' => $this->barangayId, 'latitude' => '10.25', 'longitude' => '123.75'];
 
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee($editor)->assertSee('Closure review');
-        $this->get($editor)->assertOk()->assertSee('Add a pin')->assertHeader('Cache-Control', 'no-store, private');
-        $this->from($editor)->post($sites, array_replace($pin, ['latitude' => '91']), $headers)
-            ->assertRedirect($editor)->assertSessionHasErrors('latitude');
-        $this->post($sites, $pin, $headers)->assertRedirect($editor)->assertSessionHasNoErrors();
+        $this->get($editor)->assertOk()->assertDontSee('Add a pin')->assertHeader('Cache-Control', 'no-store, private');
+        $this->postJson($sites, $pin)->assertForbidden();
+        $this->actingAs($this->officer)->postJson($sites, array_replace($pin, ['latitude' => '91']))
+            ->assertUnprocessable()->assertJsonValidationErrors('latitude');
+        $this->postJson($sites, $pin)->assertCreated();
         $site = DB::table('project_sites')->sole();
-        $publication = route('projects.sites.publication', [$project, $site->id]);
-        $this->get($editor)->assertOk()->assertSee($pin['name'])->assertSee('Unpublished');
-        $this->patch($publication, ['published' => '1'], $headers)->assertRedirect($editor);
+        $this->assertSame($this->officer->id, (int) $site->published_by);
+        $this->assertNotNull($site->published_at);
 
         $this->app['auth']->guard()->logout();
         $this->get(route('public.map'))->assertOk()->assertSee(route('public.project-sites'));
@@ -89,24 +99,26 @@ class CoreBackendSmokeTest extends AssociationTestCase
                     'association_name' => $project->association->name,
                     'membership_applications_open' => (bool) $project->association->membership_applications_open,
                     'barangay' => 'Test Barangay', 'municipality' => 'Test Municipality',
+                    'species' => 'Milkfish', 'farming_method' => 'Fish cage',
                 ],
             ]],
         ]);
         $this->get($editor)->assertRedirect(route('login'));
         $this->actingAs($this->officer)->get($editor)->assertForbidden();
-        $this->actingAs($this->admin)->patch($publication, ['published' => '0'], $headers)->assertRedirect($editor);
-        $this->getJson(route('public.project-sites'))->assertJsonCount(0, 'features');
+        $this->actingAs($this->admin);
 
         $edit = $editor.'?edit='.$site->id;
         $this->get($edit)->assertOk()->assertSee('Save pin changes')->assertSee('value="10.25"', false);
         $this->put(route('projects.sites.update', [$project, $site->id]), array_replace($pin, ['name' => 'Revised smoke pin']), $headers)
             ->assertRedirect($editor);
-        $this->get($editor)->assertOk()->assertSee('Revised smoke pin')->assertSee('Unpublished');
+        $this->get($editor)->assertOk()->assertSee('Revised smoke pin')->assertSee('Published');
+        $this->getJson(route('public.project-sites'))->assertJsonPath('features.0.properties.name', 'Revised smoke pin');
     }
 
     public function test_new_application_requires_assigned_verification_and_qualifying_attendance(): void
     {
         $association = $this->existingAssociation(1);
+        $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
         [$president] = $this->president($association->id);
         $otherOfficer = $this->otherOfficer();
         $payload = [
@@ -378,6 +390,27 @@ class CoreBackendSmokeTest extends AssociationTestCase
         DB::table('projects')->where('id', $project->id)->update(['implementation_status' => 'Not Started']);
         DB::table('projects')->where('id', $project->id)->update(['archived_at' => now()]);
         $this->getJson($public)->assertJsonCount(0, 'features');
+    }
+
+    public function test_directions_are_available_only_for_published_pins_and_reuse_the_site_coordinates(): void
+    {
+        $this->skipIfNotPostgres();
+        $association = $this->existingAssociation(1);
+        $project = $this->registerProject($association->id);
+        $sites = "/projects/{$project->id}/sites";
+        $pin = ['barangay_id' => $this->barangayId, 'longitude' => 123.75, 'latitude' => 10.25, 'name' => 'Cage site'];
+        $site = $this->actingAs($this->officer)->postJson($sites, $pin)->assertCreated()->json('id');
+        $route = "/map/project-sites/$site/route";
+        $start = ['longitude' => 123.749, 'latitude' => 10.249, 'mode' => 'walk'];
+        config(['services.mapbox.directions_token' => 'pk.stub']);
+        Http::preventStrayRequests();
+        Http::fake(['api.mapbox.com/*' => Http::response(['code' => 'NoRoute'])]);
+        $this->postJson($route, $start)->assertUnprocessable()->assertExactJson(['code' => 'no_route']);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/mapbox/walking/123.749,10.249;123.75,10.25'));
+
+        DB::table('project_sites')->where('id', $site)->update(['published_at' => null, 'published_by' => null]);
+        $this->postJson($route, $start)->assertNotFound();
+        Http::assertSentCount(1);
     }
 
     public function test_gis_workspace_rechecks_current_assignment_for_browsing_and_open_forms(): void

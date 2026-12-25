@@ -10,9 +10,10 @@
     <x-admin.feedback heading="Review the site details." />
 
     <div class="admin-record-sections">
+        @if ($site)
         <section class="workspace-card admin-record-panel" aria-labelledby="site-editor-heading">
             <div class="admin-record-panel-heading"><h2 id="site-editor-heading">{{ $site ? 'Edit pin' : 'Add a pin' }}</h2></div>
-            <p class="admin-record-note">Enter the site’s physical location in decimal degrees. Saving a new or edited pin makes it unpublished until you publish it.</p>
+            <p class="admin-record-note">Enter the site’s physical location in decimal degrees. Administrators can maintain existing pins.</p>
             <form class="admin-stacked-form" data-pin-editor method="POST"
                 action="{{ $site ? route('projects.sites.update', [$project, $site->id]) : route('projects.sites.store', $project) }}">
                 @csrf
@@ -40,6 +41,7 @@
                 <x-project-map label="Pin location preview" />
             </form>
         </section>
+        @endif
 
         <section class="workspace-card admin-record-panel" aria-labelledby="project-pins-heading">
             <div class="admin-record-panel-heading">
@@ -56,18 +58,6 @@
                         <div class="admin-record-actions">
                             <x-admin.status :active="$record->published_at !== null">{{ $record->published_at ? 'Published' : 'Unpublished' }}</x-admin.status>
                             <a href="{{ route('admin.projects.sites', ['project' => $project, 'edit' => $record->id]) }}">Edit pin<span class="workspace-sr-only"> {{ $record->name }}</span></a>
-                            @if ($record->published_at || ($project->approval_document_id && $project->implementation_status !== 'Cancelled'))
-                                <form action="{{ route('projects.sites.publication', [$project, $record->id]) }}" method="POST">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="published" value="{{ $record->published_at ? '0' : '1' }}">
-                                    <button class="workspace-button {{ $record->published_at ? 'workspace-button-secondary' : '' }}" type="submit">
-                                        {{ $record->published_at ? 'Unpublish' : 'Publish' }}<span class="workspace-sr-only"> {{ $record->name }}</span>
-                                    </button>
-                                </form>
-                            @else
-                                <p class="admin-record-note">Publication requires an eligible project with an approval PDF.</p>
-                            @endif
                         </div>
                     </li>
                 @empty
