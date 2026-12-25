@@ -345,9 +345,15 @@ function initTimeline(form) {
 
 document.querySelectorAll('.timeline-filters').forEach(initTimeline);
 
-document.querySelectorAll('.account-requests form').forEach((form) => {
+const verificationDialog = document.getElementById('verify-application');
+verificationDialog?.addEventListener('close', () => {
+    verificationDialog.querySelector('[name="verified"]').checked = false;
+});
+
+document.querySelectorAll('.account-requests form, [data-verification-form]').forEach((form) => {
     window.addEventListener('pageshow', () => {
         form.removeAttribute('aria-busy');
+        if (form.hasAttribute('data-verification-form')) verificationDialog?.close();
         const button = form.querySelector('[data-submit-label]');
         if (button) {
             button.disabled = false;
@@ -363,12 +369,12 @@ document.querySelectorAll('.account-requests form').forEach((form) => {
         if (event.submitter) {
             event.submitter.dataset.submitLabel = event.submitter.textContent;
             event.submitter.disabled = true;
-            event.submitter.textContent = form.method === 'get' ? 'Loading?' : 'Submitting?';
+            event.submitter.textContent = form.hasAttribute('data-verification-form') ? 'Verifying...' : form.method === 'get' ? 'Loading?' : 'Submitting?';
         }
     });
 });
 
-document.querySelector('.system-users, .member-dashboard')?.addEventListener('click', (event) => {
+document.querySelector('.system-users, .member-dashboard, [data-application-review]')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-user-open], [data-user-close]');
     if (!button) return;
 
@@ -376,6 +382,52 @@ document.querySelector('.system-users, .member-dashboard')?.addEventListener('cl
     current?.close();
     current?.querySelector('form')?.reset();
     if (button.dataset.userOpen) {
-        document.getElementById(button.dataset.userOpen).showModal();
+        const dialog = document.getElementById(button.dataset.userOpen);
+        if (dialog.id === 'verify-application') {
+            const form = dialog.closest('form');
+            if (![...form.elements].filter(control => !dialog.contains(control)).every(control => control.reportValidity())) return;
+            dialog.querySelector('[name="verified"]').checked = false;
+        }
+        dialog.showModal();
     }
 });
+
+document.querySelectorAll('[data-workflow-form]').forEach(form => {
+    const dialog = form.querySelector('dialog');
+    form.querySelector('[data-confirm-open]')?.addEventListener('click', () => {
+        if (form.reportValidity()) dialog.showModal();
+    });
+    form.querySelector('[data-confirm-close]')?.addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', event => {
+        if (form.ariaBusy === 'true' || (dialog && !dialog.open)) {
+            event.preventDefault();
+            return;
+        }
+        form.ariaBusy = 'true';
+        const button = form.querySelector('[type="submit"], button:not([type])');
+        button.disabled = true;
+        const label = button.textContent;
+        button.textContent = 'Saving...';
+        window.addEventListener('pageshow', () => {
+            form.removeAttribute('aria-busy');
+            button.disabled = false;
+            button.textContent = label;
+            dialog?.close();
+        }, { once: true });
+    });
+});
+
+const attendance = document.querySelector('[data-attendance]');
+if (attendance) {
+    const applicants = [...attendance.querySelectorAll('input[type="checkbox"]')];
+    const update = () => {
+        const present = applicants.filter(input => input.checked).length;
+        const changed = applicants.some(input => input.checked !== input.defaultChecked);
+        document.querySelector('[data-finalize]').disabled = changed;
+        attendance.querySelector('[data-attendance-summary]').textContent =
+            present + ' present, ' + (applicants.length - present) + ' absent' +
+            (changed ? ' - Save changes before finalizing.' : '');
+    };
+    attendance.addEventListener('change', update);
+    update();
+}

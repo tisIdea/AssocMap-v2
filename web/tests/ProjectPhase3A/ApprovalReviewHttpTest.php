@@ -202,6 +202,22 @@ final class ApprovalReviewHttpTest extends TestCase
         $this->getJson(self::URL.'/sources/'.$this->coastal->id)->assertForbidden();
     }
 
+    public function test_database_worker_processes_a_private_pdf_review(): void
+    {
+        $queue = 'pdf-review-'.Str::uuid();
+        config(['queue.default' => 'database', 'queue.connections.database.queue' => $queue]);
+        $this->fakeLayout();
+        $this->actingAs($this->admin);
+        $id = $this->start()->assertAccepted()->assertJsonPath('status', 'processing')->json('id');
+        Process::assertNothingRan();
+        $this->assertDatabaseHas('jobs', ['queue' => $queue]);
+        $this->artisan('queue:work', ['connection' => 'database', '--queue' => $queue, '--once' => true])->assertSuccessful();
+        $this->assertDatabaseMissing('jobs', ['queue' => $queue]);
+        $this->getJson(self::URL.'/'.$id)->assertOk()->assertJsonPath('status', 'ready');
+        Process::assertRanTimes(fn () => true, 1);
+        $this->assertNothingImported();
+    }
+
     public function test_admin_can_upload_poll_review_and_download_privately(): void
     {
         Queue::fake();

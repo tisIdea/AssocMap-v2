@@ -35,11 +35,16 @@ class WorkspaceNavigationTest extends AssociationTestCase
     public function test_unfinished_pages_keep_the_correct_role_navigation_and_only_a_page_title(): void
     {
         $member = User::factory()->create(['staff_role' => null]);
+        $association = $this->existingAssociation(1);
+        UuidFixtures::insert(DB::table('memberships'), [
+            'association_id' => $association->id, 'user_id' => $member->id,
+            'first_name' => 'Reports', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
+        ]);
 
         foreach ([
             [$this->admin, '/admin/reports', 'Audit Log', '/field-officer/reports', 'Reports and Analytics'],
             [$this->officer, '/field-officer/reports', 'Association Management', '/member/reports', 'Reports and Analytics'],
-            [$member, '/member/reports', 'Member Applications', '/admin/reports', 'Reports &amp; Analytics'],
+            [$member, '/member/reports', 'Submit Issues', '/admin/reports', 'Reports and Analytics'],
         ] as [$user, $url, $roleLink, $otherWorkspace, $title]) {
             $this->actingAs($user)->get($url)->assertOk()
                 ->assertHeader('Cache-Control', 'no-store, private')
@@ -131,13 +136,16 @@ class WorkspaceNavigationTest extends AssociationTestCase
             'association_id' => $assigned->id, 'user_id' => $member->id,
             'first_name' => 'Visible', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
+        $commodity = DB::table('commodities')->insertGetId(['name' => 'Navigation '.str()->ulid()]);
         foreach (['Assigned' => $assigned, 'Outside' => $other] as $label => $association) {
             $project = UuidRecord::insert(DB::table('projects'), [
                 'project_code' => 'AQ-WORKSPACE-'.$label, 'project_name' => $label.' Project',
+                'commodity_id' => $commodity, 'production_system' => 'Cage culture',
                 'association_id' => $association->id, 'created_by' => $this->admin->id,
             ]);
             UuidFixtures::insert(DB::table('project_trainings'), [
-                'project_id' => $project, 'title' => $label.' Training', 'held_on' => '2026-11-27',
+                'project_id' => $project, 'association_id' => $association->id,
+                'title' => $label.' Training', 'held_on' => '2026-11-27',
                 'recorded_by' => $this->admin->id,
             ]);
             UuidFixtures::insert(DB::table('association_meetings'), [

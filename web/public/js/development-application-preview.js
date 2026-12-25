@@ -12,7 +12,7 @@
         return {
             tracking_number: receipt.tracking_number, submitted_at: receipt.submitted_at,
             association: 'TEST Association', status: 'submitted', verified_at: null, decided_at: null,
-            details: { first_name: 'Example', last_name: 'Applicant' }, documents: [],
+            account_access: 'awaiting_approval', attendance: { streak: 0, upcoming: [], history: [] },
         };
     }
     function create() {

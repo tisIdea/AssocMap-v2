@@ -93,6 +93,11 @@ class AssociationActivities
             if ($row->activity_type === 'Delivery') {
                 $row->title = StockingMaterial::deliveryLabel($row->title);
             }
+            if ($meeting) {
+                $row->status_label = AssociationMeetings::statusLabel($row->status, $row->activity_date);
+
+                return $row;
+            }
             $row->status_label = $row->activity_type === 'Training' ? ProjectTrainingRecords::label($row->status, $row->activity_date) : match ($row->status) {
                 'completed', 'finalized' => 'Completed',
                 'cancelled' => 'Cancelled',

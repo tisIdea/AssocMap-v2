@@ -334,13 +334,19 @@ trait ProjectGalleryScenarios
         $sites->publish($this->fo, $project, $next, $this->today);
         $upload = route('projects.photos.store', $project);
         $this->actingAs($this->fo);
+        $browse = route('public.application.associations', $this->barangay->municipality_id);
+        $profile = route('public.application.profile', [$this->barangay->municipality_id, $this->association]);
+        $images = [];
         foreach (['Private image', 'Visible on both sites'] as $caption) {
             $id = $this->post($upload, ['photo' => UploadedFile::fake()->image('pin.png'), 'caption' => $caption],
                 ['Accept' => 'application/json'])->assertCreated()->json('id');
+            $images[] = route('public.map.photo', $id);
         }
         $this->patchJson("$upload/$id/visibility", ['published' => true])->assertOk();
         $public = route('public.map.photo', $id);
         auth('web')->forgetUser();
+        $this->get($browse)->assertOk()->assertSee($public)->assertDontSee($images[0])->assertDontSee('project-gallery/');
+        $this->get($profile)->assertOk()->assertSee($project->project_name)->assertDontSee($images[0]);
         foreach ([$first, $next] as $pin) {
             $this->get($url($pin))->assertOk()->assertSee($pin->name)->assertSee('Visible on both sites')
                 ->assertSee($public)->assertDontSee('Private image')->assertDontSee('project-gallery/');
@@ -353,6 +359,8 @@ trait ProjectGalleryScenarios
         $this->get($public)->assertOk();
         $sites->withdraw($this->admin, $project, $next);
         $this->get($public)->assertNotFound();
+        $this->get($browse)->assertOk()->assertDontSee($public)->assertDontSee($images[0]);
+        $this->get($profile)->assertOk()->assertDontSee($project->project_name);
         $this->get($url($next))->assertNotFound();
         $sites->publish($this->admin, $project, $next, $this->today);
         $this->get($public)->assertOk();

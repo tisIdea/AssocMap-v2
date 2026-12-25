@@ -152,8 +152,8 @@ class WorkspaceProjectEvents
     {
         return DB::table('association_meetings as activity')->join('associations', 'associations.id', '=', 'activity.association_id')
             ->whereIn('activity.association_id', clone $associations)
-            ->where('activity.starts_at', '>=', $start->utc()->toDateTimeString())
-            ->where('activity.starts_at', '<', $end->addDay()->startOfDay()->utc()->toDateTimeString())
+            ->where('activity.starts_at', '>=', AssociationMeetings::databaseInstant($start))
+            ->where('activity.starts_at', '<', AssociationMeetings::databaseInstant($end->addDay()->startOfDay()))
             ->selectRaw("activity.id, cast(null as uuid) as project_id, activity.association_id, cast(null as text) as project_name,
                 associations.name as association_name, 'meetings' as kind, cast(activity.starts_at as text) as activity_date,
                 activity.title, activity.status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, activity.location as venue, cast(null as text) as description");
@@ -179,6 +179,9 @@ class WorkspaceProjectEvents
             'cancelled' => 'Cancelled',
             default => $date->lt($today) ? 'Awaiting completion' : 'Scheduled',
         };
+        if ($meeting) {
+            $event->state = AssociationMeetings::statusLabel($event->status, $event->activity_date);
+        }
         if ($event->kind === 'trainings') {
             $workspace = match ($actor->staff_role) {
                 'system_admin' => 'admin',

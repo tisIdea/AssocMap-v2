@@ -5,11 +5,18 @@ namespace Tests\Feature;
 use App\Mail\AccountMessage;
 use App\Models\AccountRole;
 use App\Models\AssociationPosition;
+use App\Models\Commodity;
+use App\Models\ProjectProductionCycle;
 use App\Models\User;
+use App\Services\Project\ApprovalImport;
+use App\Services\Project\Sites;
+use App\Services\Project\Units;
 use App\Support\UuidRecord;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
 
@@ -27,28 +34,51 @@ class AccountAccessControlTest extends AssociationTestCase
             'user_id' => $member->id, 'association_id' => $assigned->id,
             'first_name' => 'Roster', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
-        $project = UuidRecord::insert(DB::table('projects'), [
-            'association_id' => $assigned->id, 'project_code' => 'ACCESS-1',
-            'project_name' => 'Access test project', 'created_by' => $this->admin->id,
+        Storage::fake('local');
+        $commodity = Commodity::create(['name' => 'Access '.Str::ulid()]);
+        $pdf = UploadedFile::fake()->createWithContent('approval.pdf', "%PDF-1.4\n% ".Str::uuid()."\n%%EOF");
+        $project = app(ApprovalImport::class)->import($this->officer, $assigned, $commodity, $pdf, [
+            'approved' => true, 'program_year' => 2026, 'project_name' => 'Access test project',
+            'production_system' => 'Cage culture', 'production_unit' => 'kg',
+            'lines' => [[
+                'item' => 'Net', 'quantity' => '1', 'unit' => 'piece',
+                'source_allocation' => 'Allocation row 1', 'category' => 'installation_material',
+            ]],
         ]);
-        $delivery = $this->scheduleTestInput($project, [
-            'item' => 'Net', 'quantity' => '1', 'unit' => 'piece', 'scheduled_on' => '2026-11-28',
-        ]);
-        $receiptPath = route('member.projects.receipts.submit', [$project, $delivery]);
-        $receipt = ['receiver_name' => 'Test Receiver', 'receipt_key' => (string) Str::uuid()];
-        $harvest = ['harvest_date' => '2026-11-28', 'quantity' => '5', 'unit' => 'kg'];
+        $input = $project->inputs()->sole();
+        $site = app(Sites::class)->placePin($this->officer, $project, $this->barangayId, 'Access site', 123.95, 10.3);
+        $unit = app(Units::class)->create($this->officer, $project, $site, 'Unit 1', 'Cage');
+        $cycle = new ProjectProductionCycle;
+        $cycle->forceFill([
+            'project_id' => $project->id, 'unit_id' => $unit->id, 'cycle_number' => 1,
+            'commodity_id' => $commodity->id, 'production_system' => $project->production_system,
+            'funding_source' => 'association', 'started_on' => '2026-11-28', 'stocked_count' => 10,
+            'status' => 'growing', 'recorded_by' => $this->admin->id,
+        ])->save();
+        $receiptPath = route('projects.inputs.receipts.store', [$project, $input]);
+        $receipt = [
+            'receiver_name' => 'Test Receiver', 'operation_key' => (string) Str::uuid(),
+            'received_on' => '2026-11-28', 'quantity' => '1', 'unit' => 'piece',
+        ];
+        $harvestPath = route('projects.production.cycles.harvests.store', [$project, $cycle]);
+        $harvest = ['harvest_date' => '2026-11-28', 'quantity' => '5', 'kind' => 'partial', 'operation_key' => (string) Str::uuid()];
 
         $this->actingAs($member)->get('/admin')->assertForbidden();
         $this->get(route('member.associations.show', $unassigned))->assertNotFound();
-        $this->postJson($receiptPath, $receipt)->assertForbidden();
-        $this->postJson(route('projects.production.harvests', $project), $harvest)->assertForbidden();
+        $this->assertFalse($member->can('recordInput', $project));
+        $this->postJson($receiptPath, $receipt)->assertNotFound();
+        $this->assertDatabaseMissing('project_input_receipts', ['input_id' => $input->id]);
+        $this->postJson($harvestPath, $harvest)->assertForbidden();
+        $this->postJson(route('member.projects.receipts.submit', [$project, $input]), $receipt)->assertGone();
+        $this->postJson(route('projects.production.harvests', $project), $harvest)->assertGone();
 
         $this->actingAs($this->admin)->patch(route('admin.associations.president.update', $assigned), [
             'membership_id' => $membership, 'position' => AssociationPosition::Secretary->value,
         ])->assertRedirect(route('admin'));
         $this->actingAs($member);
         $this->postJson($receiptPath, $receipt)->assertCreated();
-        $this->postJson(route('projects.production.harvests', $project), $harvest)->assertForbidden();
+        $this->assertDatabaseHas('project_input_receipts', ['input_id' => $input->id, 'recorded_by' => $member->id]);
+        $this->postJson($harvestPath, $harvest)->assertForbidden();
     }
 
     public function test_security_events_record_only_allowed_audit_fields(): void

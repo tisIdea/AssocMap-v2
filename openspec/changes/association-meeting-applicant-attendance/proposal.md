@@ -6,7 +6,7 @@ Association meeting attendance drives membership qualification. The current writ
 
 - Restrict attendance writes to eligible applicants and retain historical member rows.
 - Reuse the teammate's meeting and queue presentation with scoped data and existing calendar navigation.
-- Keep Field Officer fallback disabled until a transactional audit is available.
+- Keep attendance exclusive to the current Secretary without fallback.
 
 ## Capabilities
 

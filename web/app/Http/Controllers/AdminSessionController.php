@@ -39,6 +39,10 @@ class AdminSessionController extends Controller
         SendAccountMail::deliver($user->email, 'New sign-in to your AssocMap account',
             "Your account signed in on {$time}. If you do not recognize this sign-in, reset your password and contact your AssocMap administrator.");
 
+        if ($user->role === AccountRole::AssociationMember && $request->validated('link_membership')) {
+            return redirect()->route('account.signup');
+        }
+
         return redirect($user->role->home());
     }
 

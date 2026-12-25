@@ -30,7 +30,7 @@ class AssociationMeetings
                 'location' => $data['location'] ?? null,
                 'qualifies_for_membership' => $data['qualifies_for_membership'],
                 'recorded_by' => $president->id,
-                'created_at' => now(), 'updated_at' => now(),
+                'created_at' => self::databaseInstant(now()), 'updated_at' => self::databaseInstant(now()),
             ]);
         }, 3);
     }
@@ -51,11 +51,11 @@ class AssociationMeetings
                 ->whereIn('id', $applicants)->count();
 
             if ($applicantCount !== count($applicants)) {
-                throw ValidationException::withMessages(['application_ids' => 'Select eligible applicants in this association who consented before the meeting started.']);
+                throw ValidationException::withMessages(['application_ids' => 'Select eligible applicants in this association who applied before the meeting started.']);
             }
 
             DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
-                ->whereNotNull('application_id')->delete();
+                ->whereIn('application_id', $this->eligibleApplicants($meeting)->select('id'))->delete();
             $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $secretary->id];
             foreach (array_chunk($applicants, 200) as $batch) {
                 DB::table('meeting_attendance')->insert(array_map(
@@ -69,12 +69,31 @@ class AssociationMeetings
     public function eligibleApplicants(stdClass $meeting): Builder
     {
         return DB::table('membership_applications')->where('association_id', $meeting->association_id)
-            ->whereIn('status', ['submitted', 'verified'])->where('consented_at', '<', $meeting->starts_at);
+            ->whereIn('status', ['submitted', 'verified'])->whereRaw('coalesce(submitted_at, consented_at) < ?', [$meeting->starts_at]);
     }
 
-    public function decide(User $actor, AssociationMeetingReference $reference, string $status): void
+    public static function statusLabel(string $status, string $startsAt): string
     {
-        DB::transaction(function () use ($actor, $reference, $status): void {
+        return $status === 'scheduled' && ! CarbonImmutable::parse($startsAt, 'UTC')->isFuture()
+            ? 'Pending Finalization' : ucfirst($status);
+    }
+
+    public function attendanceSummary(stdClass $meeting): array
+    {
+        $applicants = $this->eligibleApplicants($meeting)
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            ->get(['id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status']);
+        $attendance = DB::table('meeting_attendance')->where('association_id', $meeting->association_id)
+            ->where('meeting_id', $meeting->id)->whereNotNull('application_id')
+            ->orderBy('application_id')->pluck('application_id')->intersect($applicants->pluck('id'))->values();
+        $snapshot = hash('sha256', $applicants->pluck('id')->implode(',').'|'.$attendance->implode(','));
+
+        return compact('applicants', 'attendance', 'snapshot');
+    }
+
+    public function decide(User $actor, AssociationMeetingReference $reference, string $status, ?string $snapshot = null): void
+    {
+        DB::transaction(function () use ($actor, $reference, $status, $snapshot): void {
             $association = $reference->associationId;
             $secretary = $this->lockSecretary($actor, $association);
             $meeting = $this->lockMeeting($reference);
@@ -84,12 +103,15 @@ class AssociationMeetings
 
             if ($status === 'finalized') {
                 $this->requireHeld($meeting);
+                if ($snapshot !== null && $snapshot !== $this->attendanceSummary($meeting)['snapshot']) {
+                    throw ValidationException::withMessages(['meeting' => 'Attendance changed. Review the latest totals before finalizing.']);
+                }
             } elseif ($meeting->status !== 'scheduled') {
                 throw ValidationException::withMessages(['meeting' => 'Only scheduled meetings can be cancelled.']);
             }
 
             $this->rows($association)->where('id', $meeting->id)->update([
-                'status' => $status, 'updated_at' => now(),
+                'status' => $status, 'updated_at' => self::databaseInstant(now()),
                 'finalized_by' => $status === 'finalized' ? $secretary->id : null,
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
             ]);

@@ -1,6 +1,7 @@
 {{-- Shows the membership application steps and review dialogs. --}}
 @extends('layouts.public')
 @use('App\Support\PublicApplicationRequirements')
+@use('App\Services\MembershipDemographics')
 
 @section('title', 'Apply for membership · AssocMap')
 
@@ -77,7 +78,39 @@
                     </section>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach (['first_name' => 'First name *', 'middle_name' => 'Middle name (optional)', 'last_name' => 'Last name *', 'suffix' => 'Suffix (optional)', 'birth_date' => 'Birth date *', 'sex' => 'Sex *'] as $ocrField => $label)
-                            <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}@if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif<input data-ocr-field="{{ $ocrField }}" disabled @if(str_ends_with($label, ' *')) required @endif placeholder="Enter or check your ID details" type="{{ $ocrField === 'birth_date' ? 'date' : 'text' }}" @if ($ocrField === 'birth_date') max="{{ now('Asia/Manila')->toDateString() }}" @else maxlength="{{ $ocrField === 'sex' || $ocrField === 'suffix' ? 30 : 100 }}" @endif class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-100"></label>
+                            @php($control = 'mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-100')
+                            @if ($ocrField === 'suffix')
+                                <div>
+                                    <label for="suffix-choice" class="text-sm font-semibold text-[#00274e]">{{ $label }}</label>
+                                    <select id="suffix-choice" disabled class="{{ $control }}">
+                                        <option value="">None</option>
+                                        @foreach (['Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'Other'] as $suffix)
+                                            <option>{{ $suffix }}</option>
+                                        @endforeach
+                                    </select>
+                                    <label data-other-suffix hidden class="text-sm font-semibold text-[#00274e]">Suffix
+                                        <input data-ocr-field="suffix" disabled maxlength="30" class="{{ $control }}" autocomplete="honorific-suffix">
+                                    </label>
+                                </div>
+                            @else
+                                <label class="block text-sm font-semibold text-[#00274e]">{{ str_replace(' *', '', $label) }}
+                                    @if(str_ends_with($label, ' *')) <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span>@endif
+                                    @if ($ocrField === 'sex')
+                                        <select data-ocr-field="sex" disabled required class="{{ $control }}">
+                                            <option value="">Select sex</option>
+                                            @foreach (MembershipDemographics::SEX_OPTIONS as $sex)
+                                                <option>{{ $sex }}</option>
+                                            @endforeach
+                                        </select>
+                                    @elseif ($ocrField === 'birth_date')
+                                        <input data-ocr-field="birth_date" disabled required type="date" min="0001-01-01"
+                                            max="{{ MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString()) }}" class="{{ $control }}">
+                                        <span class="text-xs font-normal text-slate-600">You must be at least 18 when you apply (Philippine time).</span>
+                                    @else
+                                        <input data-ocr-field="{{ $ocrField }}" disabled @required(str_ends_with($label, ' *')) placeholder="Enter or check your ID details" type="text" maxlength="100" class="{{ $control }}">
+                                    @endif
+                                </label>
+                            @endif
                         @endforeach
                     </div>
                 </fieldset>

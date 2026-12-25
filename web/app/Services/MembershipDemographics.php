@@ -11,6 +11,8 @@ class MembershipDemographics
 
     public const SEX_OPTIONS = ['male' => 'Male', 'female' => 'Female'];
 
+    public const APPLICATION_AGE_MESSAGE = 'You must be at least 18 on the day you apply (Philippine time).';
+
     public const APPROVAL_MESSAGES = [
         'birth_date.required' => 'Enter the member?s birthdate in YYYY-MM-DD format.',
         'birth_date.date_format' => 'Enter a valid birthdate in YYYY-MM-DD format.',

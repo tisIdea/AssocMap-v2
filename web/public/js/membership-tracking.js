@@ -4,11 +4,17 @@
     const message = document.querySelector('[data-tracking-message]');
     const result = document.querySelector('[data-tracking-result]');
     const entry = document.querySelector('[data-tracking-entry]');
-    const groups = {
-        personal: [['first_name', 'First name'], ['middle_name', 'Middle name'], ['last_name', 'Last name'], ['suffix', 'Suffix'], ['birth_date', 'Birth date'], ['sex', 'Sex'], ['id_type', 'ID type']],
-        contact: [['mobile', 'Mobile number'], ['email', 'Email'], ['municipality', 'Municipality'], ['barangay', 'Barangay'], ['address', 'Sitio or street address']],
-        livelihood: [['fishr', 'FishR number'], ['rsbsa', 'RSBSA number'], ['fishing_activity', 'Fishing activity'], ['fishing_activity_other', 'Other fishing activity'], ['livelihood', 'Livelihood background'], ['reason', 'Reason for applying']],
+    const signedIn = form.dataset.signedIn === 'true';
+    const field = name => document.querySelector(`[data-tracking-${name}]`);
+    const accessLabels = {
+        awaiting_approval: 'Awaiting application approval',
+        pending_review: 'Pending administrative review',
+        claimable: 'Approved and eligible to claim',
+        linkable: 'Eligible to link your account',
+        active: 'Active account access',
+        unavailable: 'Account access unavailable',
     };
+    const outcomes = { pending: 'Pending Finalization', attended: 'Attended', missed: 'Missed' };
     const finalEvents = new Map([['approved', 'Application approved'], ['declined', 'Application declined']]);
     const statusLabels = { submitted: 'Submitted', verified: 'Verified', approved: 'Approved', declined: 'Declined' };
     const date = value => {
@@ -18,21 +24,71 @@
         const parsed = new Date(hasOffset ? normalized : `${normalized}Z`);
         return Number.isNaN(parsed.getTime()) ? 'Not available' : `${parsed.toLocaleString('en-PH', {timeZone:'Asia/Manila', dateStyle:'medium', timeStyle:'short'})} (Philippine time)`;
     };
-    function renderFields(details) {
-        for (const [group, fields] of Object.entries(groups)) {
-            const list = document.querySelector(`[data-tracking-group="${group}"]`);
-            list.replaceChildren();
-            for (const [key, label] of fields) {
-                // Earlier applications may still include registration details.
-                if ((key === 'fishr' || key === 'rsbsa') && !details[key]) continue;
-                const item = document.createElement('div');
-                item.className = ['address', 'livelihood', 'reason'].includes(key) ? 'min-w-0 sm:col-span-2' : 'min-w-0';
-                const name = document.createElement('dt'); name.className = 'text-xs font-semibold text-slate-600'; name.textContent = label;
-                const value = document.createElement('dd'); value.className = 'mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800'; value.textContent = details[key] || 'Not provided';
-                item.append(name, value); list.append(item);
-            }
+    function renderMeetings(list, meetings, empty) {
+        list.replaceChildren();
+        for (const meeting of meetings.length ? meetings : [null]) {
+            const item = document.createElement('li');
+            item.className = 'flex flex-wrap items-center justify-between gap-2 py-3';
+            if (meeting) {
+                const info = document.createElement('div');
+                info.className = 'min-w-0 break-words';
+                const title = document.createElement('strong');
+                title.textContent = meeting.title;
+                const time = document.createElement('p');
+                time.className = 'mt-1 text-xs leading-5 text-slate-600';
+                time.textContent = [date(meeting.starts_at), meeting.location].filter(Boolean).join(' - ');
+                info.append(title, time);
+                item.append(info);
+                if (meeting.outcome) {
+                    const badge = document.createElement('span');
+                    badge.className = 'rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800';
+                    badge.textContent = outcomes[meeting.outcome];
+                    item.append(badge);
+                }
+            } else item.textContent = empty;
+            list.append(item);
         }
     }
+
+    function renderAttendance({ attendance, status }) {
+        field('progress').hidden = !attendance;
+        field('records').hidden = !attendance;
+        field('schedule').hidden = !attendance || finalEvents.has(status);
+        field('count').textContent = attendance ? `${attendance.streak}/3` : '';
+        if (!attendance) {
+            field('rule').textContent = 'Attendance records are unavailable. Contact the association for an update.';
+            return;
+        }
+        field('progress').value = attendance.streak;
+        field('rule').textContent = finalEvents.has(status)
+            ? 'Attendance at the time of the decision. Later meetings and finalizations are excluded.'
+            : 'Attend three qualifying meetings in a row. A finalized absence resets the count. Pending meetings pause progress until finalized or cancelled.';
+        renderMeetings(field('history'), attendance.history, 'No qualifying meetings have started yet.');
+        renderMeetings(field('upcoming'), attendance.upcoming, 'No upcoming qualifying meetings scheduled.');
+    }
+
+    function nextAction({ status, account_access: access, attendance }) {
+        if (status === 'declined') return 'This application is closed. Contact the association if you have questions.';
+        if (status === 'approved') {
+            if (access === 'linkable') return signedIn
+                ? 'Confirm your roster name, then use the link sent to your account email.'
+                : 'Sign in with your existing Association Account to link this membership.';
+            if (signedIn && access === 'active') return 'Use the Association Account linked to this membership to open the workspace.';
+            if (access === 'active') return 'Sign in to open your association workspace.';
+            if (access === 'claimable') return 'Use your roster name and birth date to activate a new account. Already have an Association Account? Sign in to link it.';
+            if (access === 'pending_review') return 'Wait for an administrator to review your account request. Check back here for updates.';
+            return 'Contact your association for help with account access.';
+        }
+        if (!attendance) return 'Contact the association for meeting and verification updates.';
+        if (attendance.pending || attendance.history.some(meeting => meeting.outcome === 'pending')) {
+            return 'Pending Finalization. Your progress is saved. Continue attending qualifying meetings while the Secretary finalizes attendance.';
+        }
+        if (attendance.streak === 3) return status === 'submitted'
+            ? 'Attendance is complete. Wait for Field Officer verification.'
+            : 'Verification and attendance are complete. Check back for the application decision.';
+        return attendance.upcoming.length ? 'Attend the next qualifying meeting listed below.' : 'Ask your association when the next qualifying meeting will take place.';
+    }
+
     function renderTimeline(application) {
         const timeline = document.querySelector('[data-tracking-timeline]');
         timeline.replaceChildren();
@@ -57,30 +113,38 @@
     function display(application) {
         const heading = document.querySelector('[data-tracking-association]');
         heading.textContent = application.association;
-        document.querySelector('[data-tracking-number]').textContent = application.tracking_number;
-        document.querySelector('[data-tracking-status]').textContent = `Current status: ${statusLabels[application.status] || 'Unavailable'}`;
-        document.querySelector('[data-tracking-submitted]').textContent = date(application.submitted_at);
+        field('status').textContent = `Current status: ${statusLabels[application.status] || 'Unavailable'}`;
+        field('status').className = 'inline-flex rounded-full px-3 py-1 text-sm font-semibold ' + ({
+            submitted: 'bg-blue-50 text-blue-800', verified: 'bg-indigo-50 text-indigo-800',
+            approved: 'bg-emerald-50 text-emerald-800', declined: 'bg-red-50 text-red-800',
+        }[application.status] || 'bg-slate-100 text-slate-800');
+        field('submitted').textContent = date(application.submitted_at);
+        field('verification').textContent = application.verified_at ? 'Verified' : finalEvents.has(application.status) ? 'Not recorded' : 'Pending verification';
+        field('next').textContent = nextAction(application);
         renderTimeline(application);
-        const claim = document.querySelector('[data-tracking-claim]');
-        claim.hidden = application.status !== 'approved';
-        document.querySelector('[data-tracking-claim-status]').textContent = application.account_linked
-            ? 'Your membership is linked to an account.'
-            : 'Your membership is approved. Claim your account using your roster email.';
-        document.querySelector('[data-tracking-claim-link]').hidden = !!application.account_linked;
-        renderFields(application.details);
-        const documents = document.querySelector('[data-tracking-documents]'); documents.replaceChildren();
-        for (const doc of application.documents.length ? application.documents : [{type:'No supporting documents provided.'}]) {
-            const item = document.createElement('li'); item.className = 'break-words rounded-lg bg-slate-50 px-3 py-2 leading-6'; item.textContent = doc.type + (doc.name ? `: ${doc.name}` : ''); documents.append(item);
-        }
-        document.querySelector('[data-tracking-privacy]').textContent = application.details.privacy_accepted_at ? date(application.details.privacy_accepted_at) : 'Not available';
+        renderAttendance(application);
+        field('claim-status').textContent = accessLabels[application.account_access] || accessLabels.unavailable;
+        field('claim-link').hidden = signedIn || application.status !== 'approved' || application.account_access !== 'claimable';
+        field('existing').hidden = application.status !== 'approved'
+            || !(application.account_access === 'linkable' || (!signedIn && application.account_access === 'claimable'));
+        field('login').hidden = signedIn || application.status !== 'approved' || application.account_access !== 'active';
+        form.reset();
         entry.hidden = true; result.hidden = false; heading.focus();
     }
     function reset() {
         result.hidden = true; entry.hidden = false;
-        for (const selector of ['[data-tracking-association]', '[data-tracking-number]', '[data-tracking-status]', '[data-tracking-submitted]', '[data-tracking-privacy]']) document.querySelector(selector).textContent = '';
-        for (const selector of ['[data-tracking-timeline]', '[data-tracking-documents]', ...Object.keys(groups).map(key => `[data-tracking-group="${key}"]`)]) document.querySelector(selector).replaceChildren();
+        for (const name of ['association', 'status', 'submitted', 'verification', 'next', 'count', 'rule', 'claim-status']) field(name).textContent = '';
+        for (const name of ['timeline', 'history', 'upcoming']) field(name).replaceChildren();
+        field('claim-link').hidden = field('existing').hidden = field('login').hidden = true;
+        field('progress').value = 0;
         form.reset(); message.textContent = '';
     }
+    let requestVersion = 0;
+    window.addEventListener('pagehide', () => {
+        requestVersion++;
+        form.querySelector('[type="submit"]').disabled = false;
+        reset();
+    });
     document.querySelector('[data-tracking-reset]').addEventListener('click', () => { reset(); form.querySelector('[name="tracking_number"]').focus(); });
     function findPreview() {
         const data = new FormData(form);
@@ -90,21 +154,33 @@
     }
 
     async function fetchApplication() {
-        const response = await fetch(form.dataset.url, {method:'POST', body:new FormData(form), cache:'no-store', headers:{Accept:'application/json'}});
+        const response = await fetch(form.action, {method:'POST', body:new FormData(form), cache:'no-store', headers:{Accept:'application/json'}})
+            .catch(() => null);
+        if (!response) throw new Error('Unable to connect. Please try again.');
         if (response.status === 429) throw new Error('Too many attempts. Please wait a moment and try again.');
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || 'Unable to find your application.');
-        return payload;
+        if (response.status === 422) throw new Error('The tracking number is incorrect.');
+        if (!response.ok) throw new Error('Unable to find your application. Refresh and try again.');
+        return response.json().catch(() => { throw new Error('Unable to load your application. Refresh and try again.'); });
     }
     form.addEventListener('submit', async event => {
-        event.preventDefault(); result.hidden = true; message.textContent = 'Finding your application…';
-        const button = form.querySelector('[type="submit"]'); button.disabled = true;
+        event.preventDefault();
+        const button = form.querySelector('[type="submit"]');
+        if (button.disabled) return;
+        result.hidden = true; message.textContent = 'Finding your application…';
+        button.disabled = true;
+        const version = ++requestVersion;
         try {
             const previewControl = document.querySelector('[data-development-test-mode]');
             const previewEnabled = previewControl && window.AssocMapDevelopmentTesting?.enabled();
-            display(previewEnabled ? findPreview() : await fetchApplication()); message.textContent = '';
-        } catch (error) { message.textContent = error.message || 'Unable to connect. Please try again.'; }
-        finally { button.disabled = false; }
+            const application = previewEnabled ? findPreview() : await fetchApplication();
+            if (version !== requestVersion) return;
+            display(application);
+            message.textContent = '';
+        } catch (error) {
+            if (version === requestVersion) message.textContent = error.message || 'Unable to connect. Please try again.';
+        } finally {
+            if (version === requestVersion) button.disabled = false;
+        }
     });
     window.addEventListener('assocmap-development-testing-change', event => { if (!event.detail.enabled && !result.hidden) reset(); });
 })();

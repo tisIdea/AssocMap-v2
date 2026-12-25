@@ -41,7 +41,7 @@ class AdminDashboardController extends Controller
             ...$badges->counts(),
             // TEMP: remove after the projects migrations are applied
             'issues' => ProjectSchema::available() ? Project::query()->withOpenIssues()->count() : 0,
-            'invitations' => $invitations->pending()->where('expires_at', '<=', $updatedAt)->count(),
+            'invitations' => $invitations->pending()->where('expires_at', '<=', $updatedAt->toIso8601String())->count(),
             'municipalities' => $coverage->get('no-association', 0),
         ];
 

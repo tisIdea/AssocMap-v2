@@ -161,6 +161,10 @@ final class ProjectPhase2ATest extends TestCase
 
         parent::setUp();
 
+        if (str_starts_with($this->name(), 'test_training_')) {
+            // Establish assignments before the fixed scheduling scenarios run.
+            $this->trainingClock('2026-12-23 17:00:00');
+        }
         $this->today = now('Asia/Manila')->toDateString();
         $this->yesterday = now('Asia/Manila')->subDay()->toDateString();
         $this->approvalFixtureId = ($committedRace ? 'stock-race-' : 'rollback-').Str::uuid();

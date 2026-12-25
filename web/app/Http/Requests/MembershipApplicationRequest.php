@@ -11,6 +11,12 @@ class MembershipApplicationRequest extends FormRequest
         $registryNumber = ['nullable', 'string', 'max:100', 'not_regex:/[\x00-\x1f\x7f]/'];
 
         return match ($this->route()->getActionMethod()) {
+            'workspace' => [
+                'q' => ['nullable', 'string', 'max:100'],
+                'status' => ['nullable', 'in:submitted,verified,approved,declined'],
+                'association' => ['nullable', 'uuid'],
+                'page' => ['sometimes', 'integer', 'min:1'],
+            ],
             'setOpen' => ['open' => ['required', 'boolean']],
             'verify' => [
                 'verified' => ['accepted'],

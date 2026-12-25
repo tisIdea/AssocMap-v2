@@ -50,7 +50,7 @@
             <h1>{{ $meeting->title }}</h1>
             <p>{{ $association->name }}</p>
             <p>{{ Illuminate\Support\Carbon::parse($meeting->starts_at, 'UTC')->tz('Asia/Manila')->format('M j, Y, g:i A') }}</p>
-            <p>{{ ucfirst($meeting->status) }}</p>
+            <p>{{ \App\Services\AssociationMeetings::statusLabel($meeting->status, $meeting->starts_at) }}</p>
             @if ($meeting->location)<p>{{ $meeting->location }}</p>@endif
             @if ($canManageMeeting)
                 <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage meeting</a>

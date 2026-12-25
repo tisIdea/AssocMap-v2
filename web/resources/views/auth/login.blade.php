@@ -41,6 +41,10 @@
 
                 <form method="POST" action="{{ route('login.store') }}" data-staff-login data-admin-url="{{ route('admin') }}">
                     @csrf
+                    @if (request()->query('link_membership') === '1')
+                        <input type="hidden" name="link_membership" value="1">
+                        <p>Sign in with your existing Association Account to link your membership.</p>
+                    @endif
 
                     <!-- Work Email -->
                     <div class="staff-login-field">

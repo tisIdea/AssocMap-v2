@@ -103,6 +103,7 @@
 
     function responseError(status, result) {
         const fallback = 'Submission could not be completed. Please try again.';
+        if (status === 413) return 'The upload is too large. Use smaller files (up to 5 MB each) and try again.';
         if (status === 422) return Object.values(result?.errors || {}).flat()[0] || result?.message || fallback;
         return fallback;
     }

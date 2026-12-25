@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProjectApprovalReviewController;
 use App\Http\Controllers\ProjectDirectionsController;
 use App\Http\Controllers\ProjectPhotoController;
@@ -102,6 +103,7 @@ foreach (array_keys($contextPages) as $workspace) {
         foreach ($pages as $page => $title) {
             $action = match (true) {
                 $workspace === 'admin' && $page === 'monitoring' => ProjectSiteStatusController::class,
+                $workspace === 'field-officer' && $page === 'member-applications' => [MembershipApplicationController::class, 'workspace'],
                 $page === 'projects' => [ProjectWorkspaceController::class, 'index'],
                 default => WorkspaceDirectoryController::class,
             };

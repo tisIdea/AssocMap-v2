@@ -28,18 +28,16 @@ class AssociationMeetingController extends Controller
                 ->orderByDesc('starts_at')->orderByDesc('id')->paginate(15);
 
             $selected = null;
-            $applicants = $attendance = collect();
+            $summary = [];
             if ($canRecordAttendance && $request->filled('meeting')) {
                 $id = $request->validate(['meeting' => ['uuid']])['meeting'];
                 $selected = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $id)->firstOrFail();
-                $applicants = $workflow->eligibleApplicants($selected)
-                    ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
-                    ->get(['id', 'first_name', 'middle_name', 'last_name', 'suffix']);
-                $attendance = DB::table('meeting_attendance')->where('association_id', $association->id)
-                    ->where('meeting_id', $selected->id)->whereNotNull('application_id')->pluck('application_id');
+                if ($selected->status === 'scheduled') {
+                    $summary = $workflow->attendanceSummary($selected);
+                }
             }
 
-            return compact('association', 'meetings', 'selected', 'applicants', 'attendance', 'canSchedule', 'canRecordAttendance');
+            return compact('association', 'meetings', 'selected', 'canSchedule', 'canRecordAttendance') + $summary;
         }, 3);
 
         return view('member.meetings', $data);
@@ -61,7 +59,7 @@ class AssociationMeetingController extends Controller
 
     public function decide(AssociationMeetingRequest $request, string $association, string $meeting, AssociationMeetings $meetings): Response|RedirectResponse
     {
-        $meetings->decide($request->user('web'), new AssociationMeetingReference($association, $meeting), $request->validated('status'));
+        $meetings->decide($request->user('web'), new AssociationMeetingReference($association, $meeting), $request->validated('status'), $request->validated('attendance_snapshot'));
 
         return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Meeting status updated.');
     }

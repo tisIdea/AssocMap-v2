@@ -11,6 +11,7 @@
             @endforeach
         </ul>
     </li>
+    <li><strong>Eligibility:</strong> You must be at least 18 when you apply and live in the association’s municipality. Your barangay may be different.</li>
     <li><strong>Personal and contact details:</strong> First name, last name, birth date, sex, an email you can access, and an 11-digit Philippine mobile number starting with 09. Add your middle name and suffix if applicable.</li>
     <li><strong>Livelihood:</strong> Briefly describe how you currently earn a living, up to 2,000 characters. If you have no current livelihood or fishing experience, say so. You may also select a fishing activity and give a reason for applying (up to 300 words and 2,000 characters).</li>
     <li><strong>One recent 2×2 ID photo:</strong> This is a separate portrait with a white background, taken within the last six months. Upload as a JPG or PNG, up to 5 MB.</li>

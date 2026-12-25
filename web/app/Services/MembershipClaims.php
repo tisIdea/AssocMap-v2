@@ -8,6 +8,7 @@ use App\Models\AccountRole;
 use App\Models\AccountStatus;
 use App\Models\Association;
 use App\Models\Membership;
+use App\Models\MembershipApplication;
 use App\Models\MembershipClaim;
 use App\Models\User;
 use App\Support\RosterIdentity;
@@ -36,6 +37,82 @@ class MembershipClaims
 
     private const CODE_ATTEMPT_LIMIT = 5;
 
+    public function trackingAccess(MembershipApplication $application, ?User $actor = null): string
+    {
+        if ($application->status !== 'approved') {
+            return $application->status === 'declined' ? 'unavailable' : 'awaiting_approval';
+        }
+
+        $today = now('Asia/Manila')->toDateString();
+        $member = Membership::query()->currentOn($today)->where('association_id', $application->association_id)
+            ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'))
+            ->find($application->membership_id);
+        if (! $member) {
+            return 'unavailable';
+        }
+
+        $activation = DB::table('membership_activations')->where('membership_id', $member->id)
+            ->first(['user_id', 'pending_approval']);
+        if ($activation?->pending_approval) {
+            return $this->pendingActivations()->where('memberships.id', $member->id)->exists()
+                ? 'pending_review' : 'unavailable';
+        }
+        if ($activation?->user_id && $activation->user_id !== $member->user_id) {
+            return 'unavailable';
+        }
+        if ($member->user_id) {
+            $user = $member->user;
+
+            return $user && ! $user->activation_rejected_at && app(AssociationAccountAccess::class)
+                ->memberships($user)->whereKey($member->id)->exists() ? 'active' : 'unavailable';
+        }
+
+        if (! $this->hasActivationIdentity($member, $today)
+            || $this->activationMatches($member->getAttributes())->count() !== 1) {
+            return 'unavailable';
+        }
+        if (! $actor && $this->canLinkAccount($member, null)) {
+            return 'claimable';
+        }
+
+        // A returning registry owner may link an existing account even when new activation is blocked.
+        $email = $this->rosterEmail($member);
+        if (! $email) {
+            return 'unavailable';
+        }
+        $owner = $actor ?? User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        if (! $owner || ! $this->ownsActiveMailbox($owner, $email) || ! $owner->hasVerifiedAssociationIdentity()
+            || ! $this->canLinkAccount($member, $owner->id)
+            || $this->matchingMembers($member->association_id, $member->getAttributes())->count() !== 1) {
+            return 'unavailable';
+        }
+
+        $claim = MembershipClaim::query()->where('association_id', $member->association_id)->where('email', $email)->first();
+
+        return $claim && ! $this->canReplaceClaim($claim, $owner->id) ? 'unavailable' : 'linkable';
+    }
+
+    private function hasActivationIdentity(Membership $member, string $today): bool
+    {
+        return $member->birth_date && $member->birth_date->toDateString() <= MembershipDemographics::latestAdultBirthDate($today)
+            && RosterIdentity::key($member->getAttributes()) === $member->identity_key;
+    }
+
+    private function canLinkAccount(Membership $member, ?string $userId): bool
+    {
+        if ($this->eligibility->hasOtherRegistryAccount($member->getAttributes(), $userId)) {
+            return false;
+        }
+
+        try {
+            $this->requireEligibleLink($member, $userId, 'activation');
+        } catch (ValidationException) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function matchActivation(array $details): array
     {
         $members = $this->activationMatches($details)->limit(2)->get();
@@ -49,7 +126,9 @@ class MembershipClaims
         if ($member->user_id !== null) {
             throw ValidationException::withMessages(['activation' => 'Membership already activated or awaiting approval. Sign in, reset your password, or contact your association.']);
         }
-        $this->requireEligibleLink($member, null, 'activation', 'Sign-up is unavailable for these details. Contact your association.');
+        if (! $this->hasActivationIdentity($member, now('Asia/Manila')->toDateString()) || ! $this->canLinkAccount($member, null)) {
+            throw $this->activationUnavailable();
+        }
 
         return [
             'identity_version' => 2,
@@ -116,7 +195,8 @@ class MembershipClaims
                 throw new TooManyRequestsHttpException($retryAfter);
             }
 
-            if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
+            if (! $this->canLinkAccount($member, null)
+                || User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
                 throw $this->activationUnavailable();
             }
 
@@ -157,7 +237,7 @@ class MembershipClaims
         try {
             $owner = DB::transaction(function () use ($activation, $code): ?User {
                 $member = $this->lockActivationMember($activation);
-                $challenge = self::challenge($activation)->whereNotNull('code_hash')->whereNull('delivery_failed_at');
+                $challenge = self::challenge($activation)->whereNotNull('code_hash')->whereNull('delivery_failed_at')->lockForUpdate();
                 $current = $challenge->first();
                 if (! $current || $current->attempts >= self::CODE_ATTEMPT_LIMIT) {
                     return null;
@@ -414,6 +494,9 @@ class MembershipClaims
             if ($approve) {
                 $this->eligibility->lockWrites();
                 $this->requireEligibleLink($member, $owner->id, 'activation');
+                if ($this->eligibility->hasOtherRegistryAccount($member->getAttributes(), $owner->id)) {
+                    throw $this->activationUnavailable();
+                }
                 $birthDate = $member->birth_date?->toDateString();
                 if ($birthDate === null || $birthDate > MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString())) {
                     throw ValidationException::withMessages(['birth_date' => 'The member must be at least 18 years old to activate an account.']);
@@ -475,11 +558,7 @@ class MembershipClaims
                 || Str::lower(trim($member->contact_email)) !== $email) {
                 return;
             }
-            $eligibility = $this->eligibility->assess(
-                ['user_id' => $actor?->id] + $member->getAttributes(),
-                $member->joined_on->toDateString(), $member->ended_on?->toDateString(), $member->id,
-            );
-            if ($eligibility['overlap'] || $eligibility['review'] !== null) {
+            if (! $this->canLinkAccount($member, $actor?->id)) {
                 return;
             }
 
@@ -489,9 +568,9 @@ class MembershipClaims
                 'requested_by' => $actor?->id, 'review_reason' => 'Automatic roster match',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $claim = DB::table('membership_claims')->where('association_id', $associationId)
+            $claim = MembershipClaim::query()->where('association_id', $associationId)
                 ->where('email', $email)->lockForUpdate()->first();
-            if (! $claim || $claim->completed_at || ($claim->requested_by && $claim->requested_by !== $actor?->id)) {
+            if (! $claim || ! $this->canReplaceClaim($claim, $actor?->id)) {
                 return;
             }
 
@@ -499,11 +578,16 @@ class MembershipClaims
             DB::table('membership_claims')->where('id', $claim->id)->update($name + [
                 'membership_id' => $member->id, 'requested_by' => $actor?->id,
                 'approved_by' => null, 'review_reason' => 'Automatic roster match',
-                'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
+                'token_hash' => hash('sha256', $token), 'expires_at' => now()->addHours(24)->toIso8601String(), 'updated_at' => now(),
             ]);
             SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
                 SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
         }, 3);
+    }
+
+    private function canReplaceClaim(MembershipClaim $claim, ?string $userId): bool
+    {
+        return ! $claim->completed_at && (! $claim->requested_by || $claim->requested_by === $userId);
     }
 
     public function matchingMembers(string $associationId, array $name): Builder
@@ -539,7 +623,7 @@ class MembershipClaims
             $token = bin2hex(random_bytes(32));
             DB::table('membership_claims')->where('id', $id)->update([
                 'membership_id' => $member->id, 'approved_by' => $admin->id,
-                'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
+                'token_hash' => hash('sha256', $token), 'expires_at' => now()->addHours(24)->toIso8601String(), 'updated_at' => now(),
             ]);
             SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
                 SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
@@ -550,7 +634,7 @@ class MembershipClaims
     {
         return MembershipClaim::query()->where(fn ($query) => $query->whereNotNull('approved_by')
             ->orWhere('review_reason', 'Automatic roster match'))->whereNotNull('membership_id')->whereNull('completed_at')
-            ->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now());
+            ->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now()->toIso8601String());
     }
 
     public function complete(string $token, User $actor): void
@@ -578,6 +662,7 @@ class MembershipClaims
                     throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Contact your association.']);
                 }
 
+                abort_if(Carbon::parse($claim->expires_at)->lte(now()), 404);
                 $owner->forceFill(['email_verified_at' => $owner->email_verified_at ?? now()])->save();
 
                 $member->user_id = $owner->id;
@@ -605,7 +690,7 @@ class MembershipClaims
     private function ownsActiveMailbox(?User $owner, string $email): bool
     {
         return $owner?->role === AccountRole::AssociationMember && $owner->status === AccountStatus::Active
-            && Str::lower($owner->email) === $email;
+            && ! $owner->activation_rejected_at && Str::lower($owner->email) === $email;
     }
 
     private function unclaimedMatches(MembershipClaim $claim): Builder

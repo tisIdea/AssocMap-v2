@@ -29,6 +29,13 @@
                     <div class="grid gap-4 md:grid-cols-2">
                         @forelse ($associations as $association)
                             <article class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#c3c6d0] bg-white">
+                                <div class="grid h-32 place-items-center bg-slate-100 text-slate-400" aria-hidden="true">
+                                    @if ($association->cover_id)
+                                        <img class="h-32 w-full object-cover" loading="lazy" src="{{ route('public.map.photo', $association->cover_id) }}" alt="">
+                                    @else
+                                        <x-icon name="map-pin-outline" class="size-10" />
+                                    @endif
+                                </div>
                                 <div class="flex flex-1 flex-col gap-3 p-4">
                                     <div class="grid gap-2">
                                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">

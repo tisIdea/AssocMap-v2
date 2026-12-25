@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Models\User;
+use App\Services\MembershipApplications;
 use App\Support\UuidRecord;
 use Carbon\Carbon;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class MembershipApplicationSubmissionTest extends TestCase
@@ -56,6 +58,59 @@ class MembershipApplicationSubmissionTest extends TestCase
             'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('residency.pdf', '%PDF-1.4 example')],
             'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ];
+    }
+
+    public function test_age_is_checked_on_the_manila_birthday_even_when_the_client_claims_adulthood(): void
+    {
+        $disk = Storage::fake('local');
+        $payload = $this->application($this->association());
+        $payload['age'] = 35;
+        $payload['birth_date'] = '2008-12-25';
+        $url = route('public.application.store');
+        $this->travelTo(Carbon::parse('2026-12-24 15:59:59 UTC'));
+        $this->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+        $this->assertSame([], $disk->allFiles());
+        $this->travel(1)->second();
+        $users = DB::table('users')->count();
+        $members = DB::table('memberships')->count();
+        $payload['suffix'] = 'VII';
+        $payload['id_back'] = $payload['id_front'];
+        $receipt = $this->postJson($url, $payload)->assertCreated()->assertJsonPath('status', 'submitted');
+        $this->assertStringStartsWith('AM-MS-20261225-', $receipt->json('tracking_number'));
+        $this->assertDatabaseHas('membership_applications', ['suffix' => 'VII', 'status' => 'submitted']);
+        $this->assertDatabaseCount('users', $users);
+        $this->assertDatabaseCount('memberships', $members);
+        $this->assertCount(4, $disk->allFiles());
+    }
+
+    public function test_invalid_dates_unconfirmed_sex_and_missing_consent_do_not_write(): void
+    {
+        $disk = Storage::fake('local');
+        $payload = $this->application($this->association());
+        $this->travelTo(Carbon::parse('2026-02-28 12:00 Asia/Manila'));
+        foreach (['2007-02-29', '2027-01-01', 'not-a-date', '2008-02-29'] as $date) {
+            $this->postJson(route('public.application.store'), ['birth_date' => $date] + $payload)
+                ->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+        }
+        unset($payload['privacy_accepted']);
+        $this->postJson(route('public.application.store'), ['sex' => 'unknown'] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors(['sex', 'privacy_accepted']);
+        $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], $disk->allFiles());
+    }
+
+    public function test_leap_day_applicant_qualifies_on_march_first_and_the_service_rechecks_age(): void
+    {
+        Storage::fake('local');
+        $payload = $this->application($this->association());
+        $this->travelTo(Carbon::parse('2026-03-01 00:00 Asia/Manila'));
+        $payload['birth_date'] = '2008-02-29';
+        $this->postJson(route('public.application.store'), $payload)->assertCreated();
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('at least 18');
+        app(MembershipApplications::class)->submit($payload['association_id'], [
+            'contact_email' => 'younger@example.test', 'birth_date' => '2008-03-02', 'consent' => true,
+        ]);
     }
 
     public function test_id_and_residency_are_required_and_id_is_encrypted_with_a_server_chosen_name(): void
@@ -144,14 +199,16 @@ class MembershipApplicationSubmissionTest extends TestCase
 
     public function test_submission_encrypts_details_and_supporting_document_for_later_review(): void
     {
-        config(['filesystems.private_uploads' => 'r2']);
+        config(['app.env' => 'production', 'filesystems.private_uploads' => 'r2']);
         $storage = Storage::fake('r2');
         $association = $this->association();
         $payload = $this->application($association);
+        $payload['id_back'] = $payload['id_front'];
         $payload['documents'][] = UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example');
         $payload['document_types'][] = 'Barangay Certificate of Fishing or Livelihood';
 
-        $response = $this->postJson(route('public.application.store'), $payload)->assertCreated();
+        $response = $this->postJson(route('public.application.store'), $payload)->assertCreated()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertJsonMissingPath('documents');
         $row = DB::table('membership_applications')->first();
         $this->assertSame($response->json('reference'), $row->reference);
         $this->assertSame('submitted', $row->status);
@@ -159,6 +216,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $details = json_decode(Crypt::decryptString($row->encrypted_details), true);
         $this->assertSame('Maria', $details['first_name']);
         $documents = json_decode(Crypt::decryptString($row->encrypted_documents), true);
+        $this->assertCount(5, $documents);
         $storage->assertExists($documents[0]['path']);
         $this->assertSame('2x2 ID photo', $documents[0]['type']);
         $this->assertNotNull($row->photo_uploaded_at);
@@ -206,6 +264,18 @@ class MembershipApplicationSubmissionTest extends TestCase
         $payload['id_type'] = "Voter's ID";
         $payload['documents'] = [UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 example')];
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable();
+        $this->assertDatabaseCount('membership_applications', 0);
+    }
+
+    public function test_upload_size_limits_apply_to_both_id_sides_and_supporting_files(): void
+    {
+        $disk = Storage::fake('local');
+        $payload = $this->application($this->association());
+        $payload['id_front'] = $payload['id_back'] = UploadedFile::fake()->create('id.png', 5121, 'image/png');
+        $payload['documents'][1] = UploadedFile::fake()->create('residence.pdf', 5121, 'application/pdf');
+        $this->postJson('/application', $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_front', 'id_back', 'documents.1']);
+        $this->assertSame([], $disk->allFiles());
         $this->assertDatabaseCount('membership_applications', 0);
     }
 
@@ -261,6 +331,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         DB::table('associations')->where('id', $association)->update(['membership_applications_open' => false]);
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('association_id');
         $this->assertDatabaseCount('membership_applications', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_duplicate_email_for_an_association_is_rejected(): void
@@ -269,6 +340,9 @@ class MembershipApplicationSubmissionTest extends TestCase
         $storage = Storage::fake('r2');
         $payload = $this->application($this->association());
         $this->postJson(route('public.application.store'), $payload)->assertCreated();
+        $retryDisk = \Mockery::mock(FilesystemAdapter::class);
+        $retryDisk->shouldNotReceive('put');
+        Storage::set('r2', $retryDisk);
         $payload['email'] = 'MARIA@example.test';
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->assertDatabaseCount('membership_applications', 1);
@@ -326,7 +400,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $row->tracking_number])
             ->assertUnprocessable()->assertJsonMissing(['first_name' => 'Maria']);
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $firstNumber])
-            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('details.first_name', 'Maria')->assertJsonPath('status', 'submitted')->assertJsonPath('submitted_at', $first->json('submitted_at'))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonMissingPath('details')->assertJsonMissingPath('documents')->assertJsonMissingPath('tracking_number')->assertJsonPath('status', 'submitted')->assertJsonPath('submitted_at', $first->json('submitted_at'))
             ->assertJsonMissingPath('tracking_access_hash');
         $this->travel(1)->day();
         $payload['email'] = 'third@example.test';

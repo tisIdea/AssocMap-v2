@@ -72,7 +72,7 @@ class FieldOfficerInvitations
 
     public function valid(FieldOfficerInvitationToken $token): Builder
     {
-        return $this->pending()->where('token_hash', $token->hash())->where('expires_at', '>', now());
+        return $this->pending()->where('token_hash', $token->hash())->where('expires_at', '>', now()->toIso8601String());
     }
 
     /** @param array{first_name: string, last_name: string, password: string} $account */
@@ -105,7 +105,7 @@ class FieldOfficerInvitations
             'id' => (string) Str::uuid7(),
             'email' => $user->email, 'user_id' => $user->id, 'invited_by' => $actor->id,
             'token_hash' => $token->hash(),
-            'expires_at' => $expiresAt, 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
+            'expires_at' => $expiresAt->toIso8601String(), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]], ['email'], ['user_id', 'token_hash', 'invited_by', 'expires_at', 'revoked_at', 'updated_at']);
 
         $staffTitle = $user->role === AccountRole::Admin ? 'Administrator' : 'Field Officer';

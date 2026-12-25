@@ -10,6 +10,7 @@ use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -59,14 +60,19 @@ class MembershipApplications
                 throw ValidationException::withMessages(['application' => 'Contact the association about an existing application or roster entry.']);
             }
             $this->eligibility->lockWrites();
-            $match = $this->eligibility->assess(['user_id' => $userId] + $details, now('Asia/Manila')->toDateString());
+            $today = now('Asia/Manila')->toDateString();
+            validator($details, ['birth_date' => MembershipDemographics::adultBirthDateRules($today)], [
+                'birth_date.before_or_equal' => MembershipDemographics::APPLICATION_AGE_MESSAGE,
+            ])->validate();
+            $match = $this->eligibility->assess(['user_id' => $userId] + $details, $today);
             if ($match['overlap']) {
                 throw ValidationException::withMessages(['application' => MembershipEligibility::PUBLIC_UNAVAILABLE]);
             }
 
+            $submitted = AssociationMeetings::databaseInstant(now());
             $id = UuidRecord::insert(DB::table('membership_applications'), Arr::except($details, 'consent') + [
                 'association_id' => $association->id,
-                'consented_at' => AssociationMeetings::databaseInstant(now()),
+                'consented_at' => $submitted, 'submitted_at' => $submitted,
             ]);
 
             return ['id' => $id, 'status' => 'submitted'];
@@ -102,7 +108,7 @@ class MembershipApplications
                 $registration['distinct_identity_review'] = $match['review'];
             }
             DB::table('membership_applications')->where('id', $id)->update($registration + [
-                'status' => 'verified', 'verified_by' => $officer->id, 'verified_at' => now(),
+                'status' => 'verified', 'verified_by' => $officer->id, 'verified_at' => AssociationMeetings::databaseInstant(now()),
             ]);
 
             $application = MembershipApplication::query()->findOrFail($id);
@@ -147,6 +153,65 @@ class MembershipApplications
         }, 3);
     }
 
+    public function assignedQueue(User $actor, array $filters): array
+    {
+        return DB::transaction(function () use ($actor, $filters): array {
+            $officer = $this->access->lockActor($actor, 'field_officer');
+            $scope = Association::query()->visibleTo($officer);
+            $associations = (clone $scope)->orderBy('name')->pluck('name', 'id');
+            if (isset($filters['association'])) {
+                abort_unless($associations->has($filters['association']), 404);
+                $scope->whereKey($filters['association']);
+            }
+
+            $query = MembershipApplication::query()->whereIn('association_id', $scope->select('id'))
+                ->join('associations', 'associations.id', '=', 'membership_applications.association_id')
+                ->join('barangays', 'barangays.id', '=', 'associations.barangay_id')
+                ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id');
+            if (isset($filters['status'])) {
+                $query->where('membership_applications.status', $filters['status']);
+            }
+            if (isset($filters['q'])) {
+                $pattern = '%'.addcslashes($filters['q'], '\\%_').'%';
+                $query->where(fn (Builder $names) => $names->whereLike('associations.name', $pattern)
+                    ->orWhereRaw("concat_ws(' ', first_name, middle_name, last_name, suffix) ilike ?", [$pattern])
+                    ->orWhereRaw("concat_ws(' ', first_name, last_name) ilike ?", [$pattern]));
+            }
+
+            $queue = $query->orderByDesc('membership_applications.submitted_at')->orderByDesc('membership_applications.id')
+                ->paginate(25, [
+                    ...array_map(fn ($field) => 'membership_applications.'.$field, self::ATTENDANCE_QUEUE_FIELDS),
+                    'membership_applications.consented_at', 'membership_applications.decided_at', 'membership_applications.encrypted_details',
+                    'associations.name as association_name', 'barangays.name as barangay', 'municipalities.name as municipality',
+                ])->appends(Arr::except($filters, 'page'));
+            $this->addAttendanceProgress($queue);
+
+            return compact('queue', 'associations', 'filters');
+        }, 3);
+    }
+
+    private function addAttendanceProgress(LengthAwarePaginator $queue): void
+    {
+        if ($queue->isEmpty()) {
+            return;
+        }
+
+        $batch = null;
+        $now = AssociationMeetings::databaseInstant(now());
+        if (ProjectSchema::membershipAttendanceAvailable()) {
+            foreach ($queue as $application) {
+                $recent = $this->progressQuery($application, $application->decided_at ?? $now)
+                    ->selectRaw('cast(? as varchar) as applicant_key', [$application->id]);
+                $batch = $batch ? $batch->unionAll($recent) : $recent;
+            }
+        }
+        $history = $batch ? DB::query()->fromSub($batch, 'recent')->orderBy('gaps')
+            ->orderByDesc('starts_at')->orderByDesc('id')->get()->groupBy('applicant_key') : collect();
+        foreach ($queue as $application) {
+            $this->setProgress($application, $history->get($application->id, []));
+        }
+    }
+
     public function reviewQueue(User $actor, string $associationId): LengthAwarePaginator
     {
         return DB::transaction(function () use ($actor, $associationId) {
@@ -185,11 +250,14 @@ class MembershipApplications
         return DB::transaction(function () use ($actor, $id): MembershipApplication {
             $officer = $this->access->lockActor($actor, 'field_officer');
             $application = $this->lockApplication($id, $officer);
-            $application->attendance_streak = $this->attendanceStreak($application);
+            $application->association_name = Association::query()->whereKey($application->association_id)->value('name');
+            $this->loadProgress($application);
             if (in_array($application->status, ['submitted', 'verified'], true)) {
                 $match = $this->applicationEligibility($application);
                 $application->membership_overlap = $match['overlap'];
                 $application->distinct_identity_review_needed = $match['review'] !== null && $match['review'] !== $application->distinct_identity_review;
+                $application->identity_update_required = $application->distinct_identity_review_needed
+                    && ! Schema::hasColumn('membership_applications', 'distinct_identity_review');
             }
 
             return $application;
@@ -209,7 +277,7 @@ class MembershipApplications
     private function requireReviewer(User $actor, Association $association): void
     {
         if ($actor->staff_role === 'field_officer') {
-            $this->access->requireStaffScope($actor, $association->id);
+            $this->access->lockStaffAssignment($actor, $association->id);
 
             return;
         }
@@ -249,59 +317,122 @@ class MembershipApplications
 
     private function eligible(MembershipApplication $application): bool
     {
-        return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
+        if ($application->status !== 'verified') {
+            return false;
+        }
+        $this->loadProgress($application);
+
+        return ! $application->attendance_pending && $application->attendance_streak === 3;
     }
 
     private function queue(Builder $applications, array $fields): LengthAwarePaginator
     {
-        return $applications->orderByDesc('id')->paginate(25, [...$fields, 'consented_at', 'decided_at'])
-            ->through(function (MembershipApplication $application): MembershipApplication {
-                $application->attendance_streak = $this->attendanceStreak($application);
-                unset($application->consented_at, $application->decided_at);
-
-                return $application;
-            })->withQueryString();
-    }
-
-    private function attendanceStreak(MembershipApplication $application): int
-    {
-        if (! ProjectSchema::membershipAttendanceAvailable()) {
-            return 0;
+        $queue = $applications->orderByDesc('id')->paginate(25, [...$fields, 'consented_at', 'decided_at']);
+        $this->addAttendanceProgress($queue);
+        foreach ($queue as $application) {
+            unset($application->consented_at, $application->decided_at);
         }
 
-        $cutoff = $application->decided_at ?? AssociationMeetings::databaseInstant(now());
-        $meetings = DB::table('association_meetings as meeting')
-            ->leftJoin('meeting_attendance as attendance', function ($join) use ($application): void {
-                $join->on('attendance.meeting_id', '=', 'meeting.id')->where('attendance.application_id', $application->id);
-            })
-            ->where('meeting.association_id', $application->association_id)
-            ->where('meeting.qualifies_for_membership', true)
-            ->where('meeting.status', '<>', 'cancelled')
-            ->where('meeting.starts_at', '>', $application->consented_at)
-            ->where('meeting.starts_at', '<=', $cutoff)
-            ->orderByDesc('meeting.starts_at')->orderByDesc('meeting.id')
-            ->select(['meeting.status', 'meeting.finalized_at', 'attendance.id as attendance_id']);
+        return $queue->withQueryString();
+    }
 
+    private function loadProgress(MembershipApplication $application): void
+    {
+        $cutoff = $application->decided_at ?? AssociationMeetings::databaseInstant(now());
+        $this->setProgress($application, ProjectSchema::membershipAttendanceAvailable()
+            ? $this->progressQuery($application, $cutoff)->get() : []);
+    }
+
+    private function progressQuery(MembershipApplication $application, string $cutoff): QueryBuilder
+    {
+        // Count unresolved meetings chronologically before limiting to the last three usable results.
+        $history = $this->attendanceHistory($application, $cutoff)->reorder()
+            ->addSelect('meeting.starts_at', 'meeting.id')
+            ->selectRaw("sum(case when meeting.status = 'finalized' and meeting.finalized_at <= ? then 0 else 1 end)
+                over (order by meeting.starts_at, meeting.id) as gaps", [$cutoff]);
+
+        return DB::query()->fromSub($history, 'history')
+            ->selectRaw('history.*, max(gaps) over () as pending_count')
+            ->orderBy('gaps')->orderByDesc('starts_at')->orderByDesc('id')->limit(3);
+    }
+
+    private function setProgress(MembershipApplication $application, iterable $rows): void
+    {
         $streak = 0;
-        foreach ($meetings->cursor() as $meeting) {
-            if (! $this->countsTowardStreak($meeting, $cutoff)) {
+        $pending = false;
+        foreach ($rows as $meeting) {
+            $pending = $meeting->pending_count > 0;
+            if ($meeting->gaps > 0 || $meeting->attendance_id === null) {
                 break;
             }
             $streak++;
         }
-
-        return $streak;
+        $application->attendance_streak = $streak;
+        $application->attendance_pending = $pending;
     }
 
-    private function countsTowardStreak(stdClass $meeting, string $cutoff): bool
+    public function trackingAttendance(MembershipApplication $application): ?array
     {
-        $attended = $meeting->attendance_id !== null;
-        $finalized = $meeting->status === 'finalized';
-        if (! $attended || ! $finalized) {
-            return false;
+        if (! ProjectSchema::membershipAttendanceAvailable()) {
+            return null;
         }
 
-        return Carbon::parse($meeting->finalized_at)->lte($cutoff);
+        $cutoff = $application->decided_at ?? AssociationMeetings::databaseInstant(now());
+        $this->setProgress($application, $this->progressQuery($application, $cutoff)->get());
+        $history = $this->attendanceHistory($application, $cutoff)
+            ->addSelect('meeting.starts_at', 'meeting.title')->limit(10)->get();
+        $upcoming = in_array($application->status, ['submitted', 'verified'], true)
+            ? $this->qualifyingMeetings($application)->where('meeting.status', 'scheduled')
+                ->where('meeting.starts_at', '>', $cutoff)->orderBy('meeting.starts_at')->orderBy('meeting.id')
+                ->limit(5)->get(['meeting.title', 'meeting.starts_at', 'meeting.location'])
+            : collect();
+
+        return [
+            'streak' => $application->attendance_streak,
+            'pending' => $application->attendance_pending,
+            'history' => $history->map(fn (stdClass $meeting) => [
+                'title' => $meeting->title,
+                'starts_at' => Carbon::parse($meeting->starts_at)->utc()->toIso8601String(),
+                'outcome' => $this->attendanceOutcome($meeting, $cutoff),
+            ]),
+            'upcoming' => $upcoming->map(fn (stdClass $meeting) => [
+                'title' => $meeting->title,
+                'starts_at' => Carbon::parse($meeting->starts_at)->utc()->toIso8601String(),
+                'location' => $meeting->location,
+            ]),
+        ];
+    }
+
+    private function qualifyingMeetings(MembershipApplication $application): QueryBuilder
+    {
+        return DB::table('association_meetings as meeting')
+            ->where('meeting.association_id', $application->association_id)
+            ->where('meeting.qualifies_for_membership', true)
+            ->where('meeting.starts_at', '>', $application->submitted_at ?? $application->consented_at)
+            ->when($application->decided_at, fn (QueryBuilder $query, $decision) => $query
+                ->where(fn ($created) => $created->whereNull('meeting.created_at')->orWhere('meeting.created_at', '<=', $decision))
+                ->where(fn ($state) => $state->where('meeting.status', '<>', 'cancelled')->orWhere('meeting.updated_at', '>', $decision)),
+                fn (QueryBuilder $query) => $query->where('meeting.status', '<>', 'cancelled'));
+    }
+
+    private function attendanceHistory(MembershipApplication $application, string $cutoff): QueryBuilder
+    {
+        return $this->qualifyingMeetings($application)
+            ->leftJoin('meeting_attendance as attendance', function ($join) use ($application): void {
+                $join->on('attendance.meeting_id', '=', 'meeting.id')->where('attendance.application_id', $application->id);
+            })
+            ->where('meeting.starts_at', '<=', $cutoff)
+            ->orderByDesc('meeting.starts_at')->orderByDesc('meeting.id')
+            ->select(['meeting.status', 'meeting.finalized_at', 'attendance.id as attendance_id']);
+    }
+
+    private function attendanceOutcome(stdClass $meeting, string $cutoff): string
+    {
+        if ($meeting->status !== 'finalized' || Carbon::parse($meeting->finalized_at)->gt($cutoff)) {
+            return 'pending';
+        }
+
+        return $meeting->attendance_id === null ? 'missed' : 'attended';
     }
 
     private function accept(MembershipApplication $application, User $actor, MembershipAcceptance $method): void

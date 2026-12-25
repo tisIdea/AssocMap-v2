@@ -19,8 +19,8 @@ class FieldOfficerInvitationController extends Controller
     {
         $state = $request->query('state');
         $records = match ($state) {
-            'pending' => $invitations->pending()->where('expires_at', '>', now()),
-            'expired' => $invitations->pending()->where('expires_at', '<=', now()),
+            'pending' => $invitations->pending()->where('expires_at', '>', now()->toIso8601String()),
+            'expired' => $invitations->pending()->where('expires_at', '<=', now()->toIso8601String()),
             'accepted' => $invitations->records()->whereNotNull('accepted_at'),
             'revoked' => $invitations->records()->whereNotNull('revoked_at'),
             default => $invitations->records(),

@@ -3,53 +3,59 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Models\MembershipApplication;
+use App\Services\MembershipApplications;
+use App\Services\MembershipClaims;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class MembershipTrackingController extends Controller
 {
-    public function lookup(Request $request): JsonResponse
+    public function lookup(Request $request, MembershipApplications $applications, MembershipClaims $claims): JsonResponse
     {
         // Preview lookups are handled in the browser and must not query real applications.
         abort_if(DevelopmentPreview::enabled($request), 403);
-        $credentials = $request->validate([
-            'tracking_number' => ['required', 'string', 'max:100'],
-        ]);
-        $trackingNumber = strtoupper(trim($credentials['tracking_number']));
+        $number = $request->post('tracking_number');
+        if (! is_string($number) || strlen($number) > 100) {
+            return $this->invalidTrackingNumber();
+        }
+        $trackingNumber = strtoupper(trim($number));
         if (! preg_match('/^(AM-[A-Z]{2}-[0-9]{8}-[0-9]{6,})-([A-F0-9]{32})$/D', $trackingNumber, $parts)) {
             return $this->invalidTrackingNumber();
         }
-        $application = DB::table('membership_applications')
+        $application = MembershipApplication::query()
             ->join('associations', 'membership_applications.association_id', '=', 'associations.id')
             ->where('membership_applications.tracking_number', $parts[1])
-            ->select('membership_applications.*', 'associations.name as association_name')->first();
+            ->first([
+                'membership_applications.id', 'association_id', 'membership_id', 'tracking_access_hash',
+                'membership_applications.status', 'submitted_at', 'consented_at', 'verified_at', 'decided_at',
+                'associations.name as association_name',
+            ]);
 
         $accessHash = $application?->tracking_access_hash;
         if (! $accessHash || ! Hash::check($parts[2], $accessHash)) {
             return $this->invalidTrackingNumber();
         }
 
-        $details = json_decode(Crypt::decryptString($application->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
-        $documents = json_decode(Crypt::decryptString($application->encrypted_documents), true, 512, JSON_THROW_ON_ERROR);
+        $access = $claims->trackingAccess($application, $request->user('web'));
 
         return response()->json([
-            'tracking_number' => $trackingNumber,
             'association' => $application->association_name,
             'status' => $application->status,
-            'submitted_at' => $application->submitted_at ? Carbon::parse($application->submitted_at, config('app.timezone'))->utc()->toIso8601String() : null,
-            'verified_at' => $application->verified_at,
-            'decided_at' => $application->decided_at,
-            'account_linked' => $application->membership_id !== null && DB::table('memberships')
-                ->where('id', $application->membership_id)->whereNotNull('user_id')->exists(),
-            'details' => $details,
-            'documents' => array_map(fn (array $document) => [
-                'type' => $document['type'], 'name' => $document['name'] ?? null,
-            ], $documents),
+            'submitted_at' => $this->instant($application->submitted_at),
+            'verified_at' => $this->instant($application->verified_at),
+            'decided_at' => $this->instant($application->decided_at),
+            'attendance' => $applications->trackingAttendance($application),
+            'account_access' => $access,
+            'account_linked' => $access === 'active',
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function instant(?string $value): ?string
+    {
+        return $value ? Carbon::parse($value, config('app.timezone'))->utc()->toIso8601String() : null;
     }
 
     private function invalidTrackingNumber(): JsonResponse

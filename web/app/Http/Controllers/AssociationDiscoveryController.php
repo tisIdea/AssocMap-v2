@@ -33,12 +33,21 @@ class AssociationDiscoveryController extends Controller
         return redirect()->route('public.application.associations', $municipality);
     }
 
-    public function associations(Request $request, string $municipality): Response
+    public function associations(Request $request, string $municipality, ProjectSites $sites): Response
     {
         $municipality = $this->discoverableMunicipality($municipality);
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
         $associations = $this->inMunicipality($municipality)->select('associations.*')
+            ->when(function_exists('imagecreatefromstring') && Schema::hasTable('project_photos') && Schema::hasTable('project_sites'),
+                fn (Builder $query) => $query->addSelect([
+                    'cover_id' => ProjectPhoto::query()->publishedProjectImage()
+                        ->join('projects as cover_project', 'cover_project.id', '=', 'project_photos.project_id')
+                        ->whereColumn('cover_project.association_id', 'associations.id')
+                        ->whereIn('project_photos.project_id', $sites->publishedSites()->select('projects.id'))
+                        ->orderByDesc('project_photos.published_at')->orderByDesc('project_photos.id')
+                        ->select('project_photos.id')->limit(1),
+                ]))
             ->with('barangay:id,name,municipality_id')
             ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"))
             ->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();

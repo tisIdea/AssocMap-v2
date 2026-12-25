@@ -5,14 +5,15 @@ namespace Tests\Feature;
 use App\Mail\AccountMessage;
 use App\Models\User;
 use App\Support\UuidRecord;
-use DOMDocument;
-use DOMXPath;
 use Database\Seeders\CebuBarangaySeeder;
 use Database\Seeders\CebuGeographySeeder;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\Support\UuidFixtures;
 use Tests\TestCase;
@@ -88,21 +89,41 @@ class FieldOfficerAccountTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'signed@example.test', 'status' => 'invited']);
     }
 
+    public function test_invitation_filters_and_dashboard_use_the_signed_expiry_instant(): void
+    {
+        $admin = User::factory()->create(['staff_role' => 'system_admin']);
+        $email = 'boundary@example.test';
+        $this->actingAs($admin)->post(route('admin.invitations.store'), ['email' => $email])->assertRedirect();
+        $link = Mail::sent(AccountMessage::class)->sole()->link;
+        parse_str(parse_url($link, PHP_URL_QUERY), $query);
+        $expiry = Carbon::createFromTimestampUTC((int) $query['expires']);
+        $this->travelTo($expiry->copy()->subSecond());
+        $this->get(route('admin.invitations.index', ['state' => 'pending']))->assertOk()->assertSee($email);
+        $this->get(route('admin.invitations.index', ['state' => 'expired']))->assertOk()->assertDontSee($email);
+        $before = $this->get(route('admin'))->assertOk()->viewData('attention')['invitations'];
+
+        $this->travelTo($expiry);
+        $this->get(route('admin.invitations.index', ['state' => 'pending']))->assertOk()->assertDontSee($email);
+        $this->get(route('admin.invitations.index', ['state' => 'expired']))->assertOk()->assertSee($email);
+        $this->assertSame($before + 1, $this->get(route('admin'))->assertOk()->viewData('attention')['invitations']);
+    }
+
     public function test_database_queue_worker_sends_the_encrypted_invitation_with_its_original_origin(): void
     {
+        $queue = 'invitation-'.Str::uuid();
         config([
             'app.url' => 'https://office.example.test',
             'queue.default' => 'database',
-            'queue.connections.database.queue' => 'invitation-test',
+            'queue.connections.database.queue' => $queue,
         ]);
         $admin = User::factory()->create(['staff_role' => 'system_admin']);
         $this->actingAs($admin)->post(route('admin.invitations.store'), ['email' => 'queue@example.test'])->assertRedirect();
         Mail::assertNothingSent();
-        $job = DB::table('jobs')->where('queue', 'invitation-test')->sole();
+        $job = DB::table('jobs')->where('queue', $queue)->sole();
         $this->assertTrue(! str_contains($job->payload, 'office.example.test'));
 
         config(['app.url' => 'http://worker.example.test']);
-        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => 'invitation-test'])
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => $queue])
             ->assertSuccessful();
 
         $message = Mail::sent(AccountMessage::class)->sole();
@@ -123,7 +144,7 @@ class FieldOfficerAccountTest extends TestCase
         $this->assertTrue(str_contains($text, $link));
         $this->get($link)->assertOk();
         $this->assertDatabaseMissing('jobs', ['id' => $job->id]);
-        $this->assertDatabaseCount('failed_jobs', 0);
+        $this->assertDatabaseMissing('failed_jobs', ['queue' => $queue]);
     }
 
     public function test_invalid_invitation_url_keeps_the_current_invitation_usable(): void

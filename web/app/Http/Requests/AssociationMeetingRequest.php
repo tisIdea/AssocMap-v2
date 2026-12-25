@@ -22,7 +22,11 @@ class AssociationMeetingRequest extends FormRequest
                 'membership_ids' => ['missing'],
                 'application_ids' => $ids, 'application_ids.*' => $id,
             ],
-            'decide' => ['status' => ['required', 'in:finalized,cancelled']],
+            'decide' => [
+                'status' => ['required', 'in:finalized,cancelled'],
+                'attendance_snapshot' => ['sometimes', 'string', 'size:64'],
+                'membership_ids' => ['missing'], 'application_ids' => ['missing'],
+            ],
         };
     }
 }

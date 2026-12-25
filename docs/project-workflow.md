@@ -168,24 +168,44 @@ Expected behavior only. Report failed, skipped, manual and deferred checks separ
 7. Partial 40 + final 30 = 70 kg. Reject second final, overselling and undocumented zero yield.
 8. Suspend/resume before and after stocking. Block completion with Growing cycle, pending finance or missing reason.
 9. Deny expired officers, former FOs and foreign association downloads. Check public privacy.
-10. Verify training roles, Manila lead time and cutoffs, reader privacy and write retries (§11.5). Membership qualification remains deferred (§14).
+10. Verify training roles, Manila lead time and cutoffs, reader privacy and write retries (§11.5). Only qualifying association meetings count toward membership (§14.1).
 11. Phase 5 real phone. Deny camera/GPS, interrupt upload and retry without duplicate or false success.
 12. Two dated receipts sum once and remain locked.
 13. FO and Admin register existing → Ongoing, Registered existing. Reject busy or non-Ready unit.
 14. Verify §11.3 events, actor, reason and immutability.
 13.2 Release
 - Must-have: approval through harvest, site damage, fallback, scoped access, independent review, issues, graduation, audit and upload recovery.
-- Optional: validated forecast defaults and configurable alerts. Cut §14.
+- Optional: validated forecast defaults and configurable alerts. Omit the deferred project features listed below.
 - Pending BFAR confirmation: same-year supplements, split receipts, Admin fallback, graduation criteria/threshold, production defaults and seven-day window. Keep proposals configurable in web/config/project-workflow.php. Record decisions before operational use.
 13.3 Sequence
 Phase 2B services: verify Phase 2A fallback/status guards → stocking and cycles → harvest, finance and issues. Phase 3A.1 assisted extraction → Phase 3A.2 approval review integration → remaining Phase 3 HTTP integration → Phase 4 feature tests → Phase 5 mobile UI. Run applicable backend tests before shared migration.
 
 V5 demo order: day 1 approvals/sites/receipts, day 2 units/stocking, day 3 harvest/finance/issues/status, day 4 synthetic 2026–2027 approvals, fixes and rehearsal.
-14. Deferred
+14. Deferred project features and membership rules
 Skip Terminated status, predictive timelines, observed fish survival, issue reopening/deadlines, payments/cash tracking, project attendance, offline sync, bulk import, full delivery scheduling, advanced reports, exports and OCR. Local suggestions from digitally generated approval PDFs are authorized under §2.4. Keep manual review and §6 forecasts.
 
-The President schedules meetings for their association. The Secretary records applicant attendance and alone finalizes or cancels meetings. Eligibility requires consent before the meeting starts. Attendance edits preserve historical member rows. Assigned FO attendance fallback stays disabled until explicit Secretary unavailability confirmation and a nonblank reason can be recorded with the actual actor, association, meeting and timestamp in the attendance transaction.
+14.1 Membership intake and approval
+
+Only the current President schedules meetings for their own association, using Manila date and time. Only the current Secretary records and corrects applicant attendance from the start until explicit finalization, finalizes a started meeting or cancels a scheduled meeting. A started scheduled meeting displays Pending Finalization. No deadline, automatic lock, reopening, member recording, staff override or substitute applies. An empty selection means all eligible applicants were absent. Preserve historical member attendance. Finalized attendance is immutable.
+
+Only submitted or verified applicants in the same association whose submission strictly precedes the start are eligible. Use submitted_at and fall back to consented_at only when submitted_at is null. The current President or Vice President may decline a pending application with a required internal reason. Applicant tracking never displays that reason.
 
 Membership discovery lists Cebu municipalities with at least one unarchived association. Closed associations remain browsable. New associations start with intake closed, and only the current Association President can open or close intake from their association workspace. Applicants must select an association with open intake and reside in the same municipality. The public GIS uses the same membership eligibility and its existing site publication rules.
 
-Membership acceptance requires assigned FO verification and attendance at three consecutive finalized qualifying meetings. A started pending qualifying meeting blocks credit, and absence breaks the streak. Cancelled and nonqualifying meetings and training provide no credit. Training schedules follow §11.5.
+Automatic and guarded manual acceptance require assigned FO verification, identity clearance and three consecutive attended qualifying finalized meetings. Evaluate in start order, breaking ties by meeting UUID. Ignore cancelled and nonqualifying meetings and training. A finalized absence resets progress. Stop at the earliest started unresolved qualifying meeting, preserving earlier progress and withholding approval even at three. Finalization or cancellation recalculates the sequence, including later meetings already finalized. Verification may happen first or last. Approval creates one roster record. Account activation is separate. Freeze completed decisions at their decision instant. Training schedules follow §11.5.
+
+The application requires an adult applicant on the Manila submission date, consent and private supporting evidence. Only the currently assigned Field Officer may review those documents and confirm verification. A possible identity match requires an explicit distinct-person review when supported by the schema. Confirmation cannot override an overlapping membership. A later non-overlapping period preserves the original history.
+
+14.2 Account activation after approval
+
+Private tracking offers account actions only for an approved application with a current membership in the same unarchived association. The receipt authorizes a read only. An invited account awaiting review cannot sign in. Active access requires an active association account, verified identity and conflict-free current membership. Existing roster and officer permissions continue to apply.
+
+- New members match their roster name, suffix and birth date before seeing masked contacts. Confirm a password and verify the roster email or mobile. A code is single-use for ten minutes with five attempts and a one-minute resend delay. Replacing the code invalidates the previous one. SMS updates the roster email with an encrypted audit and verifies roster identity without asserting mailbox verification.
+- Existing members sign in and request a confirmation link using their own roster mailbox. Only the intended active account may complete the latest link within 24 hours. Recheck the locked roster, association, registry ownership and membership periods. Preserve ended memberships. The link grants no staff or additional officer role.
+- If registered contacts are inaccessible, request administrator review. The invited account stays pending. Only a System Administrator can decide the current request. Approval rechecks identity and contacts, activates the account and queues a sign-in notification. Rejection keeps the rejected account suspended and releases the roster and requested address. Both decisions are audited.
+
+14.3 Local acceptance and delivery
+
+The receipt is a private lookup credential. Enter it only in the tracking form. Do not put it in links, logs or demonstration material. Account mail jobs are encrypted. The web process and worker must agree on the key, database, queue and cache. A failed OTP delivery invalidates that challenge and permits a fresh request. Staff invitations use a separate 48-hour signed link. The database, dashboard and invitation filters must use the same expiry instant, including across database time zones.
+
+Use the [membership defense checklist](testing/membership-defense.md) on an isolated synthetic dataset. See [release prerequisites](../web/README.md#public-membership-application-deployment-checks) before any hosted work.

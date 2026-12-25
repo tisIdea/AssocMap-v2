@@ -8,6 +8,7 @@ use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
 use App\Models\Municipality;
 use App\Services\MembershipApplications;
+use App\Services\MembershipDemographics;
 use App\Support\PublicApplicationRequirements;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,9 @@ class PublicMembershipApplicationController extends Controller
     {
         // Never allow a direct request to turn a preview into a real submission.
         abort_if(DevelopmentPreview::enabled($request), 403);
-        $data = $request->validate($this->applicationRules());
+        $data = $request->validate($this->applicationRules(), [
+            'birth_date.before_or_equal' => MembershipDemographics::APPLICATION_AGE_MESSAGE,
+        ]);
 
         $selection = $request->session()->get(AssociationDiscoveryController::SELECTION, []);
         if ((string) ($request->route('association') ?? $data['association_id']) !== $data['association_id']
@@ -50,6 +53,11 @@ class PublicMembershipApplicationController extends Controller
         }
         if (count(preg_split('/\s+/u', trim($data['reason'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []) > 300) {
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
+        }
+        // Reject retries before uploading. MembershipApplications checks again under the association lock.
+        if (DB::table('membership_applications')->where('association_id', $data['association_id'])
+            ->where('contact_email', Str::lower($data['email']))->exists()) {
+            throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
         }
         $reference = (string) Str::uuid();
         $actor = $request->user('web');
@@ -96,8 +104,8 @@ class PublicMembershipApplicationController extends Controller
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'suffix' => ['nullable', 'string', 'max:30'],
-            'birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
-            'sex' => ['required', 'string', 'max:30'],
+            'birth_date' => MembershipDemographics::adultBirthDateRules(now('Asia/Manila')->toDateString()),
+            'sex' => ['required', 'string', Rule::in(array_values(MembershipDemographics::SEX_OPTIONS))],
             'mobile' => ['required', 'regex:/^09[0-9]{9}$/'],
             'email' => ['required', 'email', 'max:254'],
             'municipality_id' => ['required', 'integer', 'min:1'],
@@ -149,10 +157,6 @@ class PublicMembershipApplicationController extends Controller
             throw ValidationException::withMessages(['association_id' => 'This association is not accepting applications.']);
         }
         $data = $this->confirmResidence($data, $association->barangay_id);
-        $email = Str::lower($data['email']);
-        if (DB::table('membership_applications')->where('association_id', $association->id)->where('contact_email', $email)->exists()) {
-            throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
-        }
         $submittedAt = now()->utc();
         $tracking = $this->allocateTrackingNumber($data, $submittedAt);
         $submittedInstant = $submittedAt->toIso8601String();
@@ -160,7 +164,7 @@ class PublicMembershipApplicationController extends Controller
         $application = app(MembershipApplications::class)->submit((string) $association->id, [
             'first_name' => $data['first_name'], 'middle_name' => $data['middle_name'] ?? null,
             'last_name' => $data['last_name'], 'suffix' => $data['suffix'] ?? null, 'birth_date' => $data['birth_date'],
-            'contact_email' => $email, 'contact_number' => $data['mobile'],
+            'contact_email' => Str::lower($data['email']), 'contact_number' => $data['mobile'],
             'consent' => true,
         ], $userId);
         DB::table('membership_applications')->where('id', $application['id'])->update([

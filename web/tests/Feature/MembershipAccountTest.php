@@ -151,7 +151,8 @@ class MembershipAccountTest extends TestCase
 
     public function test_manual_approval_when_neither_roster_channel_is_available(): void
     {
-        config(['queue.default' => 'database']);
+        $queue = 'manual-approval-'.Str::uuid();
+        config(['queue.default' => 'database', 'queue.connections.database.queue' => $queue]);
         [$association, $member] = $this->roster('Approval', 1, null, '032 123 4567');
         $this->lookup($association);
         $this->get(route('account.signup'))->assertOk()->assertSee('None on file')->assertDontSee('032 123 4567');
@@ -159,7 +160,7 @@ class MembershipAccountTest extends TestCase
         $this->manual()->assertRedirect(route('account.login'));
         $this->get(route('account.login'))->assertOk()
             ->assertSee('Check the email address you entered for a notification when your account is approved.');
-        $this->assertDatabaseCount('jobs', 0);
+        $this->assertDatabaseMissing('jobs', ['queue' => $queue]);
         Mail::assertNothingSent();
         Http::assertNothingSent();
         $owner = User::query()->where('email', self::EMAIL)->sole();
@@ -180,16 +181,19 @@ class MembershipAccountTest extends TestCase
             ->assertSee('Review needed')->assertDontSee('All clear');
         $this->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))->assertRedirect(route('admin.claims.index'));
         $this->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 0]);
-        $this->get('/admin')->assertOk()
-            ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 0)
-            ->assertSee('All clear');
+        $dashboard = $this->get('/admin')->assertOk()
+            ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 0);
+        $this->assertMatchesRegularExpression('/data-account-request-count\s*>0<\/strong>/', $dashboard->getContent());
+        $attention = $dashboard->viewData('attention');
+        $dashboard->assertSee($attention['issues'] + $attention['invitations'] > 0 ? 'Review needed' : 'All clear');
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL, 'user_id' => $owner->id]);
         $this->assertSame(AccountStatus::Active, $owner->fresh()->status);
         $this->assertNull($owner->fresh()->email_verified_at);
         $this->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))->assertNotFound();
-        $this->assertDatabaseCount('jobs', 1);
+        $this->assertSame(1, DB::table('jobs')->where('queue', $queue)->count());
         Mail::assertNothingSent();
-        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
+        $this->artisan('queue:work', ['connection' => 'database', '--queue' => $queue, '--once' => true, '--tries' => 1])->assertExitCode(0);
+        $this->assertDatabaseMissing('jobs', ['queue' => $queue]);
         $mail = Mail::sent(AccountMessage::class)->sole();
         $this->assertTrue($mail->hasTo(self::EMAIL));
         $this->assertSame('Your AssocMap account has been approved', $mail->heading);
@@ -407,16 +411,39 @@ class MembershipAccountTest extends TestCase
 
     public function test_database_worker_delivers_otp_before_activation(): void
     {
-        config(['queue.default' => 'database']);
+        $queue = 'activation-'.Str::uuid();
+        config(['queue.default' => 'database', 'queue.connections.database.queue' => $queue]);
         [$association, $member] = $this->roster('Database worker', 1, self::EMAIL);
         $this->lookup($association);
         $this->sendCode()->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('jobs', 1);
+        $payload = DB::table('jobs')->where('queue', $queue)->sole()->payload;
+        $this->assertFalse(str_contains($payload, self::EMAIL) || str_contains($payload, 'Your AssocMap verification code'));
         Mail::assertNothingSent();
-        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
-        $this->assertDatabaseCount('jobs', 0);
+        $this->artisan('queue:work', ['connection' => 'database', '--queue' => $queue, '--once' => true, '--tries' => 1])->assertExitCode(0);
+        $this->assertDatabaseMissing('jobs', ['queue' => $queue]);
         $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL]);
+    }
+
+    public function test_database_worker_exhaustion_invalidates_only_the_failed_challenge(): void
+    {
+        $queue = 'failed-activation-'.Str::uuid();
+        config(['queue.default' => 'database', 'queue.connections.database.queue' => $queue, 'mail.default' => 'log']);
+        [$association, $member] = $this->roster('Undeliverable', 1, self::EMAIL);
+        $this->lookup($association);
+        $this->sendCode()->assertSessionHasNoErrors();
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $this->artisan('queue:work', ['connection' => 'database', '--queue' => $queue, '--once' => true])->assertSuccessful();
+        }
+        Mail::assertNothingSent();
+        $this->assertDatabaseMissing('jobs', ['queue' => $queue]);
+        $this->assertDatabaseHas('failed_jobs', ['queue' => $queue]);
+        $this->assertNotNull(DB::table('membership_activations')->where('membership_id', $member)->value('delivery_failed_at'));
+        $this->get(route('account.signup'))->assertSee('Could not send the code. Try again.')->assertDontSee(self::EMAIL);
+        config(['mail.default' => 'array']);
+        $this->sendCode(resend: true)->assertSessionHasNoErrors();
+        $this->artisan('queue:work', ['connection' => 'database', '--queue' => $queue, '--once' => true])->assertSuccessful();
+        $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
     }
 
     public function test_sync_transport_failure_returns_generic_error_and_allows_immediate_retry(): void
@@ -452,6 +479,45 @@ class MembershipAccountTest extends TestCase
         $this->post($link)->assertRedirect(route('member.index'));
         $this->get($link)->assertNotFound();
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => $owner->id]);
+    }
+
+    public function test_only_the_requesting_account_can_use_the_latest_unexpired_claim(): void
+    {
+        [$association, $member] = $this->roster('Confirmation', 1, self::EMAIL);
+        $owner = User::factory()->create(['email' => self::EMAIL]);
+        $this->actingAs($owner)->lookup($association, ['email' => self::EMAIL]);
+        $first = Mail::sent(AccountMessage::class)->sole()->link;
+        $this->lookup($association, ['email' => self::EMAIL]);
+        $second = Mail::sent(AccountMessage::class)->last()->link;
+        $this->post($first)->assertNotFound();
+        $this->actingAs($this->officer)->post($second)->assertForbidden();
+        $this->actingAs(User::factory()->create())->post($second)->assertForbidden();
+        $this->actingAs($owner)->travel(1439)->minutes();
+        $this->get($second)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->travel(1)->minute();
+        $this->get($second)->assertNotFound();
+        $this->post($second)->assertNotFound();
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => null]);
+    }
+
+    public function test_a_replaced_email_code_cannot_activate_or_invalidate_the_new_challenge(): void
+    {
+        [$association] = $this->roster('Replacement', 1, self::EMAIL);
+        $this->lookup($association);
+        Bus::fake([SendAccountMail::class]);
+        $this->sendCode()->assertSessionHasNoErrors();
+        $first = Bus::dispatched(SendAccountMail::class)->sole();
+        $this->travel(61)->seconds();
+        $this->sendCode(resend: true)->assertSessionHasNoErrors();
+        $second = Bus::dispatched(SendAccountMail::class)->last();
+        $first->handle();
+        Mail::assertNothingSent();
+        $first->failed(new \RuntimeException('Delayed failure'));
+        preg_match('/\b\d{6}\b/', $first->messageText, $match);
+        $this->verify($match[0])->assertSessionHasErrors('activation');
+        $this->assertGuest();
+        $second->handle();
+        $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
     }
 
     public function test_signed_in_legacy_claim_cannot_link_a_second_current_association(): void

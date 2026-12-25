@@ -139,7 +139,11 @@ test('login, admin records and APIs always use the network without caching', asy
     await worker.lifecycle('install');
     const before = worker.stores.get(cacheName).size;
     for (const route of [
-        'login', 'account/security', 'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
+        'application', 'application/form', 'track-application', 'field-officer/member-applications',
+        'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176',
+        'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176/documents/0?preview=1',
+        'login', 'account/security', 'account/sign-in?link_membership=1', 'account/signup', 'account/claims/synthetic',
+        'admin', 'admin/areas?coverage=active', 'admin/areas/7', 'admin/associations',
         'admin/associations/7', 'admin/associations/7/president', 'admin/projects', 'admin/projects/create',
         'admin/projects/4', 'admin/projects/4/approval-document', 'admin/projects/4/sites',
         'gis', 'gis?view=list&q=cage&publication=unpublished', 'gis/locations/4?mode=edit',
@@ -187,6 +191,13 @@ test('write requests use the network once and are never cached or queued', async
         assert.equal(worker.requests.at(-1).options.cache, 'no-store');
         assert.equal(worker.requests.at(-1).options.referrer, formUrl);
         assert.equal(worker.requests.at(-1).options.referrerPolicy, 'strict-origin-when-cross-origin');
+    }
+    for (const route of ['application', 'track-application', 'account/signup', 'account/signup/code', 'account/signup/verify',
+        'account/signup/review', 'account/claims/synthetic', 'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176/verify']) {
+        const count = worker.requests.length;
+        await worker.request(route, 'POST', 'cors');
+        assert.equal(worker.requests.length, count + 1);
+        assert.equal(worker.requests.at(-1).options.cache, 'no-store');
     }
     const project = 'projects/01970c1e-7083-7f10-a717-abb3d070f176/';
     for (const [method, path] of [['POST', 'photos'], ['DELETE', 'photos/01970c1e-7083-7f10-a717-abb3d070f177'],

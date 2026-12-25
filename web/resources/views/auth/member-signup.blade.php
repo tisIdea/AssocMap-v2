@@ -25,6 +25,8 @@
                 <h1 id="activation-title">{{ $actor ? 'Claim an association membership' : 'Activate your Association Account' }}</h1>
                 @if ($hasActivation)
                     <p>Choose how to verify your roster identity.</p>
+                @elseif ($actor)
+                    <p>Enter your roster name. If your account email matches, we’ll send a link you can use once within 24 hours.</p>
                 @else
                     <p>Choose your association first, then enter your details as they appear on the current association roster.</p>
                 @endif
@@ -56,7 +58,7 @@
                                 @csrf
                                 <div class="activation-field">
                                     <label for="code">Verification code</label>
-                                    <p id="activation-code-help">Enter the six-digit code sent to {{ $activation[$activation['channel'] === 'sms' ? 'phone' : 'email'] }}.</p>
+                                    <p id="activation-code-help">Enter the latest six-digit code sent to {{ $activation[$activation['channel'] === 'sms' ? 'phone' : 'email'] }}. It expires in 10 minutes. Wait one minute before requesting another.</p>
                                     <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="activation-code-help" required>
                                 </div>
                                 <button class="activation-button" type="submit">Verify code and sign in</button>
@@ -156,7 +158,7 @@
                             <label for="birth_date">Birthdate <span aria-hidden="true">*</span></label>
                             <input id="birth_date" name="birth_date" type="date" value="{{ old('birth_date') }}"
                                 max="{{ $latestEligibleBirthDate }}" autocomplete="bday" aria-describedby="activation-age-help" required>
-                            <p id="activation-age-help">  </p>
+                            <p id="activation-age-help">You must be at least 18 years old.</p>
                         </div>
                     @endif
                     <button class="activation-button" type="submit">

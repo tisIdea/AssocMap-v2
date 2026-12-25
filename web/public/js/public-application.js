@@ -173,9 +173,28 @@ const developmentControl = document.querySelector('[data-development-test-mode]'
 let testMode = Boolean(developmentControl && window.AssocMapDevelopmentTesting?.enabled());
 let frontScanComplete = false;
 const idFields = [...document.querySelectorAll('[data-ocr-field]')];
+const suffixChoice = document.querySelector('#suffix-choice');
+const suffixText = document.querySelector('[data-ocr-field="suffix"]');
+function displaySuffix() {
+    const other = suffixChoice.value === 'Other';
+    document.querySelector('[data-other-suffix]').hidden = !other;
+    suffixText.required = other;
+}
+suffixChoice?.addEventListener('change', () => {
+    displaySuffix();
+    suffixText.value = suffixText.required ? '' : suffixChoice.value;
+    suffixText.dispatchEvent(new Event('input', { bubbles: true }));
+    if (suffixText.required) suffixText.focus();
+});
 function updateIdFields() {
     const unlocked = testMode || frontScanComplete;
     idFields.forEach(field => { field.disabled = !unlocked; });
+    if (suffixChoice) {
+        suffixChoice.disabled = !unlocked;
+        const standard = [...suffixChoice.options].some(option => option.value === suffixText.value);
+        suffixChoice.value = standard ? suffixText.value : 'Other';
+        displaySuffix();
+    }
     window.AssocMapApplicationValidation?.validate();
 }
 window.addEventListener('id-capture-clear', event => {
@@ -294,6 +313,13 @@ const validateIdStep = () => {
     }
     if (!testMode && !frontScanComplete) {
         return reportIdError(document.querySelector('[data-id-type-error]'), 'Scan the front of your ID before continuing. If scanning fails, try a clearer image.');
+    }
+    const invalid = !testMode && idFields.find(field => !field.validity.valid || (field.required && !field.value.trim()));
+    if (invalid) {
+        const message = invalid.validity.rangeOverflow
+            ? 'You must be at least 18 on the day you apply (Philippine time).'
+            : 'Complete the required personal details using valid values.';
+        return reportIdError(document.querySelector('[data-id-type-error]'), message);
     }
     const check = document.querySelector('[data-id-capture]')?.dataset.idTypeCheck;
     const error = document.querySelector('[data-id-type-error]');

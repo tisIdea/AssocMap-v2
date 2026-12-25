@@ -5,7 +5,7 @@
     if (!button || !toast) return;
     const selectors = [
         '[data-association]', '[data-id-type]', '[data-ocr-field="first_name"]', '[data-ocr-field="last_name"]',
-        '[data-ocr-field="birth_date"]', '[data-ocr-field="sex"]', '[name="mobile"]', '[name="email"]',
+        '[data-ocr-field="suffix"]', '[data-ocr-field="birth_date"]', '[data-ocr-field="sex"]', '[name="mobile"]', '[name="email"]',
         '[data-label="Municipality *"]', '[data-label="Barangay *"]', '[data-label="Sitio or street address *"]',
         '[data-livelihood]', '[data-photo]', '[data-residency]', '[data-privacy-check]', '[name="fishing_activity_other"]', '[data-reason]',
     ];
@@ -34,7 +34,7 @@
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';
         if (field.validity && !field.validity.valid) {
             return field.matches('[data-ocr-field="birth_date"]') && field.validity.rangeOverflow
-                ? 'enter a birth date that is today or earlier.'
+                ? 'You must be at least 18 on the day you apply (Philippine time).'
                 : 'please check this field.';
         }
         return '';
