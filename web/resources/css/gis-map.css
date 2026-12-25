@@ -84,6 +84,11 @@
 
 .gis-pin-preview {
     cursor: grab;
+    touch-action: none;
+}
+
+.gis-pin-preview::before {
+    box-shadow: 0 0 0 5px rgb(255 197 75 / 55%), 0 2px 5px #314a55;
 }
 
 @media (max-width: 40rem) {

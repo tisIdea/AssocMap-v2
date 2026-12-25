@@ -45,7 +45,7 @@ return [
         ],
         'Monitoring' => [
             ['Project Map', 'map-pinned', 'project-map.index', ['project-map.*', 'gis.*']],
-            ['Project Status', 'clipboard-check', 'field-officer.project-status.index', 'field-officer.project-status.*'],
+            ['Project Site Status', 'clipboard-check', 'field-officer.project-status.index', 'field-officer.project-status.*'],
         ],
         'Insights' => [
             ['Reports and Analytics', 'chart', 'field-officer.workspace.reports'],

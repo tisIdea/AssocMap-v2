@@ -122,7 +122,7 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 - **GIVEN** a private pin on a project with a live approval
 - **WHEN** an Administrator or current assigned Field Officer publishes it after checking the location
 - **THEN** the public response contains the location and approved display fields
-- **AND** Administrator withdrawal or voiding the last live approval removes the pin from the public response.
+- **AND** withdrawal by an Administrator or currently assigned Field Officer or voiding the last live approval removes the pin from the public response.
 
 #### Scenario: An installation event is recorded
 
@@ -352,6 +352,51 @@ AssocMap SHALL derive project summaries and legacy-facing activity history from 
 - **WHEN** the project has a critical issue, site damage or completion blockers
 - **THEN** the summary reports the current recorded status and applicable flags and blockers independently.
 - **AND** retired project write routes continue to reject requests.
+
+### Requirement: Read-only Project Site Status
+
+The system SHALL provide a shared, read-only directory to Administrators and currently assigned Field Officers. Its only production disclosure SHALL be site deadline flags. Existing production permissions SHALL remain unchanged.
+
+#### Scenario: Browse eligible sites
+
+- **GIVEN** a staff reader with eligible private and published Cebu sites
+- **WHEN** the reader searches or filters the directory
+- **THEN** default to Map View with every filtered site and offer Table View with one row per site, 25 per page in stable name and ID order, with totals over all matches and filters retained.
+- **AND** include Suspended and Completed projects, exclude archives and projects without live approval, and expose no private evidence, personal or financial records or write controls.
+
+#### Scenario: Inspect a site or recover from unavailable map tiles
+
+- **GIVEN** an authorized map with private and published sites
+- **WHEN** staff select a pin
+- **THEN** show the site's table facts and all applicable flags, retaining the project's gray, blue, green, orange or purple status color beneath the warning, calendar and overdue clock icons.
+- **AND** offer a collapsible legend and a filter-preserving Table View even if providers fail. Only the scoped map response includes coordinates.
+
+#### Scenario: Access changes
+
+- **GIVEN** an assignment ends or a visitor lacks staff access
+- **WHEN** the visitor requests an index, saved location link, filter, search or page
+- **THEN** the server denies unauthorized access and excludes out-of-scope rows, options and counts.
+
+#### Scenario: Siblings have different histories
+
+- **GIVEN** sites on a Not Started project with an actual start
+- **WHEN** only one site has uncleared damage and completed installation
+- **THEN** both display In Preparation and only the affected site displays Damaged and installation Completed.
+- **AND** independent filters distinguish Not Started from In Preparation, Ready from Damaged, and absent from started and completed installation.
+
+#### Scenario: Multiple alerts coexist
+
+- **GIVEN** Open issues linked to sites, units or cycles and separate project-wide concerns
+- **WHEN** staff view matching sites
+- **THEN** show site alerts only at their site, mark project-wide issues and delayed starts explicitly, and prioritize Critical Issue for Admin review without a duplicate ordinary badge or automatic suspension.
+- **AND** count each damaged or flagged site once for attention. Resolution leaves uncleared damage visible.
+
+#### Scenario: Manila harvest deadlines
+
+- **GIVEN** Growing cycles with planned or adjusted durations
+- **WHEN** the expected harvest date is today or has passed in Manila
+- **THEN** show Harvest Due Today or Harvest Overdue even after a partial harvest.
+- **AND** omit deadlines for missing schedules and Completed, Lost or Voided cycles. Leave unconfigured flags disabled.
 
 ### Requirement: Restricted project database runtime
 

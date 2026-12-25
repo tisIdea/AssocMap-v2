@@ -38,6 +38,8 @@ Route::get('/map/project-sites.geojson', [ProjectSiteController::class, 'publicG
     ->middleware('throttle:60,1,public-project-sites')->name('public.project-sites');
 Route::get('/map/associations/{association}', [AssociationDiscoveryController::class, 'mapDetails'])
     ->middleware('throttle:60,1,public-map-associations')->name('public.map.association');
+Route::get('/map/associations/{association}/sites/{site}', [AssociationDiscoveryController::class, 'mapDetails'])
+    ->middleware('throttle:60,1,public-map-associations')->name('public.map.site');
 Route::get('/map/photos/{photo}', [ProjectPhotoController::class, 'publicImage'])
     ->middleware('throttle:60,1,public-map-photos')->name('public.map.photo');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])

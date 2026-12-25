@@ -16,7 +16,7 @@ Use Asia/Manila calendar dates. Reject future actual events. Store submission an
 0.3 Flow
 Approval → receipts → stocking → Growing cycle → harvest → sales/uses → independent review. Receipts and harvests count immediately. Only verified transactions affect income.
 1. Access
-- System Administrator (Admin) controls status, publication withdrawal, voids and corrections. Assigned Field Officer (FO) manages units and issues. Both import approvals, place and publish checked pins, register existing cycles and independently review eligible finances.
+- System Administrator (Admin) controls status, voids and accounting corrections. Assigned Field Officer (FO) manages units and issues. Both import approvals, place and publish checked pins, register existing cycles and independently review eligible finances.
 - Secretary records inputs, receipts and installation. Treasurer views balances and records stocking, harvests, sales, uses, expenses and investment.
 - President/VP may only view project, production and financial summaries and report issues. All association officers and official members may report concerns and view authorized own-association results.
 - Public applicants/users see published pins and approved public fields only.
@@ -47,13 +47,25 @@ No positive receipt → Not Received. Valid receipt → Received. Compare cumula
 Available = received − used. SAAD accomplishment per line = 100 × SAAD received / approved. Exclude additional purchases. Admin may correct only demonstrably unused receipts with reason. Block uncertain attribution under input-level tracking. Link disputes to issues.
 4. Site and units
 4.1 Installation and map
-Usable sites may skip installation. Actual start can precede production. Completion cannot precede start. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admins and current assigned Field Officers publish checked pins. Admins may withdraw them. Publication grants no stocking rights.
+Usable sites may skip installation. Actual start can precede production. Completion cannot precede start. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admins and currently assigned Field Officers manage sites within scope. Not Started and Ongoing projects with live approval allow private placement, corrections, archive and publication with a fresh location check. Both roles can unpublish, including during suspension. Completed projects remain read-only. A site must be private before correction or archive. Installation, unit, inspection, production, issue or damage history blocks archive. Staff may correct the coordinates or barangay of the same physical site with linked history. Confirm the proposed location against the saved point. The correction updates the existing UUID and PostGIS point, records both positions, actor and submission time, keeps the project and all linked records, and clears verification. A physical move to another site requires a separate site record. Corrections do not transfer operations. Publication grants no stocking rights.
+
+Each project shares one optional gallery across its sites. The same staff can manage photos while project monitoring is open. Each new photo starts private. Only selected non-issue images can be shown when the project has a verified published site and remains eligible. The limit is ten gallery photos including private ones, each up to 8 MiB and 12 million pixels, JPEG or PNG. A public replacement and any removal require confirmation. Removing a site never removes the gallery.
 4.2 Conditions
 Site Ready by default. FO/Admin flags Site Damaged with incident date, findings and linked issue. Block new stocking and registration there. Existing harvest, loss and finance remain subject to §11.1. FO/Admin clears after satisfactory inspection with findings, actor and time.
 
 FO creates Planned units with project-unique label and compatible type. Keep inspection history. Mark Ready after inspection at undamaged site with date and verifier. Return damaged units to Planned for repair or retire as Inactive. Preserve history and ongoing cycles.
 4.3 Repair
 Clearing damage neither restores unit readiness nor resumes a suspended project.
+4.4 Project Site Status
+Admin and currently assigned Field Officers may read the directory for their eligible Cebu sites, including private and published locations on Suspended and Completed projects. Exclude archived associations, projects and sites and require a live SAAD approval. Use the site's barangay and municipality. Scope filters, options and totals before pagination. An older Field Officer location link shows only that site's status. Keep evidence, personal records, financial details and production data out of the directory.
+
+Map View opens by default and uses authorized coordinates for all matching pins. Keep coordinates out of Table View, URLs and offline caches. Table View shows 25 sites per page and remains available during map failures. Carry filters between views. Pin color follows project display status. Overlay red warnings for damage or critical issues, amber warnings for other open issues or delayed starts, calendars for harvests due today and red clocks for overdue harvests. Selection displays the same monitoring facts as the table.
+
+Display the parent status. Show In Preparation only for Not Started with an actual start. An uncleared damage report makes only its site Damaged. Other sites are Ready. Show installation as Not Started without a start, In Progress after the earliest start, or Completed once completion is recorded. Missing installation is allowed.
+
+Delayed Start applies project-wide before an actual start when the planned start has passed in Manila and the project is not Completed. An Open issue follows its site, unit or cycle. Label issues without a site relationship as project-wide. Critical replaces the ordinary Unresolved Issue badge for that issue and requires Admin review. The unresolved filter includes every Open issue. Neither review nor resolution changes site condition or project status.
+
+Directory access includes only deadline indicators for Growing cycles (§6). Use adjusted duration when available. Show Harvest Due Today on the expected Manila date and Harvest Overdue afterward, including after partial harvests. No deadline alert applies without a schedule. This permission grants no production detail or write access. Count a site once for attention if damaged or flagged. No due-soon, on-track or graduation thresholds are enabled.
 5. Stocking
 5.1 Save
 One stocking per unit per cycle. Inherit input funding. Require §8.3 for association-funded restock. Record actual date, positive whole count and notes. Warn date is permanent. Weight-based seaweed requires kg and planting points. Deduct kg for weight-based inputs, points for count-based.

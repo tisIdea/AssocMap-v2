@@ -4,12 +4,12 @@ use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerAssociationController;
 use App\Http\Controllers\FieldOfficerWorkspaceController;
-use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectInputReceiptController;
 use App\Http\Controllers\ProjectIntakeController;
+use App\Http\Controllers\ProjectSiteStatusController;
 use App\Http\Controllers\ProjectVisitController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
@@ -36,8 +36,8 @@ Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->group
     Route::get('/field', [FieldOfficerWorkspaceController::class, 'dashboard'])->name('field-officer.index');
     Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'dashboard'])->name('field-officer.legacy');
     Route::prefix('/field-officer/project-status')->name('field-officer.project-status.')->group(function () {
-        Route::get('/', [GisWorkspaceController::class, 'show'])->name('index');
-        Route::get('/locations/{site}', [GisWorkspaceController::class, 'show'])->name('locations.show');
+        Route::get('/', ProjectSiteStatusController::class)->name('index');
+        Route::get('/locations/{site}', ProjectSiteStatusController::class)->name('locations.show');
     });
     Route::get('/field-officer/associations', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.associations.index');
     Route::prefix('/field-officer/associations/{association}')->name('field-officer.associations.')->group(function () {

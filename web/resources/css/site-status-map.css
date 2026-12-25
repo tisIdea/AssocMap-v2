@@ -1,0 +1,24 @@
+[data-pin-status="Not Started"] { --status-color: #596572; }
+[data-pin-status="In Preparation"] { --status-color: #1262ac; }
+[data-pin-status="Ongoing"] { --status-color: #04734e; }
+[data-pin-status="Suspended"] { --status-color: #d35a07; }
+[data-pin-status="Completed"] { --status-color: #773aa4; }
+.gis-pin-monitoring::before, .status-key [data-pin-status] { background: var(--status-color); }
+.gis-pin-monitoring[aria-pressed]::before { box-shadow: 0 0 0 4px #ffca54, 0 2px 6px #17334c; }
+.status-key { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: 0; margin: .6rem 0 0; }
+.status-key li { display: flex; gap: .4rem; align-items: center; }
+.status-key [data-pin-status] { width: .85rem; height: .85rem; border-radius: 50%; }
+.status-pin-icons { position: absolute; bottom: 90%; display: flex; gap: 1px; pointer-events: none; }
+[data-status-map] [data-alert-icon] {
+    width: 19px;
+    height: 19px;
+    padding: 1px;
+    background: white;
+    color: #b91c1c;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px #25384c55;
+}
+[data-status-map] [data-alert-icon="warning"] { color: #a65b00; }
+[data-status-map] [data-alert-icon="today"] { color: #145a7d; }
+[data-site-details] [data-field="flags"] { white-space: pre-line; }
+[data-site-details] .gis-location-facts { grid-template-columns: 1fr; }

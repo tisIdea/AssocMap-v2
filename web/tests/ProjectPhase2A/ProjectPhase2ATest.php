@@ -53,6 +53,7 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectAcceptanceHttpScenarios;
     use ProjectContinuationHttpScenarios;
     use ProjectFinanceHttpScenarios;
+    use ProjectGalleryScenarios;
     use ProjectHarvestHttpScenarios;
     use ProjectHttpWriterRaceScenarios;
     use ProjectLegacyHttpScenarios;
@@ -62,6 +63,7 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectProductionHttpScenarios;
     use ProjectReceiptHttpScenarios;
     use ProjectSiteHttpScenarios;
+    use ProjectSiteStatusScenarios;
     use ProjectTimelineHttpScenarios;
     use ProjectTrainingHttpScenarios;
     use ProjectVisitHttpScenarios;
@@ -385,7 +387,9 @@ final class ProjectPhase2ATest extends TestCase
         self::assertNull($site->refresh()->published_at);
         self::assertSame('SRID=4326;POINT(123.95 10.3)', DB::table('project_sites')->where('id', $site->id)
             ->selectRaw('extensions.ST_AsEWKT(geom) AS point')->value('point'));
-        $this->denies(fn () => $sites->publish($this->fo, $project, $site, $this->today));
+        $sites->publish($this->fo, $project, $site, $this->today);
+        self::assertSame($this->fo->id, $site->refresh()->verified_by);
+        $sites->withdraw($this->fo, $project, $site);
         $this->denies(fn () => $sites->publish($this->admin, $project, $site, $this->future()), 'date');
         $sites->publish($this->admin, $project, $site, $this->today);
         self::assertSame($this->admin->id, $site->refresh()->verified_by);

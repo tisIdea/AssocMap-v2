@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class ProjectSiteRequest extends FormRequest
 {
@@ -29,12 +30,20 @@ final class ProjectSiteRequest extends FormRequest
         $operation = ['operation_key' => ['required', 'uuid']];
 
         return match ($this->route()->getActionMethod()) {
-            'store' => [
+            'archive' => ['confirm' => ['required', 'accepted']],
+            'store', 'correct' => [
                 'name' => [...$text, 'max:150'],
-                'barangay_id' => ['required', 'integer', 'min:1'],
+                'barangay_id' => ['bail', 'required', 'integer', 'min:1',
+                    Rule::when($this->filled('municipality_id') && is_numeric($this->input('municipality_id')),
+                        fn () => Rule::exists('barangays', 'id')->where('municipality_id', (int) $this->input('municipality_id')))],
                 'longitude' => ['required', 'numeric', 'between:123.30,124.67'],
                 'latitude' => ['required', 'numeric', 'between:9.41,11.35'],
-            ] + $operation,
+                'municipality_id' => ['sometimes', 'required', 'integer', 'min:1'],
+            ] + ($this->route()->getActionMethod() === 'store' ? $operation : [
+                'same_site' => ['required', 'accepted'],
+                'previous_latitude' => ['required_with:previous_longitude', 'numeric'],
+                'previous_longitude' => ['required_with:previous_latitude', 'numeric'],
+            ]),
             'setPublication' => [
                 'published' => ['required', 'boolean'],
                 'checked_on' => [$this->boolean('published') ? 'required' : 'nullable', ...$date],

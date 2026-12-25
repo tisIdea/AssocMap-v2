@@ -20,7 +20,7 @@ export function makeMap(root) {
     const element = root.querySelector('[data-gis-map]');
     const status = root.querySelector('[data-gis-basemap-status]');
     const toggle = root.querySelector('[data-gis-streets]');
-    const explorer = root.hasAttribute('data-layer-toggle');
+    const explorer = Boolean(root.querySelector('[data-layer-toggle]'));
     const map = L.map(element, {
         scrollWheelZoom: false,
         zoomControl: !explorer,
@@ -98,9 +98,12 @@ export function connectPinEditor(map, form) {
     const status = form.querySelector('[data-gis-preview-message]');
     const latitude = form.elements.latitude;
     const longitude = form.elements.longitude;
+    const proposed = form.querySelector('[data-proposed-coordinates]');
     let pin;
+    let revision = 0;
 
     function mark(point, focus = false) {
+        if (proposed) proposed.value = point ? latitude.value + ', ' + longitude.value : 'Enter both coordinates';
         if (!point) {
             pin?.remove();
             pin = null;
@@ -109,7 +112,7 @@ export function connectPinEditor(map, form) {
         }
         if (!pin) {
             pin = addPin(map, point, {
-                label: 'Preview pin. Drag to move or use the coordinate fields.',
+                label: proposed ? 'Selected site. Drag to correct its location.' : 'Preview pin. Drag to move or use the coordinate fields.',
                 type: 'preview',
                 draggable: true,
             });
@@ -117,11 +120,17 @@ export function connectPinEditor(map, form) {
         } else {
             pin.setLatLng(point);
         }
+        if (proposed && (!latitude.validity.valid || !longitude.validity.valid)) {
+            status.textContent = 'Place the pin within Cebu bounds before saving.';
+            return;
+        }
         status.textContent = `Preview at latitude ${point.lat}, longitude ${point.lng}. Verify the location before saving.`;
         if (focus) map.setView(point, Math.max(map.getZoom(), 13), { animate: false });
     }
 
     function setCoordinates(point) {
+        revision++;
+        if (proposed) form.elements.same_site.checked = false;
         const { lat, lng } = point.wrap();
         latitude.value = lat.toFixed(6);
         longitude.value = lng.toFixed(6);
@@ -132,11 +141,30 @@ export function connectPinEditor(map, form) {
         mark(coordinate(latitude.value, longitude.value), focus);
     }
 
+    form.querySelector('[data-gis-gps]')?.addEventListener('click', () => {
+        const request = ++revision;
+        const unavailable = () => {
+            if (request === revision) status.textContent = 'Location unavailable. Tap the map or enter coordinates manually.';
+        };
+        if (!navigator.geolocation) return unavailable();
+        status.textContent = 'Finding your current location…';
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            if (request !== revision) return;
+            setCoordinates(L.latLng(coords.latitude, coords.longitude));
+            previewCoordinates(true);
+        }, unavailable, { enableHighAccuracy: true, timeout: 10000 });
+    });
     map.on('click', (event) => setCoordinates(event.latlng));
     preview.hidden = false;
     preview.addEventListener('click', () => {
         if (latitude.reportValidity() && longitude.reportValidity()) previewCoordinates(true);
     });
-    [latitude, longitude].forEach((input) => input.addEventListener('input', () => previewCoordinates()));
+    [latitude, longitude].forEach(input => {
+        input.addEventListener('input', () => {
+            revision++;
+            previewCoordinates();
+        });
+        if (proposed) input.addEventListener('change', () => previewCoordinates(true));
+    });
     if (latitude.value && longitude.value) previewCoordinates(true);
 }

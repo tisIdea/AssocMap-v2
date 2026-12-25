@@ -11,6 +11,7 @@ use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class ProductionCycles
@@ -126,6 +127,20 @@ final class ProductionCycles
     public function forecast(ProjectProductionCycle $cycle): array
     {
         return $this->estimate($cycle->started_on->toDateString(), $cycle->stocked_count, $cycle->adjusted_survival_fraction ?? $cycle->survival_fraction, $cycle->adjusted_expected_kg_each ?? $cycle->expected_kg_each, $cycle->adjusted_culture_duration_days ?? $cycle->culture_duration_days);
+    }
+
+    // Set-based counterpart of forecast() for an authorized site, before pagination.
+    public function siteDeadlines(string $today): Builder
+    {
+        $dates = DB::table('project_production_cycles as cycles')
+            ->join('project_units as units', 'units.id', '=', 'cycles.unit_id')
+            ->whereColumn('units.site_id', 'project_sites.id')
+            ->whereColumn('cycles.project_id', 'projects.id')
+            ->where('cycles.status', ProductionCycleStatus::Growing)
+            ->selectRaw('cycles.started_on + coalesce(cycles.adjusted_culture_duration_days, cycles.culture_duration_days) as due');
+
+        return DB::query()->fromSub($dates, 'forecast')
+            ->selectRaw('bool_or(due = ?) as due_today, bool_or(due < ?) as overdue', [$today, $today]);
     }
 
     public function monitor(User $actor, Project $project, ProjectProductionCycle $cycle): array

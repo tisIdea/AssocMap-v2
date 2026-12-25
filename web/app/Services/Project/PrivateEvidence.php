@@ -71,6 +71,25 @@ final class PrivateEvidence
         $this->paths = [];
     }
 
+    public function storeGallery(UploadedFile $file): string
+    {
+        $diskName = config('filesystems.private_uploads');
+        $folder = 'project-gallery/'.$diskName;
+        $name = Str::uuid().'.'.($file->getMimeType() === 'image/png' ? 'png' : 'jpg');
+        $path = $folder.'/'.$name;
+        $this->paths[] = $path;
+        try {
+            $disk = Storage::disk($diskName);
+            if ($disk->putFileAs($folder, $file, $name, 'private') === $path && $disk->size($path) === $file->getSize()) {
+                return $path;
+            }
+        } catch (Throwable) {
+            throw new DomainRuleException('Photo storage is unavailable. Try again.', field: 'photo');
+        }
+
+        throw new DomainRuleException('Photo upload could not be confirmed.', field: 'photo');
+    }
+
     public function store(mixed $file, bool $sale = false): string
     {
         if (! $file instanceof UploadedFile || ! $file->isValid() || ! $file->getSize() || $file->getSize() > config('project-workflow.evidence_max_kb') * 1024) {

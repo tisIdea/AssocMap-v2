@@ -146,6 +146,9 @@ test('login, admin records and APIs always use the network without caching', asy
         'projects/4/sites', 'projects/4/activity-summary', 'api/members?association=7',
         'projects/4/production', 'projects/4/issues', 'member/associations/7/activities',
         'member/associations/7/meetings', 'associations/7/membership-applications',
+        'project-map', 'member/project-map', 'gis', 'member/project-status', 'field-officer/project-status',
+        'projects/01970c1e-7083-7f10-a717-abb3d070f176/photos/01970c1e-7083-7f10-a717-abb3d070f177',
+        'map/associations/01970c1e-7083-7f10-a717-abb3d070f176/sites/01970c1e-7083-7f10-a717-abb3d070f177',
         'map', 'map/project-sites.geojson?association=01970c1e-7083-7f10-a717-abb3d070f176',
         'map/associations/01970c1e-7083-7f10-a717-abb3d070f176', 'map/photos/01970c1e-7083-7f10-a717-abb3d070f176',
     ]) {
@@ -184,6 +187,16 @@ test('write requests use the network once and are never cached or queued', async
         assert.equal(worker.requests.at(-1).options.cache, 'no-store');
         assert.equal(worker.requests.at(-1).options.referrer, formUrl);
         assert.equal(worker.requests.at(-1).options.referrerPolicy, 'strict-origin-when-cross-origin');
+    }
+    const project = 'projects/01970c1e-7083-7f10-a717-abb3d070f176/';
+    for (const [method, path] of [['POST', 'photos'], ['DELETE', 'photos/01970c1e-7083-7f10-a717-abb3d070f177'],
+        ['POST', 'sites/01970c1e-7083-7f10-a717-abb3d070f177/archive']]) {
+        await worker.request(project + path, method, 'cors');
+        assert.equal(worker.requests.at(-1).options.cache, 'no-store');
+    }
+    for (const base of ['map/project-sites', 'project-map/locations', 'member/project-map/locations']) {
+        await worker.request(base + '/01970c1e-7083-7f10-a717-abb3d070f176/route', 'POST', 'cors');
+        assert.equal(worker.requests.at(-1).options.cache, 'no-store');
     }
     worker.goOffline();
     const response = await worker.request('admin/projects', 'POST');

@@ -1,8 +1,7 @@
 import L from 'leaflet';
 import { addPin, connectPinEditor, coordinate, fitPins, makeMap } from './gis-map';
 import { matchesSite } from './public-map-filters';
-import { connectPublicLayers } from './public-map-layers';
-import { connectMyLocation } from './public-map-location';
+import { connectExplorer } from './map-explorer';
 import '../css/project-map.css';
 import '../css/public-map-app.css';
 
@@ -14,21 +13,24 @@ function publicSite(feature) {
     const [longitude, latitude] = feature.geometry.coordinates;
     if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null;
     const point = coordinate(latitude, longitude);
-    const { name, project_name, project_id, barangay, municipality, municipality_id, association_id, association_name, membership_applications_open } = feature.properties ?? {};
+    const { name, project_name, project_id, barangay, municipality, municipality_id, association_id, association_name, membership_applications_open, species, farming_method } = feature.properties ?? {};
     if (!point || !isUuid(project_id) || !isUuid(association_id) || !Number.isSafeInteger(municipality_id)) return null;
     if ([name, project_name, barangay, municipality, association_name].some(value => typeof value !== 'string')) return null;
     return { id: feature.id, point, name, project: project_name, location: barangay + ', ' + municipality, municipality,
+        species: typeof species === 'string' ? species.trim() : '',
+        farmingMethod: typeof farming_method === 'string' ? farming_method.trim() : '',
         municipalityId: municipality_id, associationId: association_id, associationName: association_name, accepting: membership_applications_open === true };
 }
 
 function setupGuestMap(element) {
     const map = makeMap(element);
     const layer = L.layerGroup().addTo(map);
-    const showCoastline = connectPublicLayers(element, map);
     const list = element.querySelector('[data-map-sites]');
     const status = element.querySelector('[data-map-status]');
     const search = element.querySelector('[data-map-search]');
     const municipality = element.querySelector('[data-map-municipality]');
+    const species = element.querySelector('[data-map-species]');
+    const farmingMethod = element.querySelector('[data-map-farming-method]');
     const accepting = element.querySelector('[data-map-accepting]');
     const body = element.querySelector('[data-map-panel-body]');
     const collapse = element.querySelector('[data-map-collapse]');
@@ -41,10 +43,7 @@ function setupGuestMap(element) {
     let selectedMarker;
     let selectedControl;
     let hasLocated = false;
-    connectMyLocation(element, map, () => {
-        hasLocated = true;
-        showCoastline();
-    });
+    const explorer = connectExplorer(element, map, () => fitResults(), () => { hasLocated = true; });
 
     function fitResults() {
         const mobile = matchMedia('(max-width: 640px)').matches;
@@ -60,6 +59,7 @@ function setupGuestMap(element) {
     }
 
     function showResults(restoreFocus = false) {
+        explorer.select(null);
         selectedRequest++;
         selectedMarker?.classList.remove('is-selected');
         selectedMarker = null;
@@ -79,7 +79,7 @@ function setupGuestMap(element) {
         const request = ++selectedRequest;
         details.textContent = 'Loading association details…';
         try {
-            const url = element.dataset.associationUrl.replace('__id__', encodeURIComponent(site.associationId));
+            const url = element.dataset.associationUrl.replace('__id__', encodeURIComponent(site.associationId)).replace('__site__', encodeURIComponent(site.id));
             const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
             if (!response.ok) throw new Error('Association unavailable');
             const html = await response.text();
@@ -95,9 +95,12 @@ function setupGuestMap(element) {
         selectedMarker = marker.getElement();
         selectedMarker.classList.add('is-selected');
         selectedControl = control;
+        explorer.select(site);
         map.setView(site.point, 14, { animate: false });
+        if (matchMedia('(max-width: 640px)').matches) map.panBy([0, map.getSize().y * .11], { animate: false });
         status.textContent = 'Showing ' + site.name + ' in ' + site.location + '.';
         showAssociation(site);
+        body.scrollTop = 0;
     }
 
     function siteRow(site) {
@@ -110,14 +113,14 @@ function setupGuestMap(element) {
         button.setAttribute('aria-label', site.associationName + ': ' + site.name);
         button.addEventListener('click', () => show(site, marker, button));
         const detail = document.createElement('span');
-        detail.textContent = site.name + ' · ' + site.project + ' · ' + site.location + (site.accepting ? ' · Accepting applications' : ' · Applications closed');
+        detail.textContent = site.name + ' · ' + [site.project, site.species, site.farmingMethod, site.location].filter(Boolean).join(' · ') + (site.accepting ? ' · Accepting applications' : ' · Applications closed');
         item.append(button, detail);
         return item;
     }
 
     function renderSites() {
         layer.clearLayers();
-        const filtered = sites.filter(site => matchesSite(site, search.value, municipality.value, accepting.value));
+        const filtered = sites.filter(site => matchesSite(site, search.value, municipality.value, accepting.value, species.value, farmingMethod.value));
         points = filtered.map(site => site.point);
         list.replaceChildren(...filtered.map(siteRow));
         status.textContent = filtered.length
@@ -125,7 +128,7 @@ function setupGuestMap(element) {
             : 'No matching published locations.';
     }
 
-    [search, municipality, accepting].forEach(input => input.addEventListener('input', () => {
+    [search, municipality, accepting, species, farmingMethod].forEach(input => input.addEventListener('input', () => {
         showResults();
         setPanel(true);
         input.closest('label').classList.toggle('is-active', Boolean(input.value));
@@ -135,9 +138,9 @@ function setupGuestMap(element) {
     back.addEventListener('click', () => showResults(true));
     collapse.addEventListener('click', () => setPanel(body.hidden));
     body.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !back.hidden) showResults(true);
+        if (event.key === 'Escape' && !event.target.closest('dialog') && !back.hidden) showResults(true);
     });
-    map.on('click', () => { if (!back.hidden) showResults(); });
+    map.on('click', () => { if (!back.hidden && !explorer.isRouting()) showResults(); });
 
     async function load() {
         if (refresh.disabled) return;
@@ -159,6 +162,13 @@ function setupGuestMap(element) {
             municipality.replaceChildren(new Option('All municipalities', ''), ...options);
             if (options.some(option => option.value === selected)) municipality.value = selected;
             municipality.closest('label').classList.toggle('is-active', Boolean(municipality.value));
+            for (const [select, field] of [[species, 'species'], [farmingMethod, 'farmingMethod']]) {
+                const previous = select.value;
+                const values = [...new Set(sites.map(site => site[field]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+                select.replaceChildren(select.options[0], ...values.map(name => new Option(name, name)));
+                select.value = values.includes(previous) ? previous : '';
+                select.closest('label').classList.toggle('is-active', Boolean(select.value));
+            }
             renderSites();
             if (!hasLocated) fitResults();
         } catch {
@@ -168,15 +178,15 @@ function setupGuestMap(element) {
         }
     }
 
-    element.querySelector('[data-map-controls]').hidden = false;
-    element.querySelector('[data-map-reset]').addEventListener('click', fitResults);
     refresh.addEventListener('click', load);
     window.addEventListener('pageshow', event => { if (event.persisted) load(); });
     load();
 }
 
 document.querySelectorAll('[data-pin-editor]').forEach(form => {
-    const map = makeMap(form.querySelector('.project-map'));
+    const root = form.querySelector('.project-map');
+    const map = makeMap(root);
+    connectExplorer(root, map, () => fitPins(map, []));
     connectPinEditor(map, form);
 });
 document.querySelectorAll('[data-map-feed][data-association-url]').forEach(setupGuestMap);

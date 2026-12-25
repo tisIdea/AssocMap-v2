@@ -153,13 +153,33 @@ final class ProjectSiteWorkflowController extends Controller
         ];
     }
 
-    public function store(ProjectSiteRequest $request, Project $project): JsonResponse
+    public function store(ProjectSiteRequest $request, Project $project): JsonResponse|RedirectResponse
     {
         $data = $request->validated();
         $site = $this->write(fn () => $this->sites->placePin($request->user('web'), $project, (int) $data['barangay_id'],
             $data['name'], (float) $data['longitude'], (float) $data['latitude'], $data['operation_key']));
 
+        if (! $request->expectsJson() && in_array($request->query('workspace'), ['gis', 'project-map'], true)) {
+            return redirect()->route($request->query('workspace').'.locations.show', $site)->with('status', 'Location saved privately.');
+        }
+
         return response()->json(['id' => $site->id], 201);
+    }
+
+    public function correct(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response|RedirectResponse
+    {
+        $this->write(fn () => $this->sites->changePrivateSite($request->user('web'), $project, $site, $request->validated()));
+
+        return $request->expectsJson() ? response()->noContent()
+            : redirect()->route('project-map.locations.show', $site)->with('status', 'Site updated. Verify the location before publishing.');
+    }
+
+    public function archive(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response|RedirectResponse
+    {
+        $this->write(fn () => $this->sites->changePrivateSite($request->user('web'), $project, $site, null));
+
+        return $request->expectsJson() ? response()->noContent()
+            : redirect()->route('project-map.index')->with('status', 'Site archived.');
     }
 
     public function setPublication(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response|RedirectResponse

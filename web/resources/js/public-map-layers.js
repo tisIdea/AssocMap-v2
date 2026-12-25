@@ -10,7 +10,7 @@ export function connectPublicLayers(root, map) {
     const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     });
-    const token = root.dataset.mapboxToken;
+    const token = root.querySelector('[data-mapbox-token]').dataset.mapboxToken;
     function mapbox(style, satellite = false) {
         const url = mapboxTileUrl(token, style, { highDensity: satellite && L.Browser.retina });
         return url ? L.tileLayer(url, {
@@ -42,11 +42,13 @@ export function connectPublicLayers(root, map) {
         let loaded = false;
         layer.on('loading', () => {
             if (active !== key) return;
+            status.textContent = 'Loading map tiles…';
             loaded = false;
             clearTimeout(wait);
             wait = setTimeout(() => fallback(key), 8000);
         }).on('tileload', () => {
             if (active !== key) return;
+            status.textContent = '';
             loaded = true;
             clearTimeout(wait);
         }).on('load', () => {
@@ -79,7 +81,7 @@ export function connectPublicLayers(root, map) {
     });
     root.querySelector('[data-zoom-in]').addEventListener('click', () => map.zoomIn());
     root.querySelector('[data-zoom-out]').addEventListener('click', () => map.zoomOut());
-    selectLayer('coastline');
+    selectLayer(root.matches('[data-gis-workspace]') ? 'street' : 'coastline');
 
     return () => selectLayer('coastline');
 }

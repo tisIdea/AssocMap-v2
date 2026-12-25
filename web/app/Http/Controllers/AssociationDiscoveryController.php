@@ -64,22 +64,27 @@ class AssociationDiscoveryController extends Controller
         return $this->page('profile', compact('municipality', 'association', 'projects', 'locations'));
     }
 
-    public function mapDetails(string $association, ProjectSites $sites): Response
+    public function mapDetails(string $association, ProjectSites $sites, ?string $site = null): Response
     {
+        $pin = $site === null ? null : $sites->publishedSites($association)->where('project_sites.id', $site)
+            ->join('barangays', 'barangays.id', '=', 'project_sites.barangay_id')
+            ->join('municipalities', 'municipalities.id', '=', 'barangays.municipality_id')
+            ->firstOrFail(['project_sites.project_id', 'project_sites.name', 'barangays.name as barangay', 'municipalities.name as municipality']);
         $association = Association::query()
             ->whereIn('id', $sites->publishedSites($association)->select('projects.association_id'))
             ->with(['barangay:id,name,municipality_id', 'barangay.municipality:id,name'])
             ->firstOrFail(['id', 'name', 'description', 'barangay_id', 'membership_applications_open']);
         $municipality = $association->barangay->municipality;
         $applicationArea = Municipality::query()->forMembershipDiscovery()->whereKey($municipality->id)->exists();
-        $projects = $sites->publicProjects($association->id)->limit(12)->get();
+        $projects = $sites->publicProjects($association->id)
+            ->when($pin, fn ($query) => $query->whereKey($pin->project_id))->limit(12)->get();
         abort_if($projects->isEmpty(), 404);
         $photos = function_exists('imagecreatefromstring') && Schema::hasTable('project_photos')
             ? ProjectPhoto::query()->publishedProjectImage()->whereIn('project_id', $projects->pluck('id'))
-                ->orderByDesc('id')->limit(12)->get(['id', 'project_id', 'caption'])->groupBy('project_id')
+                ->orderByDesc('id')->get(['id', 'project_id', 'caption'])->groupBy('project_id')
             : collect();
 
-        return $this->page('map-association-details', compact('association', 'municipality', 'applicationArea', 'projects', 'photos'));
+        return $this->page('map-association-details', compact('association', 'municipality', 'applicationArea', 'projects', 'photos', 'pin'));
     }
 
     public function start(Request $request, string $municipality, string $association): RedirectResponse

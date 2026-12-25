@@ -1,0 +1,181 @@
+.map-app-layers { position: absolute; z-index: 520; bottom: 16px; left: 16px; display: flex; align-items: end; gap: 6px; }
+.map-app-layers > p { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: min(260px, 75vw); margin: 0 0 6px; padding: 4px 8px; background: white; border-radius: 6px; }
+.map-app-layers > p:empty { display: none; }
+.map-layer-trigger { display: flex; align-items: center; gap: 6px; }
+.map-layer-trigger svg, .map-app-controls svg { width: 16px; height: 16px; }
+.map-layer-options, .map-control-group { border: 1px solid #c3c6d0; border-radius: 8px; background: white; box-shadow: 0 2px 6px #001c3a26; }
+.map-layer-options { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; max-width: calc(100vw - 24px); }
+.map-layer-options button { overflow-wrap: anywhere; display: grid; gap: 3px; justify-items: center; width: 76px; border-color: transparent; padding: 4px 2px; line-height: 1.2; }
+.map-layer-options button[aria-pressed="true"] { border-color: #125db2; background: #ebf2fc; color: #00274e; }
+/* Schematic previews use local artwork so opening the picker needs no provider requests. */
+.map-layer-preview { display: block; width: 54px; height: 36px; border-radius: 4px; border: 1px solid #8095a7; }
+.map-layer-preview-coastline { background: linear-gradient(33deg, #cbe5eb 40%, #dce6d3 41%); }
+.map-layer-options button:disabled { color: #59616c; cursor: not-allowed; }
+.map-layer-preview-street { background: linear-gradient(34deg, transparent 43%, #fff 44% 54%, transparent 55%), linear-gradient(118deg, #b9d5e6 35%, #dce9cc 36% 81%, #e8e9e1 82%); }
+.map-layer-preview-detailed { background: repeating-linear-gradient(30deg, transparent 0 8px, #fff 9px 10px), linear-gradient(117deg, #9ac9e6 30%, #e6e9ce 31% 60%, #ecc992 61% 67%, #e5e3da 68%); }
+.map-layer-preview-satellite { background: linear-gradient(38deg, transparent 45%, #b7b58f 47% 49%, transparent 51%), radial-gradient(ellipse at 75% 45%, #79835c 4%, #3e6049 42%, #263e31 55%, #23435b 59%); }
+.map-app-controls { position: absolute; z-index: 500; right: 16px; bottom: 24px; display: grid; gap: 8px; }
+.map-control-group { display: grid; }
+.map-control-group button { display: grid; place-items: center; width: 40px; min-height: 40px; border: 0; padding: 0; }
+.map-control-group button + button { border-top: 1px solid #dce3ef; }
+.map-control-group [data-location-state="located"] { background: #ebf2fc; color: #125db2; }
+.map-control-group [data-location-state="loading"] { opacity: .65; cursor: progress; }
+.map-location-dot { fill: #1677e8; fill-opacity: 1; stroke: white; stroke-width: 2.5; }
+.map-location-accuracy { fill: #1677e8; fill-opacity: .13; stroke: #1677e8; stroke-width: 1.5; }
+.map-location-status { position: absolute; bottom: 100%; right: 0; width: max-content; max-width: min(255px, 72vw); margin: 0 0 6px; padding: 4px 8px; background: white; border-radius: 6px; }
+.map-location-status:empty { display: none; }
+
+.map-directions-action { padding: 12px 16px 0; }
+.map-directions-action button { display: flex; align-items: center; gap: 6px; }
+.map-directions-action svg,
+.map-association-details svg,
+.map-directions svg { width: 16px; height: 16px; flex: none; }
+.map-association-details summary svg { display: inline-block; margin-inline-end: 4px; vertical-align: middle; }
+.map-app-workspace .map-directions {
+    position: absolute;
+    z-index: 501;
+    inset: 64px 86px auto auto;
+    width: min(334px, calc(100% - 110px));
+    max-height: calc(100% - 80px);
+    font-size: 14px;
+    line-height: 21px;
+}
+.map-directions h2 { margin: 0; color: #00274e; font-size: 16px; font-weight: 600; }
+.map-directions [data-route-close] { display: grid; place-items: center; width: 36px; padding: 0; }
+.map-directions-body { padding: 12px 16px; }
+.map-directions-points, .map-directions-metrics { display: grid; gap: 8px; margin: 0; }
+.map-directions-points dt { display: flex; align-items: center; gap: 6px; color: #435963; font-size: 12px; }
+.map-directions-points dd { margin: 0 0 0 22px; color: #00274e; font-weight: 700; overflow-wrap: anywhere; }
+.map-directions-modes { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.map-directions-modes legend { margin-bottom: 4px; font-weight: 700; }
+.map-directions-modes label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 36px;
+    cursor: pointer;
+}
+.map-directions-modes label:has(:checked) { color: #00274e; font-weight: 700; }
+.map-directions [data-route-pick][aria-pressed="true"] { border-color: #125db2; background: #ebf2fc; color: #00274e; }
+.map-directions-modes input { accent-color: #125db2; }
+.map-directions [data-route-submit]:enabled { border-color: #125db2; background: #125db2; color: white; }
+.map-directions [data-route-submit]:enabled:hover { background: #00274e; }
+.map-directions [data-route-status] { margin: 8px 0 0; color: #435963; }
+.map-directions [data-route-status]:empty { display: none; }
+.map-directions-result { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #dce3ef; }
+.map-directions-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.map-directions-metrics dt { color: #435963; font-size: 12px; }
+.map-directions-metrics dd { margin: 0; color: #00274e; font-weight: 700; }
+.map-directions-result summary { color: #125db2; font-weight: 700; cursor: pointer; }
+.map-directions-result ol { margin: 8px 0 0; padding-inline-start: 24px; list-style: decimal; }
+.map-directions-result li + li { margin-block-start: 6px; }
+
+[data-route-picking] [data-gis-map] { cursor: crosshair; }
+[data-route-picking] .gis-pin, .map-location-status, [data-gis-basemap-status] { pointer-events: none; }
+.leaflet-tooltip.map-endpoint { white-space: normal; width: max-content; max-width: min(190px, 48vw); text-align: center; overflow-wrap: anywhere; }
+.map-compass { display: grid; justify-items: center; background: white; color: #00274e; border-radius: 50%; border: 1px solid #8ca7b6; font-size: 11px; font-weight: 700; line-height: 14px; padding: 2px; }
+.map-compass-needle { color: #a23229; font-size: 20px; line-height: 20px; }
+.map-directions [hidden], .gis-workspace-grid [hidden] { display: none !important; }
+.map-directions button:disabled { opacity: .65; cursor: not-allowed; }
+.map-directions .map-route-consent, .map-directions [data-route-partial] { font-size: .8125rem; line-height: 1.4; color: #435963; }
+.map-directions [data-route-partial] a { text-decoration: underline; }
+.map-directions .map-directions-body button, .map-directions-action button { min-height: 44px; }
+.gis-map-frame { position: relative; }
+.gis-map-frame .gis-leaflet { height: clamp(24rem, 55dvh, 38rem); }
+.gis-map-frame .map-app-controls {
+    right: 10px;
+    bottom: 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.gis-map-frame .map-compass { width: 44px; height: 44px; align-content: center; }
+.gis-map-frame .map-control-group {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 0;
+    padding: 0;
+}
+.gis-map-frame .map-control-group button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+}
+.gis-map-frame .map-control-group button:focus-visible { outline: 3px solid #145a7d; outline-offset: -4px; }
+.gis-map-frame .map-control-group svg { width: 19px; height: 19px; margin: 0; }
+.gis-map-frame .map-app-layers { left: 8px; bottom: 32px; flex-direction: column-reverse; align-items: start; max-width: calc(100% - 64px); }
+.gis-map-frame .map-layer-options { max-width: 100%; }
+.gis-map-frame .map-app-layers > p { position: static; max-width: 100%; }
+.gis-map-frame .map-location-status { right: 48px; top: 0; bottom: auto; max-width: min(215px, 55vw); }
+.gis-map-frame button, .gis-details .map-directions button, .gis-details [data-route-open] {
+    cursor: pointer; font-size: .8125rem; font-weight: 600; color: #145a7d; background: white;
+}
+.gis-map-frame .map-layer-trigger, .gis-details .map-directions button, .gis-details [data-route-open] {
+    border: 1px solid #8ca7b6; border-radius: .4rem; padding: .5rem; min-height: 44px;
+}
+.gis-map-frame button:hover, .gis-details .map-directions button:hover { background: #edf4f8; }
+.gis-map-frame button:disabled { color: #59616c; cursor: not-allowed; }
+.gis-details .map-directions { margin-block: 1rem; overflow-wrap: anywhere; }
+.gis-details .map-directions > header { display: flex; align-items: center; justify-content: space-between; }
+.gis-details .map-directions-body, .gis-details .map-directions-action { padding-inline: 0; }
+.gis-location-facts dd, .gis-location-row > div { overflow-wrap: anywhere; }
+.gis-filters .admin-field, .gis-filters select { min-width: 0; max-width: 100%; }
+@media (max-height: 720px) and (max-width: 640px) {
+    .map-app-workspace .map-app-controls { grid-auto-flow: column; align-items: end; gap: 4px; }
+    .map-app-workspace .map-control-group { grid-auto-flow: column; }
+    .map-app-workspace .map-control-group button { width: 34px; }
+    .map-app-workspace .map-app-layers { bottom: calc(34dvh + 76px); }
+    .map-app-workspace .map-location-status { top: auto; bottom: 100%; right: 0; max-width: 50vw; }
+}
+
+.project-gallery, .gallery-management, .gallery-management details, .gallery-management article {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.gallery-management { margin-block: 1rem; }
+.gallery-management details:not([open]) { display: block; }
+.gallery-management summary { cursor: pointer; font-weight: 650; padding-block: .6rem; }
+.gallery-management fieldset { border: 2px dashed #85a9a2; padding: .8rem; border-radius: .6rem; min-width: 0; }
+.gallery-management article { border-top: 1px solid #c6d5d3; padding-block: .8rem; }
+.gallery-management label, .gallery-management form { display: grid; gap: .45rem; min-width: 0; }
+.gallery-management input { width: 100%; min-width: 0; max-width: 100%; padding: .45rem; border: 1px solid #9bb6b0; border-radius: .4rem; }
+.gallery-management article > img, .gallery-management [data-progress] img { width: 6rem; height: 4rem; object-fit: contain; }
+.gallery-management [data-progress] { overflow-wrap: anywhere; }
+.gallery-management [data-progress] progress { max-width: 100%; }
+.project-gallery button, .gallery-management form button {
+    min-height: 44px;
+    padding: .45rem .7rem;
+    background: #f1f8f6;
+    border: 1px solid #9bb6b0;
+    color: #104d44;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: .5rem;
+}
+.project-gallery button:disabled { opacity: .55; cursor: default; }
+.project-gallery [data-enlarge], .project-gallery [data-thumb] { padding: 0; overflow: hidden; }
+.project-gallery img[data-main], .project-gallery img[data-large] { width: 100%; height: min(13rem, 30vh); object-fit: contain; }
+.project-gallery dialog { margin: auto; width: min(60rem, 94vw); max-height: 94dvh; padding: 1rem; border-radius: .8rem; }
+.project-gallery dialog::backdrop { background: rgb(9 29 35 / 80%); }
+.project-gallery dialog form { display: flex; justify-content: flex-end; }
+.project-gallery img[data-large] { height: 60dvh; }
+.gallery-controls, .gallery-strip { display: flex; align-items: center; gap: .35rem; justify-content: space-between; }
+.gallery-strip { overflow-x: auto; justify-content: start; padding: .25rem; }
+.gallery-strip button { flex: 0 0 3.75rem; }
+.gallery-strip button[aria-pressed=true] { outline: 3px solid #09695a; }
+.gallery-strip [data-thumb] img { width: 100%; height: 3.5rem; object-fit: cover; }
+.gallery-management [data-uploads] button { margin: .3rem .25rem .3rem 0; }
+.gallery-management [data-uploads] [data-choose] { color: white; background: #10584e; }
+.gallery-management fieldset:disabled button { opacity: .55; cursor: default; }
+.gallery-management [data-uploads] input[hidden] { display: none; }

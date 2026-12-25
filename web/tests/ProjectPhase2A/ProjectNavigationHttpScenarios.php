@@ -22,7 +22,7 @@ trait ProjectNavigationHttpScenarios
         preg_match_all('/class="workspace-nav-(?:label|text)">([^<]+)</', $nav, $labels);
         self::assertSame(['Dashboard', 'Associations', 'Association Management', 'Membership Applications',
             'Projects & Activities', 'Projects', 'Schedule', 'Timeline', 'Monitoring', 'Project Map',
-            'Project Status', 'Insights', 'Reports and Analytics'], array_map('html_entity_decode', $labels[1]));
+            'Project Site Status', 'Insights', 'Reports and Analytics'], array_map('html_entity_decode', $labels[1]));
         $response->assertSee('<h1>Schedule</h1>', false)->assertSee('Schedule training');
         $scheduledOn = now('Asia/Manila')->addDays(8)->toDateString();
         $this->postJson(route('projects.training-sessions.store', $project), ['scheduled_on' => $scheduledOn] + $this->trainingPayload())
@@ -32,7 +32,7 @@ trait ProjectNavigationHttpScenarios
 
         $status = route('field-officer.project-status.locations.show', $site);
         $this->get($status)->assertOk()->assertSee('Project Status')->assertSee('data-project-status="Not Started"', false)
-            ->assertSee($site->name)->assertDontSee('Publish location');
+            ->assertSee($site->name)->assertDontSee('Publish Site')->assertDontSee('Manage Photos')->assertDontSee('+ Add Site');
         $this->get(route('field-officer.workspace.visits'))->assertOk();
         $this->get(route('field-officer.workspace.issues'))->assertOk();
         $this->actingAs($this->formerFo)->get($status)->assertNotFound();

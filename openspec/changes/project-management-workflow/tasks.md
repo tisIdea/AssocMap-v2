@@ -29,6 +29,8 @@
 - [x] 2.2 Align the remaining HTTP consumers and implement the scoped request entry points. Phases 3A through 3D verified local authorization, private media and explicit handling of deferred project training and attendance. The remaining frontend work belongs to 2.4.
 - [x] 2.3 Add feature coverage for the approved backend acceptance scenarios and run it in an isolated environment. Phase 4A verified the connected approval-to-completion workflow, Phase 4B.1 verified durable pin and inspection retries, and Phase 4B.2 passed all ten independent HTTP writer datasets on a disposable clone with verified contention. Original table digests, migration ledger and role permissions matched after restoration. Membership, real-device UI and deployment checks remain in their assigned scope. See the [Phase 4 closure evidence](../../../docs/testing/test-results.md#2026-12-22-project-workflow-phase-4-closure).
 - [ ] 2.4 Build the approved interfaces and complete the owner-led UI walkthrough.
+- [x] 2.4a Implement and verify the scoped staff Project Site Status directory, deadline indicators, protected links and responsive layouts. See [local verification and limits](../../../docs/testing/test-results.md#2026-12-25-project-site-status).
+- [x] 2.4b Verify the default status map, alert overlays and filter-preserving table fallback. See [map verification](../../../docs/testing/test-results.md#2026-12-25-project-site-status-map).
 
 ## 3. Database runtime preparation
 

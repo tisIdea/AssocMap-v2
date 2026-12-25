@@ -25,17 +25,15 @@
         @include('public.application-requirements')
     </details>
     <section aria-labelledby="map-projects-heading">
-        <h3 id="map-projects-heading">Projects with published sites</h3>
+        <h3 id="map-projects-heading">{{ $pin ? 'Selected project' : 'Projects with published sites' }}</h3>
         @forelse ($projects as $project)
             <article class="map-project-card">
                 <h4>{{ $project->project_name }}</h4>
                 <p>{{ $project->commodity?->name ?? $project->project_type }} · {{ $project->implementation_status }}</p>
-                @foreach ($photos->get($project->id, collect()) as $photo)
-                    <figure>
-                        <img loading="lazy" src="{{ route('public.map.photo', $photo) }}" alt="{{ $photo->caption }}">
-                        <figcaption>{{ $photo->caption }}</figcaption>
-                    </figure>
-                @endforeach
+                @if ($pin)
+                    <p><strong>{{ $pin->name }}</strong> · {{ $pin->barangay }}, {{ $pin->municipality }}</p>
+                @endif
+                <x-project-gallery :photos="$photos->get($project->id, collect())" />
             </article>
         @empty
             <p>No projects have published sites for this association.</p>

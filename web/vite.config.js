@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/training-schedule.js',
                 'resources/css/membership-flow.css',
                 'resources/js/gis-workspace.js',
+                'resources/js/site-status-map.js',
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',
                 'resources/css/password-recovery.css',

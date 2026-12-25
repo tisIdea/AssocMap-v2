@@ -313,7 +313,7 @@ trait ProjectContinuationHttpScenarios
         $report = $this->postJson("$base/issues", $this->issuePayload())->assertCreated()->json('id');
         $this->actingAs($this->admin)->postJson($complete, $form)->assertUnprocessable();
         $gallery = "/admin$base/photos";
-        $photoForm = ['photo' => $this->issuePhoto(), 'caption' => 'Project gallery'];
+        $photoForm = ['photo' => UploadedFile::fake()->image('gallery.png'), 'caption' => 'Project gallery'];
         $this->post($gallery, $photoForm, ['Accept' => 'application/json'])->assertRedirect();
         $photo = ProjectPhoto::where('project_id', $project->id)->whereNull('issue_id')->sole();
         $this->patchJson("$gallery/{$photo->id}", ['published' => true])->assertRedirect();

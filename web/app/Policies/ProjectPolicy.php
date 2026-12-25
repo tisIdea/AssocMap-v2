@@ -66,7 +66,13 @@ class ProjectPolicy
 
     public function withdrawSite(User $user, Project $project): bool
     {
-        return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+        return $this->manageSite($user, $project);
+    }
+
+    public function managePhotos(User $user, Project $project): bool
+    {
+        return $this->manageSite($user, $project) && ! $project->archived_at
+            && Project::query()->whereKey($project)->withLiveApproval()->whereHas('association', fn ($query) => $query->whereNull('archived_at'))->exists();
     }
 
     public function inspectUnit(User $user, Project $project): bool
@@ -104,6 +110,12 @@ class ProjectPolicy
     public function recordStocking(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project, AssociationPosition::Treasurer);
+    }
+
+    // Directory labels only. Each site query also checks current association scope.
+    public function viewSiteStatus(User $user): bool
+    {
+        return $this->isStaff($user) && $this->viewAny($user);
     }
 
     public function monitorProduction(User $user, Project $project): bool

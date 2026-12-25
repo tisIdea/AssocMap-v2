@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\ProjectApprovalReviewController;
+use App\Http\Controllers\ProjectDirectionsController;
+use App\Http\Controllers\ProjectPhotoController;
+use App\Http\Controllers\ProjectSiteStatusController;
+use App\Http\Controllers\ProjectSiteWorkflowController;
 use App\Http\Controllers\ProjectTrainingScheduleController;
 use App\Http\Controllers\ProjectWorkspaceController;
 use App\Http\Controllers\WorkspaceDirectoryController;
@@ -17,6 +21,33 @@ require __DIR__.'/web/system-admin.php';
 require __DIR__.'/web/field-officer.php';
 require __DIR__.'/web/association-member.php';
 require __DIR__.'/web/shared.php';
+
+Route::prefix('/projects/{project}')->middleware(['auth:web', 'development-preview',
+    'role:'.AccountRole::Admin->value.','.AccountRole::FieldOfficer->value])->scopeBindings()->group(function (): void {
+        Route::middleware('throttle:30,1,project-site-write')->controller(ProjectSiteWorkflowController::class)->group(function (): void {
+            Route::patch('/sites/{site}/correction', 'correct')->name('projects.sites.correct');
+            Route::post('/sites/{site}/archive', 'archive')->name('projects.sites.archive');
+        });
+        Route::prefix('/photos')->name('projects.photos.')->controller(ProjectPhotoController::class)->group(function (): void {
+            Route::get('/{photo}', 'preview')->middleware('throttle:120,1,project-photo-read')->name('preview');
+            Route::middleware('throttle:40,1,project-photo-write')->group(function (): void {
+                Route::post('/', 'store')->name('store');
+                Route::post('/{photo}/replace', 'replace')->name('replace');
+                Route::patch('/{photo}/caption', 'caption')->name('caption');
+                Route::patch('/{photo}/visibility', 'visibility')->name('visibility');
+                Route::delete('/{photo}', 'remove')->name('remove');
+            });
+        });
+    });
+
+Route::middleware('throttle:10,1,project-directions')->group(function (): void {
+    Route::post('/map/project-sites/{site}/route', ProjectDirectionsController::class)
+        ->name('public.project-sites.route');
+    Route::post('/project-map/locations/{site}/route', ProjectDirectionsController::class)
+        ->middleware('auth:web')->name('project-map.route');
+    Route::post('/member/project-map/locations/{site}/route', ProjectDirectionsController::class)
+        ->middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->name('member.project-map.route');
+});
 
 Route::prefix('/projects/{project}/training-sessions')->name('projects.training-sessions.')
     ->middleware(['auth:web', 'development-preview', 'throttle:30,1'])
@@ -69,7 +100,11 @@ foreach (array_keys($contextPages) as $workspace) {
         }
 
         foreach ($pages as $page => $title) {
-            $action = $page === 'projects' ? [ProjectWorkspaceController::class, 'index'] : WorkspaceDirectoryController::class;
+            $action = match (true) {
+                $workspace === 'admin' && $page === 'monitoring' => ProjectSiteStatusController::class,
+                $page === 'projects' => [ProjectWorkspaceController::class, 'index'],
+                default => WorkspaceDirectoryController::class,
+            };
             Route::get($page, $action)->name($namePrefix.$page)
                 ->defaults('workspace', $workspace)->defaults('page', $page)->defaults('title', $title);
         }

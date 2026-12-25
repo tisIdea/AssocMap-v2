@@ -33,6 +33,17 @@
             @endforeach
         </select>
     </div>
+    @foreach (['species' => ['Commodity', 'species'], 'system' => ['Farming method', 'production_system']] as $key => [$label, $field])
+        <div class="admin-field">
+            <label for="gis-{{ $key }}">{{ $label }}</label>
+            <select id="gis-{{ $key }}" name="{{ $key }}">
+                <option value="">All {{ $key === 'species' ? 'commodities' : 'methods' }}</option>
+                @foreach ($projects->pluck($field)->filter()->unique()->sort() as $value)
+                    <option value="{{ $value }}" @selected(($filters[$key] ?? '') === $value)>{{ $value }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endforeach
     @unless ($memberMap)
         <div class="admin-field">
             <label for="gis-publication">Publication status</label>

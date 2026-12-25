@@ -24,6 +24,7 @@ use App\Services\Project\Stocking;
 use App\Services\Project\Units;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -111,22 +112,24 @@ trait ProjectSiteHttpScenarios
         $publication = "$url/$site/publication";
         $this->getJson($map)->assertOk()->assertJsonMissing(['id' => $site]);
         $location = route('project-map.locations.show', $site);
-        $this->get($location)->assertOk()->assertSee('Publish location')->assertSee('Date location was checked');
+        $this->get($location)->assertOk()->assertSee('Publish Site')->assertSee('Date location was checked');
         $this->patchJson($publication, ['published' => true])->assertUnprocessable()->assertJsonValidationErrors('checked_on');
         $this->actingAs($this->formerFo)->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertNotFound();
         $this->actingAs($this->fo);
         $project->forceFill(['workflow_status' => ProjectStatus::Suspended])->save();
-        $this->get($location)->assertOk()->assertDontSee('Publish location');
+        $this->get($location)->assertOk()->assertDontSee('Publish Site');
         $this->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertUnprocessable();
         $project->forceFill(['workflow_status' => ProjectStatus::NotStarted])->save();
         $this->actingAs($this->fo)->patch($publication.'?workspace=project-map',
             ['published' => '1', 'checked_on' => $this->today])->assertRedirect($location)->assertSessionHas('status', 'Location published.');
         $this->assertDatabaseHas('project_sites', ['id' => $site, 'published_by' => $this->fo->id, 'verified_by' => $this->fo->id]);
         $this->getJson($map)->assertOk()->assertJsonFragment(['id' => $site]);
-        $this->get($location)->assertOk()->assertDontSee('Withdraw location');
-        $this->patchJson($publication, ['published' => false])->assertForbidden();
+        $this->get($location)->assertOk()->assertSee('Unpublish Site');
+        $this->patchJson($publication, ['published' => false])->assertNoContent();
+        $this->getJson($map)->assertJsonMissing(['id' => $site]);
+        $this->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertNoContent();
 
-        $this->actingAs($this->admin)->get($location)->assertOk()->assertSee('Withdraw location');
+        $this->actingAs($this->admin)->get($location)->assertOk()->assertSee('Unpublish Site');
         $this->actingAs($this->admin)->patchJson($publication, ['published' => false])->assertNoContent();
         $this->patchJson($publication, ['published' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('checked_on');
@@ -142,7 +145,8 @@ trait ProjectSiteHttpScenarios
             'properties' => [
                 'name' => 'Synthetic pin', 'project_id' => $project->id, 'project_name' => $project->project_name,
                 'association_id' => $this->association->id, 'association_name' => $this->association->name,
-                'membership_applications_open' => false, 'barangay' => $this->barangay->name,
+                'membership_applications_open' => false, 'species' => $this->commodity->name,
+                'farming_method' => $project->production_system, 'barangay' => $this->barangay->name,
                 'municipality_id' => $this->barangay->municipality_id, 'municipality' => $this->barangay->municipality->name,
             ],
         ], $feature);
@@ -607,6 +611,142 @@ trait ProjectSiteHttpScenarios
         self::assertNull($pin->sole(['request_fingerprint'])->request_fingerprint);
         self::assertNull($inspection->sole(['request_fingerprint'])->request_fingerprint);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
+    }
+
+    public function test_map_explorer_filters_and_private_gis_creation_use_current_scope(): void
+    {
+        $project = $this->approve();
+        $this->actingAs($this->fo)->get(route('gis.index', ['project' => $project, 'mode' => 'add']))
+            ->assertOk()->assertSee('operation_key')->assertSee('Save private pin');
+        $data = ['operation_key' => (string) Str::uuid(), 'name' => 'Private map site',
+            'longitude' => 123.95, 'latitude' => 10.3, 'barangay_id' => $this->barangay->id];
+        $store = $this->siteUrl($project).'?workspace=gis';
+        $this->post($store, $data)->assertRedirect();
+        $site = $project->sites()->sole();
+        $this->post($store, $data)->assertRedirect(route('gis.locations.show', $site));
+        self::assertNull($site->published_at);
+        $this->actingAs($this->admin)->get(route('admin.projects.sites', $project))->assertOk()
+            ->assertSee('operation_key')->assertSee('View on Project Map')->assertDontSee('Edit pin');
+        $this->get(route('admin.projects.sites', ['project' => $project, 'edit' => $site->id]))
+            ->assertRedirect(route('project-map.locations.show', $site));
+        $this->actingAs($this->fo)->get(route('gis.locations.show', $site).'?mode=edit')->assertOk()
+            ->assertDontSee('Edit pin')->assertSee('checked_on');
+        $filters = ['q' => $this->association->name, 'species' => $this->commodity->name,
+            'system' => $project->production_system, 'area' => $this->barangay->municipality_id];
+        $this->get(route('project-map.index', $filters))->assertOk()->assertSee($site->name);
+        foreach (['species', 'system'] as $key) {
+            $this->get(route('project-map.index', [$key => 'Other'] + $filters))->assertOk()->assertDontSee($site->name);
+        }
+        $this->actingAs($this->formerSecretary)->get(route('member.project-map.index', $filters))
+            ->assertOk()->assertDontSee($site->name)->assertDontSee($project->project_name);
+        app(Sites::class)->publish($this->admin, $project, $site, $this->today);
+        $this->get(route('member.project-map.index', $filters))->assertOk()->assertSee($site->name);
+        $this->get(route('member.project-status.locations.show', $site))->assertOk()->assertSee('How to get there');
+        config(['services.mapbox.public_token' => 'sk.invalid.private', 'services.mapbox.directions_token' => 'pk.server.only']);
+        $this->get('/map')->assertOk()->assertDontSee('sk.invalid.private')->assertDontSee('pk.server.only');
+        $this->actingAs($this->admin)->get(route('project-map.locations.show', $site))->assertOk()
+            ->assertDontSee('sk.invalid.private')->assertDontSee('pk.server.only')->assertSee('Unpublish Site');
+    }
+
+    public function test_map_directions_recheck_publication_membership_and_assignment_before_routing(): void
+    {
+        $project = $this->approve();
+        $site = $this->pin($project);
+        $public = route('public.project-sites.route', $site);
+        $staff = route('project-map.route', $site);
+        $member = route('member.project-map.route', $site);
+        $data = ['longitude' => 123.9494, 'latitude' => 10.3103, 'mode' => 'drive'];
+        config(['services.mapbox.directions_token' => 'pk.test.synthetic']);
+        Http::preventStrayRequests();
+        Http::fake(['api.mapbox.com/*' => Http::response($this->providerRoute())]);
+        $this->postJson('/map/project-sites/7/route', $data)->assertNotFound();
+        $this->postJson($public, ['mode' => 'boat', 'latitude' => 100, 'longitude' => -190])
+            ->assertUnprocessable()->assertJsonValidationErrors(['mode', 'latitude', 'longitude']);
+        $this->postJson($public, $data)->assertNotFound();
+        $this->postJson($staff, $data)->assertUnauthorized();
+        $this->actingAs($this->formerFo)->postJson($staff, $data)->assertNotFound();
+        $this->actingAs($this->secretary)->postJson($staff, $data)->assertForbidden();
+        $this->postJson($member, $data)->assertNotFound();
+        Http::assertNothingSent();
+        $this->actingAs($this->fo)->postJson($staff, $data)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->actingAs($this->admin)->postJson($staff, $data)->assertOk();
+        app(Sites::class)->publish($this->fo, $project, $site, $this->today);
+        $this->actingAs($this->otherSecretary)->postJson($member, $data)->assertNotFound();
+        $expired = User::factory()->create();
+        DB::table('memberships')->insert([
+            'id' => Str::uuid7()->toString(), 'association_id' => $project->association_id, 'user_id' => $expired->id,
+            'first_name' => 'Synthetic', 'last_name' => 'Former Member',
+            'joined_on' => $this->yesterday, 'ended_on' => $this->today,
+        ]);
+        $this->actingAs($expired)->postJson($member, $data)->assertForbidden();
+        $this->actingAs($this->formerSecretary)->postJson($member, $data)->assertOk();
+        $this->actingAs($this->secretary)->postJson($member, $data)->assertOk();
+        auth('web')->forgetUser();
+        $this->postJson($public, $data + ['destination' => [0, 0]])->assertOk()->assertJsonPath('geometry.coordinates.1', [123.95, 10.3]);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/driving/123.9494,10.3103;123.95,10.3'));
+        app(Sites::class)->withdraw($this->admin, $project, $site);
+        $this->assertDatabaseHas('project_audit_logs', ['record_id' => $site->id, 'action' => 'site_published', 'actor_id' => $this->fo->id]);
+        $this->assertDatabaseHas('project_audit_logs', ['record_id' => $site->id, 'action' => 'site_withdrawn', 'actor_id' => $this->admin->id]);
+        $this->postJson($public, $data)->assertNotFound();
+        $this->actingAs($this->secretary)->postJson($member, $data)->assertNotFound();
+        app(Sites::class)->publish($this->admin, $project, $site, $this->today);
+        app(ApprovalImport::class)->voidAllocation($this->admin, $project, $this->input($project), 'Final void', $this->today);
+        $this->postJson($member, $data)->assertNotFound();
+        $this->actingAs($this->fo)->postJson($staff, $data)->assertNotFound();
+        $this->postJson($public, $data)->assertNotFound();
+        Http::assertSentCount(5);
+    }
+
+    public function test_map_directions_preview_walk_partial_endpoint_failure_and_rate_limit(): void
+    {
+        $project = $this->approve();
+        $site = $this->pin($project);
+        app(Sites::class)->publish($this->admin, $project, $site, $this->today);
+        $url = route('public.project-sites.route', $site);
+        $data = ['longitude' => 123.9494, 'latitude' => 10.3103, 'mode' => 'drive'];
+        $terminal = [123.9478898, 10.313371];
+        Http::preventStrayRequests();
+        Http::fake(['api.mapbox.com/*' => Http::sequence()
+            ->push($this->providerRoute('walking'))
+            ->push(['code' => 'NoSegment'])->push($this->providerRoute('driving', $terminal))
+            ->push($this->providerRoute('ferry'))->push(['code' => 'NoRoute'])
+            ->push($this->providerRoute('driving', [124.2, 10.5]))->push(['code' => 'NoSegment'])
+            ->push(['message' => 'Internal details'], 403)
+            ->push(['code' => 'Ok', 'routes' => [[]]])]);
+        config(['services.mapbox.directions_token' => null]);
+        $this->postJson($url, $data)->assertServiceUnavailable()->assertHeader('Cache-Control', 'no-store, private');
+        Http::assertNothingSent();
+        config(['services.mapbox.directions_token' => 'pk.test.synthetic']);
+        $this->postJson($url, ['mode' => 'walk'] + $data)->assertOk()->assertJsonPath('distance', 1500);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/walking/'));
+        $this->postJson($url, $data)->assertOk()->assertJsonPath('partial.site', [123.95, 10.3])
+            ->assertJsonPath('geometry.coordinates.1', $terminal)->assertJsonPath('partial.name', 'Cebu-Mactan Ferry Passenger Terminal Building');
+        foreach (range(1, 2) as $attempt) {
+            $this->postJson($url, $data)->assertUnprocessable()->assertExactJson(['code' => 'no_route']);
+        }
+        $this->postJson($url, $data)->assertServiceUnavailable()->assertDontSee('Internal details')->assertDontSee('pk.test.synthetic');
+        $this->postJson($url, $data)->assertServiceUnavailable();
+        config(['services.mapbox.directions_token' => null]);
+        foreach (range(1, 3) as $attempt) {
+            $this->postJson($url, $data)->assertServiceUnavailable();
+        }
+        $this->postJson($url, $data)->assertTooManyRequests();
+        Http::assertSentCount(9);
+    }
+
+    private function providerRoute(string $mode = 'driving', array $end = [123.95, 10.3]): array
+    {
+        return ['code' => 'Ok', 'routes' => [[
+            'geometry' => ['type' => 'LineString', 'coordinates' => [[123.9494, 10.3103], $end]],
+            'distance' => 1500,
+            'duration' => 420,
+            'legs' => [['steps' => [[
+                'mode' => $mode,
+                'intersections' => [['classes' => []]],
+                'distance' => 1500,
+                'maneuver' => ['instruction' => 'Continue on the main road'],
+            ]]]],
+        ]]];
     }
 
     private function siteUrl(Project $project, ?string $siteId = null): string

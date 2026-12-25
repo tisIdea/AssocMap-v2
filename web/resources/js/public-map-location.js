@@ -38,7 +38,7 @@ export function connectMyLocation(root, map, onLocated) {
             zoom = Math.min(zoom, map.getBoundsZoom(accuracy.getBounds(), false, [48, 48]));
         }
         L.circleMarker(point, { radius: 7, className: 'map-location-dot', interactive: false }).addTo(location);
-        onLocated();
+        onLocated(point);
         map.setView(point, zoom, { animate: false });
         report('Location found.', 'located');
     }

@@ -28,6 +28,95 @@
     scroll-margin-top: .75rem;
 }
 
+.gis-details:has([data-selected-location]) {
+    display: flex;
+    flex-direction: column;
+    max-height: 80dvh;
+    min-height: 0;
+}
+
+.gis-details > [data-selected-location] {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    padding: .2rem .6rem .4rem .2rem;
+    overflow-wrap: anywhere;
+}
+
+.gis-details .map-directions-modes label {
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.gis-details .map-directions-modes input[type="radio"] {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+@media (min-width: 60.01rem) {
+    .gis-workspace-grid:has([data-gis-map]) .gis-details:has([data-selected-location]) {
+        contain: size;
+        align-self: stretch;
+    }
+}
+
+.gis-workspace-grid [data-commodity="Milkfish"] { --pin-color: #1262ac; }
+.gis-workspace-grid [data-commodity="Tilapia"] { --pin-color: #773aa4; }
+.gis-workspace-grid [data-commodity="Seaweed"] { --pin-color: #04734e; }
+
+.gis-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    margin: .875rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.gis-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.gis-legend span, .gis-pin[data-commodity]::after {
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 50%;
+    font: 700 12px/1 system-ui, sans-serif;
+    color: white;
+    background: var(--pin-color);
+}
+
+.gis-pin[data-commodity]::before {
+    width: 26px;
+    height: 26px;
+    background: var(--pin-color);
+}
+
+.gis-pin[data-commodity]::after {
+    position: absolute;
+    content: attr(data-initial);
+    background: transparent;
+}
+
+.gis-pin-unpublished[data-commodity]::before {
+    background: white;
+    border-color: var(--pin-color);
+}
+
+.gis-pin-unpublished[data-commodity]::after { color: var(--pin-color); }
+.gis-pin-selected[data-commodity]::before { box-shadow: 0 0 0 5px #ffca54, 0 2px 6px #17334c; }
+
 .gis-list-alternative {
     margin-top: .5rem;
 }
@@ -103,5 +192,16 @@
 
     .gis-search, .gis-filters .admin-record-actions {
         grid-column: 1 / -1;
+    }
+}
+
+.gis-details:has([data-gis-editor], #mapping-association) {
+    border-inline-start: .25rem solid var(--workspace-primary);
+}
+
+@media (min-width: 70rem) and (min-height: 48rem) {
+    .gis-workspace-grid:has([data-gis-editor]) .gis-results {
+        position: sticky;
+        top: 1rem;
     }
 }

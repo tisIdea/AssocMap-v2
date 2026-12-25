@@ -2,7 +2,7 @@
 
 ### Requirement: Field Officer sidebar destinations
 
-The Field Officer sidebar SHALL list Dashboard, Associations (Association Management, Membership Applications), Projects & Activities (Projects, Schedule, Timeline), Monitoring (Project Map, Project Status), and Insights (Reports and Analytics) in that order.
+The Field Officer sidebar SHALL list Dashboard, Associations (Association Management, Membership Applications), Projects & Activities (Projects, Schedule, Timeline), Monitoring (Project Map, Project Site Status), and Insights (Reports and Analytics) in that order.
 
 #### Scenario: Open the schedule from the sidebar
 
@@ -32,15 +32,15 @@ Schedule SHALL display one Received event for each positive effective project in
 - **WHEN** the user opens the calendar or requests a project outside their current scope
 - **THEN** the receipt is excluded or the out-of-scope project request is rejected.
 
-### Requirement: Scoped project status map
+### Requirement: Scoped Project Site Status directory
 
-The Project Status map SHALL display the current project status for registered locations within the Field Officer's current assignment scope.
+Project Site Status SHALL open the read-only staff directory for current assignments. Project Map remains a separate destination.
 
 #### Scenario: Review a location before publication
 
 - **GIVEN** an eligible project with a registered unpublished location in the officer's current scope
-- **WHEN** the officer opens its Project Status map detail
-- **THEN** its project status is visible and the detail has no publication controls.
+- **WHEN** the officer opens its existing status location link
+- **THEN** the directory shows that site with its project status and no map, coordinates or publication controls.
 
 #### Scenario: Open a location after reassignment
 
@@ -50,7 +50,7 @@ The Project Status map SHALL display the current project status for registered l
 
 ### Requirement: Publish checked locations from the staff map
 
-An Admin or current assigned Field Officer SHALL be able to publish a checked pin from Project Map using the existing project eligibility, verification, audit, and public visibility rules. Withdrawal SHALL remain an Admin action.
+An Admin or current assigned Field Officer SHALL be able to publish a checked pin from Project Map using the existing project eligibility, verification, audit, and public visibility rules. Both roles SHALL be able to withdraw a published pin within current scope and status rules.
 
 #### Scenario: Publish a checked pin
 

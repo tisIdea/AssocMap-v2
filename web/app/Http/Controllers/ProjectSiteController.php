@@ -7,22 +7,27 @@ use App\Models\Barangay;
 use App\Models\Project;
 use App\Services\ProjectSites;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProjectSiteController extends Controller
 {
-    public function manage(Request $request, Project $project, ProjectSites $sites): View
+    public function manage(Request $request, Project $project, ProjectSites $sites): View|RedirectResponse
     {
         $actor = $request->user('web');
         $records = $sites->page($actor, $project);
         $edit = $request->query('edit');
-        $site = is_string($edit) && Str::isUuid($edit) ? $sites->get($actor, $project, $edit) : null;
+        if (is_string($edit) && Str::isUuid($edit)) {
+            $site = $sites->get($actor, $project, $edit);
+
+            return redirect()->route('project-map.locations.show', $site->id);
+        }
         $barangays = Barangay::query()->with('municipality:id,name')->orderBy('name')->get(['id', 'name', 'municipality_id'])
             ->groupBy(fn (Barangay $barangay) => $barangay->municipality->name)->sortKeys();
 
-        return view('admin.projects.sites', compact('project', 'records', 'site', 'barangays'));
+        return view('admin.projects.sites', compact('project', 'records', 'barangays'));
     }
 
     public function retired(): JsonResponse

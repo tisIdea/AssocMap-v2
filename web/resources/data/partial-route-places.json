@@ -1,0 +1,14 @@
+{
+    "source": "OpenStreetMap contributors via overpass-api.de",
+    "license": "ODbL-1.0",
+    "attribution": "https://www.openstreetmap.org/copyright",
+    "extracted_on": "2026-12-24",
+    "overpass_query": "[out:json][timeout:15];nwr[\"amenity\"=\"ferry_terminal\"][\"name\"][\"public_transport\"!=\"stop_position\"](9.97,123.37,10.34,124.06);out center 25;",
+    "places": [
+        {"osm": "node/958702161", "name": "Cebu Port Pier 8", "type": "ferry_terminal", "coordinates": [123.9322381, 10.3148539]},
+        {"osm": "node/4719624114", "name": "Cebu Port Pier 7", "type": "ferry_terminal", "coordinates": [123.9310975, 10.3141616]},
+        {"osm": "node/5812964904", "name": "Cebu Port Pier 5", "type": "ferry_terminal", "coordinates": [123.9168354, 10.3035]},
+        {"osm": "way/610505062", "name": "Punta Engaňo Passenger Terminal", "type": "ferry_terminal", "coordinates": [124.024501, 10.3105443]},
+        {"osm": "way/853696929", "name": "Cebu-Mactan Ferry Passenger Terminal Building", "type": "ferry_terminal", "coordinates": [123.9478898, 10.313371]}
+    ]
+}

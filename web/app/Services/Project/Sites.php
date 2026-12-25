@@ -27,10 +27,7 @@ final class Sites
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'manageSite', $project);
-            if (! is_finite($longitude) || ! is_finite($latitude) || $longitude < 123.30 || $longitude > 124.67
-                || $latitude < 9.41 || $latitude > 11.35) {
-                throw new DomainRuleException('Place the actual site pin within Cebu bounds.');
-            }
+            $this->ensureCoordinates($longitude, $latitude);
             $barangayId = $barangay instanceof Barangay ? (int) $barangay->getRawOriginal('id') : $barangay;
             $name = $this->text($name, 'site name', 150);
             // Hash the exact double-precision coordinates independently of PHP's JSON precision setting.
@@ -49,6 +46,7 @@ final class Sites
                 }
             }
 
+            $this->ensureApproved($project);
             $this->status->ensure($actor, $project, 'site');
             $barangay = Barangay::query()->whereHas('municipality', fn ($query) => $query->inCebu())
                 ->find($barangayId) ?? throw new DomainRuleException('Select a Cebu barangay.', field: 'barangay_id');
@@ -65,6 +63,84 @@ final class Sites
 
             return $site;
         }, $operationKey === null ? null : 'project_sites_operation_unique');
+    }
+
+    private function ensureCoordinates(float $longitude, float $latitude): void
+    {
+        if (! is_finite($longitude) || ! is_finite($latitude) || $longitude < 123.30 || $longitude > 124.67
+            || $latitude < 9.41 || $latitude > 11.35) {
+            throw new DomainRuleException('Place the actual site pin within Cebu bounds.');
+        }
+    }
+
+    private function ensureApproved(Project $project): void
+    {
+        if (! Project::query()->withLiveApproval()->whereKey($project->id)->exists()) {
+            throw new DomainRuleException('This project requires a live approval.');
+        }
+    }
+
+    public function dependencies(string $siteId): array
+    {
+        $dependencies = [];
+        foreach (['project_installations' => 'installations', 'project_units' => 'units and their inspection or production history',
+            'project_site_damage' => 'damage reports', 'project_issues' => 'issues'] as $table => $label) {
+            if (DB::table($table)->where('site_id', $siteId)->exists()) {
+                $dependencies[] = $label;
+            }
+        }
+
+        return $dependencies;
+    }
+
+    public function changePrivateSite(User $actor, Project $project, ProjectSite $site, ?array $correction): void
+    {
+        DB::transaction(function () use ($actor, $project, $site, $correction): void {
+            [$actor, $project] = $this->scoped($actor, $project, 'manageSite');
+            $this->ensureApproved($project);
+            $this->status->ensure($actor, $project, 'site');
+            $site = $this->site($project, $site);
+            if ($site->published_at !== null) {
+                throw new DomainRuleException('Unpublish the site first.');
+            }
+            $old = $site->only(['name', 'barangay_id', 'longitude', 'latitude', 'verified_on', 'verified_by', 'archived_at']);
+            $site->forceFill(['verified_on' => null, 'verified_by' => null]);
+            if ($correction === null) {
+                $dependencies = $this->dependencies($site->id);
+                if ($dependencies) {
+                    throw new DomainRuleException('This site cannot be archived because it has '.implode(', ', $dependencies).'.');
+                }
+                $this->stamp($site, 'archived_at');
+            } else {
+                $this->correct($site, $correction);
+                if (! $site->isDirty()) {
+                    return;
+                }
+            }
+            if (! $site->save()) {
+                throw new DomainRuleException('The site change could not be saved.');
+            }
+            $this->audit->write($actor, $project, $correction === null ? 'site_archived' : 'site_corrected',
+                $site, now('Asia/Manila')->toDateString(), old: $old, new: $site->only(array_keys($old)));
+        });
+    }
+
+    private function correct(ProjectSite $site, array $data): void
+    {
+        if (filter_var($data['same_site'] ?? false, FILTER_VALIDATE_BOOLEAN) !== true) {
+            throw new DomainRuleException('Confirm that this is the same physical site.', field: 'same_site');
+        }
+        if (isset($data['previous_latitude'], $data['previous_longitude'])
+            && ((float) $site->latitude !== (float) $data['previous_latitude'] || (float) $site->longitude !== (float) $data['previous_longitude'])) {
+            throw new DomainRuleException('The saved location changed. Review the current pin before confirming again.');
+        }
+        $this->ensureCoordinates((float) $data['longitude'], (float) $data['latitude']);
+        $barangay = Barangay::query()->whereHas('municipality', fn ($query) => $query->inCebu())
+            ->find($data['barangay_id']) ?? throw new DomainRuleException('Select a Cebu barangay.', field: 'barangay_id');
+        $site->forceFill([
+            'name' => $this->text($data['name'], 'site name', 150),
+            'barangay_id' => $barangay->id, 'longitude' => (float) $data['longitude'], 'latitude' => (float) $data['latitude'],
+        ]);
     }
 
     public function publish(User $actor, Project $project, ProjectSite $site, string $checkedOn): void
@@ -96,13 +172,14 @@ final class Sites
         DB::transaction(function () use ($actor, $project, $site): void {
             $actor = $this->actor($actor);
             $project = $this->project($project);
+            // Staff can still remove publication after the last approval has been voided.
             $this->authorize($actor, 'withdrawSite', $project);
             $this->status->ensure($actor, $project, 'withdraw_site');
             $site = $this->site($project, $site);
             if ($site->published_at === null) {
                 throw new DomainRuleException('This site pin is already private.');
             }
-            $site->forceFill(['published_by' => null, 'published_at' => null])->save();
+            $site->forceFill(['published_by' => null, 'published_at' => null, 'verified_by' => null, 'verified_on' => null])->save();
             $this->audit->write($actor, $project, 'site_withdrawn', $site, now('Asia/Manila')->toDateString(),
                 old: ['published' => true], new: ['published' => false]);
         });

@@ -2,12 +2,15 @@
     @forelse ($records as $record)
         <li class="gis-location-row">
             <div>
-                <a class="admin-record-name" data-location-pin data-latitude="{{ $record->latitude }}" data-longitude="{{ $record->longitude }}"
+                <a class="admin-record-name" data-location-pin data-species="{{ $record->species }}" data-latitude="{{ $record->latitude }}" data-longitude="{{ $record->longitude }}"
                     data-published="{{ $record->published_at !== null ? 'true' : 'false' }}"
                     @if ($showProjectStatus) data-project-status="{{ $projectStatus($record) }}" @endif
                     href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details"
                     @if ($selected?->id === $record->id) aria-current="location" @endif>{{ $record->name }}</a>
                 <p class="admin-record-note">{{ $record->project_name }} · {{ $record->barangay }}, {{ $record->municipality }}</p>
+                @if ($canManage)
+                    <a href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details" aria-label="View Details for {{ $record->name }}">View Details</a>
+                @endif
             </div>
             @if ($showProjectStatus)
                 <span class="admin-record-badge">{{ $projectStatus($record) }}</span>

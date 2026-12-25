@@ -19,12 +19,11 @@
             'implementation_status' => $location->implementation_status,
             'actual_start_date' => $location->actual_start_date,
         ])->displayStatus();
-        $formContext = ['workspace' => 'gis', 'selected_project' => $filters['project'] ?? null] + Arr::except($browseParams, 'project');
     @endphp
     <x-admin.page-header :title="$title">
-        @if (!$readOnly && $projects->isNotEmpty())
-            <a class="workspace-button" href="{{ route($indexRoute, array_merge($browseParams, ['view' => 'map', 'mode' => 'add'])) }}#location-details">
-                <x-workspace-icon name="plus" /> Add location
+        @if ($eligible->isNotEmpty() && !$mode)
+            <a class="workspace-button" href="{{ route($indexRoute, ['mode' => 'add']) }}#location-details">
+                + Add Site
             </a>
         @endif
     </x-admin.page-header>
@@ -48,12 +47,20 @@
                 <p>{{ number_format($records->total()) }} {{ Str::plural('location', $records->total()) }}</p>
             </div>
             @if ($filters['view'] === 'map' || $editing)
-                <p id="gis-map-help" class="admin-record-note">{{ $editing ? 'Click the map to place a preview pin. You can also enter coordinates in the location form.' : 'Select a pin to open its location details.' }}</p>
-                <div class="gis-leaflet" data-gis-map role="region" aria-label="Project location map" aria-describedby="gis-map-help"></div>
-                <div class="gis-map-toolbar">
-                    <label class="gis-toggle"><input type="checkbox" data-gis-streets> Street basemap (online)</label>
-                    <p data-gis-basemap-status class="admin-record-note" role="status"></p>
+                <p id="gis-map-help" class="admin-record-note">{{ $editing ? ($selected ? 'Drag the highlighted pin or tap the map to correct this site. Changes stay private.' : 'Click the map to place a preview pin. You can also enter coordinates in the location form.') : 'Select a pin to open its location details.' }}</p>
+                <div class="gis-map-frame" id="location-map">
+                    <div class="gis-leaflet" data-gis-map role="region" aria-label="Project location map" aria-describedby="gis-map-help"></div>
+                    <x-map-controls />
                 </div>
+                @unless ($mode === 'correct')
+                    <ul class="gis-legend" aria-label="Site commodities">
+                        @foreach (['Milkfish', 'Tilapia', 'Seaweed'] as $species)
+                            <li data-commodity="{{ $species }}">
+                                <span aria-hidden="true">{{ $species[0] }}</span>{{ $species }}
+                            </li>
+                        @endforeach
+                    </ul>
+                @endunless
             @endif
             @if ($filters['view'] === 'map' && $records->isNotEmpty())
                 <details class="gis-list-alternative">
@@ -66,30 +73,38 @@
             <x-admin.record-pagination :records="$records" label="Location pages" />
         </section>
 
-        <section class="workspace-card admin-record-panel gis-details" id="location-details" aria-labelledby="gis-details-heading" tabindex="-1">
+        <aside class="workspace-card admin-record-panel gis-details" id="location-details" aria-labelledby="gis-details-heading" tabindex="-1">
             <div class="admin-record-panel-heading">
-                <h2 id="gis-details-heading">{{ $mode === 'edit' ? 'Edit location' : ($mode === 'add' ? 'Add location' : 'Location details') }}</h2>
-                @if ($selected || $mode)
+                <h2 id="gis-details-heading">{{ $mode === 'add' ? 'Add Site' : ($editing ? 'Edit Location' : 'Location details') }}</h2>
+                @if ($mode === 'correct')
+                    <a href="{{ route($locationRoute, $selected->id) }}#location-map" data-cancel-location>Cancel</a>
+                @elseif ($selected || $mode)
                     <a href="{{ route($indexRoute, $browseParams) }}">Clear selection</a>
                 @endif
             </div>
-            @if ($selected)
+            @if ($selected && !$editing)
                 @include('gis.details')
             @endif
             @if ($editing)
                 @include('gis.editor')
             @elseif ($mode === 'add')
                 <form class="admin-stacked-form" method="GET" action="{{ route($indexRoute) }}">
-                    @foreach (Arr::except($filters, 'project') as $key => $value)
-                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-                    @endforeach
                     <input type="hidden" name="mode" value="add">
+                    <div class="admin-field">
+                        <label for="mapping-association">Association</label>
+                        <select id="mapping-association" name="association" required>
+                            <option value="">Select an association</option>
+                            @foreach ($eligible->unique('association_id') as $option)
+                                <option value="{{ $option->association_id }}">{{ $option->association_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="admin-field">
                         <label for="mapping-project">Project to map</label>
                         <select id="mapping-project" name="project" required>
                             <option value="">Select a project</option>
-                            @foreach ($projects as $option)
-                                <option value="{{ $option->id }}">{{ $option->project_name }} · {{ $option->association_name }}</option>
+                            @foreach ($eligible as $option)
+                                <option data-parent="{{ $option->association_id }}" value="{{ $option->id }}">{{ $option->project_name }} · {{ $option->association_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -98,7 +113,7 @@
             @elseif (!$selected)
                 <p class="admin-record-empty">Select a pin or a location in the register to see its details.</p>
             @endif
-        </section>
+        </aside>
     </div>
     @elseif ($memberMap)
         <p class="workspace-card admin-record-panel">Your association has no published project locations.</p>

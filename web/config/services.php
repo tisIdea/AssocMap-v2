@@ -26,6 +26,7 @@ return [
 
     'mapbox' => [
         'public_token' => env('VITE_MAPBOX_ACCESS_TOKEN'),
+        'directions_token' => env('MAPBOX_DIRECTIONS_TOKEN'),
     ],
 
     'textbee' => [
