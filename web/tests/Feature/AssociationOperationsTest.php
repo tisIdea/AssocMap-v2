@@ -228,9 +228,33 @@ class AssociationOperationsTest extends AssociationTestCase
     {
         return [
             'qualifying meeting' => [true, false],
-            'non-qualifying meeting' => [false, false],
-            'older non-qualifying meeting without a stored deadline' => [false, true],
+            'older qualifying meeting without a stored deadline' => [true, true],
         ];
+    }
+
+    public function test_other_association_meetings_have_no_attendance_submission(): void
+    {
+        $association = $this->existingAssociation(1);
+        [$secretary, $secretaryId] = $this->member($association->id, 'secretary');
+        [$president, $presidentId] = $this->member($association->id, 'president');
+        $url = "/member/associations/{$association->id}/meetings";
+        $meeting = $this->actingAs($president)->postJson($url, [
+            'title' => 'General meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => false,
+        ])->assertCreated()->json('id');
+        $this->assertDatabaseHas('association_meetings', ['id' => $meeting, 'attendance_edits_close_at' => null]);
+        $this->travelTo(Carbon::parse('2026-12-01 10:00', 'Asia/Manila'));
+        $list = ['members' => [$secretaryId => 'absent', $presidentId => 'present']];
+        $this->actingAs($secretary)->get("$url?meeting=$meeting")->assertOk()
+            ->assertSee('Attendance is recorded only for membership application meetings.')
+            ->assertDontSee('value="present"', false)->assertDontSee('Submit attendance');
+        $this->putJson("$url/$meeting/attendance", $list)->assertUnprocessable()->assertJsonValidationErrors('attendance');
+        $this->actingAs($president)->putJson("$url/$meeting/attendance", $list + ['substitution_reason' => 'Secretary unavailable'])
+            ->assertUnprocessable()->assertJsonValidationErrors('attendance');
+        $this->actingAs($secretary)->patchJson("$url/$meeting", ['status' => 'finalized'])->assertNoContent();
+        $this->travelTo(Carbon::parse('2026-12-02 00:00', 'Asia/Manila'));
+        $this->get("$url?meeting=$meeting")->assertOk()->assertDontSee('Submit late attendance');
+        $this->putJson("$url/$meeting/attendance", $list + ['late_reason' => 'Late'])->assertUnprocessable();
+        $this->assertDatabaseCount('meeting_attendance', 0);
     }
 
     public function test_president_and_vice_president_can_substitute_only_for_unrecorded_attendance_with_a_reason(): void

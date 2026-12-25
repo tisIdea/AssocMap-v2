@@ -15,7 +15,7 @@ class AssociationDiscoveryTest extends AssociationTestCase
 {
     use PublicProjectSiteFixture;
 
-    public function test_intake_closes_at_five_pm_manila_on_the_day_before_the_first_qualifying_meeting(): void
+    public function test_meetings_do_not_close_application_intake(): void
     {
         $association = $this->existingAssociation(1);
         $municipality = $association->barangay->municipality_id;
@@ -37,6 +37,11 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $this->get($browse)->assertOk()->assertSee('Accepting applications');
 
         $this->travelTo(Carbon::parse('2026-12-19 17:00:00', 'Asia/Manila'));
+        $this->post($start)->assertRedirect(route('public.application.form'));
+        $this->travelTo(Carbon::parse('2026-12-20 10:00:00', 'Asia/Manila'));
+        $this->post($start)->assertRedirect(route('public.application.form'));
+        $this->get($browse)->assertOk()->assertSee('Accepting applications');
+        $association->forceFill(['membership_applications_open' => false])->save();
         $this->post($start)->assertForbidden();
         $this->get($browse)->assertOk()->assertSee('Not accepting applications');
         $this->get(route('public.application.form'))->assertRedirect(route('public.application'));

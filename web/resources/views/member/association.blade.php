@@ -17,20 +17,15 @@
         @php
             $intake = app(\App\Services\MembershipIntake::class);
             $applicationsOpen = $intake->isOpen($membership->association);
-            $intakeClosed = $intake->closedAt($membership->association) !== null;
         @endphp
         <form method="POST" action="{{ route('membership-applications.open', $membership->association_id) }}" class="workspace-card admin-record-panel">
             @csrf
             @method('PATCH')
             <h2>New membership applications</h2>
             <p>Applications are {{ $applicationsOpen ? 'open' : 'closed' }}.</p>
-            @if ($intakeClosed)
-                <p class="text-sm">The qualifying meeting cutoff has passed.</p>
-            @else
-                <button class="workspace-button" name="open" value="{{ $applicationsOpen ? '0' : '1' }}">
-                    {{ $applicationsOpen ? 'Close applications' : 'Open applications' }}
-                </button>
-            @endif
+            <button class="workspace-button" name="open" value="{{ $applicationsOpen ? '0' : '1' }}">
+                {{ $applicationsOpen ? 'Close applications' : 'Open applications' }}
+            </button>
         </form>
     @endif
     <section class="workspace-card admin-record-panel">

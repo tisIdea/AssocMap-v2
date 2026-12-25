@@ -17,9 +17,9 @@
         <x-admin.project-field name="title" label="Meeting title" maxlength="150" required />
         <x-admin.project-field name="starts_at" label="Start time (Manila)" type="datetime-local" required />
         <x-admin.project-field name="location" label="Location" maxlength="255" />
-        <x-admin.project-field name="qualifies_for_membership" label="Counts toward membership" type="select" required>
-            <option value="1" @selected(old('qualifies_for_membership', '1') === '1')>Yes</option>
-            <option value="0" @selected(old('qualifies_for_membership') === '0')>No</option>
+        <x-admin.project-field name="qualifies_for_membership" label="Meeting purpose" type="select" required>
+            <option value="1" @selected(old('qualifies_for_membership', '1') === '1')>Membership application meeting</option>
+            <option value="0" @selected(old('qualifies_for_membership') === '0')>Other association meeting</option>
         </x-admin.project-field>
         <button class="workspace-button">Schedule meeting</button>
     </form>
@@ -62,6 +62,8 @@
                         <li>No eligible attendees were listed.</li>
                     @endforelse
                 </ul>
+            @elseif (! $selected->qualifies_for_membership)
+                <p>Attendance is recorded only for membership application meetings.</p>
             @elseif ($selected->status === 'cancelled')
                 <p>Attendance is unavailable for a cancelled meeting.</p>
             @elseif (!$meetingStarted)
@@ -144,7 +146,7 @@
                     <strong class="block">{{ $meeting->title }}</strong>
                     {{ \Illuminate\Support\Carbon::parse($meeting->starts_at)->tz('Asia/Manila')->format('M j, Y, g:i A') }}
                     @if ($meeting->location) &middot; {{ $meeting->location }} @endif
-                    <p class="text-sm">{{ $meeting->qualifies_for_membership ? 'Qualifies for membership' : 'Non-qualifying meeting' }}</p>
+                    <p class="text-sm">{{ $meeting->qualifies_for_membership ? 'Membership application meeting' : 'Other association meeting' }}</p>
                     </div>
                     <span class="rounded-full bg-[#ebf2fc] px-3 py-1 text-xs font-semibold text-[#00274e]">{{ ucfirst($meeting->status) }}</span>
                     <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">{{ $canRecordAttendance ? 'Manage' : 'View' }} {{ $meeting->title }}</a>

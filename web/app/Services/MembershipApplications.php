@@ -26,9 +26,6 @@ class MembershipApplications
             $president = $this->access->lockActor($actor, null);
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->requirePresident($president, $association->id);
-            if ($open && app(MembershipIntake::class)->closedAt($association) !== null) {
-                throw ValidationException::withMessages(['open' => 'The qualifying meeting cutoff has passed. Applications cannot reopen.']);
-            }
             $association->forceFill(['membership_applications_open' => $open])->save();
         }, 3);
     }
@@ -95,7 +92,7 @@ class MembershipApplications
             }
             if ($status === 'approved') {
                 if (! $this->eligible($application)) {
-                    throw ValidationException::withMessages(['application' => 'Approval requires officer verification and attendance at three consecutive qualifying meetings.']);
+                    throw ValidationException::withMessages(['application' => 'Approval requires Field Officer verification.']);
                 }
                 $this->accept($application, $reviewer, MembershipAcceptance::Manual);
             } else {
@@ -161,7 +158,8 @@ class MembershipApplications
 
     private function eligible(stdClass $application): bool
     {
-        return $application->status === 'verified' && $this->attendanceStreak($application) >= 3;
+        // Attendance is review information; verification is the approval prerequisite.
+        return $application->status === 'verified';
     }
 
     private function attendanceStreak(stdClass $application): int

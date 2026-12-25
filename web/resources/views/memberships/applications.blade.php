@@ -22,7 +22,7 @@
             <p class="text-sm">{{ $application->submitted_at ? \Illuminate\Support\Carbon::parse($application->submitted_at)->tz('Asia/Manila')->format('M j, Y, g:i A') : 'Submission date unavailable' }}</p>
             <div>
             <span class="inline-flex rounded-full bg-[#ebf2fc] px-3 py-1 text-xs font-bold text-[#00274e]">{{ ucfirst($application->status) }}</span>
-            <p class="mt-1 text-sm">{{ min($application->attendance_streak, 3) }} of 3 qualifying meetings</p>
+            <p class="mt-1 text-sm">{{ $application->attendance_streak }} consecutive qualifying meetings attended</p>
             @if ($application->acceptance_method)<p>Accepted {{ $application->acceptance_method === 'automatic' ? 'automatically' : 'manually' }}</p>@endif
             @if ($application->decline_reason)<p>{{ $application->decline_reason }}</p>@endif
             </div>
@@ -41,7 +41,7 @@
                     </x-admin.project-field>
                     <div class="flex flex-wrap gap-3">
                         <button class="workspace-button" name="decision" value="declined">Decline application</button>
-                        @if ($application->status === 'verified' && $application->attendance_streak >= 3)
+                        @if ($application->status === 'verified')
                             <button class="workspace-button" name="decision" value="approved">Approve application</button>
                         @endif
                     </div>

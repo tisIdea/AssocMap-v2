@@ -46,10 +46,12 @@ class AssociationMeetingController extends Controller
                     ->contains(fn ($entry) => (bool) $entry->present);
                 $memberRows = $attendance->pluck('membership_id')->filter();
                 $applicantRows = $attendance->pluck('application_id')->filter();
-                $members = ($attendanceLocked ? DB::table('memberships')->whereIn('id', $memberRows) : $eligibleMembers)
-                    ->orderBy('last_name')->orderBy('id')->get(['id', 'first_name', 'last_name']);
-                $applicants = ($attendanceLocked ? DB::table('membership_applications')->whereIn('id', $applicantRows) : $eligibleApplicants)
-                    ->orderBy('last_name')->orderBy('id')->get(['id', 'first_name', 'last_name']);
+                if ($selected->qualifies_for_membership || $attendanceLocked) {
+                    $members = ($attendanceLocked ? DB::table('memberships')->whereIn('id', $memberRows) : $eligibleMembers)
+                        ->orderBy('last_name')->orderBy('id')->get(['id', 'first_name', 'last_name']);
+                    $applicants = ($attendanceLocked ? DB::table('membership_applications')->whereIn('id', $applicantRows) : $eligibleApplicants)
+                        ->orderBy('last_name')->orderBy('id')->get(['id', 'first_name', 'last_name']);
+                }
                 $attendanceLate = $workflow->attendanceIsLate($selected);
                 $meetingStarted = $workflow->meetingHasStarted($selected);
                 $submittedBy = DB::table('users')->where('id', $selected->attendance_submitted_by)->first(['first_name', 'last_name']);

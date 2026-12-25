@@ -27,7 +27,7 @@ class AssociationMeetings
             $this->access->requirePresident($president, $record->id);
 
             $startsAt = CarbonImmutable::parse($data['starts_at'], 'Asia/Manila');
-            $deadline = self::databaseInstant($this->attendanceDeadline($startsAt));
+            $deadline = $data['qualifies_for_membership'] ? self::databaseInstant($this->attendanceDeadline($startsAt)) : null;
 
             return DB::table('association_meetings')->insertGetId([
                 'association_id' => $association,
@@ -126,18 +126,6 @@ class AssociationMeetings
                 throw ValidationException::withMessages(['meeting' => 'Only scheduled meetings can be cancelled.']);
             }
 
-            if ($status === 'cancelled' && $meeting->qualifies_for_membership) {
-                // A cancellation after the cutoff must not reopen membership intake.
-                $record = $this->access->lockAssociation($association, exclusive: true);
-                $closedAt = app(MembershipIntake::class)->closedAt($record);
-                if ($closedAt !== null && $record->membership_intake_closed_at === null) {
-                    $record->forceFill([
-                        'membership_intake_closed_at' => $closedAt,
-                        'membership_applications_open' => false,
-                    ])->save();
-                }
-            }
-
             $this->rows($association)->where('id', $meeting->id)->update([
                 'status' => $status, 'updated_at' => now(),
                 'finalized_by' => $status === 'finalized' ? $recorder->id : null,
@@ -219,7 +207,11 @@ class AssociationMeetings
 
     public function attendanceIsLate(stdClass $meeting, ?DateTimeInterface $at = null): bool
     {
-        // Older non-qualifying meetings may not have a stored deadline.
+        if (! $meeting->qualifies_for_membership) {
+            return false;
+        }
+
+        // Older qualifying meetings may not have a stored deadline.
         $deadline = $meeting->attendance_edits_close_at === null
             ? $this->attendanceDeadline(CarbonImmutable::parse($meeting->starts_at, 'UTC'))
             : CarbonImmutable::parse($meeting->attendance_edits_close_at, 'UTC');
@@ -239,6 +231,10 @@ class AssociationMeetings
 
     private function requireUnrecordedAttendance(stdClass $meeting): void
     {
+        // This module records attendance only for meetings involving membership applications.
+        if (! $meeting->qualifies_for_membership) {
+            throw ValidationException::withMessages(['attendance' => 'Attendance is recorded only for membership application meetings.']);
+        }
         if (! in_array($meeting->status, ['scheduled', 'finalized'], true) || ! $this->meetingHasStarted($meeting)) {
             throw ValidationException::withMessages(['meeting' => 'Attendance is available only after an uncancelled meeting starts.']);
         }

@@ -6,5 +6,5 @@
     <li>Have your mobile number, email, address, and livelihood details ready.</li>
     <li>Upload a recent 2×2 photo and either a barangay residency certificate or clearance. Use JPG or PNG for photos, and JPG, PNG, or PDF for certificates. Each file can be up to 5 MB.</li>
     <li>Check your application, accept the Privacy Notice and Terms of Use, and save your tracking number after submitting.</li>
-    <li>The Field Officer verifies your application. After applying, attend three consecutive qualifying association meetings.</li>
+    <li>The Field Officer verifies your application. The President or Vice President reviews it and makes the membership decision.</li>
 </ul>

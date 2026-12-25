@@ -40,11 +40,7 @@ class AssociationDiscoveryController extends Controller
         $municipality = $this->activeMunicipality($municipality);
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
-        $associations = $this->inMunicipality($municipality)->select('associations.*')->addSelect([
-            'first_qualifying_meeting_start' => DB::table('association_meetings')->selectRaw('MIN(starts_at)')
-                ->whereColumn('association_id', 'associations.id')->where('qualifies_for_membership', true)
-                ->where('status', '<>', 'cancelled'),
-        ])
+        $associations = $this->inMunicipality($municipality)->select('associations.*')
             // Discovery can run before the optional photo table is deployed.
             ->when(Schema::hasTable('project_photos'), function (Builder $query): void {
                 $coverPhoto = ProjectPhoto::query()->publiclyVisible()->select('project_photos.id')

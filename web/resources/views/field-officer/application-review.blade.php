@@ -11,11 +11,11 @@
     <section class="workspace-card admin-record-panel" aria-label="Application progress">
         <p class="membership-kicker">{{ match ($record->status) {
             'submitted' => 'Submitted · Awaiting verification',
-            'verified' => 'Verified · Waiting for qualifying attendance',
+            'verified' => 'Verified · Awaiting membership decision',
             'approved' => $record->acceptance_method === 'automatic' ? 'Approved automatically' : 'Approved',
             default => ucfirst($record->status),
         } }}</p>
-        <p class="mt-2 rounded-lg bg-[#edf2fa] p-4 font-semibold">{{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</p>
+        <p class="mt-2 rounded-lg bg-[#edf2fa] p-4 font-semibold">{{ $record->attendance_streak }} consecutive qualifying meetings attended</p>
     </section>
     <div class="grid gap-6 md:grid-cols-2">
     <section class="workspace-card admin-record-panel">
@@ -44,7 +44,7 @@
         @if ($record->status === 'submitted')
             <form method="POST" action="{{ route('membership-applications.verify', $record->id) }}">
                 @csrf
-                <p>Confirm identity, residence and supporting documents before verifying. Approval also requires three consecutive qualifying meetings.</p>
+                <p>Confirm identity, residence and supporting documents before verifying. The President or Vice President makes the membership decision.</p>
                 <button class="workspace-button" name="verified" value="1">Verify application</button>
             </form>
         @endif

@@ -115,7 +115,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->getJson(route('public.project-sites'))->assertJsonPath('features.0.properties.name', 'Revised smoke pin');
     }
 
-    public function test_new_application_requires_assigned_verification_and_qualifying_attendance(): void
+    public function test_new_application_requires_assigned_verification_but_no_minimum_attendance(): void
     {
         $association = $this->existingAssociation(1);
         $this->addPublicProjectSite($association->id, $this->barangayId, $this->officer->id);
@@ -139,13 +139,33 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($otherOfficer)->postJson($verify, ['verified' => true, 'fishr_number' => '000015'])->assertNotFound();
         $this->actingAs($this->officer)->postJson($verify, [])->assertUnprocessable();
         $this->postJson($verify, ['verified' => true, 'fishr_number' => '000015'])->assertOk()->assertJsonPath('status', 'verified');
+        $this->get("/field-officer/membership-applications/{$application}")->assertOk()
+            ->assertSee('Awaiting membership decision')->assertDontSee('Waiting for qualifying attendance');
         $this->postJson($decide, ['decision' => 'approved'])->assertForbidden();
         $this->actingAs($otherOfficer)->getJson($submit)->assertNotFound();
         $this->actingAs($president)->getJson($submit)->assertOk()->assertJsonPath('data.0.status', 'verified');
-        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
-        $this->assertDatabaseCount('memberships', 1);
-        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'fishr_number' => null]);
+        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertOk()->assertJsonPath('status', 'approved');
+        $this->assertDatabaseCount('memberships', 2);
+        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'approved', 'fishr_number' => null]);
         $this->assertDatabaseCount('membership_claims', 0);
+    }
+
+    public function test_president_can_manually_close_and_reopen_applications_after_a_meeting(): void
+    {
+        $association = $this->existingAssociation(1);
+        [$president] = $this->president($association->id);
+        $url = "/member/associations/{$association->id}/membership-applications";
+        $this->actingAs($president)->patchJson($url, ['open' => true])->assertNoContent();
+        $this->postJson("/member/associations/{$association->id}/meetings", [
+            'title' => 'Qualifying meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => true,
+        ])->assertCreated();
+        $this->travelTo(Carbon::parse('2026-12-02 10:00', 'Asia/Manila'));
+        $this->assertTrue(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->patchJson($url, ['open' => false])->assertNoContent();
+        $this->assertFalse(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->patchJson($url, ['open' => true])->assertNoContent();
+        $this->assertTrue(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->actingAs($this->officer)->patchJson($url, ['open' => false])->assertForbidden();
     }
 
     public function test_public_submission_enters_the_existing_officer_review_workflow(): void
