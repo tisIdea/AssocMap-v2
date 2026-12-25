@@ -3,13 +3,7 @@
 @section('title', $title)
 
 @section('content')
-    @if ($page === 'users')
-        <x-admin.page-header :title="$title">
-            <a class="workspace-button" href="{{ route('admin.invitations.index') }}">Field Officer Invitations</a>
-        </x-admin.page-header>
-    @else
-        <h1>{{ $title }}</h1>
-    @endif
+    <h1>{{ $title }}</h1>
     @if ($page === 'reports' && $workspace === 'member')
         <p class="workspace-card admin-record-panel">Reports and analytics are not available in the association workspace yet.</p>
     @endif

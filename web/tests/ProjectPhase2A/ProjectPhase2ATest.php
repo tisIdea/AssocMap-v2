@@ -47,7 +47,9 @@ use Throwable;
 
 final class ProjectPhase2ATest extends TestCase
 {
+    use AccountReviewScenarios;
     use DatabaseTransactions;
+    use MemberDashboardScenarios;
     use ProjectAcceptanceHttpScenarios;
     use ProjectContinuationHttpScenarios;
     use ProjectFinanceHttpScenarios;
@@ -64,6 +66,7 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectTrainingHttpScenarios;
     use ProjectVisitHttpScenarios;
     use SingleActiveMembershipScenarios;
+    use SystemUsersScenarios;
 
     private User $admin;
 

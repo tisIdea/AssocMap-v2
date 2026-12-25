@@ -344,3 +344,38 @@ function initTimeline(form) {
 }
 
 document.querySelectorAll('.timeline-filters').forEach(initTimeline);
+
+document.querySelectorAll('.account-requests form').forEach((form) => {
+    window.addEventListener('pageshow', () => {
+        form.removeAttribute('aria-busy');
+        const button = form.querySelector('[data-submit-label]');
+        if (button) {
+            button.disabled = false;
+            button.textContent = button.dataset.submitLabel;
+        }
+    });
+    form.addEventListener('submit', (event) => {
+        if (form.hasAttribute('aria-busy')) {
+            event.preventDefault();
+            return;
+        }
+        form.setAttribute('aria-busy', 'true');
+        if (event.submitter) {
+            event.submitter.dataset.submitLabel = event.submitter.textContent;
+            event.submitter.disabled = true;
+            event.submitter.textContent = form.method === 'get' ? 'Loading?' : 'Submitting?';
+        }
+    });
+});
+
+document.querySelector('.system-users, .member-dashboard')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-user-open], [data-user-close]');
+    if (!button) return;
+
+    const current = button.closest('dialog');
+    current?.close();
+    current?.querySelector('form')?.reset();
+    if (button.dataset.userOpen) {
+        document.getElementById(button.dataset.userOpen).showModal();
+    }
+});

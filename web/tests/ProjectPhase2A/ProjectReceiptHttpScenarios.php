@@ -18,6 +18,47 @@ use Illuminate\Support\Str;
 
 trait ProjectReceiptHttpScenarios
 {
+    public function test_calendar_shows_effective_delivery_receipts_and_actual_delivery_dates(): void
+    {
+        $this->requireReceiptOperationSchema();
+        $project = $this->approve();
+        $input = $this->input($project);
+        $receipts = $this->receiptUrl($project, $input);
+        $filter = ['type' => 'deliveries', 'date' => $this->today, 'project' => $project->id];
+        $calendar = route('field-officer.workspace.schedules', $filter);
+        $inputDetails = route('field-officer.projects.schedule', ['project' => $project, 'activity' => $input->id]);
+
+        $this->actingAs($this->fo)->get($inputDetails)->assertOk()
+            ->assertSee('<dt>Delivery date</dt>', false)->assertDontSee('Scheduled delivery date')->assertDontSee('Schedule this input');
+        $data = $this->receiptPayload();
+        $first = $this->actingAs($this->secretary)->postJson($receipts, $data)->assertCreated()->json('id');
+        $this->postJson($receipts, $data)->assertCreated()->assertJsonPath('id', $first);
+        $second = $this->actingAs($this->fo)->postJson($receipts, ['quantity' => '7.125', 'fallback_reason' => 'Secretary unavailable'] + $this->receiptPayload())
+            ->assertCreated()->json('id');
+
+        $this->get($calendar)->assertOk()->assertSee($project->project_name)->assertSee($input->item)
+            ->assertSee('40.000 pieces')->assertSee('7.125 pieces')->assertSee('Quantity received')->assertSee('Delivery date')
+            ->assertSee('data-state="Received"', false)->assertSee('datetime="'.$this->today.'"', false)
+            ->assertViewHas('events', fn ($events) => $events->get($this->today)->pluck('id')->sort()->values()->all() === collect([$first, $second])->sort()->values()->all());
+        $this->actingAs($this->formerFo)->get($calendar)->assertNotFound();
+        $this->actingAs($this->otherSecretary)->get(route('member.workspace.schedules', $filter))->assertNotFound();
+        $this->actingAs($this->secretary)->get(route('member.workspace.schedules', $filter))->assertOk()
+            ->assertSee('7.125 pieces')->assertDontSee('Synthetic receiver');
+
+        $correctedDate = now('Asia/Manila')->subDays(2)->toDateString();
+        $this->actingAs($this->admin)->postJson("$receipts/$first/corrections", [
+            'quantity' => '35', 'received_on' => $correctedDate, 'reason' => 'Correct count and date',
+        ] + $this->receiptPayload())->assertCreated();
+        $this->postJson("$receipts/$second/corrections", ['quantity' => '0', 'reason' => 'Receipt entered in error'] + $this->receiptPayload())
+            ->assertCreated();
+
+        $this->actingAs($this->fo)->get(route('field-officer.workspace.schedules', ['date' => $correctedDate] + $filter))
+            ->assertOk()->assertSee('35.000 pieces')->assertDontSee('40.000 pieces')->assertDontSee('7.125 pieces')
+            ->assertViewHas('events', fn ($events) => $events->keys()->all() === [$correctedDate]);
+        $this->get($inputDetails)->assertOk()->assertSee('<dt>Delivery date</dt><dd>'.$correctedDate.'</dd>', false)
+            ->assertDontSee('Scheduled delivery date')->assertDontSee('Actual delivery date');
+    }
+
     public function test_receipt_workspace_reads_authoritative_balances_and_separates_funding(): void
     {
         $this->requireReceiptOperationSchema();

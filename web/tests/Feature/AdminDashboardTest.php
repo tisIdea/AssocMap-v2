@@ -86,8 +86,8 @@ class AdminDashboardTest extends AssociationTestCase
         $this->actingAs($this->admin)->getJson(route('admin.navigation-badges'))
             ->assertOk()->assertExactJson(['claims' => 1])->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('admin.claims.index', ['state' => 'needs-review']))->assertOk()
-            ->assertSee('Association Account Requests')->assertSee('Claim review')
-            ->assertViewHas('claims', fn ($claims) => $claims->total() === 1 && $claims->first()->email === $claim['email']);
+            ->assertSee('Association Account Requests')->assertSee('Membership Claim')
+            ->assertViewHas('requests', fn ($requests) => $requests->total() === 1 && $requests->first()->first_name === $claim['first_name']);
         $this->get('/admin')->assertViewHas('attention', fn ($attention) => $attention['claims'] === 1);
 
         DB::table('membership_claims')->where('email', $claim['email'])->update(['approved_by' => $this->admin->id]);
@@ -125,11 +125,11 @@ class AdminDashboardTest extends AssociationTestCase
 
         $this->actingAs($this->admin)->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 3]);
         $this->get(route('admin.claims.index', ['state' => 'needs-review']))->assertOk()
-            ->assertSee('Account approval')->assertSee('Claim review')
+            ->assertSee('Account Activation')->assertSee('Membership Claim')
             ->assertSee('Pending Activation')->assertSee('Separate Claim')->assertSee('Other association Claim')
             ->assertDontSee('Guest Overlap')->assertDontSee('Linked Overlap')
-            ->assertViewHas('pendingActivations', fn ($activations) => $activations->total() === 1)
-            ->assertViewHas('claims', fn ($claims) => $claims->total() === 2);
+            ->assertViewHas('requests', fn ($requests) => $requests->total() === 3
+                && $requests->where('kind', 'activation')->count() === 1 && $requests->where('kind', 'claim')->count() === 2);
         $this->get('/admin')->assertOk()
             ->assertSee('Claim reviews and account approvals')->assertSee('Open requests')
             ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 3)

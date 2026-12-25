@@ -12,6 +12,33 @@ use Illuminate\Support\Str;
 
 trait ProjectNavigationHttpScenarios
 {
+    public function test_field_officer_navigation_and_status_map_follow_current_assignment(): void
+    {
+        config(['project-workflow.training_writes_enabled' => true]);
+        $project = $this->approve();
+        $site = $this->pin($project);
+        $response = $this->actingAs($this->fo)->get(route('field-officer.workspace.schedules'))->assertOk();
+        $nav = Str::between($response->getContent(), '<nav aria-label="Main navigation"', '</nav>');
+        preg_match_all('/class="workspace-nav-(?:label|text)">([^<]+)</', $nav, $labels);
+        self::assertSame(['Dashboard', 'Associations', 'Association Management', 'Membership Applications',
+            'Projects & Activities', 'Projects', 'Schedule', 'Timeline', 'Monitoring', 'Project Map',
+            'Project Status', 'Insights', 'Reports and Analytics'], array_map('html_entity_decode', $labels[1]));
+        $response->assertSee('<h1>Schedule</h1>', false)->assertSee('Schedule training');
+        $scheduledOn = now('Asia/Manila')->addDays(8)->toDateString();
+        $this->postJson(route('projects.training-sessions.store', $project), ['scheduled_on' => $scheduledOn] + $this->trainingPayload())
+            ->assertCreated();
+        $this->get(route('field-officer.workspace.schedules', ['date' => $scheduledOn, 'type' => 'trainings']))
+            ->assertOk()->assertSee($this->trainingPayload()['title']);
+
+        $status = route('field-officer.project-status.locations.show', $site);
+        $this->get($status)->assertOk()->assertSee('Project Status')->assertSee('data-project-status="Not Started"', false)
+            ->assertSee($site->name)->assertDontSee('Publish location');
+        $this->get(route('field-officer.workspace.visits'))->assertOk();
+        $this->get(route('field-officer.workspace.issues'))->assertOk();
+        $this->actingAs($this->formerFo)->get($status)->assertNotFound();
+        $this->actingAs($this->secretary)->get($status)->assertForbidden();
+    }
+
     public function test_association_sidebar_groups_and_issue_navigation(): void
     {
         $project = $this->approve();

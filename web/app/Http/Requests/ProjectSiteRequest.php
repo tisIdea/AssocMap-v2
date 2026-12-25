@@ -13,7 +13,7 @@ final class ProjectSiteRequest extends FormRequest
         abort_if($site !== null && ($site->archived_at !== null || $actor->cannot('view', $site)), 404);
 
         return $actor->can(match ($this->route()->getActionMethod()) {
-            'setPublication' => 'publishSite',
+            'setPublication' => in_array($this->input('published'), [false, 0, '0'], true) ? 'withdrawSite' : 'publishSite',
             'startInstallation', 'completeInstallation' => 'recordInstallation',
             'createUnit', 'inspectUnit', 'retireUnit' => 'inspectUnit',
             default => 'manageSite',

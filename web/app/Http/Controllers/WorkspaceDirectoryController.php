@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SystemUsersRequest;
 use App\Http\Requests\TimelineRequest;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\TrainingCalendar;
@@ -30,6 +31,7 @@ class WorkspaceDirectoryController extends Controller
             abort_if($role === null && ! $actor->hasVerifiedAssociationIdentity(), 403);
 
             return match ($page) {
+                'users' => $directory->users($actor, app(SystemUsersRequest::class)->validated()),
                 'schedules' => $training->data($request, $actor, $directory->associationIds($actor)),
                 'timeline' => $directory->timeline($actor, app(TimelineRequest::class)->validated()),
                 default => ['rows' => $directory->records($actor, $page, $associationId)],
@@ -37,7 +39,7 @@ class WorkspaceDirectoryController extends Controller
         }, 3);
 
         $template = match ($page) {
-            'schedules', 'timeline' => $page,
+            'users', 'schedules', 'timeline' => $page,
             default => 'directory',
         };
 

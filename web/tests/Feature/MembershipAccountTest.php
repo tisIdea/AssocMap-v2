@@ -11,12 +11,15 @@ use App\Models\User;
 use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\Support\UuidFixtures;
@@ -62,8 +65,11 @@ class MembershipAccountTest extends TestCase
     }
 
     private const EMAIL = 'jane@example.test';
+
     private const OLD = 'old@example.test';
+
     private const PASSWORD = 'local-password-123';
+
     private const BIRTH = '1990-01-20';
 
     public function test_matching_mailbox_activates_and_signs_in_as_member(): void
@@ -164,15 +170,15 @@ class MembershipAccountTest extends TestCase
             ->assertSessionHasErrors();
         $this->assertGuest();
         $this->lookup($association)->assertSessionHasErrors('activation');
-        $this->actingAs($this->officer)->post(route('admin.claims.activations.approve', $member))->assertForbidden();
-        $this->post(route('admin.claims.activations.reject', $member))->assertForbidden();
+        $this->actingAs($this->officer)->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))->assertForbidden();
+        $this->post(route('admin.claims.activations.reject', $member), $this->activationDecision($member))->assertForbidden();
         $this->actingAs($this->admin)->get(route('admin.claims.index', ['state' => 'needs-review']))
-            ->assertOk()->assertSee('Association Account Requests')->assertSee('Account approval')->assertSee('Approve sign-up');
+            ->assertOk()->assertSee('Association Account Requests')->assertSee('Account Activation')->assertSee('Approve Sign-up');
         $this->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 1]);
         $this->get('/admin')->assertOk()
             ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 1)
             ->assertSee('Review needed')->assertDontSee('All clear');
-        $this->post(route('admin.claims.activations.approve', $member))->assertRedirect(route('admin.claims.index'));
+        $this->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))->assertRedirect(route('admin.claims.index'));
         $this->getJson(route('admin.navigation-badges'))->assertOk()->assertExactJson(['claims' => 0]);
         $this->get('/admin')->assertOk()
             ->assertViewHas('attention', fn ($attention) => $attention['claims'] === 0)
@@ -180,7 +186,7 @@ class MembershipAccountTest extends TestCase
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL, 'user_id' => $owner->id]);
         $this->assertSame(AccountStatus::Active, $owner->fresh()->status);
         $this->assertNull($owner->fresh()->email_verified_at);
-        $this->post(route('admin.claims.activations.approve', $member))->assertNotFound();
+        $this->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))->assertNotFound();
         $this->assertDatabaseCount('jobs', 1);
         Mail::assertNothingSent();
         $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
@@ -216,18 +222,18 @@ class MembershipAccountTest extends TestCase
         DB::table('memberships')->where('id', $member)->update(['user_id' => $owner->id]);
         DB::table('membership_activations')->insert([
             'membership_id' => $member, 'user_id' => $owner->id, 'stage' => 'roster',
-            'request_id' => (string) \Illuminate\Support\Str::uuid7(), 'pending_approval' => true,
+            'request_id' => (string) Str::uuid7(), 'pending_approval' => true,
             'sent_at' => now(), 'expires_at' => now(), 'roster_email_before_approval' => self::OLD,
         ]);
 
         $underageBirthDate = now('Asia/Manila')->subYearsNoOverflow(17)->toDateString();
         DB::table('memberships')->where('id', $member)->update(['birth_date' => $underageBirthDate]);
-        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member))
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))
             ->assertSessionHasErrors('birth_date');
         $this->assertSame(AccountStatus::Invited, $owner->fresh()->status);
 
         DB::table('memberships')->where('id', $member)->update(['birth_date' => self::BIRTH]);
-        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member))
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))
             ->assertRedirect(route('admin.claims.index'));
         $this->assertSame(AccountStatus::Active, $owner->fresh()->status);
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => $owner->id, 'contact_email' => self::EMAIL]);
@@ -235,7 +241,7 @@ class MembershipAccountTest extends TestCase
 
     public function test_activation_opens_on_the_eighteenth_birthday_in_manila(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-20 00:15:00', 'Asia/Manila'));
+        $this->travelTo(Carbon::parse('2026-12-20 00:15:00', 'Asia/Manila'));
         $this->today = '2026-12-20';
         [$association, $member] = $this->roster('Age cutoff', 1, self::EMAIL);
         DB::table('memberships')->where('id', $member)->update(['birth_date' => '2008-12-21']);
@@ -260,7 +266,7 @@ class MembershipAccountTest extends TestCase
         $this->manual()->assertSessionHasErrors('activation');
         $this->manual(unavailable: true)->assertRedirect(route('account.login'));
         $owner = User::query()->where('email', self::EMAIL)->sole();
-        $this->actingAs($this->admin)->post(route('admin.claims.activations.reject', $member))->assertRedirect(route('admin.claims.index'));
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.reject', $member), $this->activationDecision($member))->assertRedirect(route('admin.claims.index'));
         $this->assertNotNull($owner->fresh()->activation_rejected_at);
         $this->assertSame(AccountStatus::Suspended, $owner->fresh()->status);
         $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
@@ -477,7 +483,7 @@ class MembershipAccountTest extends TestCase
             $this->assertSame('Resolve duplicate open roster identities before applying the activation migration.', $error->getMessage());
         }
 
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('memberships', 'identity_key'));
+        $this->assertFalse(Schema::hasColumn('memberships', 'identity_key'));
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => '']);
         DB::table('memberships')->where('id', $duplicateId)->update(['birth_date' => null, 'contact_email' => null]);
         DB::transaction(fn () => $migration->up());
@@ -563,6 +569,11 @@ class MembershipAccountTest extends TestCase
     {
         return $this->name() === 'test_concurrent_postgres_claims_link_the_roster_only_once' && DB::getDriverName() === 'pgsql'
             ? [] : [config('database.default')];
+    }
+
+    private function activationDecision(string $member): array
+    {
+        return ['request_id' => DB::table('membership_activations')->where('membership_id', $member)->value('request_id')];
     }
 
     private function manual(bool $unavailable = false)

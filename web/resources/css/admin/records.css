@@ -1,4 +1,33 @@
+@import "./system-users.css";
 @reference "../app.css";
+
+.account-requests .user-actions { flex-wrap: wrap; }
+.account-requests .user-table td:last-child > .workspace-button { width: 100%; }
+.account-requests .user-table .user-actions button { flex: 1 1 auto; }
+.claim-review { max-width: 46rem; margin: 1rem auto; }
+.claim-review dt { color: var(--workspace-muted); font-size: .875rem; margin-top: .75rem; }
+.claim-review dd { margin: 0; }
+.claim-review fieldset { padding: 0; margin: 1.5rem 0; border: none; min-width: 0; }
+.claim-review legend { font-weight: 650; }
+.claim-option {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .5rem;
+    border-radius: .5rem;
+    border: 1px solid var(--workspace-line);
+    padding: .875rem;
+    cursor: pointer;
+}
+.claim-option:has(:checked) { background: #edf6fb; border-color: var(--workspace-primary); }
+.claim-review .claim-option input[type="radio"] { flex: 0 0 1.15rem; width: 1.15rem; height: 1.15rem; accent-color: var(--workspace-primary); }
+@media (max-width: 40rem) {
+    .workspace-page .request-heading h1 { font-size: 1.375rem; }
+    .account-requests .user-filters select[name="association"] { grid-column: 1 / -1; }
+    .account-requests .user-filters a { grid-column: 1 / -1; }
+    .claim-review .admin-record-actions > * { width: 100%; }
+    .account-requests .user-state { max-width: 9rem; }
+}
 
 .admin-record-panel {
     padding: clamp(1rem, 2.5vw, 1.75rem);

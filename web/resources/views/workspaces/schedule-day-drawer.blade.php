@@ -20,7 +20,10 @@
                     @if ($event->project_name)<div><dt>Project</dt><dd>{{ $event->project_name }}</dd></div>@endif
                     @if ($event->time)<div><dt>Time</dt><dd>{{ $event->time }} PHT</dd></div>@endif
                     @if ($event->venue)<div><dt>Venue</dt><dd>{{ $event->venue }}</dd></div>@endif
-                    @if ($event->quantity !== null)<div><dt>Quantity</dt><dd>{{ $event->quantity }} {{ $event->unit }}</dd></div>@endif
+                    @if ($event->kind === 'deliveries')
+                        <div><dt>Quantity received</dt><dd>{{ $event->quantity }} {{ $event->unit }}</dd></div>
+                        <div><dt>Delivery date</dt><dd><time datetime="{{ $event->day }}">{{ \Carbon\CarbonImmutable::parse($event->day)->format('M j, Y') }}</time></dd></div>
+                    @endif
                 </dl>
                 @if ($event->description)<p class="training-text">{{ $event->description }}</p>@endif
                 <a class="workspace-button workspace-button-secondary"

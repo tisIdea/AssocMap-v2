@@ -45,7 +45,7 @@ class ProjectInputs
         return DB::table('project_inputs')->where('project_id', $project->id)->whereNull('voided_at')
             ->select('id', 'item', 'unit', 'approved_quantity')
             ->selectSub((clone $receipts)->selectRaw('sum(quantity)'), 'received_quantity')
-            ->selectSub($receipts->selectRaw('max(received_on)'), 'last_receipt_on');
+            ->selectSub($receipts->where('quantity', '>', 0)->selectRaw('max(received_on)'), 'last_receipt_on');
     }
 
     public function progress(stdClass $input): stdClass

@@ -61,6 +61,11 @@ class ProjectPolicy
 
     public function publishSite(User $user, Project $project): bool
     {
+        return $this->manageSite($user, $project);
+    }
+
+    public function withdrawSite(User $user, Project $project): bool
+    {
         return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
     }
 

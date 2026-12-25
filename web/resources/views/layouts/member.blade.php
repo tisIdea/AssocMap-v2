@@ -1,7 +1,7 @@
 @inject('associationAccess', 'App\Services\AssociationAccountAccess')
 
 @php
-    $workspaceMembership = $associationAccess->memberships(auth('web')->user())
+    $workspaceMembership = $resolvedMembership ?? $associationAccess->memberships(auth('web')->user())
         ->with(['associationRole', 'officerTerms'])->first();
     $workspacePositions = $workspaceMembership ? $associationAccess->positions($workspaceMembership) : [];
     $officerMenus = config('workspaces.association-officers');

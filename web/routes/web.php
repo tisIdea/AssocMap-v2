@@ -47,7 +47,7 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
 // Register the role-specific directories declared in config/workspaces.php.
 $contextPages = [
     'admin' => ['members' => 'Registered Members', 'issues' => 'Issues'],
-    'field-officer' => ['association-officers' => 'Association Officers', 'members' => 'Member Management'],
+    'field-officer' => ['association-officers' => 'Association Officers', 'members' => 'Member Management', 'visits' => 'Project Visits', 'issues' => 'Issues'],
     'member' => ['member-applications' => 'Member Applications', 'monitoring' => 'Project Records', 'gis' => 'Project Map'],
 ];
 

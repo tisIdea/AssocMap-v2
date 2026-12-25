@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Project\TrainingSchedule;
 use App\Support\ProjectSchema;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\Paginator;
@@ -10,6 +11,43 @@ use Illuminate\Support\Facades\DB;
 
 class AssociationActivities
 {
+    public function upcoming(string $association): array
+    {
+        $now = CarbonImmutable::now(TrainingSchedule::ZONE);
+        $meetings = $trainings = collect();
+        if (ProjectSchema::meetingsAvailable()) {
+            $meetings = DB::table('association_meetings')->where('association_id', $association)
+                ->where('status', 'scheduled')->where('starts_at', '>=', AssociationMeetings::databaseInstant($now))
+                ->selectRaw('id, title, location as venue, starts_at, count(*) over () as total')
+                ->orderBy('starts_at')->orderBy('id')->limit(3)->get();
+            foreach ($meetings as $meeting) {
+                $meeting->type = 'Meeting';
+                $meeting->start = CarbonImmutable::parse($meeting->starts_at, 'UTC')->tz(TrainingSchedule::ZONE);
+            }
+        }
+        if (ProjectSchema::available() && ProjectSchema::trainingSchedulingAvailable()) {
+            $trainings = $this->projectActivities('project_trainings', $association)
+                ->where('activity.association_id', $association)->where('activity.status', 'Scheduled')
+                ->where(function (Builder $query) use ($now) {
+                    $query->where('activity.scheduled_on', '>', $now->toDateString())
+                        ->orWhere(fn (Builder $today) => $today->where('activity.scheduled_on', $now->toDateString())
+                            ->where('activity.scheduled_time', '>=', $now->toTimeString()));
+                })
+                ->selectRaw('activity.id, activity.title, activity.venue, activity.scheduled_on, activity.scheduled_time, count(*) over () as total')
+                ->orderBy('activity.scheduled_on')->orderBy('activity.scheduled_time')->orderBy('activity.id')->limit(3)->get();
+            foreach ($trainings as $training) {
+                $training->type = 'Training';
+                $training->start = TrainingSchedule::start($training);
+            }
+        }
+
+        // Each source's first three contain every possible entry in the combined preview.
+        return [
+            'upcomingCount' => ($meetings->first()->total ?? 0) + ($trainings->first()->total ?? 0),
+            'upcoming' => $meetings->concat($trainings)->sortBy('start')->take(3)->values(),
+        ];
+    }
+
     public function feed(string $association, string $tab): Paginator
     {
         if (! ProjectSchema::available()) {

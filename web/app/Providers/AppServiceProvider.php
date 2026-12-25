@@ -8,6 +8,7 @@ use App\Http\Requests\WorkspaceLoginRequest;
 use App\Models\User;
 use App\Services\AccountAudit;
 use App\Services\AssociationAccountAccess;
+use App\Support\RosterIdentity;
 use App\Support\TestDatabaseTarget;
 use Aws\CommandInterface;
 use Aws\Middleware;
@@ -62,6 +63,11 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $audit = app(AccountAudit::class);
+        Event::listen(Login::class, static function (Login $event): void {
+            if ($event->guard === 'web') {
+                session()->put('account_access_version', $event->user->access_version);
+            }
+        });
         Event::listen([Login::class, Failed::class, Logout::class, PasswordReset::class], $audit->authentication(...));
         User::updated($audit->roleChanged(...));
 
@@ -131,7 +137,7 @@ class AppServiceProvider extends ServiceProvider
         $first = $normalize($details['first_name'] ?? null);
         $last = $normalize($details['last_name'] ?? null);
         if (Str::isUuid($association) && $first !== '' && $last !== '') {
-            $target = hash('sha256', $association.':'.\App\Support\RosterIdentity::key(['first_name' => $first, 'last_name' => $last]));
+            $target = hash('sha256', $association.':'.RosterIdentity::key(['first_name' => $first, 'last_name' => $last]));
             $limits[] = Limit::perHour($targetLimit)->by('name:'.$target);
         }
         if ($membershipId !== null) {

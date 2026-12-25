@@ -16,7 +16,7 @@ Use Asia/Manila calendar dates. Reject future actual events. Store submission an
 0.3 Flow
 Approval → receipts → stocking → Growing cycle → harvest → sales/uses → independent review. Receipts and harvests count immediately. Only verified transactions affect income.
 1. Access
-- System Administrator (Admin) controls status, publication, voids and corrections. Assigned Field Officer (FO) manages units and issues. Both import approvals, place pins, register existing cycles and independently review eligible finances.
+- System Administrator (Admin) controls status, publication withdrawal, voids and corrections. Assigned Field Officer (FO) manages units and issues. Both import approvals, place and publish checked pins, register existing cycles and independently review eligible finances.
 - Secretary records inputs, receipts and installation. Treasurer views balances and records stocking, harvests, sales, uses, expenses and investment.
 - President/VP may only view project, production and financial summaries and report issues. All association officers and official members may report concerns and view authorized own-association results.
 - Public applicants/users see published pins and approved public fields only.
@@ -47,7 +47,7 @@ No positive receipt → Not Received. Valid receipt → Received. Compare cumula
 Available = received − used. SAAD accomplishment per line = 100 × SAAD received / approved. Exclude additional purchases. Admin may correct only demonstrably unused receipts with reason. Block uncertain attribution under input-level tracking. Link disputes to issues.
 4. Site and units
 4.1 Installation and map
-Usable sites may skip installation. Actual start can precede production. Completion cannot precede start. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admin publishes checked pins or withdraws them. Publication grants no stocking rights.
+Usable sites may skip installation. Actual start can precede production. Completion cannot precede start. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admins and current assigned Field Officers publish checked pins. Admins may withdraw them. Publication grants no stocking rights.
 4.2 Conditions
 Site Ready by default. FO/Admin flags Site Damaged with incident date, findings and linked issue. Block new stocking and registration there. Existing harvest, loss and finance remain subject to §11.1. FO/Admin clears after satisfactory inspection with findings, actor and time.
 

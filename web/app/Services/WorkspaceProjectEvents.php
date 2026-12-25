@@ -29,7 +29,8 @@ class WorkspaceProjectEvents
         $bounds = [$start->toDateString(), $end->toDateString()];
         $type = $filters['type'] ?? 'all';
         $project = $filters['project'] ?? null;
-        $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds);
+        $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds)
+            ->where('activity.quantity', '>', 0);
         $trainings = $this->trainingEvents($associations)->where(function (Builder $query) use ($bounds): void {
             $query->whereBetween('activity.held_on', $bounds);
             if (ProjectSchema::trainingSchedulingAvailable()) {
@@ -165,14 +166,15 @@ class WorkspaceProjectEvents
         $event->day = $date->toDateString();
         $event->time = $meeting ? $date->format('g:i A') : null;
         $event->type = match ($event->kind) {
-            'deliveries' => 'Project input',
+            'deliveries' => 'Delivery',
             'trainings' => 'Training',
             'meetings' => 'Meeting',
         };
         if ($event->kind === 'deliveries') {
             $event->title = StockingMaterial::deliveryLabel($event->title);
         }
-        $event->state = match ($event->status) {
+        $event->state = match ($event->kind === 'deliveries' ? 'received' : $event->status) {
+            'received' => 'Received',
             'completed', 'finalized' => 'Completed',
             'cancelled' => 'Cancelled',
             default => $date->lt($today) ? 'Awaiting completion' : 'Scheduled',

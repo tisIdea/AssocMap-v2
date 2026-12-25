@@ -4,7 +4,6 @@ use App\Http\Controllers\AdminAreaController;
 use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
-use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerInvitationController;
@@ -12,7 +11,9 @@ use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectIntakeController;
+use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
+use App\Http\Controllers\SystemUserStatusController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,9 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
     Route::get('/admin/navigation-badges', [AdminDashboardController::class, 'navigationBadges'])
         ->middleware('throttle:60,1,admin-navigation')->name('admin.navigation-badges');
+
+    Route::patch('/admin/users/{account}/status', SystemUserStatusController::class)
+        ->whereUuid('account')->middleware('throttle:30,1')->name('admin.users.status');
 
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
     Route::post('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'store'])->middleware('throttle:10,1')->name('admin.invitations.store');
@@ -29,12 +33,12 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
         ->name('admin.invitations.revoke');
 
     Route::get('/admin/membership-claims', [MembershipClaimController::class, 'index'])->name('admin.claims.index');
-    Route::get('/admin/membership-claims/{claim}', [MembershipClaimController::class, 'review'])->name('admin.claims.review');
+    Route::get('/admin/membership-claims/{claim}', [MembershipClaimController::class, 'review'])->whereUuid('claim')->name('admin.claims.review');
     Route::post('/admin/membership-claims/{claim}/approve', [MembershipClaimController::class, 'approve'])
-        ->middleware('throttle:15,1')->name('admin.claims.approve');
-    Route::post('/admin/membership-activations/{membership}/approve', [MembershipClaimController::class, 'approveActivation'])
+        ->whereUuid('claim')->middleware('throttle:15,1')->name('admin.claims.approve');
+    Route::post('/admin/membership-activations/{membership}/approve', [MembershipClaimController::class, 'decideActivation'])
         ->whereUuid('membership')->middleware('throttle:15,1')->name('admin.claims.activations.approve');
-    Route::post('/admin/membership-activations/{membership}/reject', [MembershipClaimController::class, 'rejectActivation'])
+    Route::post('/admin/membership-activations/{membership}/reject', [MembershipClaimController::class, 'decideActivation'])
         ->whereUuid('membership')->middleware('throttle:15,1')->name('admin.claims.activations.reject');
 
     Route::get('/admin/areas', [AdminAreaController::class, 'index'])->name('admin.areas.index');
@@ -49,10 +53,10 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
     Route::post('/admin/associations/preview/correct', [AssociationEstablishmentController::class, 'correctDemographics'])->name('admin.associations.preview.correct')->block(10, 10);
     Route::post('/admin/associations', [AssociationEstablishmentController::class, 'store'])->name('admin.associations.store')->block(10, 10);
     Route::prefix('/admin/associations/{association}/members')->name('admin.associations.members.')->group(function () {
-            Route::get('/', [AssociationMembershipController::class, 'index'])->name('index');
-            Route::get('/{membership}', [AssociationMembershipController::class, 'edit'])->name('edit');
-            Route::patch('/{membership}', [AssociationMembershipController::class, 'update'])->name('update');
-        });
+        Route::get('/', [AssociationMembershipController::class, 'index'])->name('index');
+        Route::get('/{membership}', [AssociationMembershipController::class, 'edit'])->name('edit');
+        Route::patch('/{membership}', [AssociationMembershipController::class, 'update'])->name('update');
+    });
     Route::get('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'editPresident'])->name('admin.associations.president.edit');
     Route::patch('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'updatePresident'])->name('admin.associations.president.update');
     Route::patch('/admin/associations/{association}/officers/swap', [AssociationEstablishmentController::class, 'swapPositions'])->name('admin.associations.officers.swap');

@@ -2,7 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\AccountRole;
+use App\Models\AccountStatus;
 use App\Models\Association;
+use App\Models\AssociationPosition;
+use App\Models\FieldAssignment;
 use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\Project;
@@ -28,7 +32,6 @@ class WorkspaceDirectory
 
         $records = match ($page) {
             'reports', 'audit-log', 'gis' => null,
-            'users' => $this->users(),
             'members' => $this->members($associations, $actor->staff_role === 'system_admin'),
             'association-officers' => $this->officers($associations),
             'member-applications' => $actor->staff_role === 'system_admin' ? null : $this->applications($actor, $associations),
@@ -84,19 +87,51 @@ class WorkspaceDirectory
             ? $associations->whereIn('id', $this->officerAssociations($actor, ['treasurer'])) : $associations;
     }
 
-    private function users(): LengthAwarePaginator
+    public function users(User $actor, array $filters): array
     {
-        return User::query()->orderBy('last_name')->orderBy('first_name')->orderBy('id')
-            ->paginate(25, ['id', 'first_name', 'last_name', 'role', 'status'])
-            ->through(fn (User $user) => [
-                'title' => trim($user->first_name.' '.$user->last_name),
-                'detail' => match ($user->staff_role) {
-                    'system_admin' => 'System Administrator',
-                    'field_officer' => 'Field Officer',
-                    default => 'Association Member',
-                },
-                'status' => ucfirst($user->status->value),
-            ]);
+        $counts = User::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $query = User::query();
+        foreach (['role', 'status'] as $key) {
+            if (isset($filters[$key])) {
+                $query->where($key, $filters[$key]);
+            }
+        }
+        if (isset($filters['q'])) {
+            $pattern = '%'.addcslashes($filters['q'], '\\%_').'%';
+            $query->where(fn (Builder $names) => $names->whereLike('email', $pattern)
+                ->orWhereRaw("concat_ws(' ', first_name, nullif(middle_name,''), last_name) ilike ?", [$pattern])
+                ->orWhereRaw("concat_ws(' ', first_name, last_name) ilike ?", [$pattern]));
+        }
+        $enabled = $actor->supportsAccountManagement();
+        $columns = ['id', 'first_name', 'middle_name', 'last_name', 'email', 'role', 'status', 'created_at', 'activation_rejected_at'];
+        if ($enabled) {
+            $columns[] = 'admin_suspended_by';
+        }
+        $rows = $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            ->paginate(10, $columns, 'page', (int) ($filters['page'] ?? 1))
+            ->appends($filters);
+        $ids = $rows->pluck('id');
+        $today = now('Asia/Manila')->toDateString();
+        $members = Membership::query()->whereIn('user_id', $ids)->currentOn($today)
+            ->with(['association:id,name', 'associationRole', 'officerTerms'])
+            ->get(['id', 'user_id', 'association_id', 'association_role_id', 'association_role_set', 'position'])->groupBy('user_id');
+        $assignments = FieldAssignment::query()->whereIn('field_officer_id', $ids)->currentOn($today)
+            ->with('association:id,name')->get(['field_officer_id', 'association_id'])->groupBy('field_officer_id');
+        $roles = ['admin' => 'System Administrator', 'field_officer' => 'Field Officer', 'association_member' => 'Association Member'];
+        foreach ($rows as $account) {
+            $account->display_name = trim(implode(' ', array_filter([$account->first_name, $account->middle_name, $account->last_name]))) ?: 'Invited user';
+            $account->affiliations = match ($account->role) {
+                AccountRole::Admin => [],
+                AccountRole::FieldOfficer => $assignments->get($account->id, collect())->pluck('association.name')->all(),
+                AccountRole::AssociationMember => $members->get($account->id, collect())->map(function (Membership $member) {
+                    $positions = array_map(fn (string $code) => AssociationPosition::from($code)->label(), $this->accounts->positions($member));
+
+                    return $member->association->name.($positions ? ' ('.implode(', ', $positions).')' : '');
+                })->all(),
+            };
+        }
+
+        return compact('counts', 'rows', 'roles', 'filters', 'enabled') + ['statuses' => AccountStatus::cases()];
     }
 
     private function members(Builder $associations, bool $admin): LengthAwarePaginator

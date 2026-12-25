@@ -1547,3 +1547,57 @@ The rollback-only sidebar test passed 75 assertions on the confirmed disposable 
 - `web/tests/ProjectPhase2A/ProjectTimelineHttpScenarios.php` verifies both the installed exclusion behavior and legacy fail-closed Timeline access.
 - `web/tests/ProjectPhase2A/SingleActiveMembershipScenarios.php` checks that a review is saved, becomes stale after new matching evidence, and can be renewed before automatic approval.
 - `openspec/changes/single-active-association-membership/tasks.md` and this record capture the completed rehearsal.
+
+## Admin System Users - 2026-12-25
+
+On `integration/rehs-membership` from `a1ef8f7`, verified disposable PostgreSQL at `127.0.0.1:55433/assocmap_phase1_test` through db:show and the guarded ProjectPhase2ATest connection checks. Before and after digests matched across 53 tables including 47 migration rows. No migrations ran. The membership exclusion migration remains pending here.
+
+**Rollback-only HTTP checks.** Nine tests passed with 173 assertions. The PHPUnit filter was `test_system_users|test_single_active_membership_rechecks_otp_and_manual_activation_and_admin_approval|test_phase_5a_directories_filter_paginate_and_follow_dashboard_links` with no PHPUnit XML overrides. Covered filters, totals, paging, authorization, sole and additional administrator self-protection, duplicate transitions, required confirmation and reason, rejected and legacy suspensions, suspended login, dormant sessions after restoration, fresh login, identity checks, unchanged membership, term and assignment snapshots, and invitation resend and single-use acceptance with fake mail. A log spy checked AccountAudit event fields. External log delivery and retention remain unverified.
+
+**Schema boundary.** The existing directory and blocked writes were exercised on the unchanged schema. Transition tests used synthetic rows in a transaction-local PostgreSQL users table with the two pending columns. This does not exercise migration DDL, its foreign key, or concurrent independent writers. The separate `2026_12_25_000002_add_administrative_suspension_to_users.php` adds current administrator attribution and an access version. Both are nullable without backfill. Rehearse together with the pending membership migration before enabling changes.
+
+**UI and tooling.** Headless Edge loaded rollback-rendered synthetic HTML with local Vite assets at 1440x960 and 390x844. Verified list fit, details drawer, both confirmations, required text, Cancel and Escape. Fixed an inherited mobile table minimum width and rechecked. Submissions were tested through Laravel HTTP tests. No live browser writes or physical device checks. Targeted Pint, 13 PHP lint checks, workspace JS syntax and Vite build passed.
+
+## Association Account Requests - 2026-12-25
+
+**Scope.** The administrator queue combines pending activations and needs-review claims before filtering and pagination. The title uses AdminNavigationBadges. Existing needs-review links still work. An old state parameter cannot expose confirmation or completed records. Direct claim review and locked approval repeat the pending scope. Activation decisions require the current request UUID. Manual reviews display the requested email, other activation emails remain masked. Claim approval requests email verification and leaves membership unlinked until confirmation.
+
+**Rollback verification.** Confirmed PostgreSQL 127.0.0.1:55433/assocmap_phase1_test via disposable db:show and the guarded ProjectPhase2ATest connection. Nine tests passed with 152 assertions using the filter below, no PHPUnit XML overrides, and synthetic fixtures. The combined digest of all 53 tables matched before and after, including the 47-row migration ledger. No migrations ran. No dependency on either pending migration.
+
+`test_account_review|test_single_active_membership_rechecks_signed_claim_before_linking|test_single_active_membership_rechecks_otp_and_manual_activation_and_admin_approval|test_system_users_suspended_and_previously_authenticated_sessions|test_system_users_rejects_invited_unattributed_and_rejected_activations`
+
+Covered guest and role denials, manual and legacy activation visibility, masking, automatic and archived exclusions, overlaps, processed claims, direct URLs, search including literal wildcards, association and type filters, paging, badges, stale and repeated decisions, rejection preserving membership, no eligible selection and mailbox confirmation. Mail was faked. Existing refresh-based AdminDashboardTest and MembershipAccountTest expectations were updated for the unified paginator and activation UUID. Those suites were not run under the no-migration restriction.
+
+**Browser and tooling.** Headless Edge at 1440x960 and 390x844 used synthetic rollback-rendered HTML and local production assets. Checked viewport fit, drawer, both confirmation dialogs, cancellation, roster selection, required email and busy state with intercepted submission. Decisions were verified through Laravel HTTP tests. No live provider, deployed session, independent writer race or physical device verification. Targeted Pint and PHP lint (nine files), workspace JS syntax and Vite build passed.
+
+## My Association Dashboard - 2026-12-25
+
+**Scope.** MemberWorkspaceController uses the eligible membership for both entry points. AssociationDashboard loads current roles and roster count, up to three newest visible projects and stored implementation counts. AssociationActivities combines the first three scheduled meetings and trainings per source, orders them by Manila start time and uses window counts for the full upcoming total. Existing activity history and training write gates are unchanged. The roster shows only names and current positions. The current President retains the existing intake endpoint.
+
+**Actions.** All five roles have View Members and View Projects. President adds Schedule Meeting and View Applicants. Vice President adds View Applicants and View Schedule. Secretary adds Manage Meetings and Applicant Attendance. Treasurer adds View Schedule and Project Status. Member adds Submit Issue and View Schedule. Submit Issue opens the existing project selector. Current project status access follows ProjectSiteDirectory, which permits eligible members, despite older president-only navigation documentation.
+
+**Rollback checks.** Disposable PostgreSQL 127.0.0.1:55433/assocmap_phase1_test verified by db:show and the guarded test harness. Nine tests passed with 343 assertions on the normal clock. This included four new MemberDashboardScenarios (175 assertions), association navigation, project detail authorization, membership periods, application and meeting finalization, and legacy scheduling capability regression. All shortcut URLs were opened under their respective roles. The tests verified private responses, stale terms, archived and foreign membership denial, intake preservation, counts, pagination, roster privacy, cancellation and activity ordering.
+
+The initial combined run failed test_training_scoped_readers_keep_history_and_cancellation_reason_private at creation (403). The fixture assignment starts on the setup date, December 25, while that test switches to December 23 after setup. Running the unchanged test with Carbon set to December 23, 2026 at 14:00 Asia/Manila before setup passed 47 assertions. Combined final evidence covers ten tests and 390 assertions across two runs.
+
+**Retention boundary.** The first aggregate digest (ec2b6093cdf8) differed from a later sample (875f66ef9c03). The cause and affected rows were not established. Read-only repeatable-read snapshots of all 53 tables immediately before and after the final two runs matched (875f66ef9c03), including 47 ledger rows. This verifies the rerun interval only. No migrations or shared database access.
+
+**UI and tools.** Headless Edge loaded rollback-rendered synthetic HTML and local production assets at 1440x960 and 390x844. The first mobile check identified an overlapping intake button. After adjusting grid rows, both widths passed dashboard and roster width checks, details open and Escape, intake open and Cancel, and search and position control interaction. HTTP tests covered actual filtering and intake changes. Eight service worker tests passed. Targeted Pint, PHP lint on six PHP files, workspace JS syntax, Vite production build, strict OpenSpec and git diff --check passed. Physical-device and deployed behavior remain unverified.
+
+## Field Officer workspace navigation - 2026-12-25
+
+The guarded rollback run on `127.0.0.1:55433/assocmap_phase1_test` passed six Laravel HTTP tests with 261 assertions. The checks covered sidebar order, training creation from Schedule, Timeline regressions, map status labels, permission denials, publication by current staff, rejection when suspended or missing a checked date, and public map eligibility after approval changes. No migrations ran.
+
+Four older training tests initially failed because their fixed December 23 test clock preceded the December 25 fixture assignment. Running each unchanged test in its own process with the setup clock on December 23 passed all four with 155 assertions.
+
+Headless Edge checked the sidebar, mobile drawer, active Schedule link, status map and publication controls at 1440px and 390px using rollback-rendered synthetic HTML and local production assets. HTTP tests verified persistence. PHP lint, targeted Pint, strict OpenSpec validation and Git whitespace checks passed. The Field Officer route file retains pre-existing indentation warnings from Pint.
+
+Delivery scheduling is pending a workflow decision. Schedule shows existing training sessions and delivery receipts. Reports and Analytics remains a placeholder.
+
+## Receipt calendar and delivery dates - 2026-12-25
+
+The receipt-only calendar resolves the delivery scheduling question from the Field Officer navigation pass. Schedule reads positive effective receipts on their recorded dates. Separate receipts remain separate events. Corrections replace the original event, and corrections to zero and voided inputs contribute no delivery event. The current receipt form and input details use Delivery date. The input details omit the scheduled date and retired planning controls.
+
+Twelve focused Laravel tests passed with 275 assertions using rollback fixtures on verified disposable PostgreSQL. They covered retry deduplication, partial receipts, changed receipt date and quantity, correction to zero, expired and foreign calendar scope, receipt fallback and permissions, retired writes, Timeline, training, and meeting finalization. PHP lint, targeted Pint, strict OpenSpec validation and Git whitespace checks passed. No migrations ran.
+
+Headless Edge verified the calendar drawer and input details at 1440px and 390px using rendered synthetic HTML and local assets. Both receipts were visible in the drawer with quantities and delivery dates, Escape closed the drawer, and input details omitted both old date labels.

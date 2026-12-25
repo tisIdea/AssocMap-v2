@@ -1,0 +1,111 @@
+.system-users {
+    --area-border: var(--workspace-line);
+    margin-top: 1rem;
+}
+
+.user-totals, .user-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 0 0 1rem;
+}
+
+.user-totals > div { padding: .875rem 1rem; }
+.user-totals dt, .user-drawer dt, .user-identity small {
+    color: var(--workspace-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.user-totals dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.user-active dd { color: #205939; }
+.user-suspended dd { color: #a12222; }
+.user-invited dd { color: var(--workspace-primary); }
+
+.user-filters {
+    grid-template-columns: minmax(10rem, 2fr) minmax(9rem, 1fr) minmax(8rem, 1fr) auto auto;
+    padding: .75rem;
+}
+
+.system-users :is(input, select, textarea) {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    padding: .625rem;
+    font: inherit;
+    font-size: .875rem;
+    color: inherit;
+    background: white;
+    border: 1px solid #a1b3be;
+    border-radius: .4rem;
+}
+
+.system-users textarea { display: block; margin-top: .375rem; resize: vertical; }
+.user-table { background: white; }
+.user-table .association-table :is(th,td) { vertical-align: middle; padding: .8rem; }
+.user-identity, .user-actions { display: flex; align-items: center; gap: .5rem; }
+.user-identity small { display: block; }
+.user-identity > span {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: #e0eff9;
+    color: #114e78;
+}
+.user-actions { justify-content: flex-end; }
+.user-table .user-actions button { white-space: nowrap; font-size: .8125rem; padding: .5rem .75rem; }
+.system-users .user-deactivate { background: #b42323; color: white; border-color: #b42323; }
+.system-users button.user-reactivate { background: #205939; color: white; border-color: #205939; }
+.user-table .admin-record-badge.user-suspended { color: #971d1d; background: #ffebeb; }
+.user-table .user-actions > button.user-deactivate { color: #a21d1d; background: white; border: 1px solid #cf8686; }
+.user-table .user-actions > button.user-deactivate:hover { background: #fff0ef; }
+.system-users dialog { box-sizing: border-box; font-size: .9375rem; }
+.system-users dialog h2 { margin: 0; font-size: 1.25rem; }
+.system-users dialog footer { padding: 1rem; border-top: 1px solid var(--area-border); background: #f7f9fa; }
+.system-users dialog footer button.user-deactivate { color: white; background: #b42323; }
+.system-users dialog footer button.user-deactivate:hover { background: #871918; }
+.system-users button.user-reactivate:hover { background: #153e28; }
+.system-users .user-drawer {
+    margin: 0 0 0 auto;
+    width: min(100%, 28rem);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+}
+.user-drawer[open] { display: flex; flex-direction: column; }
+.user-drawer footer { margin-top: auto; }
+.user-drawer dt { margin-top: 1rem; }
+.user-drawer dd { margin: 0; }
+
+@media (max-width: 70rem) {
+    .user-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .user-filters input { grid-column: 1 / -1; }
+    .system-users .user-table { border: none; background: transparent; overflow: visible; }
+    .user-table .association-table, .user-table tbody { display: block; min-width: 0; }
+    .user-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .user-table tr {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) auto;
+        align-items: center;
+        padding: .875rem;
+        gap: .5rem;
+        background: white;
+        border: 1px solid var(--workspace-line);
+        border-radius: var(--workspace-radius);
+        margin-bottom: .75rem;
+    }
+    .user-table .association-table :is(th,td) { padding: 0; border: none; }
+    .user-table td { grid-column: 1 / -1; }
+    .user-table td.user-state { grid-column: 2; grid-row: 1; }
+    .user-table td[data-label]::before { content: attr(data-label) ": "; color: var(--workspace-muted); }
+    .user-table .user-actions button { flex: 1; min-height: 2.75rem; }
+}
+@media (max-width: 40rem) {
+    .user-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .user-totals > div { padding: .6rem .875rem; }
+    .system-users dialog footer { flex-wrap: wrap; }
+}

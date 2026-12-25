@@ -120,9 +120,9 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 #### Scenario: Publication and approval eligibility change
 
 - **GIVEN** a private pin on a project with a live approval
-- **WHEN** an Administrator publishes it after checking the location
+- **WHEN** an Administrator or current assigned Field Officer publishes it after checking the location
 - **THEN** the public response contains the location and approved display fields
-- **AND** withdrawal or voiding the last live approval removes the pin from the public response.
+- **AND** Administrator withdrawal or voiding the last live approval removes the pin from the public response.
 
 #### Scenario: An installation event is recorded
 

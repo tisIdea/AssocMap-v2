@@ -38,7 +38,7 @@ class WorkspaceNavigationTest extends AssociationTestCase
 
         foreach ([
             [$this->admin, '/admin/reports', 'Audit Log', '/field-officer/reports', 'Reports and Analytics'],
-            [$this->officer, '/field-officer/reports', 'Association Management', '/member/reports', 'Reports &amp; Analytics'],
+            [$this->officer, '/field-officer/reports', 'Association Management', '/member/reports', 'Reports and Analytics'],
             [$member, '/member/reports', 'Member Applications', '/admin/reports', 'Reports &amp; Analytics'],
         ] as [$user, $url, $roleLink, $otherWorkspace, $title]) {
             $this->actingAs($user)->get($url)->assertOk()

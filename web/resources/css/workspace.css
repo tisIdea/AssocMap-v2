@@ -3,6 +3,7 @@
 @import './schedule-calendar.css';
 @import './timeline.css';
 @import './field-officer-dashboard.css';
+@import './member-dashboard.css';
 
 .workspace-page {
     --workspace-background: #f4f6f5;

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Barangay;
 use App\Models\Municipality;
+use App\Models\Project;
+use App\Services\Project\ProjectStatusGuard;
 use App\Services\ProjectSiteDirectory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,13 +17,14 @@ class GisWorkspaceController extends Controller
     public function show(Request $request, ProjectSiteDirectory $directory, ?string $site = null): View
     {
         $filters = $this->filters($request);
-        $showProjectStatus = $request->routeIs('member.project-status.*');
-        $memberMap = $showProjectStatus || $request->routeIs('member.project-map.*');
-        $readOnly = $memberMap || $request->routeIs('project-map.*');
+        $showProjectStatus = $request->routeIs('member.project-status.*', 'field-officer.project-status.*');
+        $memberMap = $request->routeIs('member.project-status.*', 'member.project-map.*');
+        $staffMap = $request->routeIs('project-map.*');
+        $readOnly = $memberMap || $showProjectStatus || $staffMap;
         $routePrefix = match (true) {
-            $showProjectStatus => 'member.project-status',
+            $showProjectStatus => $memberMap ? 'member.project-status' : 'field-officer.project-status',
             $memberMap => 'member.project-map',
-            $readOnly => 'project-map',
+            $staffMap => 'project-map',
             default => 'gis',
         };
         $title = match (true) {
@@ -32,6 +36,9 @@ class GisWorkspaceController extends Controller
             unset($filters['publication']);
         }
         $data = $directory->browse($request->user('web'), $filters, $site, $memberMap);
+        $publicationAction = $staffMap && $data['selected'] && ! DevelopmentPreview::enabled($request)
+            ? $this->publicationAction($data['selected'], $data['staff']->staff_role === 'system_admin')
+            : null;
         $mode = match (true) {
             $readOnly => null,
             $data['selected'] && $request->query('mode') === 'edit' => 'edit',
@@ -44,8 +51,23 @@ class GisWorkspaceController extends Controller
             ->groupBy('municipality_id')->sortBy(fn ($group) => $group->first()->municipality->name) : collect();
 
         return view('gis.workspace', $data + compact(
-            'filters', 'areas', 'mode', 'editing', 'barangays', 'readOnly', 'memberMap', 'showProjectStatus', 'routePrefix', 'title',
+            'filters', 'areas', 'mode', 'editing', 'barangays', 'readOnly', 'memberMap', 'showProjectStatus', 'routePrefix', 'title', 'publicationAction',
         ));
+    }
+
+    private function publicationAction(object $site, bool $isAdmin): ?string
+    {
+        $published = $site->published_at !== null;
+        if ($published && ! $isAdmin) {
+            return null;
+        }
+
+        $project = (new Project)->forceFill(['implementation_status' => $site->implementation_status]);
+        if (! app(ProjectStatusGuard::class)->allowsSiteAction($project, $published ? 'withdraw_site' : 'site')) {
+            return null;
+        }
+
+        return $published ? 'withdraw' : 'publish';
     }
 
     private function filters(Request $request): array

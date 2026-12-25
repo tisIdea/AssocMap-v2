@@ -18,6 +18,7 @@ use App\Services\Project\Sites;
 use App\Services\Project\Units;
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -161,12 +162,17 @@ final class ProjectSiteWorkflowController extends Controller
         return response()->json(['id' => $site->id], 201);
     }
 
-    public function setPublication(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response
+    public function setPublication(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response|RedirectResponse
     {
         $data = $request->validated();
         $this->write(fn () => $data['published']
             ? $this->sites->publish($request->user('web'), $project, $site, $data['checked_on'])
             : $this->sites->withdraw($request->user('web'), $project, $site));
+
+        if (! $request->expectsJson() && $request->query('workspace') === 'project-map') {
+            return redirect()->route('project-map.locations.show', $site)
+                ->with('status', $data['published'] ? 'Location published.' : 'Location withdrawn.');
+        }
 
         return response()->noContent();
     }

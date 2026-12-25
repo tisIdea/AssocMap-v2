@@ -36,8 +36,7 @@ class ProjectSiteDirectory
 
             $locations = $this->locations($scope);
             if ($memberMap) {
-                $this->sites->verifiedPublication($locations)
-                    ->addSelect('projects.implementation_status', 'projects.actual_start_date');
+                $this->sites->verifiedPublication($locations);
             }
             $selected = $site === null ? null : (clone $locations)->where('project_sites.id', $site)->firstOrFail();
             $records = $this->filter($locations, $filters)->orderBy('project_sites.name')->orderBy('project_sites.id')
@@ -55,7 +54,8 @@ class ProjectSiteDirectory
             ->whereNull('project_sites.archived_at')
             ->select(['project_sites.id', 'project_sites.name', 'project_sites.project_id', 'project_sites.barangay_id',
                 'project_sites.latitude', 'project_sites.longitude', 'project_sites.published_at',
-                'projects.project_name', 'associations.name as association_name', 'barangays.name as barangay',
+                'projects.project_name', 'projects.implementation_status', 'projects.actual_start_date',
+                'associations.name as association_name', 'barangays.name as barangay',
                 'municipalities.name as municipality']);
     }
 

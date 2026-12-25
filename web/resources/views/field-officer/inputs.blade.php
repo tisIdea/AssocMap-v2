@@ -36,15 +36,6 @@
             @if ($editReceipt || $submission)
                 @include('field-officer.receipt-form')
             @endif
-            @if ($selected->status === 'scheduled')
-                @include('field-officer.delivery-deferral')
-            @endif
-            @if ($receipts->isEmpty() && $submissions->isEmpty() && $selected->status !== 'completed' && $selected->deferred_reason === null)
-                <details class="workspace-card admin-record-panel">
-                    <summary>{{ $selected->scheduled_on ? 'Edit scheduled input' : 'Schedule this input' }}</summary>
-                    @include('field-officer.input-plan-form')
-                </details>
-            @endif
             @if (! $selected->is_input_plan && $selected->status === 'completed' && $selected->stock_type === null)
                 <details class="workspace-card admin-record-panel">
                     <summary>Classify a historical stocking delivery</summary>
@@ -52,11 +43,6 @@
                 </details>
             @endif
         @endif
-    @elseif ($project->acceptsMonitoring())
-        <section class="workspace-card admin-record-panel">
-            <h2>Add an approved input</h2>
-            @include('field-officer.input-plan-form')
-        </section>
     @endif
 
     <section class="workspace-card admin-record-panel">

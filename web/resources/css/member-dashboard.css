@@ -1,0 +1,67 @@
+.member-dashboard {
+    --area-border: var(--workspace-line);
+    grid-auto-rows: max-content;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: .9rem;
+}
+
+.member-dashboard .dashboard-heading,
+.member-dashboard .dashboard-heading p,
+.member-dashboard .dashboard-heading h1,
+.member-dashboard .field-dashboard-panel-heading h2 {
+    margin: 0;
+}
+
+.member-dashboard .dashboard-heading h1 { margin-block: .25rem; }
+.member-dashboard .dashboard-heading p { color: var(--workspace-muted); }
+.member-dashboard .dashboard-shortcuts, .member-officers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .875rem;
+    margin: 0;
+}
+
+.member-dashboard .dashboard-shortcuts > a { padding: .75rem; gap: .65rem; }
+.member-dashboard .dashboard-shortcuts strong { font-size: .875rem; }
+.member-dashboard .field-dashboard-panel-link { font-weight: 600; }
+.member-dashboard .field-dashboard-details { align-items: start; }
+.member-dashboard .member-intake { min-height: max-content; }
+.member-dashboard .member-intake button.workspace-button { margin-inline-start: auto; }
+.member-dashboard .member-projects .admin-record-badge,
+.member-dashboard .member-projects td:last-child { white-space: nowrap; }
+.member-dashboard .admin-record-badge { line-height: 1.5; }
+.member-officers { list-style: none; padding: 1rem; }
+.member-officers .user-identity { min-width: 0; gap: .75rem; }
+.member-officers .user-identity small { margin-bottom: .1rem; }
+.member-dashboard .member-details { width: min(100% - 2rem, 36rem); }
+.member-details .member-officers { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+.member-dashboard dialog { box-sizing: border-box; }
+.member-roster .member-roster-table { background: white; }
+.member-roster .member-roster-table .association-table { min-width: 0; }
+.member-roster .user-filters { grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) auto auto; }
+.member-roster .user-filters input { grid-column: auto; }
+
+@media (max-width: 72rem) {
+    .member-dashboard .dashboard-shortcuts, .member-officers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .member-dashboard .field-dashboard-details { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 56rem) {
+    .member-dashboard .dashboard-heading { display: grid; gap: .75rem; }
+    .member-dashboard .dashboard-heading button { justify-self: start; }
+    .member-dashboard .dashboard-shortcuts { gap: .55rem; }
+    .member-dashboard .dashboard-shortcuts > a { padding: .65rem; gap: .5rem; }
+    .member-dashboard .dashboard-shortcuts .workspace-icon-tile { width: 2rem; height: 2rem; flex-shrink: 0; }
+    .member-dashboard .dashboard-shortcuts strong { font-size: .8125rem; }
+    .member-dashboard .field-dashboard-metric { font-size: .8rem; }
+    .member-dashboard .member-projects td:nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; }
+    .member-roster .user-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .member-roster .user-filters :is(input,select) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 40rem) {
+    .member-dashboard .member-officers { grid-template-columns: minmax(0, 1fr); }
+    .member-dashboard .member-intake button.workspace-button { width: 100%; }
+    .member-dashboard .field-dashboard-panel-heading { padding: .875rem; }
+    .member-dashboard .field-dashboard-panel-link { font-size: .8125rem; }
+}

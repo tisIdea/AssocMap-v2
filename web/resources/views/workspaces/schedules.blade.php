@@ -1,6 +1,6 @@
 @extends('layouts.'.$workspace)
 
-@section('title', 'Schedules')
+@section('title', $workspace === 'field-officer' ? 'Schedule' : 'Schedules')
 
 @section('content')
     @php
@@ -11,14 +11,14 @@
     @endphp
     @vite('resources/js/training-schedule.js')
     <div class="training-heading">
-        <div><h1>Schedules</h1><p>Project activities in Philippine Time (PHT)</p></div>
+        <div><h1>@yield('title')</h1><p>Project activities in Philippine Time (PHT)</p></div>
         @if ($canCreate)<button type="button" class="workspace-button" data-training-open="training-create" disabled>Schedule training</button>@endif
     </div>
     <form method="GET" action="{{ route($calendarRoute) }}" class="workspace-card training-filters" data-training-filters>
         <input type="hidden" name="view" value="{{ $view }}"><input type="hidden" name="date" value="{{ $date->toDateString() }}">
         <label>Event type
             <select name="type">
-                @foreach (['all' => 'All activities', 'trainings' => 'Training', 'deliveries' => 'Project inputs'] as $value => $label)
+                @foreach (['all' => 'All activities', 'trainings' => 'Training', 'deliveries' => 'Received deliveries'] as $value => $label)
                     <option value="{{ $value }}" @selected(($filters['type'] ?? 'all') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
@@ -65,7 +65,7 @@
             </nav>
         </header>
         @if ($events->isEmpty())
-            <p>No scheduled activities in this period.</p>
+            <p>{{ ($filters['type'] ?? null) === 'deliveries' ? 'No deliveries were received in this period.' : 'No activities in this period.' }}</p>
         @endif
         <div class="schedule-weekdays" aria-hidden="true">
             @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday)

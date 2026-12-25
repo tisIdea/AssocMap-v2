@@ -144,7 +144,7 @@
                     <legend data-receipt-legend>Delivery Receipt</legend>
                     <div class="inventory-form-grid">
                         <label><span data-quantity-label>Quantity received</span><input name="quantity" inputmode="decimal" pattern="[0-9]{1,13}(\.[0-9]{1,3})?" title="Enter up to 13 whole digits and 3 decimal places." required></label>
-                        <label>Actual date received<input name="received_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
+                        <label>Delivery date<input name="received_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
                     </div>
                     <label>Receiver's full name<input name="receiver_name" maxlength="150" required></label>
                 </fieldset>

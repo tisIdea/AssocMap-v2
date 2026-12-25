@@ -102,5 +102,7 @@
     </div>
     @elseif ($memberMap)
         <p class="workspace-card admin-record-panel">Your association has no published project locations.</p>
+    @elseif ($readOnly)
+        <p class="workspace-card admin-record-panel">No project locations are registered in your workspace.</p>
     @endif
 @endsection

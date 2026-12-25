@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AccountReviewRequest;
 use App\Http\Requests\MembershipActivationRequest;
 use App\Models\Association;
-use App\Models\MembershipClaim;
+use App\Services\AccountReviewQueue;
 use App\Services\MembershipClaims;
 use App\Services\MembershipDemographics;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MembershipClaimController extends Controller
 {
@@ -149,51 +152,55 @@ class MembershipClaimController extends Controller
         ]);
     }
 
-    public function index(Request $request, MembershipClaims $service): View
+    public function index(AccountReviewRequest $request, AccountReviewQueue $queue): View
     {
-        $state = $request->query('state');
-        $claims = $service->adminQueueClaims(is_string($state) ? $state : null)
-            ->select('membership_claims.id', 'membership_claims.first_name', 'membership_claims.middle_name', 'membership_claims.last_name', 'email', 'review_reason', 'approved_by', 'associations.name as association_name')
-            ->orderByDesc('membership_claims.id')->paginate(25)->withQueryString();
-
-        $pendingActivations = $service->pendingActivations()->orderBy('memberships.id')
-            ->paginate(25, ['memberships.id', 'membership_activations.stage', 'users.email', 'users.first_name', 'users.last_name', 'associations.name as association_name'], 'activations')
-            ->withQueryString();
-
-        return view('admin.membership-claims.index', compact('claims', 'state', 'pendingActivations'));
+        return view('admin.membership-claims.index', $queue->page($request->filters()));
     }
 
-    public function approveActivation(Request $request, string $membership, MembershipClaims $claims): RedirectResponse
+    public function decideActivation(AccountReviewRequest $request, string $membership, MembershipClaims $claims): RedirectResponse|Response
     {
-        $claims->reviewActivation($request->user('web'), $membership, approve: true);
+        $approve = $request->routeIs('admin.claims.activations.approve');
+        try {
+            $claims->reviewActivation($request->user(), $membership, $approve, $request->validated('request_id'));
+        } catch (ModelNotFoundException|HttpException $error) {
+            return $this->unavailable($error);
+        }
 
-        return redirect()->route('admin.claims.index')->with('status', 'Sign-up approved.');
+        return redirect()->route('admin.claims.index', $request->filters())->with('status', $approve ? 'Sign-up approved.' : 'Sign-up rejected.');
     }
 
-    public function rejectActivation(Request $request, string $membership, MembershipClaims $claims): RedirectResponse
+    public function review(AccountReviewRequest $request, string $claim, MembershipClaims $claims): View|Response
     {
-        $claims->reviewActivation($request->user('web'), $membership, approve: false);
+        try {
+            $claim = $claims->pendingClaim($claim);
+        } catch (ModelNotFoundException $error) {
+            return $this->unavailable($error);
+        }
 
-        return redirect()->route('admin.claims.index')->with('status', 'Sign-up rejected.');
-    }
-
-    public function review(string $claim, MembershipClaims $claims): View
-    {
-        $claim = MembershipClaim::query()->whereNull('completed_at')->findOrFail($claim);
-        $candidates = $claims->matchingMembers($claim->association_id, $claim->only(['first_name', 'middle_name', 'last_name']))->whereNull('user_id')->orderBy('id')->get();
-
-        return view('admin.membership-claims.review', compact('claim', 'candidates'));
-    }
-
-    public function approve(Request $request, string $claim, MembershipClaims $claims): RedirectResponse
-    {
-        $data = $request->validate([
-            'membership_id' => ['required', 'uuid'],
-            'email' => ['required', 'string', 'email:rfc', 'max:255'],
+        return view('admin.membership-claims.review', [
+            'claim' => $claim, 'candidates' => $claims->eligibleCandidates($claim), 'filters' => $request->filters(),
         ]);
-        $claims->approve($request->user('web'), $claim, $data);
+    }
 
-        return redirect()->route('admin.claims.index')->with('status', 'Claim approved. A verification email was requested.');
+    public function approve(AccountReviewRequest $request, string $claim, MembershipClaims $claims): RedirectResponse|Response
+    {
+        try {
+            $claims->approve($request->user(), $claim, $request->safe()->only(['membership_id', 'email']));
+        } catch (ModelNotFoundException|HttpException $error) {
+            return $this->unavailable($error);
+        }
+
+        return redirect()->route('admin.claims.index', $request->filters())->with('status', 'Claim approved. A verification email was requested.');
+    }
+
+    private function unavailable(ModelNotFoundException|HttpException $error): Response
+    {
+        $status = $error instanceof HttpException ? $error->getStatusCode() : 404;
+        if (! in_array($status, [404, 409], true)) {
+            throw $error;
+        }
+
+        return response()->view('admin.membership-claims.unavailable', [], $status);
     }
 
     public function confirm(Request $request, string $token, MembershipClaims $claims): Response

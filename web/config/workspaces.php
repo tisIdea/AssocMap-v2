@@ -31,25 +31,24 @@ return [
         ],
     ],
     'field-officer' => [
-        'Overview' => [
+        '' => [
             ['Dashboard', 'layout-dashboard', 'field-officer.index'],
         ],
-        'Areas & Associations' => [
+        'Associations' => [
             ['Association Management', 'building', 'field-officer.associations.index', ['field-officer.associations.*', 'field-officer.workspace.association-officers', 'field-officer.workspace.members']],
-            ['Member Applications', 'users', 'field-officer.workspace.member-applications', ['field-officer.workspace.member-applications', 'membership-applications.index']],
+            ['Membership Applications', 'users', 'field-officer.workspace.member-applications', ['field-officer.workspace.member-applications', 'membership-applications.*']],
         ],
         'Projects & Activities' => [
-            ['Projects', 'folder-kanban', 'field-officer.workspace.projects', ['field-officer.workspace.projects', 'field-officer.projects.show', 'field-officer.projects.schedule', 'field-officer.workspace.trainings', 'field-officer.workspace.program-activities', 'gis.*']],
-            ['Schedules', 'calendar', 'field-officer.workspace.schedules'],
+            ['Projects', 'folder-kanban', 'field-officer.workspace.projects', ['field-officer.workspace.projects', 'field-officer.projects.*', 'field-officer.workspace.trainings', 'field-officer.workspace.program-activities', 'field-officer.workspace.visits', 'field-officer.workspace.issues', 'projects.issues.*']],
+            ['Schedule', 'calendar', 'field-officer.workspace.schedules'],
             ['Timeline', 'layers', 'field-officer.workspace.timeline'],
         ],
         'Monitoring' => [
-            ['Project Visits', 'clipboard-check', 'field-officer.workspace.visits', ['field-officer.workspace.visits']],
-            ['Issues', 'bell', 'field-officer.workspace.issues', ['field-officer.workspace.issues', 'projects.issues.index']],
-            ['Project Map', 'map-pinned', 'project-map.index', 'project-map.*'],
+            ['Project Map', 'map-pinned', 'project-map.index', ['project-map.*', 'gis.*']],
+            ['Project Status', 'clipboard-check', 'field-officer.project-status.index', 'field-officer.project-status.*'],
         ],
         'Insights' => [
-            ['Reports & Analytics', 'chart', 'field-officer.workspace.reports'],
+            ['Reports and Analytics', 'chart', 'field-officer.workspace.reports'],
         ],
     ],
 ] + $associationWorkspaces;

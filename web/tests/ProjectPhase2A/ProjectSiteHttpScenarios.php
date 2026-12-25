@@ -110,10 +110,23 @@ trait ProjectSiteHttpScenarios
 
         $publication = "$url/$site/publication";
         $this->getJson($map)->assertOk()->assertJsonMissing(['id' => $site]);
-        $this->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertForbidden();
-        DB::table('project_sites')->where('id', $site)->update(['published_at' => now(), 'published_by' => $this->fo->id]);
-        $this->getJson($map)->assertOk()->assertJsonMissing(['id' => $site]);
+        $location = route('project-map.locations.show', $site);
+        $this->get($location)->assertOk()->assertSee('Publish location')->assertSee('Date location was checked');
+        $this->patchJson($publication, ['published' => true])->assertUnprocessable()->assertJsonValidationErrors('checked_on');
+        $this->actingAs($this->formerFo)->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertNotFound();
+        $this->actingAs($this->fo);
+        $project->forceFill(['workflow_status' => ProjectStatus::Suspended])->save();
+        $this->get($location)->assertOk()->assertDontSee('Publish location');
+        $this->patchJson($publication, ['published' => true, 'checked_on' => $this->today])->assertUnprocessable();
+        $project->forceFill(['workflow_status' => ProjectStatus::NotStarted])->save();
+        $this->actingAs($this->fo)->patch($publication.'?workspace=project-map',
+            ['published' => '1', 'checked_on' => $this->today])->assertRedirect($location)->assertSessionHas('status', 'Location published.');
+        $this->assertDatabaseHas('project_sites', ['id' => $site, 'published_by' => $this->fo->id, 'verified_by' => $this->fo->id]);
+        $this->getJson($map)->assertOk()->assertJsonFragment(['id' => $site]);
+        $this->get($location)->assertOk()->assertDontSee('Withdraw location');
+        $this->patchJson($publication, ['published' => false])->assertForbidden();
 
+        $this->actingAs($this->admin)->get($location)->assertOk()->assertSee('Withdraw location');
         $this->actingAs($this->admin)->patchJson($publication, ['published' => false])->assertNoContent();
         $this->patchJson($publication, ['published' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('checked_on');

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -77,13 +78,11 @@ class MembershipClaims
         $recipientKey = 'membership-activation:destination:'.hash('sha256', $recipient);
 
         try {
-            $delivery = Cache::lock($ipKey.':lock', 30)->block(3, fn () =>
-                Cache::lock($recipientKey.':lock', 30)->block(3, fn () =>
-                    $this->issueActivationCode($activation, $recipient, [
-                        $memberKey => self::MEMBER_SEND_LIMIT, $ipKey => self::IP_SEND_LIMIT,
-                        $recipientKey => self::MEMBER_SEND_LIMIT,
-                    ])
-                )
+            $delivery = Cache::lock($ipKey.':lock', 30)->block(3, fn () => Cache::lock($recipientKey.':lock', 30)->block(3, fn () => $this->issueActivationCode($activation, $recipient, [
+                $memberKey => self::MEMBER_SEND_LIMIT, $ipKey => self::IP_SEND_LIMIT,
+                $recipientKey => self::MEMBER_SEND_LIMIT,
+            ])
+            )
             );
         } catch (LockTimeoutException|TooManyRequestsHttpException $exception) {
             $this->auditActivation('throttled', $activation);
@@ -360,12 +359,35 @@ class MembershipClaims
             })
             ->join('associations', 'associations.id', '=', 'memberships.association_id')
             ->whereIn('memberships.id', Membership::query()->currentOn(now('Asia/Manila')->toDateString())->select('memberships.id'))
-            ->whereNull('associations.archived_at')->where('membership_activations.pending_approval', true);
+            ->whereNull('associations.archived_at')->where('membership_activations.pending_approval', true)
+            ->whereNull('membership_activations.approved_by')
+            ->where('users.status', AccountStatus::Invited->value)->where('users.role', AccountRole::AssociationMember->value)
+            ->whereNull('users.activation_rejected_at')
+            ->where(fn (QueryBuilder $query) => $query->where('membership_activations.stage', 'manual')->orWhereNotNull('users.email_verified_at'));
     }
 
-    public function reviewActivation(User $actor, string $membershipId, bool $approve): void
+    public function pendingClaim(string $id): MembershipClaim
     {
-        DB::transaction(function () use ($actor, $membershipId, $approve): void {
+        return $this->adminQueueClaims('needs-review')->whereKey($id)
+            ->firstOrFail(['membership_claims.id', 'membership_claims.first_name', 'membership_claims.middle_name',
+                'membership_claims.last_name', 'membership_claims.email', 'membership_claims.requested_by',
+                'membership_claims.association_id', 'membership_claims.review_reason', 'associations.name as association_name']);
+    }
+
+    public function eligibleCandidates(MembershipClaim $claim): Collection
+    {
+        return $this->matchingMembers($claim->association_id, $claim->only(['first_name', 'middle_name', 'last_name']))
+            ->whereNull('user_id')->orderBy('id')->get()->filter(function (Membership $member) use ($claim) {
+                $result = $this->eligibility->assess(['user_id' => $claim->requested_by] + $member->getAttributes(),
+                    $member->joined_on->toDateString(), $member->ended_on?->toDateString(), $member->id);
+
+                return ! $result['overlap'] && $result['review'] === null;
+            });
+    }
+
+    public function reviewActivation(User $actor, string $membershipId, bool $approve, ?string $requestId = null): void
+    {
+        DB::transaction(function () use ($actor, $membershipId, $approve, $requestId): void {
             $admin = User::query()->sharedLock()->find($actor->id);
             abort_unless($admin?->is_active && $admin->staff_role === 'system_admin', 403);
             $associationId = Membership::query()->findOrFail($membershipId)->association_id;
@@ -375,8 +397,10 @@ class MembershipClaims
                 ->lockForUpdate()->findOrFail($membershipId);
             $pending = DB::table('membership_activations')->where('membership_id', $member->id)
                 ->where('user_id', $member->user_id)->where('pending_approval', true);
-            $activation = $pending->first() ?? abort(404);
+            $activation = (clone $pending)->lockForUpdate()->first() ?? abort(404);
+            abort_if($requestId !== null && $activation->request_id !== $requestId, 409);
             $owner = User::query()->lockForUpdate()->findOrFail($member->user_id);
+            abort_unless($this->pendingActivations()->where('memberships.id', $member->id)->exists(), 404);
             $manual = $activation->stage === 'manual';
             abort_unless(($manual || $owner->email_verified_at) && $owner->status === AccountStatus::Invited
                 && $owner->role === AccountRole::AssociationMember, 409);
@@ -500,7 +524,8 @@ class MembershipClaims
         DB::transaction(function () use ($actor, $id, $approval, $email): void {
             $admin = User::query()->sharedLock()->find($actor->id);
             abort_unless($admin?->is_active && $admin->staff_role === 'system_admin', 403);
-            $claim = MembershipClaim::query()->whereNull('completed_at')->lockForUpdate()->findOrFail($id);
+            MembershipClaim::query()->whereNull('completed_at')->whereNull('approved_by')->lockForUpdate()->findOrFail($id);
+            $claim = $this->pendingClaim($id);
             if ($claim->email !== $email) {
                 throw ValidationException::withMessages(['email' => 'Confirm the mailbox submitted on this request.']);
             }

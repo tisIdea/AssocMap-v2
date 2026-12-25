@@ -96,7 +96,7 @@ final class Sites
         DB::transaction(function () use ($actor, $project, $site): void {
             $actor = $this->actor($actor);
             $project = $this->project($project);
-            $this->authorize($actor, 'publishSite', $project);
+            $this->authorize($actor, 'withdrawSite', $project);
             $this->status->ensure($actor, $project, 'withdraw_site');
             $site = $this->site($project, $site);
             if ($site->published_at === null) {

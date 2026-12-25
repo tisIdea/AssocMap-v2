@@ -1,50 +1,144 @@
 @extends('layouts.member')
-@section('title', $membership->association->name)
+@use('App\Models\AssociationPosition')
+@use('App\Models\ProjectStatus')
+@section('title', 'My Association')
+@section('main-class', 'field-dashboard member-dashboard')
+@push('styles')
+    @vite('resources/css/admin/dashboard.css')
+@endpush
+
 @section('content')
-    <h1>{{ $membership->association->name }}</h1>
-    <x-admin.feedback />
-    <nav aria-label="Association workspace" class="flex flex-wrap gap-4">
-        <a href="{{ route('member.activities', $membership->association_id) }}">Association Activities</a>
-        <a href="{{ route('member.associations.roster', $membership->association_id) }}">View roster</a>
-        @if (array_intersect(['secretary', 'president'], $positions))
-            <a href="{{ route('member.meetings', $membership->association_id) }}">Manage meetings</a>
-        @endif
-        @if (array_intersect(['president', 'vice_president'], $positions))
-            <a href="{{ route('membership-applications.index', $membership->association_id) }}">Membership applications</a>
-        @endif
-    </nav>
-    @if (in_array('president', $positions, true))
-        <form method="POST" action="{{ route('membership-applications.open', $membership->association_id) }}" class="workspace-card admin-record-panel">
-            @csrf
-            @method('PATCH')
-            <h2>New membership applications</h2>
-            <p>Applications are {{ $membership->association->membership_applications_open ? 'open' : 'closed' }}.</p>
-            <button class="workspace-button" name="open" value="{{ $membership->association->membership_applications_open ? '0' : '1' }}">
-                {{ $membership->association->membership_applications_open ? 'Close applications' : 'Open applications' }}
-            </button>
-        </form>
-    @endif
-    <section class="workspace-card admin-record-panel">
-        <h2>Current positions</h2>
-        @forelse ($positions as $position)
-            <p>{{ str($position)->replace('_', ' ')->title() }}</p>
-        @empty
-            <p>Member</p>
-        @endforelse
-    </section>
-    <section class="workspace-card admin-record-panel" aria-labelledby="association-projects">
-        <div class="admin-record-panel-heading">
-            <h2 id="association-projects">Association projects</h2>
-            <a class="admin-record-name" href="{{ route('member.workspace.projects', ['association_id' => $membership->association_id]) }}">View all projects</a>
+    @php
+        $location = collect([$association->barangay?->name, $association->barangay?->municipality?->name])->filter()->join(', ') ?: 'Location unavailable';
+        $role = collect($positions)->map(fn ($position) => AssociationPosition::from($position)->label())->join(', ') ?: 'Member';
+        $roster = route('member.associations.roster', $association);
+        $projectsUrl = route('member.workspace.projects', ['association_id' => $association->id]);
+    @endphp
+    <header class="dashboard-heading">
+        <div>
+            <p>Welcome, {{ auth()->user()->first_name }} · {{ $today->format('l, F j, Y') }}</p>
+            <h1>{{ $association->name }}</h1>
+            <p>{{ $location }} · <strong>{{ $role }}</strong></p>
         </div>
-        @if ($projectCounts->isEmpty())
-            <p class="admin-record-empty">No projects have been registered for this association.</p>
-        @else
-            <dl class="admin-record-facts">
-                @foreach (\App\Models\ProjectStatus::cases() as $status)
-                    <div><dt>{{ $status->value }}</dt><dd>{{ $projectCounts->get($status->value, 0) }}</dd></div>
-                @endforeach
-            </dl>
-        @endif
+        <button type="button" class="workspace-button workspace-button-secondary" data-user-open="association-details">View Association Details</button>
+    </header>
+    <x-admin.feedback />
+    <section class="field-dashboard-metrics" aria-label="Association overview">
+        @foreach ([
+            [$memberCount, 'Total Current Members', 'users'],
+            [$projectCounts->get(ProjectStatus::Ongoing->value, 0), 'Ongoing Projects', 'folder-kanban'],
+            [$upcomingCount, 'Upcoming Activities', 'calendar'],
+            [$projectCounts->get(ProjectStatus::Completed->value, 0), 'Completed Projects', 'clipboard-check'],
+        ] as [$value, $label, $icon])
+            <div class="workspace-card field-dashboard-metric">
+                <div><strong>{{ number_format($value) }}</strong><span>{{ $label }}</span></div>
+                <span class="workspace-icon-tile"><x-icon :name="$icon" width="21" height="21" /></span>
+            </div>
+        @endforeach
     </section>
+
+    <nav aria-label="Quick actions" class="dashboard-shortcuts">
+        @foreach ($actions as [$label, $icon, $url])
+            <a class="workspace-card" href="{{ $url }}">
+                <span class="workspace-icon-tile"><x-icon :name="$icon" width="19" height="19" /></span>
+                <strong>{{ $label }}</strong>
+            </a>
+        @endforeach
+    </nav>
+
+    @if (in_array('president', $positions, true))
+        @php($open = $association->membership_applications_open)
+        <section class="workspace-card field-dashboard-panel-heading member-intake" aria-labelledby="intake-heading">
+            <h2 id="intake-heading">Membership Intake</h2>
+            <x-admin.status :active="$open">Applications {{ $open ? 'Open' : 'Closed' }}</x-admin.status>
+            <button type="button" class="workspace-button field-dashboard-panel-link" data-user-open="intake-confirm">{{ $open ? 'Close' : 'Open' }} Applications</button>
+        </section>
+        <dialog id="intake-confirm" class="admin-area-dialog" aria-labelledby="intake-question">
+            <form method="POST" action="{{ route('membership-applications.open', $association) }}">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="open" value="{{ $open ? '0' : '1' }}">
+                <div class="admin-area-dialog-body">
+                    <h2 id="intake-question">{{ $open ? 'Close' : 'Open' }} applications?</h2>
+                    <p>{{ $association->name }}</p>
+                    <p>{{ $open ? 'New submissions will stop. Existing applications will be preserved.' : 'Applicants will be able to submit new membership applications.' }}</p>
+                    <div class="admin-record-actions">
+                        <button type="button" class="workspace-button workspace-button-secondary" data-user-close>Cancel</button>
+                        <button class="workspace-button">{{ $open ? 'Close' : 'Open' }} Applications</button>
+                    </div>
+                </div>
+            </form>
+        </dialog>
+    @endif
+
+    <div class="field-dashboard-details">
+        <section class="workspace-card" aria-labelledby="association-projects">
+            <header class="field-dashboard-panel-heading">
+                <h2 id="association-projects">Project Overview</h2>
+                <a class="field-dashboard-panel-link" href="{{ $projectsUrl }}">View All Projects</a>
+            </header>
+            @if ($projects->isEmpty())
+                <p class="admin-record-empty">No projects have been registered for this association.</p>
+            @else
+                <x-admin.record-table label="Association projects" class="field-dashboard-table member-projects">
+                    <thead><tr><th scope="col">Project</th><th scope="col">Commodity</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                        @foreach ($projects as $project)
+                            <tr>
+                                <th scope="row">{{ $project->project_name }}</th>
+                                <td class="field-dashboard-detail">{{ $project->commodity?->name ?? 'Unavailable' }}</td>
+                                <td><x-admin.status :active="$project->workflow_status === ProjectStatus::Ongoing">{{ $project->implementation_status }}</x-admin.status></td>
+                                <td><a href="{{ route('member.projects.show', $project) }}" aria-label="View Details for {{ $project->project_name }}">View Details</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </x-admin.record-table>
+            @endif
+        </section>
+        <section class="workspace-card" aria-labelledby="upcoming-heading">
+            <header class="field-dashboard-panel-heading">
+                <h2 id="upcoming-heading">Upcoming Activities</h2>
+                <a class="field-dashboard-panel-link" href="{{ route('member.activities', $association) }}">All Activities</a>
+            </header>
+            <ul class="field-dashboard-activities">
+                @forelse ($upcoming as $activity)
+                    <li>
+                        <div>
+                            <strong>{{ $activity->title }}</strong>
+                            <time class="field-dashboard-detail" datetime="{{ $activity->start->toIso8601String() }}">{{ $activity->start->format('M j, Y · g:i A') }}</time>
+                            <span class="field-dashboard-detail">{{ $activity->venue ?: 'Venue not specified' }}</span>
+                        </div>
+                        <x-admin.status>{{ $activity->type }}</x-admin.status>
+                    </li>
+                @empty
+                    <li>No upcoming meetings or trainings.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
+    <section class="workspace-card" aria-labelledby="officers-heading">
+        <header class="field-dashboard-panel-heading">
+            <h2 id="officers-heading">Association Officers</h2>
+            <a class="field-dashboard-panel-link" href="{{ $roster }}">View All Members</a>
+        </header>
+        @include('member.officer-list')
+    </section>
+    <dialog class="admin-area-dialog member-details" id="association-details" aria-labelledby="details-title">
+        <header class="admin-area-dialog-heading">
+            <h2 id="details-title">Association Details</h2>
+            <button type="button" class="workspace-button workspace-button-secondary" data-user-close aria-label="Close details">×</button>
+        </header>
+        <div class="admin-area-dialog-body">
+            <h2>{{ $association->name }}</h2>
+            <p>{{ $location }}</p>
+            <dl class="admin-record-facts">
+                <div><dt>Established</dt><dd>{{ $association->established_on?->format('M j, Y') ?? 'Not recorded' }}</dd></div>
+                <div><dt>Current members</dt><dd>{{ number_format($memberCount) }}</dd></div>
+                <div><dt>Member since</dt><dd>{{ $membership->joined_on->format('M j, Y') }}</dd></div>
+                <div><dt>Your position</dt><dd>{{ $role }}</dd></div>
+            </dl>
+            <h2>Current officers</h2>
+            @include('member.officer-list')
+        </div>
+    </dialog>
 @endsection

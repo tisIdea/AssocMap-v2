@@ -39,9 +39,22 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'access_version',
     ];
 
     protected $attributes = ['role' => AccountRole::AssociationMember->value, 'status' => AccountStatus::Active->value];
+
+    public function supportsAccountManagement(): bool
+    {
+        return array_key_exists('admin_suspended_by', $this->attributes)
+            && array_key_exists('access_version', $this->attributes);
+    }
+
+    public function canBeReactivated(): bool
+    {
+        return $this->status === AccountStatus::Suspended && $this->admin_suspended_by !== null
+            && $this->activation_rejected_at === null;
+    }
 
     public function hasVerifiedAssociationIdentity(): bool
     {

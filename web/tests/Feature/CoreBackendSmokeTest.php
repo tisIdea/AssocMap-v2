@@ -424,7 +424,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
             ->assertSee('Western cage')->assertDontSee('Eastern cage')->assertDontSee('Add location');
         $this->get(route('project-map.locations.show', ['site' => $site, 'mode' => 'edit']))->assertOk()
             ->assertSee('Western cage')->assertDontSee('Edit pin')->assertDontSee('Save pin changes')
-            ->assertDontSee(route('projects.sites.publication', [$project, $site]), false);
+            ->assertSee(route('projects.sites.publication', [$project, $site, 'workspace' => 'project-map']), false);
         $this->get(route('project-map.locations.show', $otherSite))->assertNotFound();
         $this->actingAs(User::factory()->create(['staff_role' => null]))->get(route('project-map.index'))->assertForbidden();
         $this->actingAs($this->officer);
