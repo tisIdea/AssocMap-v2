@@ -32,7 +32,7 @@ class MembershipApplicationController extends Controller
             }
         }
 
-        return response()->view('memberships.applications', $data + ['role' => 'field_officer', 'canDecide' => false])
+        return response()->view('memberships.applications', $data + ['role' => 'field_officer', 'attendanceOnly' => false])
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -46,7 +46,7 @@ class MembershipApplicationController extends Controller
 
         $response = $request->expectsJson() ? response()->json($queue)
             : response()->view('memberships.applications', [
-                'queue' => $queue, 'role' => $actor->staff_role, 'canDecide' => $actor->staff_role === null,
+                'queue' => $queue, 'role' => $actor->staff_role, 'attendanceOnly' => false,
             ]);
 
         return $response->header('Cache-Control', 'no-store, private');
@@ -57,7 +57,7 @@ class MembershipApplicationController extends Controller
         $queue = $applications->attendanceQueue($request->user('web'), $association);
 
         $response = $request->expectsJson() ? response()->json($queue)
-            : response()->view('memberships.applications', ['queue' => $queue, 'role' => null, 'canDecide' => false]);
+            : response()->view('memberships.applications', ['queue' => $queue, 'role' => null, 'attendanceOnly' => true]);
 
         return $response->header('Cache-Control', 'no-store, private');
     }

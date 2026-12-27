@@ -15,7 +15,7 @@
         @foreach ($memberships as $membership)
             @php
                 $name = $membership->full_name;
-                $ended = $membership->ended_on && $membership->ended_on->toDateString() <= $today;
+                $ended = $membership->archived_on || ($membership->ended_on && $membership->ended_on->toDateString() <= $today);
                 $active = ! $ended && $membership->joined_on->toDateString() <= $today;
                 $accountStatus = $accountStatuses[$membership->id];
                 $memberUrl = route($editRoute, [$association, $membership]);
@@ -25,7 +25,7 @@
                     <a href="{{ $memberUrl }}">{{ $name }}</a>
                     <small>FishR: {{ $membership->fishr_number ?: 'Not recorded' }}</small>
                     @if ($ended)
-                        <small>Ended {{ $membership->ended_on->format('M j, Y') }}</small>
+                        <small>{{ $membership->archived_on ? 'Archived' : 'Ended' }} {{ ($membership->archived_on ?? $membership->ended_on)->format('M j, Y') }}</small>
                     @endif
                 </th>
                 <td role="cell" class="staff-roster-role">{{ $roles->get($membership->id, 'Member') }}</td>

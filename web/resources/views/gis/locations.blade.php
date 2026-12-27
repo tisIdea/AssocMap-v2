@@ -7,7 +7,7 @@
                     @if ($showProjectStatus) data-project-status="{{ $projectStatus($record) }}" @endif
                     href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details"
                     @if ($selected?->id === $record->id) aria-current="location" @endif>{{ $record->name }}</a>
-                <p class="admin-record-note">{{ $record->project_name }} · {{ $record->barangay }}, {{ $record->municipality }}</p>
+                <p class="admin-record-note">{{ $record->project_name }} @if (! $showProjectStatus && $record->implementation_status === 'Completed')· Completed @endif· {{ $record->barangay }}, {{ $record->municipality }}</p>
                 @if ($canManage)
                     <a href="{{ route($locationRoute, ['site' => $record->id] + $browseParams) }}#location-details" aria-label="View Details for {{ $record->name }}">View Details</a>
                 @endif

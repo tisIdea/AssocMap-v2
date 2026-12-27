@@ -72,7 +72,7 @@ class ProjectActivityController extends Controller
         $data = DB::transaction(function () use ($request, $project, $access): array {
             $secretary = $access->lockActor($request->user('web'), null);
             $project = $access->lockProject($project);
-            $access->requireOfficer($secretary, $project->association_id, 'secretary');
+            $access->requireSecretaryDuty($secretary, $project->association_id);
             $query = ProjectTrainingRecords::query($project->id)->whereNotNull('held_on')
                 ->selectSub(DB::table('training_attendance')->selectRaw('count(*)')
                     ->whereColumn('training_id', 'activity.id'), 'attendee_count');

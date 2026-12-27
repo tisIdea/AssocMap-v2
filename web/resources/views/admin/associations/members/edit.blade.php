@@ -8,7 +8,7 @@
     @php
         $associationRoutes = $fieldOfficer ? 'field-officer.associations' : 'admin.associations';
         $name = $membership->full_name;
-        $ended = $membership->ended_on && $membership->ended_on->toDateString() <= $today;
+        $ended = $membership->archived_on || ($membership->ended_on && $membership->ended_on->toDateString() <= $today);
         $active = ! $ended && $membership->joined_on->toDateString() <= $today;
     @endphp
 
@@ -55,7 +55,11 @@
             </div>
         </div>
         <footer class="staff-roster-footer staff-member-save">
-            <button class="workspace-button" type="submit">Save Changes</button>
+            @if ($membership->archived_on)
+                <p>This archived record is read-only.</p>
+            @else
+                <button class="workspace-button" type="submit">Save Changes</button>
+            @endif
         </footer>
     </form>
 @endsection

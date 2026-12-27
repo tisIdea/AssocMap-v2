@@ -35,12 +35,20 @@ export function parseNationalId(text, type = 'PhilSys ID') {
     const result = {};
     if (type === "Driver's license") readLicenseRows(lines, result);
     for (let index = 0; index < lines.length; index++) {
-        applyLabel(result, lines[index], lines[index + 1] || '', type);
+        applyLabel(result, lines, index, type);
     }
     return result;
 }
 
-function applyLabel(result, line, following, type) {
+function applyLabel(result, lines, index, type) {
+    let line = lines[index];
+    let following = lines[index + 1] || '';
+    // A cropped PhilSys image can leave just the end of the Filipino heading.
+    if (type === 'PhilSys ID' || type === 'ePhilID') {
+        const clipped = line.match(/^([a-z]{3,})\s*[/|]\s*(date\s*of\s*birth\b.*)$/i);
+        if (clipped && 'kapanganakan'.endsWith(clipped[1].toLowerCase())) line = clipped[2];
+        if (patterns.birth_date.test(line) && following === '-') following = lines[index + 2] || '';
+    }
     if (type === "Driver's license" && /^last\s*name\s*[.,]?\s*first\s*name\b/i.test(line)) return;
     const label = Object.entries(patterns).find(([, pattern]) => pattern.test(line));
     if (!label) return;

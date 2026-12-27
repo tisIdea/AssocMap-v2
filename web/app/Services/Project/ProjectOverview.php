@@ -8,7 +8,6 @@ use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectInput;
-use App\Models\ProjectIssueStatus;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
@@ -87,14 +86,13 @@ class ProjectOverview
         }
         if ($tab === 'overview' && ! $archived && isset($tabs['production'], $tabs['issues'])) {
             $canTransition = $actor->can('transitionStatus', $project);
-            $actions = $canTransition && ! DevelopmentPreview::enabled(request())
-                ? array_values(array_filter(['suspend', 'resume', 'complete'], fn ($action) => $this->statusGuard->allows($project, $action)))
-                : [];
+            $review = $staff ? $this->status->review($actor, $project) : [];
+            $actions = DevelopmentPreview::enabled(request()) ? [] : ($review['actions'] ?? []);
             $showAudit = request()->boolean('audit');
             abort_if($showAudit && ! $actor->can('viewAuditHistory', $project), 403);
             $continuation += [
                 'eligibility' => $this->status->eligibility($actor, $project),
-                'actions' => $actions,
+                'actions' => $actions, 'review' => $review,
                 'blockers' => $canTransition && $this->statusGuard->allows($project, 'complete') ? $this->status->completionBlockers($project) : [],
                 'audit' => $showAudit && isset($tabs['history']) ? $this->status->auditHistory($actor, $project, workspace: true)->appends(['audit' => 1]) : null,
             ];
@@ -139,7 +137,7 @@ class ProjectOverview
                 ? ProjectSiteDamage::query()->where('project_id', $project->id)->whereNull('cleared_at')
                     ->whereHas('site', fn (Builder $sites) => $sites->whereNull('archived_at'))->count() : null,
             'growingCycles' => isset($tabs['production']) ? $project->cycles()->where('status', ProductionCycleStatus::Growing)->count() : null,
-            'openIssues' => isset($tabs['issues']) ? $project->issues()->where('status', ProjectIssueStatus::Open)->count() : null,
+            'openIssues' => isset($tabs['issues']) ? $project->issues()->openForReview()->count() : null,
         ];
     }
 

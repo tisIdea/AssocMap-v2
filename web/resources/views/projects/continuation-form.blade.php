@@ -88,20 +88,43 @@
                 <label>Resolution date (Manila)<input type="date" name="resolved_on" required min="{{ $issue['incident_on']->toDateString() }}" max="{{ $today }}"></label>
                 <label>Resolution<textarea rows="4" name="resolution" required maxlength="2000"></textarea></label>
             @else
+                <input type="hidden" name="status_version" value="{{ $review['version'] }}">
+                @unless ($completion)
+                    @if (in_array($mode, ['approve', 'decline', 'withdraw'], true))
+                        <input type="hidden" name="request_id" value="{{ $pending->id }}">
+                        <input type="hidden" name="kind" value="{{ $pending->kind }}">
+                        <p class="continuation-audit-reason">{{ $pending->reason }}</p>
+                    @elseif ($pending)
+                        <p class="inventory-notice inventory-warning">This action will also resolve the pending request.</p>
+                    @endif
+                @endunless
                 @if ($completion)
                     <p class="inventory-notice inventory-warning">Completing the project makes its records read-only.</p>
-                    @if ($continuation['flags']['unresolved'])
-                        <p class="inventory-notice inventory-warning">Open issues will remain in the project history.</p>
-                    @endif
                     <label class="continuation-checkbox"><input type="checkbox" name="bfar_confirmed" value="1" required> BFAR has confirmed graduation</label>
-                @elseif ($mode === 'suspend')
+                @elseif ($mode === 'reopen')
+                    <p class="inventory-notice inventory-warning">Reopening returns this project to Ongoing. BFAR graduation and earlier completion records stay in history. Completing again requires fresh confirmation and a new eligibility check.</p>
+                    <label>Purpose
+                        <select name="purpose" required>
+                            <option value="">Select a purpose</option>
+                            @foreach (\App\Services\Project\ProjectStatusTransitions::REOPEN_PURPOSES as $purpose)
+                                <option>{{ $purpose }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @elseif (in_array($mode, ['endorse', 'request-resume', 'withdraw', 'decline'], true))
+                    <p class="inventory-notice inventory-info">This submission leaves the project status unchanged.</p>
+                @elseif ($mode === 'suspend' || ($mode === 'approve' && ! $resumeAs))
                     <p class="inventory-notice inventory-warning">Suspension pauses new stocking. Authorized issue work and eligible harvests from existing cycles can continue.</p>
                 @else
-                    <p class="inventory-notice inventory-info">The project resumes as Ongoing if it has non-voided cycle history, or Not Started if it has none.</p>
+                    <p class="inventory-notice inventory-info">Current production history supports resuming as {{ $resumeAs }}.</p>
+                    <p>{{ $records['openIssues'] }} open issues · {{ $records['damagedSites'] }} damaged sites · {{ $records['growingCycles'] }} growing cycles</p>
+                    <label class="continuation-checkbox"><input type="checkbox" name="conditions_reviewed" value="1" required> I reviewed current conditions, including issues, damage and production history.</label>
                 @endif
-                <label>{{ $completion ? 'Actual end date' : 'Effective date' }} (Manila)
-                    <input type="date" name="{{ $completion ? 'actual_end_on' : 'effective_on' }}" required min="0001-01-01" max="{{ $today }}">
-                </label>
+                @if (in_array($mode, ['complete', 'approve', 'suspend', 'resume'], true))
+                    <label>{{ $completion ? 'Actual end date' : 'Effective date' }} (Manila)
+                        <input type="date" name="{{ $completion ? 'actual_end_on' : 'effective_on' }}" required min="0001-01-01" max="{{ $today }}">
+                    </label>
+                @endif
                 <label>Reason<textarea rows="4" name="reason" required maxlength="2000"></textarea></label>
             @endif
         </fieldset>

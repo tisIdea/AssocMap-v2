@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\AssociationOfficerService;
 use App\Services\MembershipApplications;
 use App\Support\UuidRecord;
 use Database\Seeders\CommoditySeeder;
@@ -11,10 +12,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\MeetingSnapshots;
 use Tests\Support\UuidFixtures;
 
 class AssociationOperationsTest extends AssociationTestCase
 {
+    use MeetingSnapshots;
+
     private const DAY = '2026-11-28';
 
     public function test_commodity_seeding_preserves_existing_ids(): void
@@ -237,8 +241,8 @@ class AssociationOperationsTest extends AssociationTestCase
         $verify = "/field-officer/membership-applications/$application/verify";
         $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$verified/verify", ['verified' => true])->assertOk();
         $decide = "/member/membership-applications/$application/decision";
-        $this->actingAs($vice)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
-        $this->actingAs($outsider)->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'Outside'])->assertNotFound();
+        $this->actingAs($vice)->postJson($decide, ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($outsider)->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'Outside'])->assertForbidden();
 
         $url = "/member/associations/{$association->id}/meetings";
         $payload = ['title' => 'Members meeting', 'qualifies_for_membership' => true];
@@ -249,33 +253,33 @@ class AssociationOperationsTest extends AssociationTestCase
             $this->actingAs($secretary);
             if ($state === 'cancelled') {
                 $this->patchJson("$url/$id", ['status' => 'cancelled'])->assertNoContent();
-                $this->putJson("$url/$id/attendance", ['application_ids' => [$application]])->assertUnprocessable();
+                $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => [$application]])->assertUnprocessable();
 
                 continue;
             }
             if ($state === 'present') {
-                $this->putJson("$url/$id/attendance", ['application_ids' => [$application, $application]])->assertUnprocessable();
-                $this->putJson("$url/$id/attendance", ['membership_ids' => [$foreignMember]])->assertUnprocessable();
+                $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => [$application, $application]])->assertUnprocessable();
+                $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['membership_ids' => [$foreignMember]])->assertUnprocessable();
                 $attendance = ['application_ids' => [$application, $verified]];
-                $this->putJson("$url/$id/attendance", $attendance)->assertNoContent();
-                $this->putJson("$url/$id/attendance", $attendance)->assertNoContent();
+                $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + $attendance)->assertNoContent();
+                $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + $attendance)->assertNoContent();
                 if ($day === '01') {
                     $historical = UuidRecord::insert(DB::table('meeting_attendance'), [
                         'meeting_id' => $id, 'association_id' => $association->id,
                         'membership_id' => $member, 'recorded_by' => $secretary->id,
                     ]);
-                    $this->putJson("$url/$id/attendance", ['membership_ids' => []])->assertUnprocessable()->assertJsonValidationErrors('membership_ids');
-                    $this->putJson("$url/$id/attendance", ['application_ids' => [$member]])->assertUnprocessable()->assertJsonValidationErrors('application_ids');
-                    $this->putJson("$url/$id/attendance", ['application_ids' => []])->assertNoContent();
+                    $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['membership_ids' => []])->assertUnprocessable()->assertJsonValidationErrors('membership_ids');
+                    $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => [$member]])->assertUnprocessable()->assertJsonValidationErrors('application_ids');
+                    $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => []])->assertNoContent();
                     $this->assertDatabaseMissing('meeting_attendance', ['meeting_id' => $id, 'application_id' => $application]);
-                    $this->putJson("$url/$id/attendance", $attendance)->assertNoContent();
+                    $this->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + $attendance)->assertNoContent();
                     $this->assertDatabaseHas('meeting_attendance', [
                         'id' => $historical, 'membership_id' => $member, 'recorded_by' => $secretary->id,
                     ]);
                 }
             }
-            $this->patchJson("$url/$id", ['status' => 'finalized'])->assertNoContent();
-            $this->patchJson("$url/$id", ['status' => 'finalized'])->assertNoContent();
+            $this->patchJson("$url/$id", $this->meetingSnapshot($id) + ['status' => 'finalized'])->assertNoContent();
+            $this->patchJson("$url/$id", $this->meetingSnapshot($id) + ['status' => 'finalized'])->assertNoContent();
         }
         $this->assertSame(11, DB::table('meeting_attendance')->where('association_id', $association->id)->count());
         $this->assertDatabaseHas('membership_applications', ['id' => $verified, 'status' => 'approved', 'acceptance_method' => 'automatic']);
@@ -284,7 +288,7 @@ class AssociationOperationsTest extends AssociationTestCase
         $nonqualifying = $this->actingAs($president)->postJson($url, [
             'title' => 'Nonqualifying meeting', 'starts_at' => '2026-12-08T09:00', 'qualifies_for_membership' => false,
         ])->assertCreated()->json('id');
-        $this->actingAs($secretary)->patchJson("$url/$nonqualifying", ['status' => 'finalized'])->assertNoContent();
+        $this->actingAs($secretary)->patchJson("$url/$nonqualifying", $this->meetingSnapshot($nonqualifying) + ['status' => 'finalized'])->assertNoContent();
         $pending = $this->actingAs($president)->postJson($url, $payload + ['starts_at' => '2026-12-09T09:00'])->assertCreated()->json('id');
         $this->actingAs($vice)->getJson($applications)->assertOk()->assertJsonPath('data.1.attendance_streak', 3)->assertJsonPath('data.1.attendance_pending', true);
         $this->actingAs($secretary)->patchJson("$url/$pending", ['status' => 'cancelled'])->assertNoContent();
@@ -298,7 +302,7 @@ class AssociationOperationsTest extends AssociationTestCase
 
         $future = $this->actingAs($president)->postJson($url, $payload + ['starts_at' => '2026-12-11T09:00'])->assertCreated()->json('id');
         $this->actingAs($secretary);
-        $this->putJson("$url/$future/attendance", ['application_ids' => []])->assertUnprocessable();
+        $this->putJson("$url/$future/attendance", $this->meetingSnapshot($future) + ['application_ids' => []])->assertUnprocessable();
     }
 
     public function test_applicant_attendance_consent_scope_and_queue_allowlists(): void
@@ -320,17 +324,17 @@ class AssociationOperationsTest extends AssociationTestCase
         $meeting = $this->actingAs($president)->postJson($url, [
             'title' => 'Consent boundary', 'starts_at' => '2026-11-28T00:30', 'qualifies_for_membership' => true,
         ])->assertCreated()->json('id');
-        $this->actingAs($president)->putJson("$url/$meeting/attendance", [])->assertForbidden();
-        $this->actingAs($outsider)->putJson("$url/$meeting/attendance", [])->assertNotFound();
-        $this->actingAs($this->officer)->putJson("$url/$meeting/attendance", [
+        $this->actingAs($president)->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
+        $this->actingAs($outsider)->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting))->assertNotFound();
+        $this->actingAs($this->officer)->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting) + [
             'secretary_unavailable' => true, 'reason' => 'Synthetic absence',
         ])->assertForbidden();
-        $this->patchJson("$url/$meeting", ['status' => 'finalized'])->assertForbidden();
+        $this->patchJson("$url/$meeting", $this->meetingSnapshot($meeting) + ['status' => 'finalized'])->assertForbidden();
         $this->patchJson("$url/$meeting", ['status' => 'cancelled'])->assertForbidden();
-        $this->actingAs($secretary)->putJson("$url/$meeting/attendance", ['application_ids' => [$application]])->assertUnprocessable();
-        $this->putJson("$url/$meeting/attendance", ['application_ids' => [$foreign]])->assertUnprocessable();
-        $this->putJson("$url/$meeting/attendance", ['membership_ids' => null])->assertUnprocessable();
-        $this->putJson("$url/$meeting/attendance", [])->assertNoContent();
+        $this->actingAs($secretary)->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting) + ['application_ids' => [$application]])->assertUnprocessable();
+        $this->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting) + ['application_ids' => [$foreign]])->assertUnprocessable();
+        $this->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting) + ['membership_ids' => null])->assertUnprocessable();
+        $this->putJson("$url/$meeting/attendance", $this->meetingSnapshot($meeting))->assertNoContent();
         $this->get("$url?meeting=$meeting")->assertOk()->assertDontSee('membership_ids')->assertDontSee('Queue Applicant');
 
         $reviewQueue = "/associations/{$association->id}/membership-applications";
@@ -357,7 +361,7 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$application/verify", ['verified' => true])
             ->assertOk()->assertJsonPath('status', 'verified');
         $this->actingAs($president)->postJson("/member/membership-applications/$application/decision", ['decision' => 'approved'])
-            ->assertUnprocessable();
+            ->assertForbidden();
         $this->getJson($reviewQueue)->assertOk()->assertJsonPath('data.0.attendance_streak', 0);
     }
 
@@ -372,19 +376,19 @@ class AssociationOperationsTest extends AssociationTestCase
         $selection = ['application_ids' => [$application]];
         $row = DB::table('membership_applications')->where('id', $application);
         $row->update(['submitted_at' => '2026-12-01T09:00:00+08:00']);
-        $this->putJson("$path/attendance", $selection)->assertUnprocessable();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting) + $selection)->assertUnprocessable();
         $row->update(['submitted_at' => null, 'consented_at' => '2026-12-01T09:00:00+08:00']);
-        $this->putJson("$path/attendance", $selection)->assertUnprocessable();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting) + $selection)->assertUnprocessable();
         $row->update(['consented_at' => '2026-12-01T08:59:59+08:00']);
-        $this->putJson("$path/attendance", $selection)->assertNoContent();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting) + $selection)->assertNoContent();
         $snapshot = $this->get("$url?meeting=$meeting")->assertOk()->assertSee('1 present')->viewData('snapshot');
-        $this->putJson("$path/attendance", [])->assertNoContent();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertNoContent();
         $final = ['status' => 'finalized'];
         $this->patchJson($path, $final + ['attendance_snapshot' => $snapshot])->assertUnprocessable();
         $this->assertDatabaseHas('association_meetings', ['id' => $meeting, 'status' => 'scheduled']);
-        $this->putJson("$path/attendance", $selection)->assertNoContent();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting) + $selection)->assertNoContent();
         $this->patchJson($path, $final + ['attendance_snapshot' => $snapshot])->assertNoContent();
-        $this->putJson("$path/attendance", [])->assertUnprocessable();
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertUnprocessable();
         $this->patchJson($path, ['status' => 'cancelled'])->assertUnprocessable();
         $this->get("$url?meeting=$meeting")->assertOk()->assertSee('Finalized')->assertDontSee('Save Attendance');
         $this->actingAs($president)->getJson("/associations/$association/membership-applications")->assertJsonPath('data.0.attendance_streak', 1);
@@ -399,25 +403,25 @@ class AssociationOperationsTest extends AssociationTestCase
         foreach ([1, 2, 3, 4, 5] as $day) {
             $id = $this->scheduleMeeting($url, $president, $day);
             $paths[$day] = "$url/$id";
-            $this->actingAs($secretary)->putJson("$url/$id/attendance", ['application_ids' => [$application]])->assertNoContent();
+            $this->actingAs($secretary)->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => [$application]])->assertNoContent();
         }
         foreach ([1, 3, 4] as $day) {
-            $this->patchJson($paths[$day], ['status' => 'finalized'])->assertNoContent();
+            $this->patchJson($paths[$day], $this->meetingSnapshot(basename($paths[$day])) + ['status' => 'finalized'])->assertNoContent();
         }
         $this->actingAs($president)->getJson($review)->assertJsonPath('data.0.attendance_streak', 1)
             ->assertJsonPath('data.0.attendance_pending', true);
-        $this->actingAs($secretary)->patchJson($paths[2], ['status' => 'finalized'])->assertNoContent();
+        $this->actingAs($secretary)->patchJson($paths[2], $this->meetingSnapshot(basename($paths[2])) + ['status' => 'finalized'])->assertNoContent();
         $this->actingAs($president)->getJson($review)->assertJsonPath('data.0.attendance_streak', 3)
             ->assertJsonPath('data.0.attendance_pending', true)->assertJsonPath('data.0.status', 'verified');
         $this->get($review)->assertDontSee('Approve application')->assertSee('Pending Finalization');
-        $this->postJson("/member/membership-applications/$application/decision", ['decision' => 'approved'])->assertUnprocessable();
+        $this->postJson("/member/membership-applications/$application/decision", ['decision' => 'approved'])->assertForbidden();
         $this->actingAs($secretary)->patchJson($paths[5], ['status' => 'cancelled'])->assertNoContent();
         $this->patchJson($paths[5], ['status' => 'cancelled'])->assertNoContent();
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'approved', 'acceptance_method' => 'automatic']);
         $this->assertSame(1, DB::table('memberships')->where('association_id', $association)->where('contact_email', 'phase@example.test')->count());
     }
 
-    public function test_current_officers_alone_can_manage_meetings_and_decline_pending_applications(): void
+    public function test_only_assigned_field_officer_decides_and_cannot_manage_meetings(): void
     {
         [$url, $president, $secretary, $application, $association] = $this->meetingFixture();
         [$vice] = $this->member($association, 'vice_president');
@@ -426,47 +430,50 @@ class AssociationOperationsTest extends AssociationTestCase
         $decision = "/member/membership-applications/$application/decision";
         $decline = ['decision' => 'declined', 'decline_reason' => 'Internal explanation'];
         foreach ([$this->admin, $this->officer, $vice, $president] as $actor) {
-            $this->actingAs($actor)->putJson("$path/attendance", [])->assertForbidden();
-            $this->patchJson($path, ['status' => 'finalized'])->assertForbidden();
+            $this->actingAs($actor)->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
+            $this->patchJson($path, $this->meetingSnapshot($meeting) + ['status' => 'finalized'])->assertForbidden();
             $this->patchJson($path, ['status' => 'cancelled'])->assertForbidden();
         }
         $this->actingAs($secretary)->postJson($decision, $decline)->assertForbidden();
         $this->actingAs($vice)->postJson($url, ['title' => 'Wrong role', 'starts_at' => '2026-12-04T09:00', 'qualifies_for_membership' => true])->assertForbidden();
-        $this->postJson($decision, ['decision' => 'declined', 'decline_reason' => '  '])->assertUnprocessable();
+        $this->postJson($decision, $decline)->assertForbidden();
+        $decision = route('membership-applications.review-decision', $application);
+        $decline['revision'] = 0;
+        $this->actingAs($this->officer)->postJson($decision, ['revision' => 0, 'decision' => 'declined', 'decline_reason' => '  '])->assertUnprocessable();
         $this->postJson($decision, $decline)->assertOk();
-        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'declined', 'decided_by' => $vice->id, 'decline_reason' => 'Internal explanation']);
-        $this->putJson("$path/attendance", [])->assertForbidden();
+        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'declined', 'decided_by' => $this->officer->id, 'decline_reason' => 'Internal explanation']);
+        $this->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
         $second = $this->phaseApplication($association, 'Another');
-        $this->actingAs($president)->postJson("/member/membership-applications/$second/decision", $decline)->assertOk();
+        $this->actingAs($president)->postJson("/member/membership-applications/$second/decision", $decline)->assertForbidden();
         DB::table('officer_terms')->where('association_id', $association)->update(['ends_on' => '2026-12-09']);
         $this->get("/associations/$association/membership-applications")->assertForbidden();
         $this->postJson($url, ['title' => 'Expired', 'starts_at' => '2026-12-04T09:00', 'qualifies_for_membership' => true])->assertForbidden();
-        $this->actingAs($secretary)->putJson("$path/attendance", [])->assertForbidden();
-        $this->patchJson($path, ['status' => 'finalized'])->assertForbidden();
+        $this->actingAs($secretary)->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
+        $this->patchJson($path, $this->meetingSnapshot($meeting) + ['status' => 'finalized'])->assertForbidden();
         $this->patchJson($path, ['status' => 'cancelled'])->assertForbidden();
     }
 
-    public function test_manual_approval_rechecks_verified_qualification_and_is_idempotent(): void
+    public function test_manually_approving_is_forbidden_even_when_qualified(): void
     {
         [$url, $president, $secretary, $application, $association] = $this->meetingFixture();
         [$vice] = $this->member($association, 'vice_president');
         foreach ([1, 2, 3] as $day) {
             $id = $this->scheduleMeeting($url, $president, $day);
-            $this->actingAs($secretary)->putJson("$url/$id/attendance", ['application_ids' => [$application]])->assertNoContent();
-            $this->patchJson("$url/$id", ['status' => 'finalized'])->assertNoContent();
+            $this->actingAs($secretary)->putJson("$url/$id/attendance", $this->meetingSnapshot($id) + ['application_ids' => [$application]])->assertNoContent();
+            $this->patchJson("$url/$id", $this->meetingSnapshot($id) + ['status' => 'finalized'])->assertNoContent();
         }
         $decision = "/member/membership-applications/$application/decision";
-        $this->actingAs($vice)->postJson($decision, ['decision' => 'approved'])->assertUnprocessable();
+        $this->actingAs($vice)->postJson($decision, ['decision' => 'approved'])->assertForbidden();
         // Simulate a previously verified application awaiting manual processing.
         DB::table('membership_applications')->where('id', $application)->update([
             'status' => 'verified', 'verified_by' => $this->officer->id, 'verified_at' => '2026-12-10T00:30:00+08:00',
         ]);
-        $this->get("/associations/$association/membership-applications")->assertOk()->assertSee('Approve application');
-        $this->postJson($decision, ['decision' => 'approved'])->assertOk();
-        $this->actingAs($president)->postJson($decision, ['decision' => 'approved'])->assertOk();
-        $this->postJson($decision, ['decision' => 'declined', 'decline_reason' => 'Too late'])->assertUnprocessable();
-        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'acceptance_method' => 'manual', 'decided_by' => $vice->id]);
-        $this->assertSame(1, DB::table('memberships')->where('association_id', $association)->where('contact_email', 'phase@example.test')->count());
+        $this->get("/associations/$association/membership-applications")->assertOk()->assertDontSee('Approve application');
+        $this->postJson($decision, ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($president)->postJson($decision, ['decision' => 'approved'])->assertForbidden();
+        $this->postJson($decision, ['decision' => 'declined', 'decline_reason' => 'Too late'])->assertForbidden();
+        $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'membership_id' => null]);
+        $this->assertSame(0, DB::table('memberships')->where('association_id', $association)->where('contact_email', 'phase@example.test')->count());
     }
 
     private function meetingFixture(): array
@@ -545,9 +552,9 @@ class AssociationOperationsTest extends AssociationTestCase
 
         $this->actingAs($this->admin)->get(route('admin.associations.president.edit', $association))
             ->assertOk()->assertSee('Vice President')->assertSee('Secretary')->assertSee('Treasurer');
-        $this->patch($url, ['membership_id' => $otherMembership, 'position' => 'vice_president'])->assertNotFound();
-        $this->actingAs($member)->patch($url, ['membership_id' => $membership, 'position' => 'vice_president'])->assertForbidden();
-        $this->actingAs($this->admin)->patch($url, ['membership_id' => $membership, 'position' => 'vice_president'])
+        $this->patch($url, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $otherMembership, 'position' => 'vice_president'])->assertNotFound();
+        $this->actingAs($member)->patch($url, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $membership, 'position' => 'vice_president'])->assertForbidden();
+        $this->actingAs($this->admin)->patch($url, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $membership, 'position' => 'vice_president'])
             ->assertRedirect(route('admin'))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('officer_terms', ['association_id' => $association->id, 'position' => 'vice_president', 'membership_id' => $membership]);
 
@@ -558,10 +565,11 @@ class AssociationOperationsTest extends AssociationTestCase
         ])['id'];
         $decision = "/member/membership-applications/$application/decision";
         $payload = ['decision' => 'declined', 'decline_reason' => 'Applicant withdrew.'];
-        $this->actingAs($otherPresident)->postJson($decision, $payload)->assertNotFound();
-        $this->actingAs($otherVice)->postJson($decision, $payload)->assertNotFound();
-        $this->actingAs($member)->postJson($decision, $payload)->assertOk()->assertJsonPath('status', 'declined');
-        $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$application/verify", ['verified' => true])
+        $this->actingAs($otherPresident)->postJson($decision, $payload)->assertForbidden();
+        $this->actingAs($otherVice)->postJson($decision, $payload)->assertForbidden();
+        $this->actingAs($member)->postJson($decision, $payload)->assertForbidden();
+        $this->actingAs($this->officer)->postJson(route('membership-applications.review-decision', $application), ['revision' => 0] + $payload)->assertOk()->assertJsonPath('status', 'declined');
+        $this->actingAs($this->officer)->postJson("/field-officer/membership-applications/$application/verify", ['verified' => true, 'revision' => 1])
             ->assertUnprocessable();
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'declined', 'membership_id' => null]);
     }

@@ -42,7 +42,7 @@ The Phase 1 release gate remains open. No hosted acceptance is implied.
 ## 7. Association decisions and applicant attendance phase 4 of 6
 
 - [x] 7.1 Apply the submission cutoff and legacy fallback, freeze completed decisions and pause the shared streak before any unresolved meeting.
-- [x] 7.2 Verify President scheduling and intake, President/VP decisions and Secretary-only applicant attendance, correction, finalization and cancellation.
+- [x] 7.2 Verify President scheduling and intake, assigned FO decisions, President/VP decision denials and vacancy-restricted Secretary attendance, correction, finalization and cancellation. See Phase 7C.6B in docs/testing/test-results.md.
 - [x] 7.3 Verify rollback regressions, independent writer races on an isolated clone and responsive meeting and decision interactions. See [Phase 4 evidence](../../../docs/testing/test-results.md#2026-12-25-association-decisions-and-applicant-attendance-phase-4).
 
 ## 8. Approval and account activation phase 5 of 6
@@ -61,3 +61,10 @@ See [Phase 5 local evidence](../../../docs/testing/test-results.md#2026-12-25-me
 - [x] 9.4 Compare retained data and ledger, record checks and prepare the defense walkthrough and source-only release assessment.
 
 See [Phase 6 local evidence](../../../docs/testing/test-results.md#2026-12-25-membership-local-acceptance-phase-6) and the [defense walkthrough](../../../docs/testing/membership-defense.md). Hosted verification remains under 4.4.
+
+## 15. Round 15 account lifecycle
+
+- [x] 15.1 Verify restricted UUID reuse, identity clearance, same-applicant correction, receipt replacement and fresh reapplication. See Phase 7C.6B.2C through 2E in docs/testing/test-results.md.
+- [x] 15.2 Verify attributed attendance review and retention of granted membership. See Phase 7C.6B.2F.
+- [x] 15.3 Verify assisted recovery and pending reservation invalidation. See Phase 7C.6B.2G.
+- [ ] 15.4 Confirm provider delivery, physical devices, populated historical upgrade and deployed runtime permissions before release.

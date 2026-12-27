@@ -33,8 +33,10 @@ trait ProjectReceiptHttpScenarios
         $data = $this->receiptPayload();
         $first = $this->actingAs($this->secretary)->postJson($receipts, $data)->assertCreated()->json('id');
         $this->postJson($receipts, $data)->assertCreated()->assertJsonPath('id', $first);
+        $reappoint = $this->vacateTestOffice('secretary');
         $second = $this->actingAs($this->fo)->postJson($receipts, ['quantity' => '7.125', 'fallback_reason' => 'Secretary unavailable'] + $this->receiptPayload())
             ->assertCreated()->json('id');
+        $reappoint();
 
         $this->get($calendar)->assertOk()->assertSee($project->project_name)->assertSee($input->item)
             ->assertSee('40.000 pieces')->assertSee('7.125 pieces')->assertSee('Quantity received')->assertSee('Delivery date')
@@ -83,18 +85,22 @@ trait ProjectReceiptHttpScenarios
         $this->getJson($inventory.'?workspace=1')->assertOk()
             ->assertJsonPath('data.0.balance.receipt_status', 'fully_received')
             ->assertJsonPath('data.0.balance.saad_accomplishment_percent', '100.00');
-        $this->postJson($history, ['quantity' => '500'] + $this->receiptPayload())->assertCreated();
+        $held = $this->postJson($history, ['quantity' => '500'] + $this->receiptPayload())->assertCreated()
+            ->assertJsonPath('accepted', '0.000')->assertJsonPath('excess_status', 'pending')->json('id');
         $this->postJson($inventory.'/additional', [
             'item' => 'Supplementary Feeds', 'category' => ProjectInputCategory::Feed->value, 'unit' => 'bags',
         ] + $this->receiptPayload())->assertCreated();
         $this->getJson($inventory.'?workspace=1')->assertOk()
             ->assertJsonFragment(['item' => 'Supplementary Feeds', 'funding_source' => 'association'])
             ->assertJsonFragment(['item' => 'Fingerlings', 'approved_quantity' => '8500.000'])
-            ->assertJsonFragment(['receipt_status' => 'excess_received', 'saad_accomplishment_percent' => '105.88'])
+            ->assertJsonFragment(['receipt_status' => 'fully_received', 'saad_accomplishment_percent' => '100.00', 'held_excess' => '500.000'])
             ->assertJsonFragment(['receipt_status' => 'received', 'saad_accomplishment_percent' => null]);
         $this->getJson($history.'?workspace=1')->assertOk()->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.can_correct', false)
             ->assertJsonPath('data.0.recorder_name', $this->secretary->first_name.' '.$this->secretary->last_name);
+        $this->actingAs($this->fo)->postJson("$history/$held/actions/verify", ['operation_key' => (string) Str::uuid()])->assertCreated();
+        $this->getJson($inventory.'?workspace=1')->assertOk()
+            ->assertJsonFragment(['receipt_status' => 'excess_received', 'saad_accomplishment_percent' => '105.88']);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
         self::assertNull($project->actual_start_date);
         self::assertSame(0, $project->cycles()->count());
@@ -163,10 +169,10 @@ trait ProjectReceiptHttpScenarios
         $additionalUrl = "/projects/{$project->id}/inputs/additional";
         $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('receipt');
         $this->postJson($additionalUrl, $additional)->assertUnprocessable()->assertJsonValidationErrors('receipt');
-        $this->actingAs($this->admin)->postJson($correction, ['reason' => 'Correction'] + $data)->assertUnprocessable();
-        $this->getJson($url.'?workspace=1')->assertOk()->assertJsonPath('data.0.can_correct', false);
+        $this->actingAs($this->admin)->postJson($correction, ['reason' => 'Correction'] + $data)->assertCreated();
+        $this->getJson($url.'?workspace=1')->assertOk()->assertJsonFragment(['can_correct' => true]);
         $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
-        $this->actingAs($this->secretary)->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($this->secretary)->getJson($url)->assertOk()->assertJsonCount(2, 'data');
         $this->postJson($url, $data)->assertUnprocessable();
         $this->postJson($additionalUrl, $additional)->assertUnprocessable()->assertJsonValidationErrors('receipt');
     }
@@ -178,7 +184,8 @@ trait ProjectReceiptHttpScenarios
         $other = Association::findOrFail(DB::table('memberships')->where('user_id', $this->otherSecretary->id)->value('association_id'));
         $foreign = app(ApprovalImport::class)->import($this->admin, $other, $this->commodity, $this->pdf('foreign'), $this->review());
         $foreignInput = $this->input($foreign);
-        $foreignReceipt = app(InputReceipts::class)->record($this->fo, $foreign, $foreignInput, $this->today, 1, 'pieces', 'Synthetic', 'Secretary unavailable');
+        $this->denies(fn () => app(InputReceipts::class)->record($this->fo, $foreign, $foreignInput, $this->today, 1, 'pieces', 'Synthetic', 'Secretary unavailable'), 'occupied');
+        $foreignReceipt = app(InputReceipts::class)->record($this->otherSecretary, $foreign, $foreignInput, $this->today, 1, 'pieces', 'Synthetic');
         $url = $this->receiptUrl($project, $input);
         $this->actingAs($this->admin)->getJson($this->receiptUrl($project, $foreignInput))->assertNotFound();
         $this->postJson($this->receiptUrl($project, $foreignInput), $this->receiptPayload())->assertNotFound();
@@ -225,6 +232,8 @@ trait ProjectReceiptHttpScenarios
         $url = $this->receiptUrl($project, $this->input($project));
         $data = ['fallback_reason' => 'Secretary unavailable'] + $this->receiptPayload();
         $this->actingAs($this->fo);
+        $this->postJson($url, $data)->assertUnprocessable();
+        $this->vacateTestOffice('secretary');
         $officerReceipt = $this->postJson($url, $data)->assertCreated()->json('id');
         $this->postJson($url, $data)->assertCreated()->assertJsonPath('id', $officerReceipt);
         $this->actingAs($this->admin);

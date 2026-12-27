@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AccountReviewRequest;
 use App\Http\Requests\MembershipActivationRequest;
+use App\Http\Requests\ReturningMemberRequest;
 use App\Models\Association;
 use App\Services\AccountReviewQueue;
 use App\Services\MembershipClaims;
@@ -21,6 +22,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MembershipClaimController extends Controller
 {
+    public function linkReturning(ReturningMemberRequest $request, MembershipClaims $claims): RedirectResponse
+    {
+        $claims->returnMember($request->validated(), $request->routeIs('admin.claims.return') ? $request->user('web') : null);
+
+        return back(303)->with('status', 'Membership linked. Existing account restrictions still apply.');
+    }
+
     public function create(Request $request): View
     {
         $activation = $this->activation($request);

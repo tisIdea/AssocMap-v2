@@ -3,6 +3,7 @@
 namespace Tests\ProjectPhase2A;
 
 use App\Models\Association;
+use App\Models\Commodity;
 use App\Models\HarvestUsePurpose;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
@@ -71,7 +72,7 @@ trait ProjectHarvestHttpScenarios
         ])->assertCreated();
         $this->get($member.'&harvest_view=harvests')->assertOk()
             ->assertSee('The cycle remains open')->assertDontSee('Report Production Loss')->assertDontSee('Record Zero Final Harvest');
-        $this->actingAs($treasurer)->get($member.'&harvest_view=harvests')->assertOk()->assertSee('Record Zero Final Harvest');
+        $this->actingAs($treasurer)->get($member.'&harvest_view=harvests')->assertOk()->assertSee('Pending Loss Verification')->assertDontSee('Record Zero Final Harvest');
         $this->actingAs($this->otherSecretary)->get($member.'&harvest_view=performance')->assertNotFound();
         $this->actingAs($this->admin)->getJson("$url/harvests/$last?workspace=1")->assertOk()
             ->assertJsonPath('recorded_by', $treasurer->id)->assertJsonPath('correction_block', 'This harvest was voided.')
@@ -109,7 +110,9 @@ trait ProjectHarvestHttpScenarios
         $this->actingAs($this->fo)->postJson("$url/harvests", $payload)->assertUnprocessable();
         $this->postJson("$url/harvests", $payload + ['fallback_reason' => 'Away', 'fo_unavailable_reason' => 'Away'])->assertUnprocessable();
         $fallback = $payload + ['fallback_reason' => 'Treasurer unavailable'];
+        $reappoint = $this->vacateTestOffice('treasurer');
         $third = $this->postJson("$url/harvests", $fallback)->assertCreated()->json('id');
+        $reappoint();
         $this->getJson("$url/harvests/$third")->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('quantity', '3.125')->assertJsonMissingPath('recorded_by')->assertJsonMissingPath('fallback_reason');
         $this->actingAs($this->admin)->postJson("$url/harvests", $fallback)->assertUnprocessable();
@@ -217,7 +220,7 @@ trait ProjectHarvestHttpScenarios
         self::assertSame($this->secretary->id, $project->issues()->findOrFail($partialLoss)->recorded_by);
         $this->actingAs($treasurer)->getJson("$mixedUrl/production-loss")->assertOk()
             ->assertExactJson(['data' => ['id' => $partialLoss, 'incident_on' => $this->today]]);
-        $this->postJson("$mixedUrl/harvests", $final + ['loss_issue_id' => $totalLoss])->assertNotFound();
+        $this->postJson("$mixedUrl/harvests", $final + ['loss_issue_id' => $totalLoss])->assertUnprocessable();
         $this->postJson("$lostUrl/harvests", array_replace($final, [
             'harvest_date' => $this->yesterday, 'loss_issue_id' => $totalLoss,
         ]))->assertUnprocessable();
@@ -225,22 +228,21 @@ trait ProjectHarvestHttpScenarios
         $this->postJson("$mixedUrl/harvests", $this->harvestPayload('partial', '40') + ['loss_issue_id' => $partialLoss])->assertUnprocessable();
         $this->postJson("$mixedUrl/harvests", $this->harvestPayload('partial', '40'))->assertCreated();
 
-        $mixedPayload = $final + ['loss_issue_id' => $partialLoss];
-        $finalId = $this->postJson("$mixedUrl/harvests", $mixedPayload)->assertCreated()->json('id');
-        $this->postJson("$mixedUrl/harvests", $mixedPayload)->assertCreated()->assertJsonPath('id', $finalId);
+        $this->postJson("$mixedUrl/harvests", $final + ['loss_issue_id' => $partialLoss])->assertUnprocessable();
+        $this->actingAs($this->fo)->postJson("$mixedUrl/production-loss/actions/confirm", $this->lossDecision($mixed, $partialLoss, '40'))->assertNoContent();
         $this->getJson("$mixedUrl/performance")->assertOk()->assertJsonPath('total_kg', '40.000')
             ->assertJsonPath('performance', null)->assertJsonPath('achievement_percent', null)
             ->assertJsonPath('status', 'completed')->assertJsonPath('completed_cycles', 1);
-        $lostFinal = $this->postJson("$lostUrl/harvests", $this->harvestPayload('final', '0') + ['loss_issue_id' => $totalLoss])->assertCreated()->json('id');
+        $this->postJson("$lostUrl/production-loss/actions/confirm", $this->lossDecision($lost, $totalLoss, '0'))->assertNoContent();
         $this->getJson("$lostUrl/performance")->assertOk()->assertJsonPath('total_kg', '0.000')
             ->assertJsonPath('status', 'lost')->assertJsonPath('performance', 'Total Production Loss')
             ->assertJsonPath('expected_harvest_on', $this->today)->assertJsonPath('variance_kg', '-20.000')
             ->assertJsonPath('achievement_percent', '0.00')->assertJsonPath('timing', null)->assertJsonPath('completed_cycles', 1);
-        $this->withoutVite()->get(route('member.projects.show', ['project' => $project, 'tab' => 'production', 'cycle' => $lost->id]))
-            ->assertOk()->assertSee('Documented production loss')->assertDontSee('data-production-open="harvest"', false);
-        $this->actingAs($this->admin)->postJson("$lostUrl/harvests/$lostFinal/corrections", $this->harvestCorrection('1'))->assertUnprocessable();
-        self::assertNull($mixed->refresh()->loss_issue_id);
-        self::assertSame($partialLoss, ProjectHarvest::findOrFail($finalId)->loss_issue_id);
+        $this->withoutVite()->actingAs($treasurer)->get(route('member.projects.show', ['project' => $project, 'tab' => 'production', 'cycle' => $lost->id]))
+            ->assertOk()->assertSee('Production loss · Confirmed')->assertDontSee('data-production-open="harvest"', false);
+        self::assertSame(0, $lost->harvests()->count());
+        self::assertSame(1, $mixed->harvests()->count());
+        self::assertSame($partialLoss, $mixed->refresh()->loss_issue_id);
         self::assertSame($totalLoss, $lost->refresh()->loss_issue_id);
         self::assertNull($damage->refresh()->cleared_at);
         self::assertSame(ProjectStatus::Suspended, $project->refresh()->workflow_status);
@@ -252,8 +254,8 @@ trait ProjectHarvestHttpScenarios
     public function test_harvest_http_preserves_seaweed_basis_and_decimal_precision(): void
     {
         $this->withoutVite();
+        $this->commodity = Commodity::query()->firstOrCreate(['name' => 'Seaweed']);
         [$project, , $unit, $treasurer, $second] = $this->production();
-        $this->commodity->forceFill(['name' => 'Seaweed'])->save();
         $cycle = app(Stocking::class)->register($this->fo, $project, $unit, $this->today, 30, 'Existing seaweed', ProjectFundingSource::Saad);
         $url = $this->harvestCycleUrl($project, $cycle);
         $partial = $this->harvestPayload('partial', '40.123');
@@ -284,12 +286,12 @@ trait ProjectHarvestHttpScenarios
         $foreignUnit = app(Units::class)->create($this->fo, $foreign, $site, 'Foreign cage', 'Cage');
         app(Units::class)->inspect($this->fo, $foreign, $site, $foreignUnit, $this->today, 'Ready');
         $foreignCycle = $stocking->register($this->admin, $foreign, $foreignUnit, $this->today, 20, 'Stocked', ProjectFundingSource::Saad);
-        $foreignIssue = app(Issues::class)->report($this->admin, $foreign, 'production_loss', 'Foreign loss', $this->today, 'Storm', ['cycle_id' => $foreignCycle]);
+        $foreignIssue = app(Issues::class)->report($this->otherSecretary, $foreign, 'production_loss', 'Foreign loss', $this->today, 'Storm', ['cycle_id' => $foreignCycle]);
 
         $url = $this->harvestCycleUrl($project, $cycle);
         $partial = $this->harvestPayload('partial', '5');
         $id = $this->actingAs($treasurer)->postJson("$url/harvests", $partial)->assertCreated()->json('id');
-        $this->postJson("$url/harvests", $this->harvestPayload('final', '0') + ['loss_issue_id' => $foreignIssue->id])->assertNotFound();
+        $this->postJson("$url/harvests", $this->harvestPayload('final', '0') + ['loss_issue_id' => $foreignIssue->id])->assertUnprocessable();
         $otherUrl = $this->harvestCycleUrl($project, $other);
         $this->getJson("$otherUrl/harvests/$id")->assertNotFound();
         $this->actingAs($this->admin)->postJson("$otherUrl/harvests/$id/corrections", $this->harvestCorrection('7'))->assertNotFound();
@@ -398,7 +400,7 @@ trait ProjectHarvestHttpScenarios
         $this->actingAs($this->admin);
         app(ProjectStatusTransitions::class)->complete($this->admin, $project, 'Confirmed graduation', $this->today, true);
         $this->postJson("$url/harvests/$id/corrections", $this->harvestCorrection('8'))->assertUnprocessable();
-        $this->postJson("$url/production-loss", ['incident_on' => $this->today, 'title' => 'Late loss', 'description' => 'Closed'])->assertUnprocessable();
+        $this->actingAs($treasurer)->postJson("$url/production-loss", ['incident_on' => $this->today, 'title' => 'Late loss', 'description' => 'Closed'])->assertUnprocessable();
         $this->actingAs($treasurer)->postJson("$url/harvests", $this->harvestPayload('partial', '1'))->assertUnprocessable();
         $this->postJson("$url/harvests", $payload)->assertCreated()->assertJsonPath('id', $id);
         $this->getJson("$url/harvests/$id")->assertOk()->assertJsonPath('quantity', '30.000');

@@ -4,11 +4,13 @@ namespace App\Services\Project;
 
 use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
-use App\Models\FinanceVerificationStatus;
+use App\Models\AssociationPosition;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
+use App\Models\ProjectExpense;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectHarvestKind;
+use App\Models\ProjectInput;
 use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectStatus;
@@ -20,12 +22,13 @@ use Illuminate\Support\Str;
 
 final class ProductionWorkspace
 {
-    public function __construct(private Stocking $stocking, private ProductionCycles $cycles, private ProjectStatusGuard $status, private Harvests $harvests) {}
+    public function __construct(private Stocking $stocking, private ProductionCycles $cycles, private ProjectStatusGuard $status, private Harvests $harvests, private ProductionLosses $losses) {}
 
     public function data(User $actor, Project $project, bool $archived, Request $request): array
     {
         $canWrite = ! $archived && ! DevelopmentPreview::enabled($request);
-        $stock = $canWrite && $actor->can('recordStocking', $project) && $this->status->allowsSiteAction($project, 'stocking');
+        $canRecord = $canWrite && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Treasurer);
+        $stock = $canRecord && $actor->can('recordStocking', $project) && $this->status->allowsSiteAction($project, 'stocking');
         $register = $canWrite && $actor->can('registerExistingCycle', $project) && $this->status->allowsSiteAction($project, 'register_cycle');
         $admin = $canWrite && $actor->can('correctEntry', $project);
         $defaults = $admin && $this->status->allowsSiteAction($project, 'stocking');
@@ -71,6 +74,7 @@ final class ProductionWorkspace
         $query = $project->cycles()->getQuery()->with('unit.site:id,name')
             ->when($funding, fn (Builder $cycles) => $cycles->where('funding_source', $funding))
             ->when($search !== '', fn (Builder $cycles) => $cycles->whereHas('unit', fn (Builder $units) => $this->matchUnit($units, $search)))
+            ->withExists(['issues as pending_loss' => fn ($issues) => $issues->unresolvedLoss()])
             ->withSum(['harvests as harvested_kg' => fn (Builder $rows) => $rows->whereNull('voided_at')], 'quantity')
             ->withMax(['harvests as final_on' => fn (Builder $rows) => $rows->whereNull('voided_at')->where('kind', ProjectHarvestKind::Final)], 'harvest_date')
             ->orderByDesc('started_on')->orderByDesc('id');
@@ -83,7 +87,7 @@ final class ProductionWorkspace
             'active' => $this->page($query->where('status', ProductionCycleStatus::Growing), 'growing_page'),
             'startOptions' => $stock || $register ? $this->startOptions($actor, $project) : [],
             'readyCount' => $stock || $register ? $this->stocking->availableUnits($project)->count() : null,
-            'recordHarvest' => $canWrite && $canHistory && in_array($project->workflow_status, [ProjectStatus::Ongoing, ProjectStatus::Suspended], true),
+            'recordHarvest' => $canRecord && $canHistory && in_array($project->workflow_status, [ProjectStatus::Ongoing, ProjectStatus::Suspended], true),
         ];
     }
 
@@ -163,18 +167,26 @@ final class ProductionWorkspace
 
         $growing = $cycle->status === ProductionCycleStatus::Growing;
         $mayOperate = $canWrite && $this->status->allowsHarvestOperation($project, $cycle);
-        $report = $mayOperate && $growing && $actor->can('reportIssue', $project);
-        $lossQuery = $cycle->issues()->where('category', 'production_loss');
-        $documentedLoss = $history && ! $growing ? $lossQuery->first(['id', 'title', 'incident_on']) : null;
-        $lossReported = $growing && ($report || $history) && $lossQuery->exists();
+        $loss = $cycle->issues()->where('category', 'production_loss')
+            ->with('recordedBy:id,first_name,last_name')
+            ->orderByRaw("case when loss_state in ('pending', 'returned') then 0 else 1 end")
+            ->latest('submitted_at')->latest('id')->first();
+        $pending = $loss && in_array($loss->loss_state, ['pending', 'returned'], true) ? $loss : null;
+        $actions = $canWrite ? $this->losses->actions($actor, $project, $cycle, $pending) : [];
+        $commands = [];
+        foreach ($actions as $action => $label) {
+            $commands[$action === 'report' ? 'loss' : 'loss-'.$action] = $label;
+        }
         $role = $actor->recognizedRole();
 
         return [
-            'view' => $view, 'history' => $history, 'record' => $mayOperate && $growing && $history,
-            'report' => $report && ! $lossReported, 'lossReported' => $lossReported, 'documentedLoss' => $documentedLoss,
+            'view' => $view, 'history' => $history, 'record' => $mayOperate && $growing && $history
+                && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Treasurer),
+            'loss' => $loss, 'pendingLoss' => $pending, 'lossActions' => $commands,
+            'yieldKg' => isset($actions['confirm']) || isset($actions['direct']) ? (string) $this->losses->yieldKg($cycle) : null,
             'admin' => $role === AccountRole::Admin,
             'correct' => $canWrite && $actor->can('correctEntry', $project),
-            'fallback' => $role !== AccountRole::AssociationMember,
+            'fallback' => FinanceWorkspace::recorder($actor, $project)['fallback'],
             'foReason' => $role === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
             'seaweed' => mb_strtolower($project->commodity?->name ?? '') === 'seaweed',
         ];
@@ -190,12 +202,15 @@ final class ProductionWorkspace
             'investments' => ProjectInvestmentPlan::query()->visibleTo($actor)->where('project_id', $project->id)->whereNull('cycle_id')
                 ->where(fn (Builder $plans) => $plans->whereNull('expense_id')->orWhereHas('expense', fn (Builder $expenses) => $expenses
                     ->where('project_id', $project->id)->whereNull('cycle_id')
-                    ->whereIn('status', [FinanceVerificationStatus::PendingVerification, FinanceVerificationStatus::Verified])))
+                    ->whereIn('input_id', ProjectExpense::query()->from('project_expenses AS active_expense')
+                        ->where('active_expense.project_id', $project->id)->whereNull('active_expense.cycle_id')
+                        ->whereIn('active_expense.input_id', ProjectInput::query()->where('project_id', $project->id)->whereNull('voided_at')->select('id'))
+                        ->whereIn('active_expense.status', Finances::RESERVED)->select('active_expense.input_id'))))
                 ->with('expense:id,input_id')->orderByDesc('planned_on')->orderBy('id')->get(['id', 'planned_on', 'expense_id'])
                 ->map(fn (ProjectInvestmentPlan $plan) => [
                     'id' => $plan->id, 'date' => $plan->planned_on->toDateString(), 'input' => $plan->expense?->input_id, 'linked' => $plan->expense_id !== null,
                 ]),
-            'fallback' => $actor->recognizedRole() !== AccountRole::AssociationMember,
+            'fallback' => FinanceWorkspace::recorder($actor, $project)['fallback'],
             'foReason' => $actor->recognizedRole() === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
         ];
     }

@@ -19,6 +19,7 @@
     </header>
 
     <main class="activation-main">
+        <a class="block p-3 text-blue-800 underline" href="{{ route('recovery.show') }}">Cancel or restart a pending sign-up</a>
         <section class="activation-card" aria-labelledby="activation-title">
             <div class="activation-card-header">
                 <span class="activation-emblem" aria-hidden="true"><x-workspace-icon name="members" /></span>

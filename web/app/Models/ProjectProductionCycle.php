@@ -39,6 +39,7 @@ class ProjectProductionCycle extends Model
             'funding_source' => ProjectFundingSource::class,
             'registered_existing' => 'boolean',
             'started_on' => 'date',
+            'loss_closed_on' => 'date',
             'stocked_count' => 'integer',
             'cycle_number' => 'integer',
             'expected_kg' => 'decimal:3',

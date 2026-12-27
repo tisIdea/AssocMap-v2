@@ -19,12 +19,24 @@ Only the assigned Field Officer SHALL assess or resolve an Open issue.
 - **AND** site damage and suspension remain in force.
 
 ### Requirement: Manage status and review audit history
-Overview SHALL show server-computed eligibility and independent flags. Only Admins SHALL see status actions and the safe paginated audit projection.
+Overview SHALL show server-computed eligibility and independent flags. Only Admins SHALL change status and see the safe paginated project audit projection. Admins and the assigned Field Officer SHALL see the status request history.
+
+#### Scenario: Request and review a suspension or resumption
+- **GIVEN** the current assigned Field Officer opens an eligible project
+- **WHEN** the officer endorses suspension, requests resumption or withdraws a pending submission with a reason
+- **THEN** show the original author, time, reason and current disposition without changing project status.
+- **AND** offer the Admin approval, decline and direct action. Require review of current conditions before resuming and show the Critical issue blocker and derived resumed status.
 
 #### Scenario: Confirm BFAR graduation
-- **GIVEN** an Ongoing project with an open issue and no completion blockers
+- **GIVEN** an Ongoing project with all ten completion checks clear
 - **WHEN** an Admin explicitly confirms BFAR graduation and provides a valid actual end date and reason
 - **THEN** the project completes and retains authorized read-only history alongside an audit entry.
+- **AND** the overview explains every active blocker and disables completion while any remains, including an open issue or a resubmitted return.
+
+#### Scenario: Reopen and reconfirm graduation
+- **GIVEN** an Admin viewing a Completed project
+- **WHEN** they select a completion error or necessary record correction and supply a justification
+- **THEN** show Ongoing, preserve prior graduation evidence in the audit history and require a fresh confirmation and end date before recompletion.
 
 #### Scenario: Pending finance blocks completion
 - **GIVEN** a pending financial record that the current Admin cannot independently review

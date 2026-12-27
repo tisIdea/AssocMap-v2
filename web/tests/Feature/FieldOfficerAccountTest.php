@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\AccountMessage;
+use App\Models\Association;
 use App\Models\User;
 use App\Support\UuidRecord;
 use Database\Seeders\CebuBarangaySeeder;
@@ -13,13 +14,16 @@ use Illuminate\Mail\MailManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\ApprovedFieldProject;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\Support\UuidFixtures;
 use Tests\TestCase;
 
 class FieldOfficerAccountTest extends TestCase
 {
+    use ApprovedFieldProject;
     use RefreshAssocMapDatabase;
 
     protected function setUp(): void
@@ -36,14 +40,14 @@ class FieldOfficerAccountTest extends TestCase
         $this->post(route('admin.invitations.store'), ['email' => 'Officer@example.test'])->assertRedirect();
         $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'role' => 'field_officer', 'status' => 'invited']);
         $old = Mail::sent(AccountMessage::class)->sole()->link;
-        $invitation = DB::table('field_officer_invitations')->sole();
+        $invitation = DB::table('field_officer_invitations')->where('invited_by', $admin->id)->sole();
         $this->assertTrue(hash('sha256', basename(parse_url($old, PHP_URL_PATH))) === $invitation->token_hash);
         $this->post(route('admin.invitations.resend', $invitation->id))->assertRedirect();
         $new = Mail::sent(AccountMessage::class)->last()->link;
         $this->assertTrue($old !== $new);
         $this->post('/logout');
         $this->get($old)->assertNotFound();
-        $this->get($new)->assertOk()->assertSee('officer@example.test');
+        $this->get($new)->assertOk()->assertSee('Accept Field Officer invitation')->assertSee('officer@example.test');
         $fields = ['first_name' => 'Test', 'last_name' => 'Officer', 'password' => 'local-password-123', 'password_confirmation' => 'local-password-123'];
         $this->post($new, $fields + ['email' => 'other@example.test', 'role' => 'admin'])->assertRedirect(route('account.login'));
         $this->assertDatabaseHas('users', ['email' => 'officer@example.test', 'role' => 'field_officer', 'status' => 'active']);
@@ -63,7 +67,7 @@ class FieldOfficerAccountTest extends TestCase
         $this->assertSame('https', parse_url($link, PHP_URL_SCHEME));
         $this->assertSame('office.example.test', parse_url($link, PHP_URL_HOST));
         parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
-        $this->assertSame((string) Carbon::parse(DB::table('field_officer_invitations')->value('expires_at'))->timestamp, $query['expires'] ?? null);
+        $this->assertSame((string) Carbon::parse(DB::table('field_officer_invitations')->where('invited_by', $admin->id)->value('expires_at'))->timestamp, $query['expires'] ?? null);
         $this->post('/logout');
 
         foreach ([
@@ -151,7 +155,7 @@ class FieldOfficerAccountTest extends TestCase
     {
         $admin = User::factory()->create(['staff_role' => 'system_admin']);
         $this->actingAs($admin)->post(route('admin.invitations.store'), ['email' => 'current@example.test'])->assertRedirect();
-        $current = DB::table('field_officer_invitations')->sole();
+        $current = DB::table('field_officer_invitations')->where('invited_by', $admin->id)->sole();
         $link = Mail::sent(AccountMessage::class)->sole()->link;
 
         config(['app.url' => 'https://']);
@@ -163,7 +167,7 @@ class FieldOfficerAccountTest extends TestCase
             ->post(route('admin.invitations.resend', $current->id), ['_token' => 'synthetic-csrf'])
             ->assertSessionHasErrors('email');
 
-        $this->assertTrue(DB::table('field_officer_invitations')->sole()->token_hash === $current->token_hash);
+        $this->assertTrue(DB::table('field_officer_invitations')->where('invited_by', $admin->id)->sole()->token_hash === $current->token_hash);
         Mail::assertSentCount(1);
         $this->get($link)->assertOk();
     }
@@ -178,16 +182,20 @@ class FieldOfficerAccountTest extends TestCase
         $this->travel(49)->hours();
         $this->get($link)->assertForbidden();
         $this->post($link)->assertForbidden();
-        $id = DB::table('field_officer_invitations')->value('id');
+        $id = DB::table('field_officer_invitations')->where('invited_by', $admin->id)->value('id');
         $this->post(route('admin.invitations.resend', $id))->assertRedirect();
         $new = Mail::sent(AccountMessage::class)->last()->link;
-        $this->delete(route('admin.invitations.revoke', $id))->assertRedirect();
+        $reserved = DB::table('field_officer_invitations')->where('id', $id)->value('user_id');
+        $this->delete(route('admin.invitations.revoke', $id), ['revision' => 1, 'reason' => 'Unclaimed invitation'])->assertRedirect();
         $this->get($new)->assertNotFound();
-        $this->assertDatabaseHas('users', ['email' => 'expired@example.test', 'status' => 'invited']);
+        $this->assertDatabaseMissing('users', ['email' => 'expired@example.test']);
+        $this->assertDatabaseHas('users', ['id' => $reserved, 'status' => 'suspended', 'is_active' => false]);
+        $this->assertDatabaseHas('account_lifecycle_events', ['user_id' => $reserved, 'actor_id' => $admin->id, 'action' => 'invitation_cancelled']);
     }
 
     public function test_the_workspace_and_visit_form_only_open_currently_assigned_projects(): void
     {
+        Storage::fake('local');
         $this->seed([CebuGeographySeeder::class, CebuBarangaySeeder::class]);
         $admin = User::factory()->create(['staff_role' => 'system_admin']);
         $assigned = User::factory()->create(['staff_role' => 'field_officer']);
@@ -202,16 +210,14 @@ class FieldOfficerAccountTest extends TestCase
             UuidFixtures::insert(DB::table('field_assignments'), [
                 'association_id' => $association, 'field_officer_id' => $officer->id, 'capacity_slot' => 1, 'starts_on' => $today,
             ]);
-            $projects[$name] = UuidRecord::insert(DB::table('projects'), [
-                'association_id' => $association, 'project_code' => $name, 'project_name' => "$name project", 'created_by' => $admin->id,
-            ]);
+            $projects[$name] = $this->approvedFieldProject($admin, Association::findOrFail($association), $name)->id;
         }
 
         $this->get(route('field-officer.index'))->assertRedirect(route('account.login'));
         $this->post(route('account.login.store'), ['email' => $assigned->email, 'password' => 'password'])->assertRedirect(route('field-officer.index'));
         $this->get(route('field-officer.index'))->assertOk()->assertSee('Assigned association')->assertDontSee('Other association');
-        $url = route('field-officer.projects.show', $projects['Assigned']);
-        $this->get($url)->assertOk()->assertSee('Record a visit')->assertHeader('Cache-Control', 'no-store, private');
+        $url = route('field-officer.projects.show', ['project' => $projects['Assigned'], 'tab' => 'visits']);
+        $this->get($url)->assertOk()->assertSee('Record Visit')->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('field-officer.projects.show', $projects['Other']))->assertNotFound();
         $visit = ['visit_date' => $today, 'observations' => 'Checked the cages.', 'recommendations' => 'Monitor next week.'];
         $this->post(route('field-officer.projects.visits.store', $projects['Other']), $visit)->assertNotFound();

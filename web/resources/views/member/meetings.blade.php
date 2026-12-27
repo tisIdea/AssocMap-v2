@@ -35,6 +35,10 @@
                 <form data-workflow-form data-attendance method="POST" action="{{ route('member.meetings.attendance', [$association, $selected->id]) }}">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="attendance_snapshot" value="{{ $snapshot }}">
+                    @if ($covering)
+                        <label>Acting Secretary reason <textarea name="substitution_reason" required maxlength="500" rows="2"></textarea></label>
+                    @endif
                     <fieldset class="my-4">
                         <legend class="font-bold">Applicant attendance</legend>
                         <p class="my-2 text-sm">Check each applicant present. Leave absent applicants unchecked. You can correct attendance until you finalize.</p>
@@ -55,7 +59,27 @@
             @elseif ($state === 'Scheduled')
                 <p class="mt-4">Attendance opens when the meeting starts.</p>
             @else
-                <p class="mt-4">{{ $selected->status === 'finalized' ? 'Attendance is final and cannot be changed.' : 'This meeting was cancelled.' }}</p>
+                <p class="mt-4">{{ $selected->status === 'finalized' ? 'Attendance is final. Changes require an approved correction request.' : 'This meeting was cancelled.' }}</p>
+            @endif
+            @if(isset($corrections))
+                <h3 class="mt-4 font-semibold">Request an attendance correction</h3>
+                <p>The assigned Field Officer must approve each change. {{ $covering ? 'Include why you are covering the Secretary vacancy.' : '' }}</p>
+                @forelse($corrections as $row)
+                    <details class="mt-3 border-t pt-3">
+                        <summary class="cursor-pointer">{{ $row->first_name }} {{ $row->middle_name }} {{ $row->last_name }} {{ $row->suffix }} · {{ $row->present?'Present':'Absent' }}</summary>
+                        <form class="admin-project-form" method="post" action="{{ route('member.meetings.correction',[$association,$selected->id]) }}">
+                            @csrf
+                            <input type="hidden" name="application_id" value="{{ $row->id }}">
+                            <input type="hidden" name="latest" value="{{ $row->latest }}">
+                            <input type="hidden" name="present" value="{{ $row->present?0:1 }}">
+                            <label>Reason<textarea name="reason" class="block w-full rounded-lg border p-2" maxlength="500" required></textarea></label>
+                            <button class="workspace-button">Request change to {{ $row->present?'absent':'present' }}</button>
+                        </form>
+                    </details>
+                @empty
+                    <p>No applicants were eligible for this meeting.</p>
+                @endforelse
+                {{ $corrections->links() }}
             @endif
             @if ($selected->status === 'scheduled')
                 <div class="mt-4 flex flex-wrap gap-3 border-t border-slate-200 pt-4">
@@ -65,9 +89,12 @@
                             @method('PATCH')
                             <input type="hidden" name="status" value="finalized">
                             <input type="hidden" name="attendance_snapshot" value="{{ $snapshot }}">
+                            @if ($covering)
+                                <label>Acting Secretary reason <textarea name="substitution_reason" required maxlength="500" rows="2"></textarea></label>
+                            @endif
                             <x-membership-confirm label="Finalize Meeting" :heading="'Finalize '.$selected->title.'?'" data-finalize>
                                 <strong>{{ $attendance->count() }} present &middot; {{ $absent }} absent</strong>
-                                <p>Finalized attendance cannot be changed. This may automatically approve eligible applicants.</p>
+                                <p>Finalizing locks attendance and may automatically accept eligible applicants. Changes require an approved correction request.</p>
                             </x-membership-confirm>
                         </form>
                     @endif
@@ -75,6 +102,9 @@
                         @csrf
                         @method('PATCH')
                         <input type="hidden" name="status" value="cancelled">
+                        @if ($covering)
+                            <label>Acting Secretary reason <textarea name="substitution_reason" required maxlength="500" rows="2"></textarea></label>
+                        @endif
                         <x-membership-confirm label="Cancel meeting" :heading="'Cancel '.$selected->title.'?'" secondary>
                             This meeting will no longer count for membership. Cancellation cannot be undone.
                         </x-membership-confirm>
@@ -96,7 +126,7 @@
                     <p class="text-sm">{{ $meeting->qualifies_for_membership ? 'Qualifies for membership' : 'Non-qualifying meeting' }}</p>
                     </div>
                     <span class="rounded-full bg-[#ebf2fc] px-3 py-1 text-xs font-semibold text-[#00274e]">{{ \App\Services\AssociationMeetings::statusLabel($meeting->status, $meeting->starts_at) }}</span>
-                    @if ($canRecordAttendance && $meeting->status === 'scheduled')
+                    @if ($canRecordAttendance && $meeting->status !== 'cancelled')
                         <a class="min-w-0 break-words font-semibold text-blue-800" href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}" aria-label="Manage {{ $meeting->title }}">Manage meeting</a>
                     @endif
                 </li>

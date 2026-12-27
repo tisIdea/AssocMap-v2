@@ -15,6 +15,7 @@
                 <x-icon name="back" class="h-4 w-4" /> Back to sign in
             </a>
         </header>
+        <a class="mx-auto block max-w-lg p-4 text-blue-800 underline" href="{{ route('recovery.show') }}">Cannot access your email?</a>
 
         <div class="flex flex-1 items-center justify-center px-5 pb-16 pt-8">
             <section class="w-full max-w-sm" aria-labelledby="recovery-title">

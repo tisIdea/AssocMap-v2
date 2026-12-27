@@ -10,7 +10,12 @@ const successMessages = {
     correct: 'Stocking corrected. The original stocking date and audit history were preserved.',
     void: 'Stocking voided. Project status, unit availability and eligible inventory were updated.',
     harvest: 'Harvest recorded. The cycle status and harvested quantity have been updated.',
-    'zero-harvest': 'Zero final harvest recorded. The cycle has closed and earlier harvests were preserved.',
+    'loss-direct': 'On-site loss confirmed. The cycle has closed.',
+    'loss-confirm': 'Remaining loss confirmed. The cycle has closed.',
+    'loss-return': 'Report returned for correction.',
+    'loss-resubmit': 'Report resubmitted for verification.',
+    'loss-dismiss': 'Report dismissed. The cycle remains Growing.',
+    'loss-withdraw': 'Report withdrawn. The cycle remains Growing.',
     loss: 'Production loss reported. The cycle remains Growing.',
     'harvest-correct': 'Harvest corrected. The original recorder and audit history were preserved.',
 };
@@ -282,7 +287,7 @@ function initialize(root) {
         const saveLabel = submit.textContent;
         const start = ['stock', 'register'].includes(mode);
         const harvest = editor.hasAttribute('data-harvest-editor') ? harvestEditor(editor, config.harvest, get) : null;
-        const created = start || ['harvest', 'zero-harvest', 'loss'].includes(mode);
+        const created = start || ['harvest', 'loss'].includes(mode);
         const back = editor.querySelector('[data-review-back]');
         const setChoices = start ? setupStart(editor, config, mode) : null;
         let optionsReady = !state;

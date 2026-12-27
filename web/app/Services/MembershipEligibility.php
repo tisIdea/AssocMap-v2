@@ -62,6 +62,14 @@ class MembershipEligibility
         if ($result['overlap']) {
             throw ValidationException::withMessages([$field => $privateMessage ?? self::OVERLAP]);
         }
+        if ($result['review'] !== null && $except && $reviewed === null) {
+            // FO clearance predates the account link. Never ignore the UUID overlap check above.
+            $clearance = DB::table('membership_applications')->where('membership_id', $except)
+                ->where('status', 'approved')->value('distinct_identity_review');
+            if ($clearance && hash_equals($clearance, (string) $this->assess(['user_id' => null] + $person, $start, $end, $except)['review'])) {
+                return;
+            }
+        }
         if ($result['review'] !== null && $result['review'] !== $reviewed) {
             throw ValidationException::withMessages([$field => $privateMessage ?? self::REVIEW]);
         }
@@ -80,13 +88,17 @@ class MembershipEligibility
             self::registryNumber(...),
             array_intersect_key($person, array_flip(self::REGISTRIES)),
         ), 'filled');
-        if ($numbers === []) {
+        $canonical = filled($person['birth_date'] ?? null) && filled($person['identity_key'] ?? null);
+        if ($numbers === [] && ! $canonical) {
             return false;
         }
 
         return Membership::query()->whereNotNull('user_id')
             ->when($userId !== null, fn (Builder $query) => $query->where('user_id', '<>', $userId))
-            ->where(function (Builder $query) use ($numbers): void {
+            ->where(function (Builder $query) use ($numbers, $canonical, $person): void {
+                if ($canonical) {
+                    $query->where('identity_key', $person['identity_key'])->where('birth_date', $person['birth_date']);
+                }
                 foreach ($numbers as $column => $number) {
                     $query->orWhereRaw($this->registryExpression($column).' = ?', [$number]);
                 }

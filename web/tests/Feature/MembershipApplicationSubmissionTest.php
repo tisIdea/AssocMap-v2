@@ -383,6 +383,8 @@ class MembershipApplicationSubmissionTest extends TestCase
         $first->assertJsonPath('status', 'submitted')->assertJsonPath('association', 'Example Association');
         $this->assertSame('2026-12-07', Carbon::parse($first->json('submitted_at'))->setTimezone('Asia/Manila')->toDateString());
         $payload['email'] = 'second@example.test';
+        $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('application');
+        $payload['first_name'] = 'Mila';
         $second = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $firstNumber = $first->json('tracking_number');
         $secondNumber = $second->json('tracking_number');
@@ -394,6 +396,8 @@ class MembershipApplicationSubmissionTest extends TestCase
         $this->assertSame(Carbon::parse($row->submitted_at, config('app.timezone'))->timestamp, Carbon::parse($first->json('submitted_at'))->timestamp);
         $this->assertTrue(Hash::check(substr($firstNumber, -32), $row->tracking_access_hash));
         $this->assertStringNotContainsString(substr($firstNumber, -32), $row->tracking_access_hash);
+        // Submission and tracking share the guest request budget.
+        $this->travel(1)->minute();
         $wrongNumber = substr($firstNumber, 0, -1).(str_ends_with($firstNumber, '0') ? '1' : '0');
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $wrongNumber])
             ->assertUnprocessable()->assertJsonMissing(['first_name' => 'Maria']);
@@ -404,6 +408,7 @@ class MembershipApplicationSubmissionTest extends TestCase
             ->assertJsonMissingPath('tracking_access_hash');
         $this->travel(1)->day();
         $payload['email'] = 'third@example.test';
+        $payload['first_name'] = 'Maribel';
         $third = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $this->assertMatchesRegularExpression('/^AM-MS-20261208-000001-[A-F0-9]{32}$/', $third->json('tracking_number'));
     }

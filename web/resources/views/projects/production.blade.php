@@ -30,8 +30,7 @@
     ]);
     $harvestCommands = $showHarvest ? array_filter([
         'harvest' => $harvest['record'] ? 'Record Harvest' : null,
-        'zero-harvest' => $harvest['record'] && $harvest['lossReported'] ? 'Record Zero Final Harvest' : null,
-        'loss' => $harvest['report'] ? 'Report Production Loss' : null,
+        ...$harvest['lossActions'],
         'harvest-correct' => $harvest['correct'] && $harvest['history'] ? 'Correct Harvest' : null,
     ]) : ($projectHarvests && $records['admin'] ? ['harvest-correct' => 'Correct Harvest'] : []);
     $startOptions = $records['startOptions'] ?? [];
@@ -62,7 +61,6 @@
                 'performance' => route('projects.production.cycles.performance', [$project, $cycle], false).'?workspace=1',
                 'history' => $harvest['history'] ? route('projects.production.cycles.harvests', [$project, $cycle], false) : null,
                 'detail' => $harvest['history'] ? route('projects.production.cycles.harvests.show', [$project, $cycle, 'HARVEST_ID'], false).'?workspace=1' : null,
-                'loss' => isset($harvestCommands['zero-harvest']) ? route('projects.production.cycles.loss', [$project, $cycle], false).'?workspace=1' : null,
                 'started' => $cycle->started_on->toDateString(),
                 'unit' => $cycle->unit?->label,
                 'cycle' => $cycle->cycle_number,

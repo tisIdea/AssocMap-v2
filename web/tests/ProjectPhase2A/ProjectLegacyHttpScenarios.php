@@ -2,10 +2,13 @@
 
 namespace Tests\ProjectPhase2A;
 
+use App\Models\ProjectFinanceChange;
 use App\Models\ProjectHarvestKind;
+use App\Models\ProjectHarvestSale;
 use App\Models\ProjectIssue;
 use App\Services\Project\Harvests;
 use App\Services\Project\InputReceipts;
+use App\Services\Project\Issues;
 use App\Services\Project\Sites;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,7 +31,7 @@ trait ProjectLegacyHttpScenarios
             ->assertJsonCount(0, 'data.0.harvests.0.sales')->assertDontSee('Private synthetic buyer');
         $this->getJson($canonical)->assertOk()->assertJsonPath("available_kg.{$harvest->id}", '70.000')->assertJsonPath('net', null);
         $review = "$root/finance/sales/$sale/review";
-        $decision = $this->reviewPayload();
+        $decision = $this->reviewPayload($sale);
         $this->actingAs($this->fo)->postJson($review, $decision)->assertNoContent();
         $this->postJson($review, $decision)->assertNoContent();
         $this->getJson("$root/production")->assertOk()->assertJsonPath('data.0.totals.gross_sales', '1000.00')
@@ -36,16 +39,18 @@ trait ProjectLegacyHttpScenarios
             ->assertJsonMissingPath('data.0.harvests.0.sales.0.buyer')->assertJsonMissingPath('data.0.harvests.0.sales.0.evidence_key');
         $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '1000.00')->assertJsonPath('income_generating', true);
         $this->getJson($canonical)->assertOk()->assertJsonPath('gross', '1000.00')->assertJsonPath('income_status', 'Income Generating');
-        $this->actingAs($this->admin)->postJson("$root/finance/sales/$sale/corrections", [
-            'operation_key' => Str::uuid()->toString(), 'unit_price' => '125', 'reason' => 'Corrected price',
-        ])->assertNoContent();
-        $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '0.00')->assertJsonPath('income_generating', false);
+        $changes = "$root/finance/sales/$sale/changes";
+        $proposal = $this->financeOperation(['entry_version' => ProjectHarvestSale::findOrFail($sale)->entry_version,
+            'kind' => 'correction', 'unit_price' => '125', 'reason' => 'Corrected price']);
+        $this->actingAs($this->admin)->postJson($changes, $proposal)->assertForbidden();
+        $this->actingAs($treasurer)->postJson($changes, $proposal)->assertNoContent();
+        $this->getJson("$root/activity-summary")->assertForbidden();
+        $this->actingAs($this->fo)->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '1000.00')->assertJsonPath('income_generating', true);
         $this->getJson("$root/production")->assertOk()->assertJsonPath('data.0.remaining_kg', '70.00');
-        $this->postJson($review, $this->reviewPayload())->assertUnprocessable();
-        $this->actingAs($this->fo)->postJson($review, ['decision' => 'return', 'reason' => 'Check price'] + $this->reviewPayload())->assertNoContent();
-        $this->getJson("$root/production")->assertOk()->assertJsonPath('data.0.remaining_kg', '80.00');
-        $this->actingAs($treasurer)->postJson("$root/finance/sales/$sale/resubmissions", ['operation_key' => Str::uuid()->toString()])->assertNoContent();
-        $this->actingAs($this->fo)->postJson($review, $this->reviewPayload())->assertNoContent();
+        $change = ProjectFinanceChange::where('sale_id', $sale)->sole();
+        $this->actingAs($this->fo)->postJson("$changes/$change->id/decision", $this->financeOperation([
+            'decision' => 'approve', 'reason' => 'Receipt checked',
+        ]))->assertNoContent();
         $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '1250.00');
         $this->getJson($canonical)->assertOk()->assertJsonPath('gross', '1250.00')->assertJsonPath('net', null);
         $this->getJson("$root/production")->assertOk()->assertJsonPath('data.0.totals.gross_sales', '1250.00')
@@ -70,7 +75,7 @@ trait ProjectLegacyHttpScenarios
             ->assertJsonPath('issue_flags', $flags);
         $this->getJson("$root/site-readiness")->assertOk()->assertJsonFragment(['id' => $site->id, 'damaged' => true])
             ->assertDontSee('longitude')->assertDontSee('latitude');
-        $this->actingAs($this->admin)->postJson("$root/status/suspend", $this->statusPayload())->assertNoContent();
+        $this->actingAs($this->admin)->postJson("$root/status/suspend", $this->statusPayload($project))->assertNoContent();
         $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('status', 'Suspended')
             ->assertJsonPath('closure.blockers.0', 'Only an Ongoing project can be completed.');
         $this->withoutVite()->get("/admin$root?records=harvests")->assertOk()->assertSee($harvest->quantity)
@@ -78,17 +83,22 @@ trait ProjectLegacyHttpScenarios
         $this->postJson("/admin$root/close")->assertGone();
         $this->patchJson("$root/dates")->assertGone();
         $this->putJson("$root/production/{$harvest->cycle_id}/target")->assertGone();
-        $this->postJson("$root/status/resume", $this->statusPayload())->assertNoContent();
+        $this->postJson("$root/status/resume", $this->statusPayload($project, 'Reviewed', true))->assertUnprocessable();
+        app(Issues::class)->resolve($this->fo, $project, ProjectIssue::findOrFail($issue), $this->today, 'Repairs checked');
+        $this->postJson("$root/status/resume", $this->statusPayload($project, 'Reviewed', true))->assertNoContent();
         app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 20);
         $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('status', 'Ongoing')
-            ->assertJsonPath('closure.can_review', true)->assertJsonPath('closure_eligible', false)
+            ->assertJsonPath('closure.can_review', false)->assertJsonPath('closure_eligible', false)
+            ->assertJsonPath('closure.blockers.0', 'Inspect and clear outstanding site damage in Sites.')
             ->assertJsonPath('closure.requires_bfar_confirmation', true);
         $sale = $this->actingAs($treasurer)->postJson($this->financeHarvestUrl($project, $harvest).'/sales', $this->salePayload('1'))
             ->assertCreated()->json('id');
         $this->actingAs($this->admin)->getJson("$root/activity-summary")->assertOk()
-            ->assertJsonPath('closure.blockers.0', 'Resolve pending financial entries before completing the project.');
-        $this->postJson("$root/finance/sales/$sale/review", $this->reviewPayload())->assertNoContent();
-        $this->postJson("$root/status/complete", $this->completionPayload())->assertNoContent();
+            ->assertJsonPath('closure.blockers.0', 'Resolve pending and returned financial entries and change requests before completing the project.');
+        $this->actingAs($this->fo)->postJson("$root/finance/sales/$sale/review", $this->reviewPayload($sale))->assertNoContent();
+        $this->actingAs($this->admin)->postJson("$root/status/complete", $this->completionPayload($project))->assertUnprocessable()->assertSee('clear outstanding site damage');
+        app(Sites::class)->clearDamage($this->fo, $project, $site, $this->today, 'Safety inspection passed');
+        $this->actingAs($this->admin)->postJson("$root/status/complete", $this->completionPayload($project))->assertNoContent();
         $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('status', 'Completed');
         $this->actingAs($this->otherSecretary)->getJson("$root/production")->assertNotFound();
         $this->getJson("$root/status/audit")->assertNotFound();

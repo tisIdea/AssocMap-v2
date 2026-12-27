@@ -17,7 +17,9 @@ class ProjectHarvestSale extends Model
     protected const PROJECT_RELATION = 'harvest.project';
 
     protected const MEMBER_POSITION = AssociationPosition::Treasurer;
+
     protected const ADMIN_ONLY = false;
+
     protected const STAFF_ONLY = false;
 
     protected $fillable = ['sale_date', 'quantity_sold', 'unit_price', 'buyer'];
@@ -30,6 +32,7 @@ class ProjectHarvestSale extends Model
             'covered_role' => AssociationPosition::class,
             'submitted_at' => 'datetime',
             'status' => FinanceVerificationStatus::class,
+            'acceptance_method' => FinanceAcceptance::class,
             'reviewed_at' => 'datetime',
             'sale_date' => 'date',
             'quantity_sold' => 'decimal:3',

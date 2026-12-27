@@ -26,6 +26,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                     Route::post('/{input}/receipts', 'store')->whereUuid('input')->name('.receipts.store');
                     Route::post('/additional', 'additional')->name('.additional');
                     Route::post('/{input}/receipts/{receipt}/corrections', 'correct')->whereUuid('input')->name('.receipts.correct');
+                    Route::post('/{input}/receipts/{receipt}/actions/{action}', 'revise')->whereUuid(['input', 'receipt'])->name('.receipts.revise');
                 });
             });
             Route::post('/batches', [ProjectInputReceiptController::class, 'retired'])->name('.schedule');
@@ -64,6 +65,8 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                     Route::post('/harvests', 'store')->name('harvests.store');
                     Route::post('/harvests/{harvest}/corrections', 'correct')->whereUuid('harvest')->name('harvests.correct');
                     Route::post('/production-loss', 'reportLoss')->name('loss.store');
+                    Route::post('/production-loss/actions/{action}', 'decideLoss')
+                        ->whereIn('action', ['confirm', 'direct', 'return', 'dismiss', 'withdraw', 'resubmit'])->name('loss.action');
                 });
             });
         Route::post('/production/harvests', [ProductionCycleController::class, 'retired'])->name('projects.production.harvests');
@@ -86,6 +89,8 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                 });
             Route::prefix('/finance')->group(function () {
                 Route::get('/sales/{entry}/evidence', 'evidence')->whereUuid('entry')->name('sales.evidence');
+                Route::get('/sales/{entry}/changes/{change}/evidence', 'evidence')
+                    ->whereUuid(['entry', 'change'])->name('sales.change-evidence');
                 Route::get('/{type}/pending', 'pending')->whereIn('type', ['sales', 'uses', 'expenses'])->name('pending');
                 Route::get('/{type}', 'index')->name('index');
                 Route::get('/{type}/{entry}', 'show')->whereUuid('entry')->name('show');
@@ -96,6 +101,9 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                         Route::post('/review', 'review')->name('review');
                         Route::post('/resubmissions', 'resubmit')->name('resubmit');
                         Route::post('/corrections', 'correct')->name('correct');
+                        Route::post('/withdrawals', 'withdraw')->name('withdraw');
+                        Route::post('/changes', 'propose')->name('propose');
+                        Route::post('/changes/{change}/decision', 'decideChange')->whereUuid('change')->name('decide-change');
                     });
                 });
             });
@@ -124,9 +132,9 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                 Route::get('/eligibility', 'eligibility')->name('eligibility');
                 Route::get('/audit', 'audit')->name('audit');
                 Route::middleware('throttle:30,1,project-status-write')->group(function () {
-                    Route::post('/suspend', 'suspend')->name('suspend');
-                    Route::post('/resume', 'resume')->name('resume');
-                    Route::post('/complete', 'complete')->name('complete');
+                    foreach (['suspend', 'resume', 'endorse', 'request-resume', 'withdraw', 'approve', 'decline', 'complete', 'reopen'] as $command) {
+                        Route::post('/'.$command, 'changeStatus')->name($command)->defaults('command', $command);
+                    }
                 });
             });
         });

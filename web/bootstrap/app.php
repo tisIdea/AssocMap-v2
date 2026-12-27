@@ -10,12 +10,14 @@ use App\Http\Middleware\RequireAccountRole;
 use App\Http\Middleware\RequireProjectSchema;
 use App\Http\Middleware\UseRailwayClientIp;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
-use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -23,7 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        then: function (): void { Route::get('/connection-status', ConnectionStatusController::class); },
+        then: function (): void {
+            Route::get('/connection-status', ConnectionStatusController::class);
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PROTO);
@@ -44,16 +48,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->expectsJson()
             || $request->routeIs('projects.approval-reviews.*', 'projects.approval-allocations.*'));
-        $exceptions->dontFlash(['code']);
+        $exceptions->dontFlash(['code', 'tracking_number']);
         $exceptions->render(function (TooManyRequestsHttpException $exception, Request $request) {
             if (! $request->routeIs('account.signup.store', 'account.signup.code.*')) {
                 return null;
             }
 
             $activation = $request->hasSession() ? $request->session()->get('membership_activation', []) : [];
-            \Illuminate\Support\Facades\Log::info('Membership activation request_throttled', [
+            Log::info('Membership activation request_throttled', [
                 'membership_id' => $activation['membership_id'] ?? null,
-                'request_id' => $activation['request_id'] ?? (string) \Illuminate\Support\Str::uuid7(),
+                'request_id' => $activation['request_id'] ?? (string) Str::uuid7(),
             ]);
             $headers = $exception->getHeaders();
             $seconds = max(1, (int) ($headers['Retry-After'] ?? 1));

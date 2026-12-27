@@ -59,7 +59,8 @@ trait ProjectPhase2DScenarios
         $finances->review($this->fo, $project, $prestock, true);
         self::assertSame(FinanceVerificationStatus::Verified, $valid->refresh()->status);
         self::assertSame(FinanceVerificationStatus::Verified, $prestock->refresh()->status);
-        $this->denies(fn () => $finances->correct($this->admin, $project, $valid, ['category' => 'Routine feed'], 'Source check'), 'project status');
+        $this->denies(fn () => $finances->propose($treasurer, $project, $valid, 'correction', ['category' => 'Routine feed'],
+            'Source check', null, null, $valid->entry_version, null), 'project status');
         self::assertSame('Preparation', $valid->refresh()->category);
 
         $unusedInstallation = $this->unusedInstallationInput($project);
@@ -68,10 +69,10 @@ trait ProjectPhase2DScenarios
         $returned = $expense($treasurer, 'Routine feed', $feed);
         $pending = $expense($treasurer, 'Operating costs', $unusedInstallation);
         $finances->review($this->fo, $project, $returned, false, 'Check purpose');
-        $statuses->resume($this->admin, $project, 'Resume preparation', $this->today);
-        $this->denies(fn () => $finances->resubmit($treasurer, $project, $returned), 'project status');
+        $statuses->resume($this->admin, $project, 'Resume preparation', $this->today, reviewed: true);
+        $this->denies(fn () => $finances->resubmit($treasurer, $project, $returned, revisionReason: 'Confirm feed purpose'), 'project status');
         $this->denies(fn () => $finances->review($this->fo, $project, $pending, true), 'project status');
-        $finances->correct($this->admin, $project, $pending, ['category' => 'Preparation'], 'Confirmed installation purpose');
+        $finances->resubmit($treasurer, $project, $pending, ['category' => 'Preparation'], revisionReason: 'Confirmed installation purpose');
         $finances->review($this->fo, $project, $pending, true);
         self::assertSame(FinanceVerificationStatus::Verified, $pending->refresh()->status);
     }
@@ -113,7 +114,7 @@ trait ProjectPhase2DScenarios
         self::assertSame(ProjectStatus::Suspended, $project->refresh()->workflow_status);
         self::assertSame(ProjectUnitStatus::Planned, $second->refresh()->status);
         $this->denies($newStocking, 'project status');
-        $statuses->resume($this->admin, $project, 'Resume after storm', $this->today);
+        $statuses->resume($this->admin, $project, 'Resume after storm', $this->today, reviewed: true);
         $this->denies($newStocking);
         $this->denies($registration);
         // Earlier Phase 2 records could retain Ready without a post-clearance inspection.
@@ -130,44 +131,24 @@ trait ProjectPhase2DScenarios
         self::assertSame(ProductionCycleStatus::Growing, $newStocking()->status);
     }
 
-    public function test_admin_financial_correction_reopens_review_and_preserves_attribution(): void
+    public function test_returned_correction_retains_original_attribution_and_private_revision(): void
     {
-        [$project, $input, $unit, $treasurer] = $this->production();
-        $cycle = app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 10, 'Stock');
-        $harvest = app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Partial, $this->today, 10);
+        [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest('10');
         $finances = app(Finances::class);
         $sale = $finances->sale($treasurer, $project, $harvest, $this->today, 8, 10, 'First buyer');
         $finances->review($this->fo, $project, $sale, false, 'Check sale');
-        foreach ([$treasurer, $this->fo] as $actor) {
-            $this->denies(fn () => $finances->correct($actor, $project, $sale, ['unit_price' => 12], 'Correction'));
-            $this->denies(fn () => $finances->resubmit($actor, $project, $sale, ['unit_price' => 12],
-                $actor->is($this->fo) ? 'Treasurer away' : null), 'correction');
-        }
-        $finances->useHarvest($treasurer, $project, $harvest, $this->today, 3, HarvestUsePurpose::Retained);
-        $this->denies(fn () => $finances->resubmit($treasurer, $project, $sale), 'available kilograms');
-        $this->denies(fn () => $finances->correct($this->admin, $project, $sale, ['quantity_sold' => 7], ' '), 'reason');
-        $this->denies(fn () => $finances->correct($this->admin, $project, $sale, ['quantity_sold' => 8, 'unit_price' => 12], 'Correct receipt'), 'available kilograms');
-        $finances->correct($this->admin, $project, $sale, ['quantity_sold' => 7, 'buyer' => 'Second buyer'], 'Correct receipt');
-        $sale->refresh();
-        self::assertSame($treasurer->id, $sale->recorded_by);
-        self::assertNull($sale->covered_role);
-        self::assertNull($sale->reviewed_by);
-        self::assertSame(FinanceVerificationStatus::PendingVerification, $sale->status);
+        $this->denies(fn () => $finances->correct($this->admin, $project, $sale, ['quantity_sold' => 7], 'Correct receipt'));
+        $this->denies(fn () => $finances->useHarvest($treasurer, $project, $harvest, $this->today, 3, HarvestUsePurpose::Retained), 'available kilograms');
+        $finances->correct($this->fo, $project, $sale, ['quantity_sold' => 7, 'buyer' => 'Second buyer'], 'Correct receipt');
+        self::assertSame($treasurer->id, $sale->refresh()->recorded_by);
+        self::assertSame(FinanceVerificationStatus::Verified, $sale->status);
         $correction = ProjectAuditLog::query()->where('record_id', $sale->id)->where('action', 'finance_corrected')->sole();
-        self::assertSame($this->fo->id, $correction->old_values['reviewed_by']);
+        self::assertSame($this->fo->id, $correction->actor_id);
         self::assertSame('Check sale', $correction->old_values['review_reason']);
         self::assertSame('8.000', $correction->old_values['quantity_sold']);
         self::assertSame('7.000', $correction->new_values['quantity_sold']);
-        self::assertTrue($correction->new_values['buyer_changed']);
-        self::assertArrayNotHasKey('buyer', $correction->old_values);
-        self::assertArrayNotHasKey('buyer', $correction->new_values);
-        self::assertSame('admin', $correction->new_values['effective_capacity']);
-
-        $this->denies(fn () => $finances->review($this->admin, $project, $sale, true), 'Independent');
-        $treasurer->forceFill(['role' => AccountRole::Admin])->save();
-        $this->denies(fn () => $finances->review($treasurer, $project, $sale, true), 'Independent');
-        $finances->review($this->fo, $project, $sale, true);
-        $this->denies(fn () => $finances->review($this->fo, $project, $sale, true), 'pending');
+        self::assertStringNotContainsString('First buyer', json_encode($correction->old_values));
+        self::assertStringNotContainsString('Second buyer', json_encode($correction->new_values));
         self::assertSame('70.00', $finances->summary($this->admin, $project, $cycle)['gross']);
     }
 
@@ -182,9 +163,9 @@ trait ProjectPhase2DScenarios
             ->update(['starts_on' => $this->yesterday, 'ends_on' => $this->today]);
         $successor = User::factory()->create();
         $this->assignOfficer($this->association, $successor, $this->today, null, 'treasurer');
-        $this->denies(fn () => $finances->resubmit($treasurer, $project, $expense), 'current officer');
+        $this->denies(fn () => $finances->resubmit($treasurer, $project, $expense), 'cannot perform');
         $this->denies(fn () => $finances->resubmit($this->formerFo, $project, $expense, reason: 'Officer absent'));
-        $finances->resubmit($successor, $project, $expense, ['amount' => '20.00']);
+        $finances->resubmit($successor, $project, $expense, ['amount' => '20.00'], revisionReason: 'Confirmed replacement receipt');
         $submitted = ProjectAuditLog::query()->where('record_id', $expense->id)->where('action', 'finance_submitted')->sole();
         $resubmitted = ProjectAuditLog::query()->where('record_id', $expense->id)->where('action', 'finance_resubmitted')->sole();
         self::assertSame([$treasurer->id, 'treasurer'], [$submitted->actor_id, $submitted->new_values['effective_capacity']]);
@@ -192,7 +173,7 @@ trait ProjectPhase2DScenarios
         self::assertSame($treasurer->id, $expense->refresh()->recorded_by);
         self::assertFalse($resubmitted->new_values['material_edit']);
         $successor->forceFill(['role' => AccountRole::Admin])->save();
-        $this->denies(fn () => $finances->review($successor, $project, $expense, true), 'Independent');
+        $this->denies(fn () => $finances->review($successor, $project, $expense, true));
         $finances->review($this->fo, $project, $expense, true);
         self::assertSame(FinanceVerificationStatus::Verified, $expense->refresh()->status);
     }
@@ -204,7 +185,7 @@ trait ProjectPhase2DScenarios
         $anotherInstallation = $this->unusedInstallationInput($project);
         $finances = app(Finances::class);
         $existing = $finances->expense($treasurer, $project, $this->today, 'Preparation', 20, $installation);
-        $finances->review($this->fo, $project, $existing, true);
+        $finances->review($this->fo, $project, $existing, false, 'Check the amount');
         $issue = app(Issues::class)->report($this->secretary, $project, 'site', 'Storm', $this->today, 'Damage', ['site_id' => $site]);
         $badActor = (string) Str::uuid7();
         ProjectAuditLog::creating(function (ProjectAuditLog $log) use ($badActor) {
@@ -217,7 +198,7 @@ trait ProjectPhase2DScenarios
         $receiptCount = ProjectInputReceipt::query()->where('input_id', $input->id)->count();
         foreach ([
             fn () => $finances->expense($treasurer, $project, $this->today, 'Preparation', 25, $anotherInstallation),
-            fn () => $finances->correct($this->admin, $project, $existing, ['amount' => 25], 'Correct amount'),
+            fn () => $finances->correct($this->fo, $project, $existing, ['amount' => 25], 'Correct amount'),
             fn () => app(InputReceipts::class)->record($this->secretary, $project, $input, $this->today, 10, 'pieces', 'Synthetic'),
             fn () => app(Sites::class)->flagDamage($this->fo, $project, $site, $issue, $this->today, 'Storm'),
         ] as $write) {
@@ -230,7 +211,7 @@ trait ProjectPhase2DScenarios
         }
         self::assertSame(1, ProjectExpense::query()->where('project_id', $project->id)->count());
         self::assertSame('20.00', $existing->refresh()->amount);
-        self::assertSame(FinanceVerificationStatus::Verified, $existing->status);
+        self::assertSame(FinanceVerificationStatus::Returned, $existing->status);
         self::assertSame($receiptCount, ProjectInputReceipt::query()->where('input_id', $input->id)->count());
         self::assertSame(0, ProjectSiteDamage::query()->where('site_id', $site->id)->count());
         self::assertSame(ProjectUnitStatus::Ready, $unit->refresh()->status);

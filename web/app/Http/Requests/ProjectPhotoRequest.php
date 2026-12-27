@@ -23,7 +23,10 @@ final class ProjectPhotoRequest extends FormRequest
             'store' => ['photo' => $image, 'caption' => $caption],
             'replace' => ['photo' => $image, 'confirm' => ['sometimes', 'accepted']],
             'caption' => ['caption' => ['present', ...$caption]],
-            'visibility' => ['published' => ['required', 'boolean']],
+            'visibility' => [
+                'published' => ['required', 'boolean'],
+                'reason' => [$this->route('project')->acceptsMonitoring() ? 'nullable' : 'required', 'string', 'max:2000', 'not_regex:/\x00/'],
+            ],
             'remove' => ['confirm' => ['required', 'accepted']],
         };
     }

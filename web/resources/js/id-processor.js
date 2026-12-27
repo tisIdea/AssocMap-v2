@@ -1,4 +1,5 @@
 import { createWorker } from 'tesseract.js';
+import { initializeIdWorker, initializationTimeout, withDeadline } from './id-worker';
 import { readNationalId } from './id-ocr';
 import { createLiveScanner } from './id-live';
 import { findCard, levelCardBounds } from './id-detection';
@@ -13,8 +14,8 @@ if (root) {
     const type = document.querySelector('[data-id-type]');
     const base = '/vendor/id-processing';
     const state = {
-        front: { serial: 0, worker: null, message: '' },
-        back: { serial: 0, worker: null, message: '' },
+        front: { serial: 0, controller: null, message: '' },
+        back: { serial: 0, controller: null, message: '' },
     };
     const frontFields = ['first_name', 'middle_name', 'last_name', 'suffix', 'birth_date'];
     let scannerPromise = null;
@@ -39,7 +40,8 @@ if (root) {
         if (root.dataset.idSide === side) status.dataset.state = '';
         clearFields(side);
         if (root.dataset.idSide === side) { outline.hidden = true; outline.width = 0; outline.height = 0; }
-        if (item.worker) { item.worker.terminate(); item.worker = null; }
+        item.controller?.abort();
+        item.controller = null;
     }
     window.addEventListener('id-capture-clear', event => cancel(event.detail.side));
     window.addEventListener('id-side-change', event => {
@@ -60,14 +62,14 @@ if (root) {
         });
     }
     function scanner() {
-        if (!scannerPromise) scannerPromise = (async () => {
+        if (!scannerPromise) scannerPromise = withDeadline((async () => {
             await loadScript(`${base}/opencv.js`);
             const cv = await window.cv;
             if (!cv.Mat) await new Promise(resolve => { cv.onRuntimeInitialized = resolve; });
             window.cv = cv;
             await loadScript(`${base}/jscanify.js`);
             return { cv, tool: new window.jscanify() };
-        })().catch(error => { scannerPromise = null; throw error; });
+        })(), initializationTimeout).catch(error => { scannerPromise = null; throw error; });
         return scannerPromise;
     }
     const liveScanner = createLiveScanner(root, scanner);
@@ -129,11 +131,13 @@ if (root) {
     }
     function scanRequest(side) {
         const item = state[side];
+        item.controller?.abort();
+        item.controller = new AbortController();
         const serial = ++item.serial;
         if (side === 'front') root.dataset.idTypeCheck = 'pending';
         clearFields(side);
         const allowed = fieldNames(side);
-        return { allowed, fieldSnapshot: fieldState.snapshot(allowed), isCurrent: () => serial === item.serial };
+        return { allowed, fieldSnapshot: fieldState.snapshot(allowed), signal: item.controller.signal, isCurrent: () => serial === item.serial };
     }
 
     async function prepareCard(source, side, isCurrent) {
@@ -161,24 +165,24 @@ if (root) {
         return { result, outlineFound, scannerUnavailable };
     }
 
-    async function readCard(side, { result, outlineFound }, isCurrent) {
+    async function readCard(side, { result, outlineFound }, { isCurrent, signal }) {
         message(side, outlineFound ? `Reading details from the ${side} image…` : `Reading the original ${side} image…`, 'pending');
-        const worker = await createWorker('eng', 1, {
-            workerPath: `${location.origin}${base}/worker.min.js`,
-            corePath: `${location.origin}${base}/core`,
-            langPath: `${location.origin}${base}/lang`,
-            cacheMethod: 'none',
-        });
-        if (!isCurrent()) { await worker.terminate(); return null; }
-        state[side].worker = worker;
+        let worker;
+        let active = true;
+        const current = () => active && isCurrent();
         try {
-            const inspection = side === 'front' ? await checkFrontId(worker, result.cropped, isCurrent) : {};
-            if (!inspection) return null;
-            const { firstReading, classification } = inspection;
-            return await readNationalId(worker, result.cropped, outlineFound ? result.source : result.cropped, { side, type: type.value, outlineFound, firstReading, allowSpatial: classification === 'match', isCurrent });
+            worker = await initializeIdWorker(createWorker, location.origin + base, signal);
+            if (!current()) return null;
+            const recognize = async () => {
+                const inspection = side === 'front' ? await checkFrontId(worker, result.cropped, current) : {};
+                if (!inspection || !current()) return null;
+                const { firstReading, classification } = inspection;
+                return readNationalId(worker, result.cropped, outlineFound ? result.source : result.cropped, { side, type: type.value, outlineFound, firstReading, allowSpatial: classification === 'match', isCurrent: current });
+            };
+            return await withDeadline(recognize(), 60_000, signal);
         } finally {
-            if (state[side].worker === worker) state[side].worker = null;
-            await worker.terminate();
+            active = false;
+            worker?.terminate();
             result.cropped.width = 0;
             result.cropped.height = 0;
         }
@@ -214,6 +218,10 @@ if (root) {
 
     function canReadSide(side, allowed) {
         if (!['PhilSys ID', 'ePhilID', "Driver's license", "Voter's ID"].includes(type.value)) {
+            if (side === 'front') {
+                root.dataset.idTypeCheck = 'unknown';
+                window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
+            }
             message(side, 'Image added. Check your details before continuing.');
             return false;
         }
@@ -222,14 +230,17 @@ if (root) {
         return false;
     }
 
-    function scanningFailed(side, imageLoaded) {
+    function scanningFailed(side, imageLoaded, error) {
         if (side === 'front') {
             root.dataset.idTypeCheck = 'unknown';
             if (imageLoaded) window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
         }
-        message(side, imageLoaded
-            ? 'The scan could not read your ID. Check that the image is clear and enter your details yourself.'
-            : `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`, 'warning');
+        if (!imageLoaded) {
+            message(side, `The ${side} of the ID could not be scanned. Add a clearer JPG or PNG.`, 'warning');
+            return;
+        }
+        const reason = error?.name === 'TimeoutError' ? 'The scan took too long.' : 'The scan could not read your ID.';
+        message(side, `${reason} Enter your details manually or try another image.`, 'warning');
     }
 
     window.addEventListener('id-capture-image', async event => {
@@ -238,17 +249,17 @@ if (root) {
         let imageLoaded = false;
         try {
             message(side, `Checking the ${side} image…`, 'pending');
-            const image = await loadImage(event.detail.blob);
+            const image = await withDeadline(loadImage(event.detail.blob), initializationTimeout, request.signal);
             if (!request.isCurrent()) return;
             imageLoaded = true;
             const source = imageCanvas(image);
             const prepared = await prepareCard(source, side, request.isCurrent);
             if (!prepared || !request.isCurrent()) return;
             if (!canReadSide(side, request.allowed)) return;
-            const reading = await readCard(side, prepared, request.isCurrent);
+            const reading = await readCard(side, prepared, request);
             applyReading(side, reading, prepared, request);
-        } catch (_) {
-            if (request.isCurrent()) scanningFailed(side, imageLoaded);
+        } catch (error) {
+            if (request.isCurrent()) scanningFailed(side, imageLoaded, error);
         }
     });
 }

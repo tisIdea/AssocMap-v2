@@ -39,9 +39,10 @@ class AssociationMeetings
     {
         DB::transaction(function () use ($actor, $reference, $data): void {
             $association = $reference->associationId;
-            $secretary = $this->lockSecretary($actor, $association);
+            [$secretary, $reason] = $this->lockSecretary($actor, $association, $data['substitution_reason'] ?? null);
             $meeting = $this->lockMeeting($reference);
             $this->requireHeld($meeting);
+            $this->requireSnapshot($meeting, $data['attendance_snapshot'] ?? null);
             if (array_key_exists('membership_ids', $data)) {
                 throw ValidationException::withMessages(['membership_ids' => 'Record applicant attendance only.']);
             }
@@ -55,8 +56,11 @@ class AssociationMeetings
             }
 
             DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
-                ->whereIn('application_id', $this->eligibleApplicants($meeting)->select('id'))->delete();
-            $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $secretary->id];
+                ->whereIn('application_id', $this->eligibleApplicants($meeting)->select('id'))->whereNotIn('application_id', $applicants)->delete();
+            $existing = DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
+                ->whereIn('application_id', $applicants)->pluck('application_id')->all();
+            $applicants = array_values(array_diff($applicants, $existing));
+            $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $secretary->id, 'substitution_reason' => $reason];
             foreach (array_chunk($applicants, 200) as $batch) {
                 DB::table('meeting_attendance')->insert(array_map(
                     fn ($id) => $defaults + ['id' => (string) Str::uuid7(), 'application_id' => $id],
@@ -69,7 +73,7 @@ class AssociationMeetings
     public function eligibleApplicants(stdClass $meeting): Builder
     {
         return DB::table('membership_applications')->where('association_id', $meeting->association_id)
-            ->whereIn('status', ['submitted', 'verified'])->whereRaw('coalesce(submitted_at, consented_at) < ?', [$meeting->starts_at]);
+            ->whereIn('status', ['submitted', 'verified', 'returned'])->whereRaw('coalesce(submitted_at, consented_at) < ?', [$meeting->starts_at]);
     }
 
     public static function statusLabel(string $status, string $startsAt): string
@@ -86,32 +90,41 @@ class AssociationMeetings
         $attendance = DB::table('meeting_attendance')->where('association_id', $meeting->association_id)
             ->where('meeting_id', $meeting->id)->whereNotNull('application_id')
             ->orderBy('application_id')->pluck('application_id')->intersect($applicants->pluck('id'))->values();
-        $snapshot = hash('sha256', $applicants->pluck('id')->implode(',').'|'.$attendance->implode(','));
+        $snapshot = hash('sha256', $meeting->id.'|'.$applicants->pluck('id')->implode(',').'|'.$attendance->implode(','));
 
         return compact('applicants', 'attendance', 'snapshot');
     }
 
-    public function decide(User $actor, AssociationMeetingReference $reference, string $status, ?string $snapshot = null): void
+    private function requireSnapshot(stdClass $meeting, ?string $snapshot): void
     {
-        DB::transaction(function () use ($actor, $reference, $status, $snapshot): void {
+        if ($snapshot === null || $snapshot !== $this->attendanceSummary($meeting)['snapshot']) {
+            throw ValidationException::withMessages(['attendance_snapshot' => 'Attendance changed. Reload the meeting and review the latest totals.']);
+        }
+    }
+
+    public function decide(User $actor, AssociationMeetingReference $reference, string $status, ?string $snapshot = null, ?string $substitutionReason = null): void
+    {
+        DB::transaction(function () use ($actor, $reference, $status, $snapshot, $substitutionReason): void {
             $association = $reference->associationId;
-            $secretary = $this->lockSecretary($actor, $association);
+            [$secretary, $reason] = $this->lockSecretary($actor, $association, $substitutionReason);
             $meeting = $this->lockMeeting($reference);
+            if ($status === 'finalized') {
+                $this->requireSnapshot($meeting, $snapshot);
+            }
             if ($meeting->status === $status) {
                 return;
             }
 
             if ($status === 'finalized') {
                 $this->requireHeld($meeting);
-                if ($snapshot !== null && $snapshot !== $this->attendanceSummary($meeting)['snapshot']) {
-                    throw ValidationException::withMessages(['meeting' => 'Attendance changed. Review the latest totals before finalizing.']);
-                }
             } elseif ($meeting->status !== 'scheduled') {
                 throw ValidationException::withMessages(['meeting' => 'Only scheduled meetings can be cancelled.']);
             }
 
             $this->rows($association)->where('id', $meeting->id)->update([
                 'status' => $status, 'updated_at' => self::databaseInstant(now()),
+                'decided_by' => $secretary->id,
+                'substitution_reason' => $reason,
                 'finalized_by' => $status === 'finalized' ? $secretary->id : null,
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
             ]);
@@ -120,13 +133,16 @@ class AssociationMeetings
         }, 3);
     }
 
-    private function lockSecretary(User $actor, string $association): User
+    private function lockSecretary(User $actor, string $association, ?string $reason): array
     {
         $secretary = $this->access->lockActor($actor, null);
         $record = $this->access->lockAssociation($association, exclusive: true);
-        $this->access->requireOfficer($secretary, $record->id, 'secretary');
+        $covering = $this->access->requireSecretaryDuty($secretary, $record->id);
+        if ($covering && trim($reason ?? '') === '') {
+            throw ValidationException::withMessages(['substitution_reason' => 'Enter a reason for recording as acting Secretary.']);
+        }
 
-        return $secretary;
+        return [$secretary, $covering ? trim($reason) : null];
     }
 
     public static function databaseInstant(DateTimeInterface $date): string

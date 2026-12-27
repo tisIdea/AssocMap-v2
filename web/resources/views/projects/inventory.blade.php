@@ -4,7 +4,9 @@
     $actor = auth('web')->user();
     $role = $actor->recognizedRole();
     $canWrite = $projectStatus->allowsInputs($project) && ! \App\Http\Middleware\DevelopmentPreview::enabled(request());
-    $canRecord = $canWrite && $actor->can('recordInput', $project);
+    $canRevise = $projectStatus->allows($project, 'inventory_change') && ! \App\Http\Middleware\DevelopmentPreview::enabled(request());
+    $canRecord = $canWrite && $actor->can('recordInput', $project)
+        && ! \App\Services\Project\FallbackContext::fieldOfficerBlocked($actor, $project, \App\Models\AssociationPosition::Secretary);
     $categories = collect(\App\Models\ProjectInputCategory::cases())->mapWithKeys(fn ($category) => [
         $category->value => Str::headline($category->value),
     ]);
@@ -14,9 +16,13 @@
         'record' => route('projects.inputs.receipts.store', [$project, 'INPUT_ID'], false),
         'additional' => route('projects.inputs.additional', $project, false),
         'correct' => route('projects.inputs.receipts.correct', [$project, 'INPUT_ID', 'RECEIPT_ID'], false),
+        'revision' => route('projects.inputs.receipts.revise', [$project, 'INPUT_ID', 'RECEIPT_ID', 'ACTION'], false),
+        'canReview' => $canRevise && $actor->can('reviewExcess', $project),
+        'canRevise' => $canRevise && $actor->can('reviseInventory', $project),
         'canRecord' => $canRecord,
         'canViewHistory' => $actor->can('recordInput', $project),
-        'fallback' => $canRecord && $role !== \App\Models\AccountRole::AssociationMember,
+        'fallback' => $canRevise && ($role !== \App\Models\AccountRole::AssociationMember
+            || app(\App\Services\AssociationAccountAccess::class)->coversVacancy($actor, $project->association_id, \App\Models\AssociationPosition::Secretary)),
         'foReason' => $canRecord && $role === \App\Models\AccountRole::Admin && $project->association->currentFieldAssignment !== null,
         'categories' => $categories,
         'initial' => $records->currentPage() === 1 ? $records->toArray() : null,
@@ -37,7 +43,7 @@
         @endif
     </header>
     @unless ($canWrite || $project->workflow_status === \App\Models\ProjectStatus::Completed)
-        <p class="workspace-notice">Receipt recording and corrections are unavailable at the current project status.</p>
+        <p class="workspace-notice">New deliveries and purchases are paused. Use Receipt History to review or correct existing inventory.</p>
     @endunless
 
     <p class="inventory-notice inventory-success" role="status" data-inventory-success hidden></p>
@@ -155,11 +161,14 @@
                         <label>Why is the assigned Field Officer unavailable?<textarea name="fo_unavailable_reason" rows="2" maxlength="2000" required></textarea></label>
                     @endif
                 </fieldset>
+                <fieldset data-explanation-fields hidden disabled>
+                    <label>Explain the excess for direct acceptance<textarea name="excess_explanation" rows="2" maxlength="2000" required></textarea></label>
+                </fieldset>
                 <fieldset data-correction-fields hidden disabled>
-                    <label>Reason for correction<textarea name="reason" rows="3" maxlength="2000" required></textarea></label>
+                    <label><span data-reason-label>Reason for correction</span><textarea name="reason" rows="3" maxlength="2000" required></textarea></label>
                 </fieldset>
                 <div class="inventory-notice" data-editor-notice></div>
-                <p class="inventory-notice inventory-warning" role="status" data-excess-warning hidden>This delivery exceeds the remaining approved quantity. The approved allocation will stay the same.</p>
+                <p class="inventory-notice inventory-warning" role="status" data-excess-warning hidden>This delivery exceeds the remaining approval. {{ $inventoryConfig['canReview'] ? 'Explain the excess to accept it directly.' : 'Only the excess will be held for Field Officer review.' }}</p>
                 <fieldset data-confirm-fields>
                     <label class="inventory-confirm">
                         <input type="checkbox" data-confirm-receipt required>

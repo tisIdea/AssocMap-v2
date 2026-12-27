@@ -7,7 +7,7 @@
         <div><dt>Project</dt><dd>{{ $selected->project_name }}</dd></div>
         <div><dt>Commodity</dt><dd>{{ $selected->species ?: 'Unspecified' }}</dd></div>
         <div><dt>Farming method</dt><dd>{{ $selected->production_system ?: 'Unspecified' }}</dd></div>
-        @if ($showProjectStatus || $canManage)
+        @if ($showProjectStatus || $canManage || $selected->implementation_status === 'Completed')
             <div><dt>Project status</dt><dd>{{ $projectStatus($selected) }}</dd></div>
         @endif
         <div><dt>Association</dt><dd>{{ $selected->association_name }}</dd></div>
@@ -54,6 +54,10 @@
                     :max="now('Asia/Manila')->toDateString()" required />
                 <p class="admin-record-note">Publishing this location will make the site and selected project photos visible on the public map.</p>
                 <p>Adding project photos is recommended but optional.</p>
+            @elseif ($selected->implementation_status === 'Completed')
+                <label>Privacy or safety reason for unpublishing this site
+                    <textarea name="reason" required maxlength="2000"></textarea>
+                </label>
             @endif
             <div class="admin-record-actions">
                 <button class="workspace-button" type="submit">{{ $publicationAction === 'publish' ? 'Publish Site' : 'Unpublish Site' }}</button>

@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MemberRosterRequest;
+use App\Http\Requests\MembershipLifecycleRequest;
 use App\Models\AssociationPosition;
 use App\Models\Membership;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationActivities;
 use App\Services\AssociationDashboard;
+use App\Services\MembershipLifecycle;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +62,11 @@ class MemberWorkspaceController extends Controller
         $membership = $this->currentMembership($request, $association, $access);
         $record = $membership->association;
         $filters = $request->validated();
-        $query = $record->memberships()->currentOn(now('Asia/Manila')->toDateString());
+        $manageLifecycle = $access->canActAs($request->user('web'), $record->id, AssociationPosition::President->value);
+        $archived = ($filters['status'] ?? null) === 'archived';
+        abort_if($archived && ! $manageLifecycle, 403);
+        $query = $record->memberships();
+        $archived ? $query->awaitingRestoration() : $query->currentOn(now('Asia/Manila')->toDateString());
         if (isset($filters['q'])) {
             $query->matchingRosterName($filters['q']);
         }
@@ -69,15 +76,24 @@ class MemberWorkspaceController extends Controller
         } elseif ($position !== null) {
             $query->holdingPositions([$position]);
         }
-        $members = $query->select('id', 'first_name', 'middle_name', 'last_name', 'suffix')
+        $members = $query->select('id', 'first_name', 'middle_name', 'last_name', 'suffix', 'archived_on', 'ended_on')
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25)->appends($filters);
         $positions = $access->rosterLabels($record->id, $members->getCollection()->modelKeys());
         $options = array_keys($this->dashboard->officers($record->id));
         $options[] = AssociationPosition::Member->value;
 
-        return response()->view('member.roster', compact('members', 'positions', 'filters', 'options') + [
+        return response()->view('member.roster', compact('members', 'positions', 'filters', 'options', 'archived', 'manageLifecycle') + [
             'association' => $record, 'resolvedMembership' => $membership,
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function changeMembership(MembershipLifecycleRequest $request, string $association, string $membership, MembershipLifecycle $lifecycle): RedirectResponse
+    {
+        $restore = $request->validated('action') === 'restore';
+        $lifecycle->change($request->user('web'), $association, $membership, $restore, $request->validated('reason'));
+
+        return redirect()->route('member.associations.roster', $association)
+            ->with('status', $restore ? 'Membership restored as Member.' : 'Membership archived.');
     }
 
     private function currentMembership(Request $request, string $association, AssociationAccountAccess $access): Membership

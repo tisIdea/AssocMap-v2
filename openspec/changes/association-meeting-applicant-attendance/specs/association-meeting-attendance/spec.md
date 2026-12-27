@@ -2,7 +2,7 @@
 
 ### Requirement: Scope association meeting actions
 
-The system SHALL allow the current President to schedule meetings for their association and the current Secretary to record applicant attendance, finalize, or cancel scoped meetings. The system SHALL reject substitutes and staff overrides.
+The system SHALL allow the current President to schedule meetings for their association and the current Secretary to record applicant attendance, finalize, or cancel scoped meetings. Only during a Secretary vacancy may another current association officer cover those duties with a recorded reason. The system SHALL reject staff overrides.
 
 #### Scenario: Reject an unauthorized meeting action
 
@@ -11,7 +11,7 @@ The system SHALL allow the current President to schedule meetings for their asso
 
 ### Requirement: Replace only eligible applicant attendance
 
-The system SHALL record attendance only after a scheduled meeting starts, for submitted or verified applicants whose submitted_at is strictly earlier than its start, falling back to consented_at only for a null submission time. It SHALL reject member ID input and preserve historical member rows when replacing applicant attendance.
+The system SHALL record attendance only after a scheduled meeting starts, for submitted, returned or verified applicants whose submitted_at is strictly earlier than its start, falling back to consented_at only for a null submission time. It SHALL reject member ID input and preserve historical member rows when replacing applicant attendance.
 
 #### Scenario: Save a meeting with no applicants present
 
@@ -34,7 +34,7 @@ The system SHALL accept an identity-cleared applicant once after assigned Field 
 
 ### Requirement: Pause at the first unresolved qualifying meeting
 
-The system SHALL evaluate in start and UUID order, ignoring cancelled and nonqualifying meetings and training. A finalized absence resets the streak. A started unresolved meeting preserves prior credit and pauses evaluation. Recheck after verification, finalization or cancellation.
+The system SHALL evaluate in start and UUID order, ignoring cancelled and nonqualifying meetings and training. A finalized absence resets the streak. A started unresolved meeting preserves prior credit and pauses evaluation. Recheck after verification, finalization, cancellation or an approved qualifying correction. Returned applications retain their streak and require resubmission and renewed verification before acceptance.
 
 #### Scenario: Resolve meetings out of order
 
@@ -46,4 +46,10 @@ The system SHALL evaluate in start and UUID order, ignoring cancelled and nonqua
 
 - **GIVEN** a scheduled meeting has started and is displayed as Pending Finalization
 - **WHEN** the Secretary confirms the saved attendance totals
-- **THEN** finalization locks attendance permanently. Until that action, corrections remain available with no automatic deadline.
+- **THEN** finalization permanently locks the original attendance. Ordinary edits remain available before finalization without an automatic deadline.
+
+#### Scenario: Review a correction after finalization
+
+- **GIVEN** a finalized meeting and a reasoned request by the Secretary or a current association officer covering a genuine vacancy
+- **WHEN** the currently assigned Field Officer approves or declines it once
+- **THEN** preserve the original result, requester, reviewer, reasons and times. Only approval changes the effective result. Flag an affected granted membership for explicit review and retain it. Staff cannot request a correction, record attendance, finalize or cancel the meeting.

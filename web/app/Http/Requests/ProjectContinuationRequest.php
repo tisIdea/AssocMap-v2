@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\ProjectIssueSeverity;
 use App\Services\Project\Issues;
 use App\Services\Project\ProductionOperation;
+use App\Services\Project\ProjectStatusTransitions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
@@ -22,7 +23,7 @@ final class ProjectContinuationRequest extends FormRequest
         return $actor->can(match ($this->route()->getActionMethod()) {
             'report' => 'reportIssue',
             'assess', 'resolve' => 'assessIssue',
-            default => 'transitionStatus',
+            'changeStatus' => ProjectStatusTransitions::ability($this->route('command')),
         }, $project);
     }
 
@@ -45,11 +46,34 @@ final class ProjectContinuationRequest extends FormRequest
                 'follow_up' => $text,
             ],
             'resolve' => ['resolved_on' => $date, 'resolution' => $text],
-            'suspend', 'resume' => ['effective_on' => $date, 'reason' => $text],
-            'complete' => ['actual_end_on' => $date, 'reason' => $text, 'bfar_confirmed' => ['required', 'accepted']],
+            'changeStatus' => $this->statusRules($date, $text),
         };
 
         return $fields + ['operation_key' => ['required', 'uuid']];
+    }
+
+    private function statusRules(array $date, array $text): array
+    {
+        $command = $this->route('command');
+        $rules = ['reason' => $text, 'status_version' => ['required', 'string', 'size:64']];
+        if ($command === 'complete') {
+            return $rules + ['actual_end_on' => $date, 'bfar_confirmed' => ['required', 'accepted']];
+        }
+        if ($command === 'reopen') {
+            return $rules + ['purpose' => ['required', Rule::in(ProjectStatusTransitions::REOPEN_PURPOSES)]];
+        }
+        if (in_array($command, ['approve', 'withdraw', 'decline'], true)) {
+            $rules['request_id'] = ['required', 'uuid'];
+            $rules['kind'] = ['required', Rule::in(['suspend', 'resume'])];
+        }
+        if (in_array($command, ['approve', 'suspend', 'resume'], true)) {
+            $rules['effective_on'] = $date;
+            if ($command === 'resume' || ($command === 'approve' && $this->input('kind') === 'resume')) {
+                $rules['conditions_reviewed'] = ['required', 'accepted'];
+            }
+        }
+
+        return $rules;
     }
 
     public function after(): array
@@ -83,7 +107,7 @@ final class ProjectContinuationRequest extends FormRequest
             $values['bfar_confirmed'] = true;
         }
 
-        return new ProductionOperation(mb_strtolower($this->validated('operation_key')), 'continuation_'.$this->route()->getActionMethod(),
+        return new ProductionOperation(mb_strtolower($this->validated('operation_key')), 'continuation_'.($this->route('command') ?? $this->route()->getActionMethod()),
             ['issue' => $this->route('issue')] + $values);
     }
 }

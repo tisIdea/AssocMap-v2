@@ -4,6 +4,7 @@ namespace Tests\ProjectPhase2A;
 
 use App\Models\AccountRole;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\ProjectAuditLog;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectHarvestKind;
@@ -13,6 +14,7 @@ use App\Models\ProjectStatus;
 use App\Models\ProjectUnitStatus;
 use App\Services\Project\ApprovalImport;
 use App\Services\Project\Harvests;
+use App\Services\Project\ProjectStatusTransitions;
 use App\Services\Project\Sites;
 use App\Services\Project\Stocking;
 use Illuminate\Database\QueryException;
@@ -79,9 +81,9 @@ trait ProjectContinuationHttpScenarios
         ])->assertCreated();
         $this->get(route('admin.projects.show', ['project' => $project, 'tab' => 'finance', 'finance_view' => 'pending']))
             ->assertOk()->assertSee('No entries are eligible for your review.');
-        $this->get($overview)->assertOk()->assertSee('Resolve pending financial entries')->assertDontSee('Finish all Growing cycles');
-        $this->postJson("$base/status/complete", $this->completionPayload())->assertUnprocessable();
-        $operation = $this->statusPayload('Review pending entries');
+        $this->get($overview)->assertOk()->assertSee('Resolve pending and returned financial entries and change requests')->assertDontSee('Finish all Growing cycles');
+        $this->postJson("$base/status/complete", $this->completionPayload($project))->assertUnprocessable();
+        $operation = $this->statusPayload($project, 'Review pending entries');
         $this->postJson("$base/status/suspend", $operation)->assertNoContent();
         $this->postJson("$base/status/suspend", $operation)->assertNoContent();
         $this->get($overview.'?audit=1')->assertOk()->assertSee('Review pending entries')
@@ -90,7 +92,7 @@ trait ProjectContinuationHttpScenarios
         $this->actingAs($this->fo)->get(route('field-officer.projects.show', ['project' => $project, 'audit' => 1]))->assertForbidden();
     }
 
-    public function test_phase_5e_explicit_graduation_allows_open_issue_warning_and_unavailable_share(): void
+    public function test_phase_5e_explicit_graduation_blocks_open_issue_with_unavailable_share(): void
     {
         config(['project-workflow.graduation_thresholds.self_funded_share_percent' => null]);
         $project = $this->approve();
@@ -103,13 +105,15 @@ trait ProjectContinuationHttpScenarios
             'self_funded_share_percent' => null, 'eligible_for_review' => false,
         ]);
         $this->get($overview)->assertOk()->assertSee('Unavailable')
-            ->assertSee('Open issues will remain in the project history.')->assertDontSee('Completion blockers');
-        $form = $this->completionPayload();
+            ->assertSee('Resolve all open issues')->assertSee('Completion blockers');
+        $this->postJson("$base/status/complete", $this->completionPayload($project))->assertUnprocessable()->assertSee('Resolve all open issues');
+        $this->resolveCompletionIssue($base, $issue);
+        $form = $this->completionPayload($project);
         $this->postJson("$base/status/complete", array_diff_key($form, ['bfar_confirmed' => true]))
             ->assertUnprocessable()->assertJsonValidationErrors('bfar_confirmed');
         $this->postJson("$base/status/complete", $form)->assertNoContent();
         $this->get($overview)->assertOk()->assertSee('records are read-only')->assertDontSee('data-continuation-open="complete"', false);
-        $this->getJson("$base/issues/$issue")->assertOk()->assertJsonPath('status', 'open');
+        $this->getJson("$base/issues/$issue")->assertOk()->assertJsonPath('status', 'resolved');
     }
 
     public function test_issue_http_scope_relationships_and_finance_privacy(): void
@@ -167,7 +171,7 @@ trait ProjectContinuationHttpScenarios
         $this->getJson("$url/flags")->assertOk()->assertJsonPath('unresolved', true)->assertJsonPath('admin_review', true);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
         app(Sites::class)->flagDamage($this->fo, $project, $site, ProjectIssue::findOrFail($id), $this->today, 'Storm damage');
-        $this->actingAs($this->admin)->postJson("/projects/{$project->id}/status/suspend", $this->statusPayload())->assertNoContent();
+        $this->actingAs($this->admin)->postJson("/projects/{$project->id}/status/suspend", $this->statusPayload($project))->assertNoContent();
         $assignment = DB::table('field_assignments')->where('association_id', $project->association_id)->whereNull('ends_on');
         $assignment->update(['field_officer_id' => $this->formerFo->id]);
         $this->actingAs($this->fo)->postJson("$url/$id/assessment", $assessment)->assertNotFound();
@@ -276,8 +280,8 @@ trait ProjectContinuationHttpScenarios
         app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->yesterday, false);
         app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->yesterday, true);
         $url = "/projects/{$project->id}/status";
-        $suspend = $this->statusPayload();
-        $resume = $this->statusPayload('Reviewed');
+        $suspend = $this->statusPayload($project);
+        $resume = $this->statusPayload($project, 'Reviewed', true);
         $this->actingAs($this->fo)->postJson("$url/suspend", $suspend)->assertForbidden();
         $this->actingAs($this->admin)->getJson("$url/eligibility")->assertExactJson([
             'self_funded_share_percent' => null, 'eligible_for_review' => false,
@@ -286,6 +290,8 @@ trait ProjectContinuationHttpScenarios
         $this->postJson("$url/suspend", ['reason' => ' '] + $suspend)->assertUnprocessable();
         $this->postJson("$url/suspend", $suspend)->assertNoContent();
         $this->postJson("$url/suspend", $suspend)->assertNoContent();
+        $this->postJson("$url/resume", $resume)->assertUnprocessable();
+        $resume = $this->statusPayload($project, 'Reviewed', true);
         $this->postJson("$url/resume", ['effective_on' => $this->yesterday] + $resume)->assertUnprocessable();
         $this->postJson("$url/resume", $resume)->assertNoContent();
         $this->postJson("$url/suspend", $suspend)->assertNoContent();
@@ -293,8 +299,8 @@ trait ProjectContinuationHttpScenarios
         self::assertSame($this->yesterday, $project->actual_start_date->toDateString());
         app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 60, 'Stocked');
         app(Stocking::class)->register($this->fo, $project, $otherUnit, $this->today, 40, 'Previously stocked', ProjectFundingSource::Association);
-        $this->postJson("$url/suspend", $this->statusPayload())->assertNoContent();
-        $this->postJson("$url/resume", $this->statusPayload('Reviewed again'))->assertNoContent();
+        $this->postJson("$url/suspend", $this->statusPayload($project))->assertNoContent();
+        $this->postJson("$url/resume", $this->statusPayload($project, 'Reviewed again', true))->assertNoContent();
         self::assertSame(ProjectStatus::Ongoing, $project->refresh()->workflow_status);
         $this->getJson("$url/eligibility")->assertExactJson(['self_funded_share_percent' => '40.00', 'eligible_for_review' => false]);
         config(['project-workflow.graduation_thresholds.self_funded_share_percent' => 40]);
@@ -308,7 +314,7 @@ trait ProjectContinuationHttpScenarios
         [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest();
         $base = "/projects/{$project->id}";
         $complete = "$base/status/complete";
-        $form = $this->completionPayload();
+        $form = $this->completionPayload($project);
         $this->actingAs($this->secretary)->postJson($complete, $form)->assertForbidden();
         $report = $this->postJson("$base/issues", $this->issuePayload())->assertCreated()->json('id');
         $this->actingAs($this->admin)->postJson($complete, $form)->assertUnprocessable();
@@ -323,17 +329,21 @@ trait ProjectContinuationHttpScenarios
         $use = $this->postJson($this->financeHarvestUrl($project, $final).'/uses', $this->usePayload('1'))->assertCreated()->json('id');
         $expense = $this->postJson("$base/finance/expenses", $this->expensePayload('20') + ['cycle_id' => $cycle->id])->assertCreated()->json('id');
         $this->actingAs($this->admin)->postJson($complete, $form)->assertUnprocessable();
-        foreach (['sales' => $sale, 'uses' => $use, 'expenses' => $expense] as $type => $id) {
-            $this->postJson($complete, $form)->assertUnprocessable();
-            $this->postJson("$base/finance/$type/$id/review", $this->reviewPayload())->assertNoContent();
+        $this->assertDatabaseHas('project_harvest_uses', ['id' => $use, 'status' => 'verified']);
+        foreach (['sales' => $sale, 'expenses' => $expense] as $type => $id) {
+            $this->actingAs($this->admin)->postJson($complete, $form)->assertUnprocessable();
+            $this->actingAs($this->fo)->postJson("$base/finance/$type/$id/review", $this->reviewPayload($id))->assertNoContent();
         }
+        $this->resolveCompletionIssue($base, $report);
+        $this->postJson($complete, $form)->assertUnprocessable()->assertSee('Project conditions changed');
+        $form = $this->completionPayload($project);
         $this->postJson($complete, ['bfar_confirmed' => false] + $form)->assertUnprocessable()->assertJsonValidationErrors('bfar_confirmed');
         $this->postJson($complete, ['reason' => ' '] + $form)->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->postJson($complete, ['actual_end_on' => $this->future()] + $form)->assertUnprocessable();
         $this->postJson($complete, ['actual_end_on' => $this->yesterday] + $form)->assertUnprocessable();
         $this->postJson($complete, $form)->assertNoContent();
         $this->postJson($complete, $form)->assertNoContent();
-        $this->postJson($complete, $this->completionPayload())->assertUnprocessable();
+        $this->postJson($complete, $this->completionPayload($project))->assertUnprocessable();
         self::assertSame(ProjectStatus::Completed, $project->refresh()->workflow_status);
         self::assertSame($this->admin->id, $project->closed_by);
         self::assertSame($this->today, $project->end_date->toDateString());
@@ -361,7 +371,7 @@ trait ProjectContinuationHttpScenarios
                 DB::rollBack();
             }
         }
-        $this->postJson("$base/status/suspend", $this->statusPayload())->assertUnprocessable();
+        $this->postJson("$base/status/suspend", $this->statusPayload($project))->assertUnprocessable();
         $this->post($gallery, $photoForm, ['Accept' => 'application/json'])->assertUnprocessable();
         $this->patchJson("$gallery/{$photo->id}", ['published' => true])->assertUnprocessable();
         $this->actingAs($this->fo)->getJson($audit)->assertForbidden();
@@ -378,7 +388,7 @@ trait ProjectContinuationHttpScenarios
     {
         [$project, $cycle, $treasurer] = $this->financeHarvest(final: true);
         $url = "/projects/{$project->id}/status/complete";
-        $form = $this->completionPayload();
+        $form = $this->completionPayload($project);
         $config = config('database.connections.pgsql');
         self::assertSame(['pgsql', '127.0.0.1', '55433', 'assocmap_phase1_test', 'disable'], array_map(fn ($key) => $config[$key], ['driver', 'host', 'port', 'database', 'sslmode']));
         self::assertEmpty($config['url'] ?? null);
@@ -407,7 +417,8 @@ trait ProjectContinuationHttpScenarios
         $expense = $this->actingAs($treasurer)->postJson($finance, $this->expensePayload('50') + ['cycle_id' => $cycle->id])
             ->assertCreated()->json('id');
         $this->actingAs($this->admin)->postJson($url, $form)->assertUnprocessable();
-        $this->postJson("$finance/$expense/review", $this->reviewPayload())->assertNoContent();
+        $this->actingAs($this->fo)->postJson("$finance/$expense/review", $this->reviewPayload($expense))->assertNoContent();
+        $this->actingAs($this->admin);
         $fail = true;
         ProjectAuditLog::creating(function (ProjectAuditLog $entry) use ($project, &$fail): void {
             if ($fail && $entry->project_id === $project->id && $entry->action === 'project_complete') {
@@ -433,7 +444,8 @@ trait ProjectContinuationHttpScenarios
         $this->postJson($loss, $report)->assertCreated()->assertJsonPath('id', $id);
         $this->postJson($loss, ['operation_key' => Str::uuid()->toString()] + $report)->assertUnprocessable();
         $this->getJson("$root/issues/flags")->assertOk()->assertJsonPath('loss_issue_ids', [$id]);
-        app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 0, loss: ProjectIssue::findOrFail($id));
+        $this->confirmRemaining($cycle, $id);
+        $this->getJson("$root/issues/flags")->assertOk()->assertJsonPath('loss_issue_ids', []);
         $this->postJson($loss, $report)->assertCreated()->assertJsonPath('id', $id);
         $this->postJson("/member$root/issues", [])->assertGone();
         $this->postJson("/member$root/official-issues", [])->assertGone();
@@ -459,13 +471,27 @@ trait ProjectContinuationHttpScenarios
         return UploadedFile::fake()->createWithContent('evidence.png', $png.$suffix);
     }
 
-    private function statusPayload(string $reason = 'Review required'): array
+    private function statusPayload(Project $project, string $reason = 'Review required', bool $reviewed = false): array
     {
-        return ['operation_key' => Str::uuid()->toString(), 'effective_on' => $this->today, 'reason' => $reason];
+        return ['operation_key' => Str::uuid()->toString(), 'effective_on' => $this->today, 'reason' => $reason,
+            'status_version' => app(ProjectStatusTransitions::class)->version($project->fresh())]
+            + ($reviewed ? ['conditions_reviewed' => true] : []);
     }
 
-    private function completionPayload(): array
+    private function resolveCompletionIssue(string $base, string $id): void
     {
-        return ['operation_key' => Str::uuid()->toString(), 'actual_end_on' => $this->today, 'reason' => 'BFAR confirmed graduation', 'bfar_confirmed' => true];
+        $this->actingAs($this->fo)->postJson("$base/issues/$id/assessment", [
+            'operation_key' => (string) Str::uuid(), 'severity' => 'low', 'corrective_action' => 'Inspect', 'follow_up' => 'Verify',
+        ])->assertNoContent();
+        $this->postJson("$base/issues/$id/resolution", [
+            'operation_key' => (string) Str::uuid(), 'resolved_on' => $this->today, 'resolution' => 'Inspected and cleared',
+        ])->assertNoContent();
+        $this->actingAs($this->admin);
+    }
+
+    private function completionPayload(Project $project): array
+    {
+        return ['status_version' => app(ProjectStatusTransitions::class)->version($project->fresh()),
+            'operation_key' => Str::uuid()->toString(), 'actual_end_on' => $this->today, 'reason' => 'BFAR confirmed graduation', 'bfar_confirmed' => true];
     }
 }

@@ -12,6 +12,7 @@
     <x-admin.feedback :validation="false" />
     @include('field-officer.association-navigation', ['selectedAssociation' => $association->id])
 
+    <a class="workspace-button workspace-button-secondary" href="{{ route('field-officer.corrections',$association) }}">Attendance corrections</a>
     <div class="admin-record-sections" id="field-association-panel" role="tabpanel" aria-labelledby="field-association-current-tab">
         <x-admin.association-overview :association="$association" :active-project-count="$activeProjectCount"
             :commodities="$commodities" registration-url="#registration-reference" :show-member-count="true"
@@ -39,6 +40,7 @@
             <h2 id="association-records-heading">Association records</h2>
             <nav class="flex flex-wrap gap-4" aria-label="Association records">
                 <a href="{{ route('field-officer.workspace.association-officers', ['association' => $association->id]) }}">Association Officers</a>
+                <a href="{{ route('field-officer.associations.officers.appoint', $association) }}">Manage association officers</a>
                 <a href="{{ route('membership-applications.index', $association) }}">Review membership applications</a>
             </nav>
             @if ($projects->isNotEmpty())

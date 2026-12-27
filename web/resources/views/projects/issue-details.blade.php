@@ -1,10 +1,14 @@
 <template data-continuation-template="detail" data-title="{{ $issue['title'] }}">
     <div class="inventory-dialog-body">
         <dl class="admin-record-facts continuation-facts">
-            <div><dt>Status</dt><dd><span class="inventory-badge" data-issue-status="{{ $issue['status']->value }}">{{ $issue['status']->name }}</span></dd></div>
+            <div><dt>Status</dt><dd><span class="inventory-badge" data-issue-status="{{ $issue['status']->value }}">{{ isset($issue['loss_state']) ? Str::headline($issue['loss_state']) : $issue['status']->name }}</span></dd></div>
             <div><dt>Category</dt><dd>{{ Str::headline($issue['category']) }}</dd></div>
             <div><dt>Incident date</dt><dd>{{ $issue['incident_on']->format('M j, Y') }}</dd></div>
-            <div><dt>Severity</dt><dd>{{ $issue['severity']?->name ?? 'Awaiting assessment' }}</dd></div>
+            @if (isset($issue['loss_state']))
+                <div><dt>Loss review</dt><dd><a class="admin-record-name" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'cycle' => $issue['cycle_id'], 'harvest_view' => 'harvests']) }}#cycle-harvests">{{ Str::headline($issue['loss_state']) }} · View cycle</a></dd></div>
+            @else
+                <div><dt>Severity</dt><dd>{{ $issue['severity']?->name ?? 'Awaiting assessment' }}</dd></div>
+            @endif
             <div><dt>Reported by</dt><dd>{{ $issue['reporter'] ?: 'Unavailable' }}</dd></div>
             @if ($issue['resolved_on'])
                 <div><dt>Resolved on</dt><dd>{{ $issue['resolved_on']->format('M j, Y') }}</dd></div>

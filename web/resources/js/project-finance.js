@@ -81,7 +81,7 @@ async function submission(form, originalValues) {
     }
     if (originalValues) {
         for (const [name, value] of originalValues) {
-            if (name !== 'reason' && fields.get(name) === value) fields.delete(name);
+            if (!['reason', 'entry_version', 'kind'].includes(name) && fields.get(name) === value) fields.delete(name);
         }
     }
     return prepareProjectWrite(form, fields, Number(form.dataset.expected));
@@ -142,7 +142,7 @@ export function financeDrawer(root) {
                     form.querySelector('[data-finance-available]').textContent = harvest.availableLabel;
                 }
                 configureChoices(form);
-                originalValues = next === 'correct' ? new FormData(form) : null;
+                originalValues = ['correct', 'resubmit', 'propose-correction'].includes(next) ? new FormData(form) : null;
             }
         }
         if (!dialog.open) dialog.showModal();
@@ -230,7 +230,7 @@ export function financeDrawer(root) {
                 pending = null;
                 busy = false;
                 const address = new URL(location.href);
-                if (mode === 'verify' || mode === 'return') {
+                if (['verify', 'return', 'approve-change', 'decline-change'].includes(mode)) {
                     address.searchParams.delete('finance_entry');
                 }
                 if (address.href !== location.href) history.replaceState(history.state, '', address);

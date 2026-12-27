@@ -6,6 +6,7 @@ use App\Models\AccountRole;
 use App\Models\Association;
 use App\Models\Barangay;
 use App\Models\Commodity;
+use App\Models\InventoryAction;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MeetingSnapshots;
 use Tests\Support\TestEnvironmentGuard;
 use Tests\TestCase;
 use Throwable;
@@ -48,9 +50,17 @@ use Throwable;
 final class ProjectPhase2ATest extends TestCase
 {
     use AccountReviewScenarios;
+    use CriticalAccountScenarios;
     use DatabaseTransactions;
+    use FinanceLifecycleScenarios;
+    use InventoryLifecycleScenarios;
+    use MeetingSnapshots;
     use MemberDashboardScenarios;
+    use MembershipLifecycleScenarios;
+    use OfficerContinuityScenarios;
+    use ProductionLossScenarios;
     use ProjectAcceptanceHttpScenarios;
+    use ProjectCompletionScenarios;
     use ProjectContinuationHttpScenarios;
     use ProjectFinanceHttpScenarios;
     use ProjectGalleryScenarios;
@@ -64,9 +74,11 @@ final class ProjectPhase2ATest extends TestCase
     use ProjectReceiptHttpScenarios;
     use ProjectSiteHttpScenarios;
     use ProjectSiteStatusScenarios;
+    use ProjectStatusRequestScenarios;
     use ProjectTimelineHttpScenarios;
     use ProjectTrainingHttpScenarios;
     use ProjectVisitHttpScenarios;
+    use RemainingLifecycleScenarios;
     use SingleActiveMembershipScenarios;
     use SystemUsersScenarios;
 
@@ -261,7 +273,7 @@ final class ProjectPhase2ATest extends TestCase
         $statuses->suspend($this->admin, $project, 'Inspection needed', $this->today);
         $this->denies(fn () => $approval->import($this->fo, $this->association, $this->commodity, $this->pdf('next'), $this->review('1600')), 'current project status');
         $this->denies(fn () => $approval->voidAllocation($this->admin, $project, $unused, 'Duplicate', $this->today), 'current project status');
-        $statuses->resume($this->admin, $project, 'Reviewed', $this->today);
+        $statuses->resume($this->admin, $project, 'Reviewed', $this->today, reviewed: true);
         $approval->voidAllocation($this->admin, $project, $unused, 'Unused, incorrect approval', $this->today);
         self::assertSame($this->admin->id, $unused->refresh()->voided_by);
         self::assertSame('Unused, incorrect approval', ProjectAuditLog::query()->where('record_id', $unused->id)->where('action', 'approval_voided')->sole()->reason);
@@ -279,7 +291,9 @@ final class ProjectPhase2ATest extends TestCase
         $receipt = $record('Secretary absent', 'On leave');
         self::assertSame($this->admin->id, $receipt->recorded_by);
         self::assertStringContainsString('On leave', ProjectAuditLog::query()->where('record_id', $receipt->id)->sole()->reason);
+        $reappoint = $this->vacateTestOffice('secretary');
         self::assertSame($this->fo->id, $receipts->record($this->fo, $project, $input, $this->today, 5, 'pieces', 'Receiver', 'Secretary absent')->recorded_by);
+        $reappoint();
     }
 
     public function test_receipt_rollups_fallback_and_append_only_correction(): void
@@ -290,7 +304,9 @@ final class ProjectPhase2ATest extends TestCase
         self::assertSame(ProjectReceiptStatus::NotReceived, $receipts->balance($this->secretary, $project, $input)['receipt_status']);
         $first = $receipts->record($this->secretary, $project, $input, $this->yesterday, '4800', 'pieces', 'Synthetic Receiver');
         self::assertSame(ProjectReceiptStatus::PartiallyReceived, $receipts->balance($this->admin, $project, $input)['receipt_status']);
+        $reappoint = $this->vacateTestOffice('secretary');
         $second = $receipts->record($this->fo, $project, $input, $this->today, '200', 'Pieces', 'Synthetic Receiver', 'Secretary unavailable');
+        $reappoint();
         self::assertSame($this->fo->id, $second->recorded_by);
         self::assertSame('secretary', $second->covered_role->value);
         self::assertSame($this->today, $second->received_on->toDateString());
@@ -301,6 +317,10 @@ final class ProjectPhase2ATest extends TestCase
         self::assertSame($second->id, $correction->replaces_receipt_id);
         self::assertSame('200.000', $second->refresh()->quantity);
         self::assertSame('4800.000', $first->refresh()->quantity);
+        $balance = $receipts->balance($this->admin, $project, $input);
+        self::assertSame('100.000', $balance['held_excess']);
+        self::assertSame('5000.000', $balance['available']);
+        $receipts->revise($this->fo, $project, $input, $correction, InventoryAction::Verify, ['operation_key' => (string) Str::uuid()]);
         $balance = $receipts->balance($this->admin, $project, $input);
         self::assertSame(ProjectReceiptStatus::ExcessReceived, $balance['receipt_status']);
         self::assertSame(ProjectStockingStatus::Unstocked, $balance['stocking_status']);
@@ -405,7 +425,9 @@ final class ProjectPhase2ATest extends TestCase
         $this->denies(fn () => $sites->recordInstallation($this->fo, $project, $site, $this->today, false, ' '), 'reason');
         $sites->recordInstallation($this->secretary, $project, $site, $this->today, false);
         $this->denies(fn () => $sites->recordInstallation($this->secretary, $project, $site, $this->yesterday, true));
+        $reappoint = $this->vacateTestOffice('secretary');
         $completed = $sites->recordInstallation($this->fo, $project, $site, $this->today, true, 'Secretary away');
+        $reappoint();
         self::assertSame($this->fo->id, $completed->recorded_by);
         self::assertSame($this->today, $project->refresh()->actual_start_date->toDateString());
 
@@ -454,7 +476,7 @@ final class ProjectPhase2ATest extends TestCase
         $guard->ensure($this->admin, $project, 'history');
         $statuses->suspend($this->admin, $project, 'Review', $this->today);
         $this->denies(fn () => $statuses->complete($this->admin, $project, 'Graduation', $this->today));
-        $statuses->resume($this->admin, $project, 'Review complete', $this->today);
+        $statuses->resume($this->admin, $project, 'Review complete', $this->today, reviewed: true);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
 
         $cycle = $this->cycle($project, $unit, 1, ProjectFundingSource::Saad, 5000);
@@ -463,11 +485,11 @@ final class ProjectPhase2ATest extends TestCase
         $project->refresh();
         $guard->ensure($this->admin, $project, 'harvest_or_loss', $cycle);
         $this->denies(fn () => $guard->ensure($this->admin, $project, 'harvest_or_loss'));
-        $statuses->resume($this->admin, $project, 'Cleared', $this->today);
+        $statuses->resume($this->admin, $project, 'Cleared', $this->today, reviewed: true);
         self::assertSame(ProjectStatus::Ongoing, $project->refresh()->workflow_status);
         $this->denies(fn () => $statuses->complete($this->admin, $project, 'Graduation', $this->today), 'Growing');
         $cycle->forceFill(['status' => ProductionCycleStatus::Completed])->save();
-        $this->denies(fn () => $statuses->complete($this->admin, $project, 'Graduation', $this->today), 'pending financial');
+        $this->denies(fn () => $statuses->complete($this->admin, $project, 'Graduation', $this->today), 'pending and returned financial entries and change requests');
         $expense->forceFill(['status' => 'verified', 'reviewed_by' => $this->fo->id, 'reviewed_at' => now()])->save();
 
         $own = $this->cycle($project, $unit, 2, ProjectFundingSource::Association, 3000);

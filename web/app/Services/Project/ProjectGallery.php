@@ -22,7 +22,9 @@ final class ProjectGallery
             return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $action, $data, $id) {
                 // Lock the project before counting, including when the gallery is empty.
                 [$actor, $project] = $this->scoped($actor, $project, 'managePhotos');
-                if (! $project->acceptsMonitoring()) {
+                $reason = null;
+                $withdraw = $action === 'visibility' && in_array($data['published'] ?? null, [false, 0, '0'], true) && $id !== null;
+                if (! $project->acceptsMonitoring() && ! $withdraw) {
                     throw new DomainRuleException('This project is read-only.');
                 }
                 $gallery = ProjectPhoto::query()->where('project_id', $project->id)->whereNull('issue_id');
@@ -31,6 +33,12 @@ final class ProjectGallery
                 }
                 $photo = $id === null ? (new ProjectPhoto)->forceFill(['project_id' => $project->id])
                     : $gallery->lockForUpdate()->findOrFail($id);
+                if (! $project->acceptsMonitoring()) {
+                    $reason = $this->text($data['reason'] ?? null, 'privacy or safety reason');
+                    if (! $photo->published_at) {
+                        throw new DomainRuleException('This photo is already private.');
+                    }
+                }
                 $old = $photo->only(['caption', 'published_at']);
                 $oldPath = $photo->path;
                 if ($action === 'replace' && $photo->published_at && empty($data['confirm'])) {
@@ -38,7 +46,7 @@ final class ProjectGallery
                 }
                 $this->apply($uploads, $photo, $actor, $action, $data);
                 $this->audit->write($actor, $project, 'gallery_'.$action, $photo, now('Asia/Manila')->toDateString(),
-                    old: $old, new: $photo->exists ? $photo->only(['caption', 'published_at']) : null);
+                    reason: $reason, old: $old, new: $photo->exists ? $photo->only(['caption', 'published_at']) : null);
                 if ($oldPath && in_array($action, ['replace', 'remove'], true)) {
                     DB::afterCommit(fn () => GalleryImage::discard($oldPath, $photo->id));
                 }

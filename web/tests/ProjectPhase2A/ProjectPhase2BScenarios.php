@@ -3,6 +3,7 @@
 namespace Tests\ProjectPhase2A;
 
 use App\Models\AccountRole;
+use App\Models\FinanceAcceptance;
 use App\Models\FinanceVerificationStatus;
 use App\Models\HarvestUsePurpose;
 use App\Models\HarvestWeightBasis;
@@ -116,7 +117,7 @@ trait ProjectPhase2BScenarios
         self::assertSame('100.000', $balance());
         self::assertNull($p->refresh()->actual_start_date);
         self::assertSame(ProjectStatus::Suspended, $p->workflow_status);
-        app(ProjectStatusTransitions::class)->resume($this->admin, $p, 'Done', $this->today);
+        app(ProjectStatusTransitions::class)->resume($this->admin, $p, 'Done', $this->today, reviewed: true);
         self::assertSame(ProjectStatus::NotStarted, $p->refresh()->workflow_status);
         self::assertSame(2, ProjectAuditLog::query()->where('project_id', $p->id)->where('action', 'stocking_voided')->count());
     }
@@ -153,34 +154,36 @@ trait ProjectPhase2BScenarios
     public function test_fallback_sale_reservations_review_and_role_changes(): void
     {
         [$p, $i, $u, $t] = $this->production();
+        $reappoint = $this->vacateTestOffice('treasurer');
         $c = app(Stocking::class)->record($this->fo, $p, $u, $i, $this->today, 50, 'First', reason: 'Absent');
         $h = app(Harvests::class)->record($this->fo, $p, $c, ProjectHarvestKind::Partial, $this->today, 40, reason: 'Absent');
         $f = app(Finances::class);
         $sale = $f->sale($this->fo, $p, $h, $this->today, '30.125', '10.01', reason: 'Absent');
+        $reappoint();
         $summary = fn () => $f->summary($t, $p, $c);
-        self::assertSame('0.00', $summary()['gross']);
-        self::assertSame('Harvest Without Sales', $summary()['income_status']);
+        self::assertSame('301.55', $summary()['gross']);
+        self::assertSame('Income Generating', $summary()['income_status']);
         $this->denies(fn () => $f->review($this->fo, $p, $sale, true));
         $this->denies(fn () => $f->sale($t, $p, $h, $this->today, 10, 5));
         $f->useHarvest($t, $p, $h, $this->today, '9.875', HarvestUsePurpose::Retained);
         self::assertSame('0.000', $summary()['available_kg'][$h->id]);
         $this->denies(fn () => $f->review($this->formerFo, $p, $sale, true));
-        $f->review($this->admin, $p, $sale, true);
         $this->denies(fn () => $f->review($this->admin, $p, $sale, true));
         self::assertSame('301.55', $summary()['gross']);
         self::assertNull($summary()['net']);
         self::assertSame($this->fo->id, $sale->refresh()->recorded_by);
-        self::assertSame($this->admin->id, $sale->reviewed_by);
+        self::assertNull($sale->reviewed_by);
+        self::assertSame(FinanceAcceptance::FieldOfficerDirect, $sale->acceptance_method);
         $this->denies(fn () => app(Harvests::class)->correct($this->admin, $p, $c, $h, $this->today, 1, 'Overdraw'));
         DB::table('field_assignments')->where('field_officer_id', $this->fo->id)->update(['field_officer_id' => $this->formerFo->id]);
         $this->fo->forceFill(['role' => AccountRole::Admin])->save();
-        $f->correct($this->admin, $p, $sale, ['unit_price' => '10.00'], 'Price');
+        $this->denies(fn () => $f->correct($this->admin, $p, $sale, ['unit_price' => '10.00'], 'Price'));
         $this->denies(fn () => $f->review($this->fo, $p, $sale, true));
         $this->denies(fn () => $f->review($this->admin, $p, $sale, true));
-        self::assertSame('0.00', $summary()['gross']);
+        self::assertSame('301.55', $summary()['gross']);
     }
 
-    public function test_return_release_and_fo_material_edit_survives_reassignment(): void
+    public function test_return_reserves_stock_and_fo_material_edit_survives_reassignment(): void
     {
         [$p, $i, $u, $t] = $this->production();
         $c = app(Stocking::class)->record($t, $p, $u, $i, $this->today, 10, 'First');
@@ -188,9 +191,12 @@ trait ProjectPhase2BScenarios
         $f = app(Finances::class);
         $sale = $f->sale($t, $p, $h, $this->today, 10, 15);
         $f->review($this->fo, $p, $sale, false, 'Check weight');
-        $f->useHarvest($t, $p, $h, $this->today, 2, HarvestUsePurpose::Spoiled);
-        $this->denies(fn () => $f->resubmit($t, $p, $sale));
-        $this->denies(fn () => $f->resubmit($this->fo, $p, $sale, ['quantity_sold' => 8], 'Treasurer absent'), 'correction');
+        $summary = fn () => $f->summary($t, $p, $c);
+        self::assertSame('0.000', $summary()['available_kg'][$h->id]);
+        self::assertSame('0.00', $summary()['gross']);
+        $this->denies(fn () => $f->useHarvest($t, $p, $h, $this->today, 2, HarvestUsePurpose::Spoiled), 'available kilograms');
+        $this->denies(fn () => $f->resubmit($t, $p, $sale), 'revision reason');
+        $this->denies(fn () => $f->resubmit($this->fo, $p, $sale, ['quantity_sold' => 8], 'Treasurer absent'), 'current Treasurer');
         // Simulate a material FO resubmission persisted by the earlier service.
         $sale->refresh()->forceFill([
             'quantity_sold' => 8, 'status' => FinanceVerificationStatus::PendingVerification,
@@ -200,13 +206,18 @@ trait ProjectPhase2BScenarios
             old: ['quantity_sold' => '10.000'], new: ['quantity_sold' => '8.000', 'material_edit' => true]);
         self::assertSame($t->id, $sale->refresh()->recorded_by);
         self::assertSame(FinanceVerificationStatus::PendingVerification, $sale->status);
-        $this->denies(fn () => $f->review($this->fo, $p, $sale, true));
+        self::assertSame('2.000', $summary()['available_kg'][$h->id]);
+        $f->useHarvest($t, $p, $h, $this->today, 2, HarvestUsePurpose::Spoiled);
+        $this->denies(fn () => $f->review($this->fo, $p, $sale, true), 'Independent');
         DB::table('field_assignments')->where('field_officer_id', $this->fo->id)->update(['field_officer_id' => $this->formerFo->id]);
         $this->fo->forceFill(['role' => AccountRole::Admin])->save();
-        $this->denies(fn () => $f->review($this->formerFo, $p, $sale, true), 'Independent');
-        $this->denies(fn () => $f->review($this->fo, $p, $sale, true), 'Independent');
-        $f->review($this->admin, $p, $sale, true);
-        self::assertSame('120.00', $f->summary($t, $p, $c)['gross']);
+        $this->denies(fn () => $f->review($this->fo, $p, $sale, true), 'cannot perform');
+        $this->denies(fn () => $f->review($this->admin, $p, $sale, true), 'cannot perform');
+        $f->review($this->formerFo, $p, $sale, true);
+        $this->denies(fn () => $f->review($this->formerFo, $p, $sale, true), 'Only pending');
+        self::assertSame($this->formerFo->id, $sale->refresh()->reviewed_by);
+        self::assertSame('0.000', $summary()['available_kg'][$h->id]);
+        self::assertSame('120.00', $summary()['gross']);
         self::assertSame(4, ProjectAuditLog::query()->where('record_id', $sale->id)->count());
     }
 
@@ -241,7 +252,7 @@ trait ProjectPhase2BScenarios
         $loss = $issues->report($t, $p, 'production_loss', 'Lost', $this->today, 'Storm loss', ['cycle_id' => $c]);
         $this->denies(fn () => $issues->report($t, $p, 'production_loss', 'Repeat', $this->today, 'Storm loss', ['cycle_id' => $c]));
         $h = app(Harvests::class);
-        $h->record($t, $p, $c, ProjectHarvestKind::Final, $this->today, 0, loss: $loss);
+        $this->confirmRemaining($c, $loss->id);
         self::assertSame(ProductionCycleStatus::Lost, $c->refresh()->status);
         self::assertSame('Total Production Loss', $h->performance($t, $p, $c)['performance']);
         self::assertNull($h->performance($t, $p, $c)['timing']);
@@ -391,7 +402,7 @@ trait ProjectPhase2BScenarios
         $f = app(Finances::class);
         $this->denies(fn () => $f->sale($this->otherSecretary, $p, $h, $this->today, 3, 10));
         $sale = $f->sale($t, $p, $h, $this->today, 3, 10);
-        $statuses->resume($this->admin, $p, 'Reviewed', $this->today);
+        $statuses->resume($this->admin, $p, 'Reviewed', $this->today, reviewed: true);
         $this->denies(fn () => $statuses->complete($this->admin, $p, 'Done', $this->today, true), 'pending');
         $f->review($this->fo, $p, $sale, true);
         $statuses->complete($this->admin, $p, 'Graduated', $this->today, true);
@@ -421,7 +432,7 @@ trait ProjectPhase2BScenarios
         $this->travelBack();
     }
 
-    public function test_documented_zero_final_preserves_partial_yield_and_sales(): void
+    public function test_confirmed_loss_preserves_partial_yield_and_sales(): void
     {
         if (! DB::selectOne("select to_regclass('assocmap.project_cycles_accepts_zero_final_unique') as marker")->marker) {
             self::markTestSkipped('Apply the reviewed mixed-yield migration to the disposable database first.');
@@ -442,10 +453,11 @@ trait ProjectPhase2BScenarios
         $this->denies(fn () => $service->record($t, $p, $c, ProjectHarvestKind::Partial, $this->today, 0, loss: $loss));
         $this->denies(fn () => $service->record($t, $p, $c, ProjectHarvestKind::Final, $this->today, 0));
         $this->denies(fn () => $service->record($t, $p, $c, ProjectHarvestKind::Final, $this->today, 0, loss: $unrelated));
-        $final = $service->record($t, $p, $c, ProjectHarvestKind::Final, $this->today, 0, loss: $loss);
+        $this->confirmRemaining($c, $loss->id);
         $this->denies(fn () => $service->record($t, $p, $c, ProjectHarvestKind::Final, $this->today, 0, loss: $loss));
 
-        self::assertSame($loss->id, $final->loss_issue_id);
+        self::assertSame($loss->id, $c->refresh()->loss_issue_id);
+        self::assertSame($partial->id, $c->harvests()->sole()->id);
         self::assertSame(ProductionCycleStatus::Completed, $c->refresh()->status);
         self::assertSame(ProductionCycleStatus::Growing, $other->refresh()->status);
         $performance = $service->performance($t, $p, $c);

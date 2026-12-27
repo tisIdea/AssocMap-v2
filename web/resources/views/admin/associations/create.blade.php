@@ -101,7 +101,7 @@
                     </label>
                 @empty
                     <p class="admin-record-empty">No active Field Officer has capacity for an open-ended assignment.
-                        <a href="{{ route('admin.invitations.index') }}">View Field Officer invitations</a>.
+                        <a href="{{ route('admin.invitations.index') }}">View staff invitations</a>.
                     </p>
                 @endforelse
                 @error('field_officer_id')<p id="field-officer-error" class="error">{{ $message }}</p>@enderror

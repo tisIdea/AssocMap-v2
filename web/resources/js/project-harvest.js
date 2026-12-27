@@ -60,9 +60,9 @@ function renderPerformance(panel, config, result) {
     const comparison = panel.querySelector('[data-harvest-comparison]');
     facts(comparison.querySelector('[data-harvest-performance]'), [
         ['Expected harvest date', result.expected_harvest_on ? date(result.expected_harvest_on) : 'No Schedule'],
-        ['Actual final harvest date', result.final_harvest_date ? date(result.final_harvest_date) : 'Awaiting final harvest'],
-        ['Yield comparison', result.performance ?? (result.final_harvest_date ? 'No Estimate' : 'Available after final harvest')],
-        ...(!totalLoss ? [['Timing', result.timing ?? (result.expected_harvest_on ? 'Available after final harvest' : 'No Schedule')]] : []),
+        ['Actual final harvest date', result.final_harvest_date ? date(result.final_harvest_date) : (result.loss_closed_on ? 'Closed by loss on ' + date(result.loss_closed_on) : 'Awaiting final harvest')],
+        ['Yield comparison', result.performance ?? (result.final_harvest_date || result.loss_closed_on ? 'No Estimate' : 'Available after final harvest')],
+        ...(!totalLoss && !result.loss_closed_on ? [['Timing', result.timing ?? (result.expected_harvest_on ? 'Available after final harvest' : 'No Schedule')]] : []),
     ]);
     comparison.hidden = false;
 }
@@ -334,15 +334,13 @@ export function harvestEditor(editor, config, get) {
     const submit = editor.querySelector('[data-production-submit]');
     const initial = submit.textContent;
     let performance;
-    let loss;
     const regular = mode === 'harvest';
-    const zero = mode === 'zero-harvest';
     const report = mode === 'loss';
 
     function updateForm() {
-        if (!regular && !zero) return;
+        if (!regular) return;
         const final = form.elements.kind.value === 'final';
-        form.elements.harvest_date.min = [config.started, final ? performance?.latest_partial_on : '', loss?.incident_on].filter(Boolean).sort().at(-1);
+        form.elements.harvest_date.min = [config.started, final ? performance?.latest_partial_on : ''].filter(Boolean).sort().at(-1);
         if (regular) editor.querySelector('[data-final-notice]').hidden = !final;
         submit.dataset.readyLabel = regular && final ? 'Review Final Harvest' : initial;
         submit.textContent = submit.dataset.readyLabel;
@@ -365,13 +363,8 @@ export function harvestEditor(editor, config, get) {
 
     return {
         async load() {
-            [performance, loss] = await Promise.all([get(config.performance), zero ? get(config.loss).then(result => result.data) : null]);
+            performance = await get(config.performance);
             if (performance.status !== 'growing') throw new Error('This cycle has closed. Refresh the cycle before recording another harvest.');
-            if (zero) {
-                if (!loss) throw new Error('No qualifying same-cycle production loss is available.');
-                form.elements.loss_issue_id.value = loss.id;
-                editor.querySelector('[data-linked-loss]').textContent = `Linked production loss · ${loss.title} · ${date(loss.incident_on)}`;
-            }
             const basis = form.elements.weight_basis;
             if (basis && performance.weight_basis) {
                 basis.value = performance.weight_basis;
@@ -385,7 +378,17 @@ export function harvestEditor(editor, config, get) {
             const title = editor.querySelector('[data-review-title]');
             let entries;
             let notice;
-            if (report) {
+            if (mode.startsWith('loss-')) {
+                title.textContent = editor.querySelector('h2').textContent;
+                entries = [['Reason or findings', form.elements.reason.value]];
+                if (form.elements.incident_on) entries.push(['Incident date', date(form.elements.incident_on.value)]);
+                if (form.elements.title) entries.push(['Incident', form.elements.title.value], ['Description', form.elements.description.value]);
+                const reviewed = form.elements.reviewed_kg;
+                if (reviewed) entries.push(['Harvested yield', kg(reviewed.value)]);
+                notice = reviewed
+                    ? 'Confirming the loss of all remaining stock closes only this cycle. Actual harvests are preserved.'
+                    : 'The report history is retained and the cycle stays Growing.';
+            } else if (report) {
                 title.textContent = 'Confirm Production Loss Report';
                 entries = [['Incident', form.elements.title.value], ['Incident date', date(form.elements.incident_on.value)]];
                 notice = 'The report documents this incident and leaves the production cycle Growing.';
@@ -399,16 +402,13 @@ export function harvestEditor(editor, config, get) {
                 ];
                 notice = 'The correction keeps the original author and updates effective yield and performance.';
             } else {
-                title.textContent = zero ? 'Confirm Zero Final Harvest' : 'Confirm Final Harvest';
+                title.textContent = 'Confirm Final Harvest';
                 entries = [
                     ['Actual final date', date(form.elements.harvest_date.value)],
                     ['Previously harvested', kg(performance?.total_kg)],
                     ['Final quantity', kg(form.elements.quantity.value)],
-                    ...(loss ? [['Linked loss', loss.title], ['Incident date', date(loss.incident_on)]] : []),
                 ];
-                notice = zero
-                    ? 'A zero final preserves previously harvested yield. A wholly unproductive cycle is marked Lost.'
-                    : 'This closes the selected cycle and releases its occupancy. The project and other cycles keep their status.';
+                notice = 'This closes the selected cycle and ends any pending loss review. The project and other cycles keep their status.';
             }
             facts(editor.querySelector('[data-review-facts]'), entries);
             editor.querySelector('[data-review-notice]').textContent = notice;

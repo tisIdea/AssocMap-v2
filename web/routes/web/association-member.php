@@ -25,8 +25,11 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
     });
     Route::prefix('/member/associations/{association}')->group(function () {
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
+        Route::post('/meetings/{meeting}/corrections', [AssociationMeetingController::class, 'correction'])->whereUuid(['association', 'meeting'])->middleware('throttle:30,1')->name('member.meetings.correction');
         Route::get('/applicants', [MembershipApplicationController::class, 'attendance'])->name('membership-applications.attendance');
         Route::get('/roster', [MemberWorkspaceController::class, 'roster'])->name('member.associations.roster');
+        Route::patch('/roster/{membership}', [MemberWorkspaceController::class, 'changeMembership'])
+            ->whereUuid(['association', 'membership'])->middleware('throttle:30,1')->name('member.associations.roster.lifecycle');
         Route::get('/meetings', [AssociationMeetingController::class, 'index'])->name('member.meetings');
         Route::post('/meetings', [AssociationMeetingController::class, 'schedule'])->name('member.meetings.schedule');
         Route::put('/meetings/{meeting}/attendance', [AssociationMeetingController::class, 'attendance'])
@@ -53,7 +56,7 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
 
     Route::patch('/member/associations/{association}/membership-applications', [MembershipApplicationController::class, 'setOpen'])
         ->name('membership-applications.open');
-    Route::post('/member/membership-applications/{application}/decision', [MembershipApplicationController::class, 'decide'])
+    Route::post('/member/membership-applications/{application}/decision', fn () => abort(403))
         ->name('membership-applications.decide');
     Route::post('/member/projects/{project}/issues', [ProjectActivityController::class, 'retired'])
         ->name('member.projects.issues.store');

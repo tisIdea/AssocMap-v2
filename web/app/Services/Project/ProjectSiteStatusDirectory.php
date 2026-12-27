@@ -85,6 +85,7 @@ final class ProjectSiteStatusDirectory
         // Issues::report saves parent links. Older rows can carry just a unit or cycle.
         $open = DB::table('project_issues as i')
             ->whereColumn('i.project_id', 'projects.id')->where('i.status', ProjectIssueStatus::Open)
+            ->whereRaw("i.loss_state is distinct from 'legacy_closed'")
             ->leftJoin('project_harvests as h', 'h.id', '=', 'i.harvest_id')
             ->leftJoin('project_expenses as e', 'e.id', '=', 'i.expense_id')
             ->leftJoin('project_production_cycles as c', 'c.id', '=', DB::raw('coalesce(i.cycle_id, h.cycle_id, e.cycle_id)'))

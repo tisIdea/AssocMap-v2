@@ -40,8 +40,29 @@
                 @if ($entry->reviewed_at)
                     <p>{{ $person($entry->reviewedBy) }} · {{ $date($entry->reviewed_at) }}</p>
                     @if ($entry->review_reason)<p class="break-words">{{ $entry->review_reason }}</p>@endif
-                @else
+                @elseif ($entry->acceptance_method)
+                    <p>{{ $entry->acceptance_method->label() }}</p>
+                    @if ($entry->fallback_reason)<p class="break-words">{{ $entry->fallback_reason }}</p>@endif
+                @elseif ($entry->status === \App\Models\FinanceVerificationStatus::PendingVerification)
                     <p>Awaiting an eligible independent reviewer.</p>
+                @endif
+            </section>
+        @endif
+        @if ($change)
+            <section class="inventory-panel production-facts">
+                <h3>Pending {{ $change->kind }} request</h3>
+                <p>The current amount and stock allocation stay effective until approval.</p>
+                <p class="break-words">{{ $change->reason }}</p>
+                @if ($change->fallback_reason)<p class="break-words">{{ $change->fallback_reason }}</p>@endif
+                @if ($change->proposed_values)
+                    <dl class="admin-record-facts">
+                        @foreach (Arr::except($change->proposed_values, ['evidence_key']) as $field => $value)
+                            <div><dt>Proposed {{ Str::headline($field) }}</dt><dd class="break-words">{{ $value ?? 'Removed' }}</dd></div>
+                        @endforeach
+                    </dl>
+                    @if (isset($change->proposed_values['evidence_key']))
+                        <a class="workspace-button workspace-button-secondary" href="{{ route('projects.finance.sales.change-evidence', [$project, $entry->id, $change->id]) }}">Download proposed evidence</a>
+                    @endif
                 @endif
             </section>
         @endif
@@ -49,11 +70,17 @@
     <footer class="inventory-dialog-footer">
         <a class="workspace-button workspace-button-secondary" href="{{ $listUrl }}">Back to records</a>
         @if (in_array('resubmit', $finance['actions'], true))
-            <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="resubmit">Resubmit unchanged</button>
+            <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="resubmit">Edit and resubmit</button>
         @endif
         @if (in_array('correct', $finance['actions'], true))
-            <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="correct">Correct entry</button>
+            <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="correct">Correct and accept</button>
         @endif
+        @foreach (['withdraw' => 'Withdraw entry', 'propose-correction' => 'Request correction', 'propose-withdrawal' => 'Request withdrawal',
+            'approve-change' => 'Approve request', 'decline-change' => 'Decline request'] as $mode => $label)
+            @if (in_array($mode, $finance['actions'], true))
+                <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="{{ $mode }}">{{ $label }}</button>
+            @endif
+        @endforeach
         @if (in_array('review', $finance['actions'], true))
             <button class="workspace-button workspace-button-secondary" type="button" data-finance-open="return">Return entry</button>
             <button class="workspace-button" type="button" data-finance-open="verify">Verify entry</button>

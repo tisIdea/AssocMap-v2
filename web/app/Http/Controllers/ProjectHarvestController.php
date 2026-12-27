@@ -11,6 +11,7 @@ use App\Models\ProjectProductionCycle;
 use App\Services\Project\DomainRuleException;
 use App\Services\Project\Harvests;
 use App\Services\Project\Issues;
+use App\Services\Project\ProductionLosses;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,11 +40,10 @@ final class ProjectHarvestController extends Controller
     public function store(ProjectHarvestRequest $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
     {
         $data = $request->validated();
-        $loss = isset($data['loss_issue_id']) ? $cycle->issues()->findOrFail($data['loss_issue_id']) : null;
         $harvest = $this->run(fn () => $this->harvests->record(
             $request->user('web'), $project, $cycle, ProjectHarvestKind::from($data['kind']), $data['harvest_date'], (string) $data['quantity'],
             isset($data['weight_basis']) ? HarvestWeightBasis::from($data['weight_basis']) : null,
-            $loss, $data['remarks'] ?? null, $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null, $request->operation(),
+            null, $data['remarks'] ?? null, $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null, $request->operation(),
         ));
 
         return response()->json(['id' => $harvest->id], 201);
@@ -75,6 +75,13 @@ final class ProjectHarvestController extends Controller
         ));
 
         return response()->json(['id' => $issue->id], 201);
+    }
+
+    public function decideLoss(ProjectHarvestRequest $request, Project $project, ProjectProductionCycle $cycle, string $action, ProductionLosses $losses): Response
+    {
+        $this->run(fn () => $losses->decide($request->user('web'), $project, $cycle, $action, $request->validated(), $request->operation()));
+
+        return response()->noContent();
     }
 
     public function performance(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse

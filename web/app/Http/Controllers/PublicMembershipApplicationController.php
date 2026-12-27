@@ -56,7 +56,7 @@ class PublicMembershipApplicationController extends Controller
         }
         // Reject retries before uploading. MembershipApplications checks again under the association lock.
         if (DB::table('membership_applications')->where('association_id', $data['association_id'])
-            ->where('contact_email', Str::lower($data['email']))->exists()) {
+            ->whereIn('status', ['submitted', 'returned', 'verified'])->where('contact_email', Str::lower($data['email']))->exists()) {
             throw ValidationException::withMessages(['email' => 'Contact the association about an existing application.']);
         }
         $reference = (string) Str::uuid();

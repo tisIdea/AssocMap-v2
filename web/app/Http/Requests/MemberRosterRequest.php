@@ -13,6 +13,7 @@ class MemberRosterRequest extends FormRequest
         return [
             'q' => ['nullable', 'string', 'max:150'],
             'position' => ['nullable', Rule::enum(AssociationPosition::class)],
+            'status' => ['sometimes', 'in:archived'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ];
     }

@@ -80,6 +80,19 @@ BEGIN
         OR has_any_column_privilege('assocmap.users', 'SELECT,INSERT,UPDATE') = worker
         OR has_table_privilege('assocmap.projects', 'SELECT') = worker
         OR has_any_column_privilege('assocmap.project_audit_logs', 'INSERT') = worker
+        OR EXISTS (
+            SELECT FROM pg_class WHERE oid = to_regclass('assocmap.project_finance_changes')
+            AND (NOT relrowsecurity OR has_table_privilege(oid, 'UPDATE,DELETE,TRUNCATE')
+                OR has_table_privilege(oid, 'SELECT') = worker OR has_table_privilege(oid, 'INSERT') = worker
+                OR has_column_privilege(oid, 'status', 'UPDATE') = worker
+                OR has_column_privilege(oid, 'proposed_values', 'UPDATE'))
+        )
+        OR EXISTS (
+            SELECT FROM pg_class WHERE oid IN (to_regclass('assocmap.field_officer_transfers'), to_regclass('assocmap.membership_lifecycle_events'))
+            AND (NOT relrowsecurity OR has_any_column_privilege(oid, 'SELECT,UPDATE')
+                OR has_table_privilege(oid, 'DELETE,TRUNCATE')
+                OR has_table_privilege(oid, 'INSERT') = worker)
+        )
         OR NOT has_column_privilege('assocmap.membership_activations','delivery_failed_at','UPDATE') THEN
         RAISE EXCEPTION 'Runtime identity or effective privilege verification failed';
     END IF;

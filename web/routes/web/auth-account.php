@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\FieldOfficerInvitationController;
@@ -11,6 +12,8 @@ Route::middleware('guest:web')->group(function () {
     Route::post('/login', [AdminSessionController::class, 'store'])
         ->middleware('throttle:workspace-login')->name('login.store');
 });
+
+Route::post('/account/returning-member', [MembershipClaimController::class, 'linkReturning'])->middleware('throttle:5,1,returning')->name('account.return');
 
 Route::post('/logout', [AdminSessionController::class, 'destroy'])
     ->middleware('auth:web')->name('logout');
@@ -25,6 +28,14 @@ Route::get('/account/invitations/{token}', [FieldOfficerInvitationController::cl
 Route::post('/account/invitations/{token}', [FieldOfficerInvitationController::class, 'accept'])
     ->where('token', '[a-f0-9]{64}')->middleware(['signed', 'throttle:5,1,invitation-accept'])->name('account.invitation.accept');
 
+Route::prefix('/account/recovery')->controller(AccountRecoveryController::class)->group(function () {
+    Route::get('/', 'show')->name('recovery.show');
+    Route::get('/confirm/{token}', 'show')->where('token', '[a-f0-9]{64}')->name('recovery.finish');
+    Route::post('/confirm/{token}', 'finish')->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,recovery-finish')->name('recovery.apply');
+    foreach (['send', 'verify', 'cancelActivation'] as $method) {
+        Route::post('/'.$method, $method)->block()->middleware('throttle:5,1,recovery-'.$method)->name('recovery.'.$method);
+    }
+});
 Route::get('/account/signup', [MembershipClaimController::class, 'create'])->block()->middleware('throttle:30,1')->name('account.signup');
 Route::post('/account/signup', [MembershipClaimController::class, 'store'])->block()->middleware('throttle:member-activation')->name('account.signup.store');
 Route::middleware('guest:web')->group(function () {
@@ -57,6 +68,12 @@ Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::
 
 Route::middleware('auth:web')->group(function () {
     Route::get('/account/security', [AccountSecurityController::class, 'edit'])->name('account.security');
+    Route::post('/account/security/verify-email', [AccountSecurityController::class, 'sendVerification'])
+        ->middleware('throttle:3,10,mailbox-send')->name('account.mailbox.send');
+    Route::get('/account/security/verify-email/{proof}', [AccountSecurityController::class, 'showVerification'])
+        ->where('proof', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:15,1,mailbox-view'])->name('account.mailbox.show');
+    Route::post('/account/security/verify-email/{proof}', [AccountSecurityController::class, 'verifyMailbox'])
+        ->where('proof', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:5,1,mailbox-verify'])->name('account.mailbox.verify');
     Route::post('/account/security/password', [AccountSecurityController::class, 'changePassword'])
         ->middleware('throttle:5,1,account-password-change')->name('account.password.change');
     Route::post('/account/security/email', [AccountSecurityController::class, 'requestEmailChange'])

@@ -38,6 +38,7 @@ class FieldOfficerDashboard
             ->selectRaw("cast(created_at as text) as queued_at, 'roster' as kind");
         $activeCount = 0;
         $progress = null;
+        $upcoming = collect();
 
         if ($associations->isNotEmpty() && ProjectSchema::available()) {
             $projects = Project::query()->whereIn('projects.association_id', $associationIds)->activeForMonitoring();
@@ -45,6 +46,14 @@ class FieldOfficerDashboard
             if ($activeCount > 0) {
                 $this->addProjectAttention($attentionQuery, $projects);
                 $progress = $this->deliveryProgress($projects, $today);
+                if (ProjectSchema::trainingSchedulingAvailable()) {
+                    $upcoming = $this->projectRows('project_trainings as training', 'training.project_id', $projects)
+                        ->where('training.status', 'Scheduled')
+                        ->whereBetween('training.scheduled_on', [$date, $today->addDays(6)->toDateString()])
+                        ->orderBy('training.scheduled_on')->orderBy('training.scheduled_time')->orderBy('training.id')
+                        ->selectRaw("'training' as kind, training.title, training.scheduled_on as activity_date")
+                        ->get();
+                }
             }
         }
 
@@ -65,7 +74,7 @@ class FieldOfficerDashboard
             'attention' => $attention->map($this->attentionItem(...)),
             'attentionPages' => $attentionPages,
             'progress' => $progress,
-            'upcoming' => collect(),
+            'upcoming' => $upcoming,
         ];
     }
 
@@ -73,6 +82,7 @@ class FieldOfficerDashboard
     {
         $attention->unionAll($this->projectRows('project_issues as issue', 'issue.project_id', $projects)
             ->where('issue.status', ProjectIssueStatus::Open->value)
+            ->where(fn ($row) => $row->whereNull('issue.loss_state')->orWhere('issue.loss_state', '<>', 'legacy_closed'))
             ->select('issue.id', 'issue.id as parent_id', 'issue.project_id', 'issue.title as detail')
             ->selectRaw("cast(issue.submitted_at as text) as queued_at, 'issue' as kind"));
         $attention->unionAll($this->projectRows('project_site_damage as damage', 'damage.project_id', $projects)

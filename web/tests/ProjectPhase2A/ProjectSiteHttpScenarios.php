@@ -273,7 +273,9 @@ trait ProjectSiteHttpScenarios
 
         $this->actingAs($this->fo)->postJson($complete, $event)->assertUnprocessable();
         $this->postJson($complete, $event + ['fallback_reason' => 'Secretary away', 'fo_unavailable_reason' => 'Invalid'])->assertUnprocessable();
+        $reappoint = $this->vacateTestOffice('secretary');
         $completed = $this->postJson($complete, $event + ['fallback_reason' => 'Secretary away'])->assertCreated()->json('id');
+        $reappoint();
         $history = collect($this->getJson($base)->assertOk()->assertJsonCount(2, 'data')->json('data'));
         self::assertSame($this->secretary->id, $history->firstWhere('id', $started)['recorded_by']);
         self::assertSame($this->fo->id, $history->firstWhere('id', $completed)['recorded_by']);
@@ -423,7 +425,7 @@ trait ProjectSiteHttpScenarios
         self::assertSame(ProjectUnitStatus::Planned, $second->refresh()->status);
 
         $statuses = app(ProjectStatusTransitions::class);
-        $statuses->resume($this->admin, $project, 'Repair reviewed', $this->today);
+        $statuses->resume($this->admin, $project, 'Repair reviewed', $this->today, reviewed: true);
         $this->denies($newStock);
         $this->denies($register);
         $statuses->suspend($this->admin, $project, 'Review', $this->today);

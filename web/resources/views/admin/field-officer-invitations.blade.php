@@ -1,17 +1,22 @@
 @extends('layouts.admin')
 
-@section('title', 'Field Officer invitations')
+@section('title', 'Staff invitations')
 
 @section('content')
-    <x-admin.page-header title="Field Officer invitations" description="Invite an officer to create an account and track the invitation." />
+    <x-admin.page-header title="Staff invitations" description="Invite a Field Officer or System Administrator and track their invitation." />
     <x-admin.feedback heading="The invitation could not be updated." />
 
     <div class="admin-record-sections">
         <section class="workspace-card admin-record-panel" aria-labelledby="invite-heading">
-            <div class="admin-record-panel-heading"><h2 id="invite-heading">Invite a Field Officer</h2></div>
-            <form class="admin-inline-form" method="POST" action="{{ route('admin.invitations.store') }}">
+            <div class="admin-record-panel-heading"><h2 id="invite-heading">Invite a staff member</h2></div>
+            <form class="admin-stacked-form" method="POST" action="{{ route('admin.invitations.store') }}">
                 @csrf
-                <x-admin.project-field name="email" label="Officer email" type="email" maxlength="255" required />
+                <x-admin.project-field name="email" label="Staff email" type="email" maxlength="255" required />
+                <x-admin.project-field name="role" label="Staff role" type="select" required help="System Administrators can manage users and invite other administrators.">
+                    <option value="">Choose a staff role</option>
+                    <option value="field_officer" @selected(old('role') === 'field_officer')>Field Officer</option>
+                    <option value="admin" @selected(old('role') === 'admin')>System Administrator</option>
+                </x-admin.project-field>
                 <button class="workspace-button" type="submit">Send invitation</button>
             </form>
         </section>
@@ -47,6 +52,7 @@
                     <li class="admin-record-row">
                         <div>
                             <strong>{{ $invitation->email }}</strong>
+                            <p class="admin-record-note">{{ $invitation->staff_role === 'admin' ? 'System Administrator' : 'Field Officer' }}</p>
                             @if ($status === 'Pending')
                                 <p class="admin-record-note">Expires <time datetime="{{ $expiry->toIso8601String() }}">{{ $expiry->format('M j, Y g:i a') }}</time> PHT</p>
                             @endif
@@ -61,8 +67,21 @@
                                 <form method="POST" action="{{ route('admin.invitations.revoke', $invitation->id) }}">
                                     @csrf
                                     @method('DELETE')
+                                    <input type="hidden" name="revision" value="{{ $invitation->revision }}">
+                                    <label>Cancellation reason<input class="block w-full rounded border p-2" name="reason" maxlength="500" required></label>
                                     <button class="workspace-button workspace-button-secondary" type="submit">Revoke<span class="workspace-sr-only"> invitation to {{ $invitation->email }}</span></button>
                                 </form>
+                                <details class="min-w-0">
+                                    <summary class="cursor-pointer text-blue-800 underline">Correct address</summary>
+                                    <form method="post" action="{{ route('admin.invitations.correct',$invitation->id) }}" class="admin-project-form">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="revision" value="{{ $invitation->revision }}">
+                                        <label>Replacement email<input class="block w-full rounded border p-2" name="email" type="email" required></label>
+                                        <label>Reason<input class="block w-full rounded border p-2" name="reason" maxlength="500" required></label>
+                                        <button class="workspace-button">Replace invitation</button>
+                                    </form>
+                                </details>
                             @endif
                         </div>
                     </li>

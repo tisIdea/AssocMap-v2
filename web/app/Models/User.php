@@ -39,6 +39,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'verified_recovery_phone', 'recovery_request', 'recovery_hash',
         'access_version',
     ];
 
@@ -59,6 +60,11 @@ class User extends Authenticatable
     public function hasVerifiedAssociationIdentity(): bool
     {
         return $this->email_verified_at !== null || $this->roster_identity_verified_at !== null;
+    }
+
+    public function membershipAccessIsRevoked(): bool
+    {
+        return $this->role === AccountRole::AssociationMember && $this->membership_access_revoked_at !== null;
     }
 
     public function recognizedRole(): ?AccountRole

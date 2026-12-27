@@ -106,6 +106,7 @@ class WorkspaceDirectory
         $columns = ['id', 'first_name', 'middle_name', 'last_name', 'email', 'role', 'status', 'created_at', 'activation_rejected_at'];
         if ($enabled) {
             $columns[] = 'admin_suspended_by';
+            $columns[] = 'access_version';
         }
         $rows = $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')
             ->paginate(10, $columns, 'page', (int) ($filters['page'] ?? 1))
@@ -115,14 +116,19 @@ class WorkspaceDirectory
         $members = Membership::query()->whereIn('user_id', $ids)->currentOn($today)
             ->with(['association:id,name', 'associationRole', 'officerTerms'])
             ->get(['id', 'user_id', 'association_id', 'association_role_id', 'association_role_set', 'position'])->groupBy('user_id');
-        $assignments = FieldAssignment::query()->whereIn('field_officer_id', $ids)->currentOn($today)
-            ->with('association:id,name')->get(['field_officer_id', 'association_id'])->groupBy('field_officer_id');
+        $assignments = FieldAssignment::query()->whereIn('field_officer_id', $ids)->endingAfter($today)
+            ->with('association:id,name')->orderBy('starts_on')->get()->groupBy('field_officer_id');
+        $officers = $assignments->isEmpty() ? collect() : User::query()->where('role', AccountRole::FieldOfficer)
+            ->where('status', AccountStatus::Active)->orderBy('last_name')->orderBy('first_name')
+            ->get(['id', 'first_name', 'last_name', 'email']);
         $roles = ['admin' => 'System Administrator', 'field_officer' => 'Field Officer', 'association_member' => 'Association Member'];
         foreach ($rows as $account) {
+            $account->setRelation('coverage', $assignments->get($account->id, collect()));
             $account->display_name = trim(implode(' ', array_filter([$account->first_name, $account->middle_name, $account->last_name]))) ?: 'Invited user';
             $account->affiliations = match ($account->role) {
                 AccountRole::Admin => [],
-                AccountRole::FieldOfficer => $assignments->get($account->id, collect())->pluck('association.name')->all(),
+                AccountRole::FieldOfficer => $account->coverage->filter(fn ($period) => $period->starts_on->toDateString() <= $today)
+                    ->pluck('association.name')->all(),
                 AccountRole::AssociationMember => $members->get($account->id, collect())->map(function (Membership $member) {
                     $positions = array_map(fn (string $code) => AssociationPosition::from($code)->label(), $this->accounts->positions($member));
 
@@ -131,7 +137,7 @@ class WorkspaceDirectory
             };
         }
 
-        return compact('counts', 'rows', 'roles', 'filters', 'enabled') + ['statuses' => AccountStatus::cases()];
+        return compact('counts', 'rows', 'roles', 'filters', 'enabled', 'officers', 'today') + ['statuses' => AccountStatus::cases()];
     }
 
     private function members(Builder $associations, bool $admin): LengthAwarePaginator

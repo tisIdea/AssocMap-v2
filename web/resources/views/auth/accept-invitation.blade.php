@@ -1,8 +1,9 @@
 @extends('layouts.app')
-@section('title', 'Accept Field Officer invitation')
+@php($staffRole = $invitation->staff_role === 'admin' ? 'System Administrator' : 'Field Officer')
+@section('title', 'Accept '.$staffRole.' invitation')
 @section('content')
-    <h1>Accept Field Officer invitation</h1>
-    <p>Invited email <strong>{{ $email }}</strong></p>
+    <h1>Accept {{ $staffRole }} invitation</h1>
+    <p>Invited email <strong>{{ $invitation->email }}</strong></p>
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
     <form method="POST" action="{{ $acceptanceUrl }}">
         @csrf

@@ -18,7 +18,7 @@ class ProjectSiteReadinessController extends Controller
             $actor = $access->lockActor($request->user('web'), 'system_admin', 'field_officer', null);
             $project = $access->lockProject($project);
             if ($actor->staff_role === null) {
-                $access->requireOfficer($actor, $project->association_id, 'secretary');
+                $access->requireSecretaryDuty($actor, $project->association_id);
             } else {
                 $access->requireStaffScope($actor, $project->association_id);
             }

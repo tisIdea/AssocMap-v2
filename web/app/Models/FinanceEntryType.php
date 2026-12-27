@@ -30,12 +30,12 @@ enum FinanceEntryType: string
             self::Investments => ['cycle_id', 'expense_id', 'planned_on', 'source', 'amount'],
         };
         if ($this !== self::Investments) {
-            $fields = [...$fields, 'status', 'reviewed_at'];
+            $fields = [...$fields, 'status', 'reviewed_at', 'acceptance_method', 'entry_version'];
             if ($detail) {
                 $fields = [...$fields, 'reviewed_by', 'review_reason'];
             }
         }
 
-        return ['id', 'submitted_at', ...$fields, ...($detail ? ['recorded_by', 'covered_role'] : [])];
+        return ['id', 'submitted_at', ...$fields, ...($detail ? ['recorded_by', 'covered_role', 'fallback_reason'] : [])];
     }
 }

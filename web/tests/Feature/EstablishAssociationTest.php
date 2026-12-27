@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\Association;
 use App\Models\OfficerTerm;
+use App\Services\AssociationOfficerService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -114,21 +115,22 @@ class EstablishAssociationTest extends AssociationEstablishmentTestCase
     {
         $preview = $this->preview($this->roster());
         $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirectContains('/admin/associations/');
-        $association = Association::query()->firstOrFail();
-        $oldTerm = OfficerTerm::query()->firstOrFail();
+        $association = Association::query()->whereHas('memberships', fn ($query) => $query->where('first_name', 'Member2'))->sole();
+        $oldTerm = OfficerTerm::query()->where('association_id', $association->id)->sole();
         $nextMember = $association->memberships()->where('first_name', 'Member2')->firstOrFail();
 
         $this->travelTo(Carbon::parse('2026-11-29 00:30:00', 'Asia/Manila'));
         $this->patch('/admin/associations/'.$association->id.'/president', [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
             'membership_id' => $nextMember->id,
         ])->assertRedirect('/admin');
-        $this->assertDatabaseCount('officer_terms', 2);
+        self::assertSame(2, OfficerTerm::query()->where('association_id', $association->id)->count());
         $endsOn = $oldTerm->fresh()->getAttribute('ends_on');
         $this->assertInstanceOf(CarbonInterface::class, $endsOn);
         $this->assertSame('2026-11-29', $endsOn->toDateString());
         $this->assertSame($nextMember->id, $association->fresh()->currentPresidentTerm->membership_id);
         $this->get('/admin')->assertSee('Member2 Surname2')->assertDontSee('Member1 Surname1');
-        $this->assertDatabaseCount('field_assignments', 1);
+        self::assertSame(1, DB::table('field_assignments')->where('association_id', $association->id)->count());
 
         DB::table('memberships')->where('id', $nextMember->id)->update(['ended_on' => '2026-11-29']);
         $this->get('/admin')->assertSee('No President recorded');

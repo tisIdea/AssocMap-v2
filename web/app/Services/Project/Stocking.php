@@ -2,7 +2,6 @@
 
 namespace App\Services\Project;
 
-use App\Models\FinanceVerificationStatus;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
@@ -139,7 +138,7 @@ final class Stocking
             [$actor, $project] = $this->scoped($actor, $project, 'recordStocking');
             $this->status->ensure($actor, $project, 'stocking');
             $received = ProjectInputReceipt::query()->whereColumn('input_id', 'project_inputs.id')
-                ->whereDoesntHave('replacement')->selectRaw('coalesce(sum(quantity), 0)');
+                ->effective()->selectRaw('coalesce(sum(quantity), 0)');
             $used = ProjectStocking::query()->whereColumn('input_id', 'project_inputs.id')
                 ->whereNull('voided_at')->selectRaw('coalesce(sum(quantity_used), 0)');
             $balance = '('.$received->toSql().') - ('.$used->toSql().')';
@@ -230,8 +229,9 @@ final class Stocking
             ->where('status', '<>', ProductionCycleStatus::Voided->value)
             ->lockForUpdate()->get();
         if ($cycles->contains('status', ProductionCycleStatus::Growing)
+            || $cycles->contains(fn ($cycle) => $cycle->loss_closed_on?->toDateString() > $date)
             || ProjectHarvest::query()->whereIn('cycle_id', $cycles->modelKeys())->whereNull('voided_at')->where('kind', ProjectHarvestKind::Final->value)->where('harvest_date', '>', $date)->exists()) {
-            throw new DomainRuleException('The unit is busy or the date precedes a final harvest.');
+            throw new DomainRuleException('The unit is busy or the date precedes cycle closure.');
         }
 
         return $unit;
@@ -273,13 +273,20 @@ final class Stocking
             $kg === null => $this->quantity($count),
             default => throw new DomainRuleException('Use a compatible stocking measure.'),
         };
-        // Backdated allocations must leave every later stocking covered on its own date.
-        $receipts = ProjectInputReceipt::query()->where('input_id', $input->id)->whereDoesntHave('replacement')->get();
+        $this->ensureCoverage($input, $date, BigDecimal::of($used)->negated(), $exclude);
+
+        return $used;
+    }
+
+    // A backdated allocation or purchase correction must leave every later stocking covered.
+    public function ensureCoverage(ProjectInput $input, string $date, BigDecimal $change, ?string $exclude = null): void
+    {
+        $receipts = ProjectInputReceipt::query()->where('input_id', $input->id)->effective()->get();
         $stock = ProjectStocking::query()
             ->where('input_id', $input->id)
             ->whereNull('voided_at')->when($exclude, fn ($q) => $q
             ->whereKeyNot($exclude))->get();
-        $changes = [$date => BigDecimal::of($used)->negated()];
+        $changes = [$date => $change];
         foreach ($receipts as $receipt) {
             $key = $receipt->received_on->toDateString();
             $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->plus($receipt->quantity);
@@ -296,8 +303,6 @@ final class Stocking
                 throw new DomainRuleException('Insufficient received stock on the allocation date.');
             }
         }
-
-        return $used;
     }
 
     private function linkInvestment(ProjectProductionCycle $cycle, ?ProjectInvestmentPlan $investment, ?ProjectInput $input): void
@@ -322,9 +327,11 @@ final class Stocking
             $expense = ProjectExpense::query()
                 ->where('project_id', $cycle->project_id)
                 ->whereNull('cycle_id')
+                ->whereNotNull('input_id')
+                ->where('input_id', ProjectExpense::query()->whereKey($plan->expense_id)->select('input_id'))
                 ->where('input_id', $input?->id)
-                ->whereIn('status', [FinanceVerificationStatus::PendingVerification, FinanceVerificationStatus::Verified])
-                ->lockForUpdate()->find($plan->expense_id);
+                ->whereIn('status', Finances::RESERVED)
+                ->lockForUpdate()->first();
             if (! $expense) {
                 throw new DomainRuleException('The investment expense is unavailable.');
             }

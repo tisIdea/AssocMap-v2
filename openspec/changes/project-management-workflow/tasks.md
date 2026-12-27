@@ -1,5 +1,51 @@
 # Tasks
 
+## Phase 7C.6D local regression closure
+
+- [x] Verify sale reservations across return, revision, reassignment, independent review and withdrawal.
+- [x] Restore scheduled training to the assigned Field Officer dashboard and check date, assignment and cancellation filters.
+- [x] Reconcile the disposable ledger, seed the dedicated personal database and verify sign-in, local capture and restart persistence. See [local results](../../../docs/testing/test-results.md#phase-7c6d-local-regression-closure).
+
+## Phase 7C.6B.2B staff invitations and officer continuity
+
+- [x] Show and enforce the reserved staff role through invitation and acceptance.
+- [x] Require current roster revisions and preserve reasoned term endings and succession.
+- [x] Verify independent vacancies, handover and denial of staff meeting overrides.
+- [x] Rehearse the audit column on a disposable copy and record regression and browser results.
+
+## Phase 7C.6B.2A critical account lifecycle fixes
+
+- [x] Gate email recovery on mailbox proof and revoke old sessions and credentials on credential changes.
+- [x] Compare attendance snapshots and target account versions under lock.
+- [x] Verify rollback-only PostgreSQL workflows, desktop and mobile forms, and quality checks.
+
+## Phase 7C.6A project completion, graduation and reopening
+
+- [x] Enforce the ten blockers in the locked status workflow and preserve scoped history, BFAR confirmation and justified correction through reopening and recompletion. See [Phase 7C.6A evidence](../../../docs/testing/test-results.md#phase-7c6a-project-completion-graduation-and-reopening).
+- [x] Check retained public sites, private content, reasoned unpublication, GIS and direct image access on the isolated 54-entry schema.
+- [ ] Rehearse competing committed status changes and populated historical migrations with separate authorization.
+
+## Phase 7C.5B project suspension and resumption
+
+- [x] Verify assigned officer submissions, reassignment, withdrawal, Admin decisions, Critical issue checks, production history and suspended operations. See [Phase 7C.5B evidence](../../../docs/testing/test-results.md#phase-7c5b-project-suspension-and-resumption).
+- [ ] Rehearse competing committed decisions and the populated historical upgrade during separately authorized final testing.
+
+## Phase 7C.5A production loss
+
+- [x] Implement scoped reporting, correction, withdrawal, dismissal, verification, automatic closure and harvest reassessment. Verify the isolated forward migration, rollback-only PostgreSQL cases and desktop/mobile review flow. [Phase 7C.5A evidence](../../../docs/testing/test-results.md#phase-7c5a-production-loss)
+- [ ] Rehearse committed harvest versus confirmation and competing loss decisions with separately authorized synthetic fixtures.
+
+## Phase 7C.4B inventory
+
+- [x] Split deliveries, review excess, correct or withdraw purchases and verify stock, history, access and finance on isolated PostgreSQL and desktop/mobile browsers. [Phase 7C.4B evidence](../../../docs/testing/test-results.md#phase-7c4b-inventory)
+- [ ] Rehearse concurrent distinct HTTP deliveries and competing excess decisions on separately authorized committed synthetic fixtures.
+
+## Phase 7C.4A finance
+
+- [x] Implement direct acceptance, reserved returned sales, verified-change requests and replacement purchase expenses.
+- [x] Verify the bounded PostgreSQL migration, finance regressions and desktop/mobile workflows with rollback-only fixtures.
+- [ ] Exercise two HTTP workers competing on the same finance entry with separately approved committed synthetic fixtures.
+
 ## 1. Schema and access
 
 - [x] 1.1 Align only the pending project migrations and review dependency order and PHP syntax.

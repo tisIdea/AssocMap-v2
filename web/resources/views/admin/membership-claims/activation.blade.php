@@ -39,3 +39,14 @@
         </form>
     </dialog>
 @endforeach
+
+<details>
+    <summary class="cursor-pointer text-blue-800 underline">Resolve abandoned sign-up</summary>
+    <form method="post" class="admin-project-form" action="{{ route('admin.activations.cancel',$item->id) }}">
+        @csrf
+        <input type="hidden" name="request_id" value="{{ $item->request_id }}">
+        <label>Reason<input name="reason" class="block w-full border p-2" required maxlength="500"></label>
+        <label><input type="checkbox" name="identity_checked" required> I confirmed this request is unused.</label>
+        <button class="workspace-button">Cancel pending activation</button>
+    </form>
+</details>

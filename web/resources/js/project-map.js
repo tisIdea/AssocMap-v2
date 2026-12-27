@@ -16,7 +16,7 @@ function publicSite(feature) {
     const { name, project_name, project_id, barangay, municipality, municipality_id, association_id, association_name, membership_applications_open, species, farming_method } = feature.properties ?? {};
     if (!point || !isUuid(project_id) || !isUuid(association_id) || !Number.isSafeInteger(municipality_id)) return null;
     if ([name, project_name, barangay, municipality, association_name].some(value => typeof value !== 'string')) return null;
-    return { id: feature.id, point, name, project: project_name, location: barangay + ', ' + municipality, municipality,
+    return { id: feature.id, point, name, project: feature.properties.status === 'Completed' ? project_name + ' · Completed' : project_name, location: barangay + ', ' + municipality, municipality,
         species: typeof species === 'string' ? species.trim() : '',
         farmingMethod: typeof farming_method === 'string' ? farming_method.trim() : '',
         municipalityId: municipality_id, associationId: association_id, associationName: association_name, accepting: membership_applications_open === true };

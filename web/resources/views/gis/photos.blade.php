@@ -49,5 +49,21 @@
                 </article>
             @endforeach
         </details>
+    @elseif ($photos->whereNotNull('published_at')->isNotEmpty())
+        <details>
+            <summary>Unpublish photos for privacy or safety</summary>
+            @foreach ($photos->whereNotNull('published_at') as $photo)
+                <form class="admin-stacked-form" method="POST" action="{{ route('projects.photos.visibility', [$projectId, $photo]) }}">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="published" value="0">
+                    <img loading="lazy" src="{{ route('projects.photos.preview', [$projectId, $photo]) }}" alt="{{ $photo->caption ?: 'Project photo '.$loop->iteration }}">
+                    <label>Privacy or safety reason for removing this photo from all public sites
+                        <textarea name="reason" required maxlength="2000"></textarea>
+                    </label>
+                    <button class="workspace-button" type="submit">Unpublish photo</button>
+                </form>
+            @endforeach
+        </details>
     @endif
 </section>

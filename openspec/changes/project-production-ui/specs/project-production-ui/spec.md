@@ -131,10 +131,10 @@ The selected production cycle SHALL provide harvest totals, authorized history a
 
 #### Scenario: Report and close with documented loss
 
-- **GIVEN** a Growing cycle without a production loss report and an authorized issue reporter
-- **WHEN** the reporter saves the loss
-- **THEN** the cycle stays Growing and the linked loss becomes available to authorized harvest recorders
-- **AND** a separately confirmed zero final with a qualifying same-cycle loss preserves existing yield, completing the cycle when positive partials exist and marking an entirely unproductive cycle Lost.
+- **GIVEN** an active association member or officer opens a Growing cycle without an unresolved loss
+- **WHEN** the reporter saves a loss of all remaining stock
+- **THEN** the workspace shows Pending Loss Verification, allows eligible harvests and offers the reporter withdrawal or correction after return.
+- **AND** the assigned Field Officer can confirm against current yield, return or dismiss with justification, or document a direct on-site confirmation when no report is unresolved. Show reassessment after harvest changes and preserve final harvest dates separately from loss closure dates. No manual zero harvest action is available.
 
 #### Scenario: Correct or protect a harvest record
 

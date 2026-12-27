@@ -111,6 +111,16 @@ async function getPage(path, page) {
     return response.json();
 }
 
+const revisionLabels = {
+    verify: 'Verify excess',
+    correct_verify: 'Correct and verify excess',
+    return_excess: 'Return excess',
+    resubmit: 'Resubmit excess',
+    withdraw_excess: 'Withdraw excess',
+    correct_purchase: 'Correct purchase quantity',
+    withdraw_purchase: 'Withdraw purchase receipt',
+};
+
 function initializeInventory(root) {
     const config = JSON.parse(root.dataset.projectInventory);
     const find = key => root.querySelector('[data-' + key + ']');
@@ -161,7 +171,7 @@ function initializeInventory(root) {
             container.replaceChildren(element('p', message, 'inventory-empty'));
             return;
         }
-        const headers = ['Input / Category', isSaad ? 'Approved' : 'Funding Source', 'Received', 'Utilized', 'Available'];
+        const headers = ['Input / Category', isSaad ? 'Approved' : 'Funding Source', 'Accepted', 'Utilized', 'Available'];
         if (isSaad) headers.push('Delivery Progress');
         headers.push('Status');
         if (config.canViewHistory) headers.push('Actions');
@@ -184,6 +194,11 @@ function initializeInventory(root) {
         const { balance, unit } = input;
         const item = element('div');
         item.append(element('strong', input.item), element('small', config.categories[input.category]));
+        if (isSaad) {
+            item.append(element('small', 'Verified excess · ' + quantity(balance.verified_excess, unit)));
+            if (Number(balance.direct_excess)) item.append(element('small', 'Direct excess · ' + quantity(balance.direct_excess, unit)));
+            if (Number(balance.held_excess)) item.append(element('small', 'Held for review · ' + quantity(balance.held_excess, unit)));
+        }
         const row = [
             item,
             isSaad ? quantity(input.approved_quantity, unit) : 'Association-Funded',
@@ -269,6 +284,7 @@ function initializeInventory(root) {
         try {
             const result = await getPage(config.history.replace('INPUT_ID', input.id), page);
             if (historyFetch !== request) return;
+            input.balance = result.balance;
             renderHistory(result, input);
             state.textContent = '';
         } catch (error) {
@@ -287,6 +303,8 @@ function initializeInventory(root) {
         ];
         if (input.approved_quantity != null) {
             totals.unshift(['Approved', quantity(input.approved_quantity, input.unit)]);
+            totals.push(['Verified excess', quantity(balance.verified_excess, input.unit)],
+                ['Direct excess', quantity(balance.direct_excess, input.unit)], ['Held excess', quantity(balance.held_excess, input.unit)]);
             if (balance.saad_accomplishment_percent != null) {
                 totals.splice(3, 0, ['Delivery Progress', balance.saad_accomplishment_percent + '%']);
             }
@@ -298,7 +316,7 @@ function initializeInventory(root) {
         panel.append(heading);
         if (result.data.length) {
             panel.append(table(
-                ['Actual Date', 'Quantity', 'Received By', 'Recorded By', 'Capacity', 'Submitted (PH)', 'Status', 'Actions'],
+                ['Actual Date', 'Accepted', 'Received By', 'Recorded By', 'Capacity', 'Submitted (PH)', 'Status', 'Actions'],
                 result.data.map(receipt => historyRow(input, receipt)), 'Delivery transactions',
             ));
         } else {
@@ -323,11 +341,12 @@ function initializeInventory(root) {
     function historyRow(input, receipt) {
         const details = element('details', '', 'inventory-receipt-details');
         details.append(element('summary', 'Details'));
-        const info = [['Receipt ID', receipt.id]];
+        const info = [['Receipt ID', receipt.id], ['Reported quantity', quantity(receipt.reported_quantity, input.unit)]];
         if (receipt.replaces_receipt_id) info.push(['Replaces receipt', receipt.replaces_receipt_id]);
         if (receipt.replacement_id) info.push(['Replacement receipt', receipt.replacement_id]);
         if (receipt.fallback_reason) info.push(['Fallback reason', receipt.fallback_reason]);
-        if (receipt.correction_reason) info.push(['Correction reason', receipt.correction_reason]);
+        if (receipt.excess_explanation) info.push(['Excess explanation', receipt.excess_explanation]);
+        if (receipt.correction_reason) info.push(['Reason', receipt.correction_reason]);
         if (receipt.correction_lock) info.push(['Correction locked', receipt.correction_lock]);
         details.append(metrics(element('dl', '', 'inventory-receipt-audit'), info));
         const actions = element('div', '', 'inventory-actions');
@@ -339,14 +358,33 @@ function initializeInventory(root) {
         } else if (receipt.correction_lock) {
             actions.append(element('small', 'Correction locked'));
         }
+        const state = receipt.excess_status;
+        const flags = element('div', '', 'inventory-flags');
+        if (state) {
+            flags.append(badge(state), element('small', 'Excess · ' + quantity(receipt.excess_quantity, input.unit)));
+        }
+        const purchase = input.funding_source === 'association';
+        if (receipt.replacement_exists) flags.append(badge('replaced'));
+        else if (!state) flags.append(badge(!Number(receipt.quantity) ? 'withdrawn' : receipt.replaces_receipt_id ? 'replacement' : 'recorded'));
+        const addAction = kind => actions.append(button(revisionLabels[kind], event => openEditor(kind, input, receipt, event.currentTarget)));
+        if (!input.voided && !receipt.replacement_exists) {
+            if (receipt.review_deferred) flags.append(element('small', 'Excess review available after resumption'));
+            if (config.canReview && !receipt.review_deferred && state === 'pending') ['verify', 'correct_verify', 'return_excess'].forEach(addAction);
+            if (config.canRevise && state === 'returned') addAction('resubmit');
+            if (config.canRevise && ['pending', 'returned'].includes(state)) addAction('withdraw_excess');
+            if (config.canRevise && purchase && Number(receipt.quantity)) {
+                addAction('correct_purchase');
+                if (!Number(input.balance.utilized)) addAction('withdraw_purchase');
+            }
+        }
         return [
             deliveryDate(receipt.received_on),
             quantity(receipt.quantity, input.unit),
             receipt.receiver_name,
             receipt.recorder_name || 'Recorder unavailable',
-            receipt.covered_role ? label(receipt.covered_role) + ' Fallback' : receipt.replaces_receipt_id ? 'Admin Correction' : 'Direct Recording',
+            receipt.covered_role ? label(receipt.covered_role) + ' Fallback' : receipt.replaces_receipt_id ? 'Revision' : 'Direct Recording',
             receipt.submitted_at ? submissionDate.format(new Date(receipt.submitted_at)) : '—',
-            badge(receipt.replacement_exists ? 'replaced' : receipt.replaces_receipt_id ? 'replacement' : 'recorded'),
+            flags,
             actions,
         ];
     }
@@ -370,11 +408,20 @@ function initializeInventory(root) {
         clearErrors();
         const additional = kind === 'additional';
         const correction = kind === 'correct';
+        const revision = Object.hasOwn(revisionLabels, kind);
+        const changesQuantity = ['correct_verify', 'resubmit', 'correct_purchase'].includes(kind);
+        fields('receipt-fields', !revision || changesQuantity);
+        for (const name of ['received_on', 'receiver_name']) {
+            edit(name).disabled = revision;
+            edit(name).closest('label').hidden = revision;
+        }
         fields('new-input-fields', additional);
-        fields('fallback-fields', !correction && config.fallback);
-        fields('correction-fields', correction);
-        find('receipt-legend').textContent = additional ? 'First Delivery Receipt' : correction ? 'Corrected Receipt' : 'Delivery Receipt';
-        find('receipt-editor-title').textContent = {
+        fields('fallback-fields', !correction && config.fallback && (!revision || config.canRevise));
+        fields('correction-fields', correction || (revision && kind !== 'verify'));
+        find('reason-label').textContent = correction ? 'Reason for correction' : 'Reason for this change';
+        fields('explanation-fields', false);
+        find('receipt-legend').textContent = revision ? 'Updated quantity' : additional ? 'First Delivery Receipt' : correction ? 'Corrected Receipt' : 'Delivery Receipt';
+        find('receipt-editor-title').textContent = revisionLabels[kind] ?? {
             record: 'Record Delivery Receipt',
             additional: 'Add Association-Funded Input',
             correct: 'Correct Delivery Receipt',
@@ -382,14 +429,22 @@ function initializeInventory(root) {
         find('editor-subtitle').textContent = input
             ? input.item + ' · ' + (input.funding_source === 'saad' ? 'SAAD-Approved' : 'Association-Funded')
             : 'Association-Funded';
-        find('quantity-label').textContent = 'Quantity received' + (input ? ' (' + input.unit + ')' : '');
+        find('quantity-label').textContent = (revision && kind !== 'correct_purchase' ? 'Excess only' : 'Quantity received') + (input ? ' (' + input.unit + ')' : '');
         renderEditorSummary(input, receipt);
         find('editor-notice').className = 'inventory-notice ' + (additional ? 'inventory-info' : 'inventory-warning');
         find('editor-notice').textContent = {
+            verify: 'Accept the reported excess once. The original allocation stays unchanged.',
+            correct_verify: 'Only the corrected excess will be added to accepted stock. Explain the difference.',
+            return_excess: 'Tell the Secretary what to correct. The accepted portion remains usable.',
+            resubmit: 'Enter just the corrected excess. It stays on hold until verified.',
+            withdraw_excess: 'Only the held excess will be withdrawn. Accepted stock stays unchanged.',
+            correct_purchase: 'Past stocking must remain covered on each stocking date. Linked expenses stay unchanged.',
+            withdraw_purchase: 'Remove this unused receipt from stock. Linked expenses keep their own review history.',
             record: 'Saved receipts are locked. Check the delivery date, quantity and receiver before confirming.',
             additional: 'This input and its first receipt are saved together. They are excluded from SAAD-approved quantities and delivery accomplishment.',
             correct: 'This correction creates a replacement receipt and keeps the original in the audit history.',
         }[kind];
+        if (changesQuantity) edit('quantity').value = receipt.excess_quantity ?? receipt.quantity;
         if (correction) {
             edit('quantity').value = receipt.quantity;
             edit('received_on').value = receipt.received_on;
@@ -409,7 +464,9 @@ function initializeInventory(root) {
         original.hidden = !receipt;
         if (receipt) {
             original.replaceChildren(element('h3', 'Original Receipt'), metrics(element('dl', '', 'inventory-metrics'), [
-                ['Quantity', quantity(receipt.quantity, input.unit)],
+                ['Accepted', quantity(receipt.quantity, input.unit)],
+                ...(receipt.excess_status ? [['Excess', quantity(receipt.excess_quantity, input.unit)]] : []),
+                ...(receipt.correction_reason ? [['Reason', receipt.correction_reason]] : []),
                 ['Actual Date', deliveryDate(receipt.received_on)],
                 ['Received By', receipt.receiver_name],
             ]));
@@ -429,6 +486,7 @@ function initializeInventory(root) {
         const entered = edit('quantity').value;
         find('excess-warning').hidden = remaining == null || !/^\d{1,13}(\.\d{1,3})?$/.test(entered)
             || thousandths(entered) <= thousandths(remaining);
+        fields('explanation-fields', config.canReview && !find('excess-warning').hidden);
     }
 
     function thousandths(value) {
@@ -469,7 +527,7 @@ function initializeInventory(root) {
         });
         const save = find('save-receipt');
         save.disabled = submitting;
-        save.textContent = submitting ? 'Saving…' : locked ? 'Retry Submission' : {
+        save.textContent = submitting ? 'Saving…' : locked ? 'Retry Submission' : revisionLabels[action.kind] ?? {
             record: 'Confirm & Lock Receipt', additional: 'Save Input and Receipt', correct: 'Confirm Correction',
         }[action.kind];
         find('close-editor').disabled = submitting;
@@ -498,7 +556,7 @@ function initializeInventory(root) {
                 return;
             }
             data.operation_key = crypto.randomUUID();
-            const path = config[kind].replace('INPUT_ID', input?.id ?? '').replace('RECEIPT_ID', receipt?.id ?? '');
+            const path = (config[kind] ?? config.revision.replace('ACTION', kind)).replace('INPUT_ID', input?.id ?? '').replace('RECEIPT_ID', receipt?.id ?? '');
             pending = { path, data, uncertain: false };
         }
         submitting = true;
@@ -517,17 +575,23 @@ function initializeInventory(root) {
                 pending = null;
                 editor.close();
                 const message = {
-                    record: 'Delivery receipt recorded.',
+                    record: result.excess_status === 'pending'
+                        ? 'Accepted ' + quantity(result.accepted, action.input?.unit) + '. Held for review: ' + quantity(result.excess_quantity, action.input?.unit) + '.'
+                        : 'Delivery receipt recorded.',
                     additional: 'Association-funded input and first receipt recorded.',
                     correct: 'Correction recorded. The original receipt is preserved.',
-                }[action.kind];
+                }[action.kind] ?? 'Inventory updated. The original receipt is preserved.';
                 find('inventory-success').textContent = message;
                 find('inventory-success').hidden = false;
                 if (history.open) {
                     find('history-success').textContent = message;
                     find('history-success').hidden = false;
                 }
-                await Promise.all([loadInventory(), history.open ? loadHistory(historyPage) : null]);
+                await loadInventory();
+                if (history.open) {
+                    selectedHistory = inputs.find(item => item.id === selectedHistory.id) ?? selectedHistory;
+                    await loadHistory(1);
+                }
                 if (history.open) history.querySelector('h2').focus();
                 else (add ?? find('input-search')).focus();
                 return;
@@ -537,6 +601,10 @@ function initializeInventory(root) {
             const message = response.status === 422 ? 'Review the receipt information.' :
                 response.status === 429 ? 'Too many attempts. Wait a moment and try again.' : readError(response.status);
             if (!pending.uncertain) pending = null;
+            if (config.canReview && action.kind === 'record' && validation?.excess_explanation) {
+                fields('explanation-fields', true);
+                find('excess-warning').hidden = false;
+            }
             updateEditorState();
             showErrors(pending ? 'Save still unconfirmed. ' + message : message, validation ?? {});
         } catch {

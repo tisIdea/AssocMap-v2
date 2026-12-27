@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Requests\ProjectSiteRequest;
 use App\Models\AccountRole;
+use App\Models\AssociationPosition;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
@@ -12,7 +13,9 @@ use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnit;
 use App\Models\ProjectUnitStatus;
+use App\Services\AssociationAccountAccess;
 use App\Services\Project\DomainRuleException;
+use App\Services\Project\FallbackContext;
 use App\Services\Project\ProjectStatusGuard;
 use App\Services\Project\Sites;
 use App\Services\Project\Units;
@@ -144,10 +147,13 @@ final class ProjectSiteWorkflowController extends Controller
         return [
             'installation_history' => $installationHistory,
             'inspection_history' => $actor->can('manageSite', $project),
-            'record_installation' => $writable && $installationHistory && $this->status->allowsSiteAction($project, 'installation'),
+            'record_installation' => $writable && $installationHistory
+                && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Secretary)
+                && $this->status->allowsSiteAction($project, 'installation'),
             'register_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_create'),
             'inspect_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_or_damage'),
-            'fallback' => $installationHistory && $role !== AccountRole::AssociationMember,
+            'fallback' => $installationHistory && ($role !== AccountRole::AssociationMember
+                || app(AssociationAccountAccess::class)->coversVacancy($actor, $project->association_id, AssociationPosition::Secretary)),
             'fo_reason' => $role === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
             'unit_types' => $unitActions ? $this->units->compatibleTypes($project) : [],
         ];
@@ -187,7 +193,7 @@ final class ProjectSiteWorkflowController extends Controller
         $data = $request->validated();
         $this->write(fn () => $data['published']
             ? $this->sites->publish($request->user('web'), $project, $site, $data['checked_on'])
-            : $this->sites->withdraw($request->user('web'), $project, $site));
+            : $this->sites->withdraw($request->user('web'), $project, $site, $request->validated('reason')));
 
         if (! $request->expectsJson() && $request->query('workspace') === 'project-map') {
             return redirect()->route('project-map.locations.show', $site)

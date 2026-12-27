@@ -34,3 +34,11 @@
 - [x] 5.1 Reuse the staff roster table on the Admin association overview and full roster. Verify the roster data and search with isolated backend tests.
 - [ ] 5.2 Verify the shared table on desktop and mobile. Reserved for KD.
 - [x] 5.3 Reuse the searchable five-member overview preview for assigned Field Officers and verify pagination and assignment scope with isolated feature tests.
+
+## 6. Phase 7C.3B membership lifecycle
+
+- [x] 6.1 Implement President-only archival and restoration with transactional audit and independently preserved account status.
+- [x] 6.2 Implement scoped officer appointment, stale-form checks and Secretary/Treasurer vacancy coverage.
+- [x] 6.3 Verify native PostgreSQL behavior and relevant desktop and mobile workflows.
+
+See [Phase 7C.3B verification](../../../docs/testing/test-results.md#phase-7c3b-membership-lifecycle-and-officer-continuity).

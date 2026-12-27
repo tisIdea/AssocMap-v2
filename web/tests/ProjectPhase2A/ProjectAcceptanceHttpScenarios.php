@@ -26,8 +26,10 @@ trait ProjectAcceptanceHttpScenarios
 
         $delivery = ['unit' => $input->unit];
         $fallback = ['fallback_reason' => 'Secretary unavailable'] + $delivery + $this->receiptPayload();
+        $reappoint = $this->vacateTestOffice('secretary');
         $receipt = $this->actingAs($this->fo)->postJson($receipts, ['received_on' => $this->yesterday] + $fallback)
             ->assertCreated()->json('id');
+        $reappoint();
         $second = $this->actingAs($this->secretary)->postJson($receipts, $delivery + $this->receiptPayload())->assertCreated()->json('id');
         $this->getJson($receipts)->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('balance.received', '80.000')
             ->assertJsonFragment(['id' => $receipt, 'received_on' => $this->yesterday])
@@ -46,7 +48,7 @@ trait ProjectAcceptanceHttpScenarios
         $this->getJson("$production/stockable-inputs")->assertOk()->assertJsonPath('data.0.available', '10.000');
         $this->getJson("$production/ready-units")->assertOk()->assertJsonCount(0, 'data');
         self::assertSame(ProjectStatus::Ongoing, $project->refresh()->workflow_status);
-        $this->actingAs($this->admin)->postJson("$base/status/complete", $this->completionPayload())->assertUnprocessable();
+        $this->actingAs($this->admin)->postJson("$base/status/complete", $this->completionPayload($project))->assertUnprocessable();
         $this->postJson("$receipts/$receipt/corrections", ['reason' => 'Retest used stock'] + $delivery + $this->receiptPayload())
             ->assertUnprocessable()->assertJsonValidationErrors('receipt');
 
@@ -54,19 +56,20 @@ trait ProjectAcceptanceHttpScenarios
             ->assertCreated()->json('id');
         $this->getJson("$cycleUrl/performance")->assertOk()->assertJsonPath('total_kg', '40.000');
         $funding = $this->submitAcceptanceFinances($project, $cycle, $partial, $treasurerFallback);
-        $this->getJson("$cycleUrl/finance")->assertOk()->assertJsonPath('gross', '0.00');
-        $this->postJson("$base/finance/sales/{$funding['sales']}/review", $this->reviewPayload())->assertUnprocessable();
+        $this->getJson("$cycleUrl/finance")->assertOk()->assertJsonPath('gross', '3000.00');
+        $this->postJson("$base/finance/sales/{$funding['sales']}/review", $this->reviewPayload($funding['sales']))->assertUnprocessable();
         $this->postJson("$cycleUrl/harvests", $this->harvestPayload('final', '30') + $treasurerFallback)->assertCreated();
         $this->getJson("$cycleUrl/performance")->assertOk()->assertJsonPath('total_kg', '70.000');
 
-        $issue = $this->resolveAcceptanceIssue($base);
-        $this->actingAs($this->admin)->postJson("$base/status/resume", $this->statusPayload('Repairs confirmed'))->assertNoContent();
-        $this->postJson("$base/status/complete", $this->completionPayload())->assertUnprocessable();
-        foreach ($funding as $type => $id) {
-            $this->postJson("$base/finance/$type/$id/review", $this->reviewPayload())->assertNoContent();
+        $issue = $this->resolveAcceptanceIssue($base, $project);
+        $this->actingAs($this->admin)->postJson("$base/status/resume", $this->statusPayload($project, 'Repairs confirmed', true))->assertNoContent();
+        foreach (['sales', 'expenses'] as $type) {
+            $id = $funding[$type];
+            $this->postJson("$base/finance/$type/$id/review", $this->reviewPayload($id))->assertForbidden();
         }
+        $this->assertDatabaseHas('project_harvest_uses', ['id' => $funding['uses'], 'status' => 'verified']);
         $this->getJson("$cycleUrl/finance")->assertOk()->assertJsonPath('gross', '3000.00');
-        $this->postJson("$base/status/complete", $this->completionPayload())->assertNoContent();
+        $this->postJson("$base/status/complete", $this->completionPayload($project))->assertNoContent();
         self::assertSame(ProjectStatus::Completed, $project->refresh()->workflow_status);
 
         $history = collect($this->getJson("$base/status/audit")->assertOk()
@@ -162,10 +165,10 @@ trait ProjectAcceptanceHttpScenarios
         ];
     }
 
-    private function resolveAcceptanceIssue(string $base): string
+    private function resolveAcceptanceIssue(string $base, Project $project): string
     {
         $issue = $this->actingAs($this->secretary)->postJson("$base/issues", $this->issuePayload())->assertCreated()->json('id');
-        $this->actingAs($this->admin)->postJson("$base/status/suspend", $this->statusPayload())->assertNoContent();
+        $this->actingAs($this->admin)->postJson("$base/status/suspend", $this->statusPayload($project))->assertNoContent();
         $this->actingAs($this->fo)->postJson("$base/issues/$issue/assessment", [
             'operation_key' => (string) Str::uuid(), 'severity' => 'low', 'corrective_action' => 'Check records', 'follow_up' => 'Confirm resolution',
         ])->assertNoContent();

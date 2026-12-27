@@ -41,7 +41,7 @@ class ProjectSites
                 'application_areas.id', '=', 'association_barangay.municipality_id')
             ->orderBy('project_sites.id')
             ->get(['project_sites.id', 'project_sites.name', 'project_sites.longitude', 'project_sites.latitude',
-                'commodities.name as species', 'projects.production_system', 'projects.id as project_id', 'projects.project_name', 'projects.association_id',
+                'commodities.name as species', 'projects.production_system', 'projects.id as project_id', 'projects.project_name', 'projects.implementation_status', 'projects.association_id',
                 'associations.name as association_name', 'associations.membership_applications_open',
                 'application_areas.id as application_area_id',
                 'barangays.name as barangay', 'municipalities.id as municipality_id', 'municipalities.name as municipality'])
@@ -50,6 +50,7 @@ class ProjectSites
                 'geometry' => ['type' => 'Point', 'coordinates' => [(float) $site->longitude, (float) $site->latitude]],
                 'properties' => [
                     'name' => $site->name, 'project_id' => $site->project_id, 'project_name' => $site->project_name,
+                    ...($site->implementation_status === 'Completed' ? ['status' => 'Completed'] : []),
                     'association_id' => $site->association_id, 'association_name' => $site->association_name,
                     'membership_applications_open' => $site->membership_applications_open && $site->application_area_id !== null,
                     'species' => $site->species, 'farming_method' => $site->production_system,

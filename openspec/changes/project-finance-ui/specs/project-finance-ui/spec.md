@@ -16,7 +16,7 @@ The workspace SHALL expose paginated Sales, Uses, Expenses and Investments histo
 
 ### Requirement: Record and independently review operational finances
 
-The workspace SHALL submit sale, non-sale use, expense, plan, review, resubmission and correction requests through the existing guarded finance routes.
+The workspace SHALL submit sales, non-sale uses, expenses, investment plans, reviews, corrections and withdrawals through guarded finance routes.
 
 #### Scenario: A Treasurer records a harvest allocation
 
@@ -28,10 +28,11 @@ The workspace SHALL submit sale, non-sale use, expense, plan, review, resubmissi
 - **WHEN** the reviewer verifies the record or returns it with a reason
 - **THEN** the server rechecks independence and status and refreshes the queue when the operation is confirmed.
 
-#### Scenario: A returned entry is resubmitted or an administrator corrects a value
+#### Scenario: A financial entry changes
 
-- **WHEN** an authorized actor submits an unchanged resubmission or a material correction with a reason
-- **THEN** the service rechecks eligibility and returns the entry to pending verification.
+- **WHEN** an eligible Treasurer edits or withdraws an unresolved entry, or requests a verified change with a reason
+- **THEN** show the applicable action and current reservation or official-value impact.
+- **AND** distinguish independently verified, directly accepted, and immediate non-sale records. Show when a verified entry is awaiting a decision.
 
 #### Scenario: The network loses a successful response
 

@@ -15,6 +15,7 @@ class SwapAssociationPositionsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'roster_revision' => ['required', 'string', 'size:64'],
             'first_membership_id' => ['required', 'uuid'],
             'second_membership_id' => ['required', 'uuid', 'different:first_membership_id'],
         ];

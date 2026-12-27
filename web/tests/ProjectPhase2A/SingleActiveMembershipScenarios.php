@@ -2,6 +2,7 @@
 
 namespace Tests\ProjectPhase2A;
 
+use App\Models\AccountStatus;
 use App\Models\Association;
 use App\Models\AssociationPosition;
 use App\Models\Membership;
@@ -15,6 +16,7 @@ use App\Services\MembershipEligibility;
 use App\Support\PublicApplicationRequirements;
 use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -89,12 +91,12 @@ trait SingleActiveMembershipScenarios
         $eligible = $this->membershipRecord($this->association);
         $officers = app(AssociationOfficerService::class);
         try {
-            $officers->changePosition($this->admin, $other, $eligible->id, AssociationPosition::President);
+            $officers->changePosition($this->admin, $other, $eligible->id, AssociationPosition::President, app(AssociationOfficerService::class)->rosterRevision($other));
             $this->fail('A different association roster entry was used.');
         } catch (NotFoundHttpException) {
             $this->assertDatabaseMissing('officer_terms', ['membership_id' => $eligible->id]);
         }
-        $officers->changePosition($this->admin, $this->association, $eligible->id, AssociationPosition::President);
+        $officers->changePosition($this->admin, $this->association, $eligible->id, AssociationPosition::President, app(AssociationOfficerService::class)->rosterRevision($this->association));
         $this->assertDatabaseHas('officer_terms', ['membership_id' => $eligible->id, 'position' => 'president']);
 
         $header = implode(',', array_keys(AssociationRosterService::COLUMNS));
@@ -153,17 +155,16 @@ trait SingleActiveMembershipScenarios
         );
         $decide = route('membership-applications.decide', $blockedId);
         $decision = ['decision' => 'approved'];
-        $this->actingAs($president)->postJson($decide, $decision)->assertUnprocessable()
-            ->assertJsonPath('errors.application.0', 'Approval requires officer verification and attendance at three consecutive qualifying meetings.');
+        $this->actingAs($president)->postJson($decide, $decision)->assertForbidden();
 
         DB::table('membership_applications')->whereIn('id', [$blockedId, $cleanId])
             ->update(['consented_at' => AssociationMeetings::databaseInstant(now()->subDays(8)), 'submitted_at' => AssociationMeetings::databaseInstant(now()->subDays(8))]);
         foreach ([6, 5, 4] as $daysAgo) {
             $this->membershipMeeting([$blockedId, $cleanId], $daysAgo, finalized: true);
         }
-        $this->postJson($decide, $decision)->assertUnprocessable()->assertJsonPath('errors.application.0', MembershipEligibility::OVERLAP);
+        $this->postJson($decide, $decision)->assertForbidden();
         $meeting = $this->membershipMeeting([$blockedId, $cleanId], 3);
-        $this->actingAs($this->secretary)->patchJson(route('member.meetings.decide', [$this->association, $meeting]), ['status' => 'finalized'])
+        $this->actingAs($this->secretary)->patchJson(route('member.meetings.decide', [$this->association, $meeting]), $this->meetingSnapshot($meeting) + ['status' => 'finalized'])
             ->assertNoContent();
         $this->assertDatabaseHas('association_meetings', ['id' => $meeting, 'status' => 'finalized']);
         $this->assertDatabaseHas('membership_applications', ['id' => $blockedId, 'status' => 'verified', 'membership_id' => null]);
@@ -256,7 +257,8 @@ trait SingleActiveMembershipScenarios
         foreach ([6, 5, 4] as $daysAgo) {
             $this->membershipMeeting([$id], $daysAgo, finalized: true);
         }
-        $this->postJson($url, $details)->assertOk()->assertJsonPath('status', 'approved');
+        $this->postJson($url, $details)->assertConflict();
+        $this->postJson($url, ['revision' => 1] + $details)->assertOk()->assertJsonPath('status', 'approved');
         $this->assertDatabaseHas('membership_applications', ['id' => $id, 'acceptance_method' => 'automatic']);
         $this->assertNotSame($review, DB::table('membership_applications')->where('id', $id)->value('distinct_identity_review'));
     }
@@ -277,9 +279,7 @@ trait SingleActiveMembershipScenarios
 
     public function test_single_active_membership_rechecks_otp_and_manual_activation_and_admin_approval(): void
     {
-        if (Schema::hasColumn('membership_applications', 'distinct_identity_review')) {
-            $this->markTestSkipped('The installed exclusions prevent creating the required legacy-overlap fixture.');
-        }
+        $exclusionsInstalled = Schema::hasColumn('membership_applications', 'distinct_identity_review');
         $other = $this->membershipOtherAssociation();
         $claims = app(MembershipClaims::class);
         $otpMember = $this->membershipRecord($this->association, ['contact_email' => 'otp@example.test']);
@@ -289,6 +289,8 @@ trait SingleActiveMembershipScenarios
         $manual = $this->activationFixture($manualMember, 'manual', 'manual@example.test');
         $pending = $this->activationFixture($pendingMember, 'manual', 'pending@example.test');
         $claims->requestManualActivation($pending, false);
+        $pendingOwner = $pendingMember->fresh()->user_id;
+        $this->assertNotNull($pendingOwner);
         $code = '123456';
         DB::table('membership_activations')->insert([
             'membership_id' => $otpMember->id, 'request_id' => $otp['request_id'], 'stage' => 'email',
@@ -297,19 +299,35 @@ trait SingleActiveMembershipScenarios
         ]);
 
         foreach ([$otpMember, $manualMember, $pendingMember] as $member) {
-            $person = $member->only(['first_name', 'last_name', 'birth_date', 'identity_key']);
-            UuidRecord::insert(DB::table('memberships'), $person + [
+            $person = $member->only(['first_name', 'last_name', 'birth_date', 'identity_key', 'canonical_identity']);
+            $record = $person + [
                 'association_id' => $other->id, 'joined_on' => $this->today,
-            ]);
+            ];
+            if ($exclusionsInstalled) {
+                try {
+                    DB::transaction(fn () => UuidRecord::insert(DB::table('memberships'), $record));
+                    $this->fail('The native exclusion allowed an overlapping identity.');
+                } catch (QueryException $exception) {
+                    $this->assertSame('23P01', $exception->errorInfo[0]);
+                    $this->assertStringContainsString('memberships_identity_overlap_roster', $exception->errorInfo[2]);
+                }
+
+                // Same name and birth date with a different canonical key requires application review.
+                $record['middle_name'] = 'Different';
+                $record = array_replace($record, RosterIdentity::columns($record));
+            }
+            UuidRecord::insert(DB::table('memberships'), $record);
         }
         $this->membershipValidation(fn () => $claims->verifyActivationCode($otp, $code), 'activation');
         $this->membershipValidation(fn () => $claims->requestManualActivation($manual, false), 'activation');
         $this->membershipValidation(
             fn () => $claims->reviewActivation($this->admin, $pendingMember->id, approve: true),
-            'activation', MembershipEligibility::OVERLAP,
+            'activation', $exclusionsInstalled ? MembershipEligibility::REVIEW : MembershipEligibility::OVERLAP,
         );
         $this->assertNull($otpMember->fresh()->user_id);
         $this->assertNull($manualMember->fresh()->user_id);
+        $this->assertSame($pendingOwner, $pendingMember->fresh()->user_id);
+        $this->assertSame(AccountStatus::Invited, User::findOrFail($pendingOwner)->status);
         $this->assertDatabaseHas('membership_activations', ['membership_id' => $pendingMember->id, 'pending_approval' => true]);
     }
 

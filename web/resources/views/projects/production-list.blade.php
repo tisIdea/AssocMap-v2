@@ -4,7 +4,7 @@
     $title = $active ? 'Active Production Cycles' : 'Cycle History';
     $columns = $active
         ? ['Production Unit and Site', 'Cycle', 'Stocked Quantity', 'Stocking Date', 'Expected Harvest', 'Harvested Quantity', 'Status', 'Actions']
-        : ['Production Unit and Site', 'Cycle', 'Stocking Date', 'Final Harvest Date', 'Expected Yield', 'Actual Yield', 'Performance', 'Status', 'Actions'];
+        : ['Production Unit and Site', 'Cycle', 'Stocking Date', 'Closure Date', 'Expected Yield', 'Actual Yield', 'Performance', 'Status', 'Actions'];
 @endphp
 <section class="inventory-panel" aria-labelledby="production-cycle-list">
     <header><h3 id="production-cycle-list">{{ $title }}</h3></header>
@@ -28,7 +28,7 @@
                         ] : [
                             'Cycle' => $item->cycle_number,
                             'Stocking Date' => $item->started_on->format('M j, Y'),
-                            'Final Harvest Date' => $dateLabel($performance['final_harvest_date'] ?? null),
+                            'Closure Date' => $dateLabel($performance['final_harvest_date'] ?? $performance['loss_closed_on'] ?? null),
                             'Expected Yield' => $item->expected_kg === null ? 'No Estimate' : $formatKg($item->expected_kg),
                             'Actual Yield' => $performance ? $formatKg($performance['total_kg']) : 'Unavailable',
                             'Performance' => $performance
@@ -45,7 +45,9 @@
                         @foreach ($fields as $label => $value)
                             <td><span class="inventory-mobile-label">{{ $label }}</span>{{ $value }}</td>
                         @endforeach
-                        <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-status="{{ $item->status->value }}">{{ Str::headline($item->status->value) }}</span></td>
+                        <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-status="{{ $item->status->value }}">{{ Str::headline($item->status->value) }}</span>
+                            @if ($item->pending_loss)<small>Pending Loss Verification</small>@elseif ($item->loss_closed_on)<small>Confirmed remaining loss</small>@endif
+                        </td>
                         <td><div class="inventory-actions">
                             <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, $details) }}">View Details</a>
                             @if ($active && $records['recordHarvest'])

@@ -6,6 +6,56 @@ Track approved BFAR livelihood interventions and the inputs, units, production, 
 
 ## ADDED Requirements
 
+### Requirement: Preserve officer continuity and staff invitation authority
+
+The system SHALL keep the staff role selected by the inviting Admin and protect officer changes using the current scoped roster.
+
+#### Scenario: Invite a second administrator
+
+- **GIVEN** an active Admin inviting a staff member
+- **WHEN** the recipient accepts the signed link
+- **THEN** show and activate only the reserved role. Reject reused links, role conflicts and unauthorized invitations.
+
+#### Scenario: End a non-presidential term
+
+- **GIVEN** an Admin or the currently assigned Field Officer and a current association officer
+- **WHEN** the staff member ends the term with a reason and current roster revision
+- **THEN** retain membership, account restrictions and term history. Record the reason and actor atomically. Require a successor for a President and reject stale appointments, endings and swaps.
+
+#### Scenario: Cover two actual vacancies
+
+- **GIVEN** the Secretary and Treasurer offices are vacant
+- **WHEN** a current association officer covers either duty with a reason
+- **THEN** preserve attribution and review rules and remove that duty on replacement. Suspension does not vacate an office. Assigned Field Officers may cover actual project vacancies with a reason and the existing direct acceptance rules. They cannot record attendance, finalize or cancel meetings.
+
+### Requirement: Protect account recovery and concurrent lifecycle decisions
+
+The system SHALL require verified mailbox ownership for email recovery, revoke obsolete sessions and credentials, and reject stale attendance and account changes under lock.
+
+#### Scenario: Verify the recovery mailbox separately
+
+- **GIVEN** an active user with an unverified mailbox, including SMS or manual activation
+- **WHEN** the owner confirms an expiring signed link from their profile while authenticated
+- **THEN** enable recovery only for that account and mailbox. Reject expired, changed, replayed and other-account proofs. Keep reset responses generic and throttled and refuse unverified or restricted users at issuance and redemption.
+
+#### Scenario: Change credentials
+
+- **GIVEN** two authenticated sessions and outstanding recovery links
+- **WHEN** a password is reset or changed, or both mailboxes confirm an email change
+- **THEN** rotate the account version and remember token and invalidate old recovery credentials. Only a freshly regenerated session authenticated by the current password may survive a password change.
+
+#### Scenario: Record or finalize attendance
+
+- **GIVEN** a current Secretary or authorized vacancy substitute reviewing a started meeting
+- **WHEN** saving attendance or finalizing without the latest snapshot
+- **THEN** reject the request without replacing attendance or accepting applicants. A fresh confirmation retains the existing acceptance rules. Deny other roles and associations.
+
+#### Scenario: Act on an outdated account
+
+- **GIVEN** an active Admin reviewing another account
+- **WHEN** the target version is absent or changed, even if status has returned to its previous value
+- **THEN** reject the transition without changing sessions, assignments or restrictions. Current requests still require confirmation, reason and all existing safeguards.
+
 ### Requirement: Run project workflows while meeting migrations are pending
 
 Shared project activity views SHALL include authorized project activities when meeting tables are unavailable. Meeting operations and applicant attendance SHALL remain unavailable until their schema is present. Membership approval SHALL still require officer verification and the qualifying attendance streak.
@@ -90,10 +140,31 @@ AssocMap SHALL run local extraction on private digital approval PDFs up to 10 MB
 
 AssocMap SHALL record dated input receipts as append-only lines. It SHALL retain the signed-in recorder and, for a fallback entry, the covered role, reason, event date and submission time. Installation, damage and unit inspection SHALL retain their own history.
 
+#### Scenario: A delivery exceeds the remaining allocation
+
+- **GIVEN** 1,000 approved and 400 accepted
+- **WHEN** the current Secretary or documented vacancy substitute records 800
+- **THEN** accept 600 and hold 200 outside stocking, calendar quantities and official totals
+- **AND** the assigned Field Officer may verify once, return only the excess with a reason or correct and verify with justification. Accepting 150 yields 1,150 received including 150 verified excess.
+- **AND** an assigned Field Officer covering a vacant Secretary position must explain any excess and accepts it directly.
+
+#### Scenario: A returned excess is unresolved
+
+- **GIVEN** pending or returned excess
+- **WHEN** the current Secretary or documented substitute withdraws it with a reason or resubmits a corrected return
+- **THEN** preserve the accepted portion, original submission and all revisions. Block completion until resolved. Reject stale revisions and former office holders.
+
+#### Scenario: A purchase has already supplied production
+
+- **GIVEN** a purchase of 500 usable immediately and 300 consumed
+- **WHEN** the current Secretary or documented substitute corrects the quantity to 450
+- **THEN** keep 150 available, retain expense and stocking links and refuse 299 or withdrawal
+- **AND** allow reasoned withdrawal only while unused. Permit existing inventory corrections and excess review during suspension, block new deliveries and purchases, and keep completed records read-only.
+
 #### Scenario: A second receipt arrives
 
 - **WHEN** an authorized recorder adds a valid receipt for the same approved line
-- **THEN** the balance increases without modifying the first receipt or starting production.
+- **THEN** only the accepted quantity increases the balance without modifying the first receipt or starting production.
 
 #### Scenario: A receipt response is lost
 
@@ -126,7 +197,7 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 
 #### Scenario: An installation event is recorded
 
-- **GIVEN** a current Secretary, assigned Field Officer with documented Secretary unavailability, or Administrator with justified fallback
+- **GIVEN** a current Secretary, assigned Field Officer covering a documented Secretary vacancy, or Administrator with justified fallback
 - **WHEN** the recorder submits a valid start or a completion on or after the recorded start
 - **THEN** the event and its audit retain the actual recorder, event date and any fallback capacity and reason
 - **AND** authorized staff and the current Secretary can read the installation history
@@ -211,7 +282,7 @@ AssocMap SHALL snapshot available production defaults by commodity and system at
 
 ### Requirement: Record harvest outcomes and independently verify finances
 
-AssocMap SHALL track partial and final harvests per cycle and separate verified sales and expenses from pending or returned entries. A verifier SHALL be independent and an entry authored or materially edited by a Field Officer SHALL be reviewed by an Administrator.
+AssocMap SHALL separate independently verified and directly accepted finances from pending or returned entries. The assigned Field Officer SHALL independently review Treasurer and authorized substitute sales and expenses. During an actual Treasurer vacancy, assigned Field Officer fallback with justification SHALL take effect directly. An occupied office still requires formal replacement.
 
 #### Scenario: A Treasurer or authorized fallback records a harvest
 
@@ -228,12 +299,26 @@ AssocMap SHALL track partial and final harvests per cycle and separate verified 
 - **AND** a final cannot precede an active partial and a closed cycle rejects new harvests.
 - **AND** a currently authorized retry with the same operation key and payload returns the original harvest ID even after closure, while a changed payload conflicts and distinct keys allow separate identical partials.
 
-#### Scenario: A final reports documented zero yield
+#### Scenario: Report and recover from an inaccurate loss
 
-- **GIVEN** an authorized reporter separately documented a production loss for the same Growing cycle
-- **WHEN** an authorized recorder submits a zero final dated on or after that incident
-- **THEN** the cycle becomes Lost if its total is zero, or Completed with its previous yield if it has positive partials.
-- **AND** the system rejects standalone zero yield, unrelated or ineligible issues, and zero partials.
+- **GIVEN** an Ongoing or Suspended project and an active member or officer of its association
+- **WHEN** that person reports loss of all remaining stock on a Growing cycle
+- **THEN** the cycle stays Growing with Pending Loss Verification and accepts no second unresolved report.
+- **AND** the reporter may withdraw with a reason or correct and resubmit a returned report. The current assigned Field Officer can return or dismiss with justification. Withdrawal and dismissal permit a new report. All revisions and decisions retain authorship and timestamps.
+
+#### Scenario: Confirm remaining loss
+
+- **GIVEN** a pending report or direct documented on-site findings by the currently assigned Field Officer
+- **WHEN** that officer confirms against the current report version and effective harvest total
+- **THEN** only that cycle closes, as Lost with zero yield or Completed with positive yield. Preserve all actual harvests, sales, stocking and inventory and record the loss separately. No Admin approval or automatic suspension is involved.
+- **AND** manual zero harvests, stale decisions and duplicate closure are rejected. Completed projects remain read-only.
+
+#### Scenario: Harvest during review
+
+- **GIVEN** an unresolved production loss report
+- **WHEN** an authorized recorder adds or corrects a harvest
+- **THEN** the review requires reassessment against current yield, or is superseded if a valid final harvest closes the cycle.
+- **AND** pending, returned and reassessment cases block project completion until resolved.
 
 #### Scenario: An authorized reader views harvest and cycle performance
 
@@ -256,24 +341,37 @@ AssocMap SHALL track partial and final harvests per cycle and separate verified 
 
 #### Scenario: A reviewer opens the pending finance queue
 
-- **WHEN** an assigned Field Officer or Administrator requests pending sales, uses or expenses
+- **WHEN** an assigned Field Officer opens the finance review queue
 - **THEN** the queue shows entries with trustworthy submission history that the reviewer is eligible to review.
-- **AND** a Field Officer's authorship or historical material edit requires independent Administrator review.
+- **AND** the queue includes pending change requests and distinguishes directly accepted entries from independently verified entries.
 - **AND** the system rechecks role, assignment, status and participation in submission or edits when applying either review decision.
 
 #### Scenario: A harvest is allocated to sales and uses
 
 - **WHEN** the current Treasurer or authorized staff with documented Treasurer fallback submits a sale or use
-- **THEN** pending and verified sales and uses reserve the same harvest balance, and the system rejects any quantity above the remaining stock.
-- **AND** a returned entry releases its reservation, and ordinary resubmission preserves the original values while checking the balance again.
-- **AND** an Administrator correction with a reason preserves the original recorder and returns the entry to Pending Verification.
+- **THEN** pending, returned, and accepted sales occupy the same harvest balance. Non-sale uses take effect immediately without income.
+- **AND** the Treasurer may correct and resubmit or withdraw a pending or returned entry with a reason. Withdrawal releases its reservation once.
+- **AND** a justified Field Officer correction of a returned entry can be accepted directly. Preserve original attribution and refresh the balance under lock.
+
+#### Scenario: A verified entry needs correction or withdrawal
+
+- **GIVEN** a verified sale or expense and a current Treasurer or authorized substitute
+- **WHEN** the recorder submits a reasoned correction or withdrawal request
+- **THEN** keep the original official values until the assigned Field Officer approves a current request.
+- **AND** preserve original links, attribution, evidence and revision history. Check balance at approval and reject stale or competing decisions without a second effect.
+
+#### Scenario: A purchase needs a replacement expense
+
+- **GIVEN** an association purchase linked to a returned or withdrawn expense
+- **WHEN** the financial entry changes
+- **THEN** preserve purchase inventory and stocking history. Allow one replacement link after withdrawal and block completion until the purchase has a valid recognized expense.
 
 #### Scenario: An authorized reader requests a cycle's finances
 
 - **WHEN** a reader requests a cycle financial summary
-- **THEN** only verified sales contribute to gross and only verified association-funded expenses contribute to estimated net.
+- **THEN** independently verified and directly accepted sales contribute to gross, and recognized association-funded expenses contribute to estimated net.
 - **AND** a SAAD-funded cycle provides no net value, and an investment amount by itself does not reduce net.
-- **AND** row-level details, buyer information and private evidence remain restricted to the current Treasurer and authorized staff. President and Vice President receive summaries.
+- **AND** row-level details, buyer information and private evidence remain restricted to the current Treasurer, authorized vacancy cover and assigned staff.
 
 #### Scenario: A financial submission is retried
 
@@ -308,19 +406,61 @@ AssocMap SHALL link issues to their relevant project records, preserve severity,
 - **WHEN** the currently assigned Field Officer records critical severity, required action and follow-up
 - **THEN** the issue is flagged for Administrator review and the project status is preserved.
 
+#### Scenario: Submit a status request
+
+- **GIVEN** a currently assigned Field Officer and a Not Started or Ongoing project
+- **WHEN** the officer endorses suspension with a reason
+- **THEN** one pending submission reserves the project, blocks completion and leaves status unchanged.
+- **AND** a Suspended project accepts a resumption request instead. The current officer may withdraw with justification after reassignment, retaining original authorship. Completed projects accept neither request.
+
+#### Scenario: Decide or act directly
+
+- **GIVEN** an Administrator reviews an eligible project
+- **WHEN** the Administrator approves a current submission or directly changes status with a reason and valid effective date
+- **THEN** the project and matching request change once in the same audited transaction. Preserve the original request, decision, reason, actual actors and timestamps.
+- **AND** decline with a reason and withdrawal leave project status unchanged. Reject stale decisions, mismatched requests and out-of-scope actors.
+
 #### Scenario: Resume after reviewing suspension
 
-- **GIVEN** an Administrator reviews a suspended project
-- **WHEN** they resume it with a reason and valid effective date
-- **THEN** it is Not Started when no non-voided stocking history exists and Ongoing otherwise.
+- **GIVEN** a suspended project and a current conditions review
+- **WHEN** an Administrator approves resumption or resumes directly
+- **THEN** recheck the locked project and refuse while any Critical issue is unresolved. Resolution never resumes automatically.
+- **AND** resume as Not Started when no non-voided production cycle exists and Ongoing otherwise.
+
+#### Scenario: Continue eligible work under suspension
+
+- **GIVEN** a Suspended project
+- **WHEN** a user submits an operational write
+- **THEN** reject new deliveries, purchases, stocking, cycle registration, installation and training schedules.
+- **AND** preserve authorized inventory corrections, review of prior excess, financial recording and verification, eligible harvests, loss reporting and review, issues, inspections, clearance, visits and timely training cancellation. Excess first introduced by a correction during suspension awaits resumption.
 
 #### Scenario: Review eligibility or complete a project
 
 - **GIVEN** comparable stocked quantities for a project
 - **WHEN** an authorized viewer requests its graduation eligibility
 - **THEN** the system reports the association-funded share and enables the review flag only with a configured BFAR-confirmed threshold.
-- **AND** completion requires an Administrator to explicitly confirm BFAR graduation, supply a reason and valid actual end date, and pass the locked checks for Growing cycles and pending financial entries.
-- **AND** the completed project remains available for authorized history reads.
+- **AND** only Admin may complete an Ongoing project with explicit BFAR graduation confirmation, reason and valid actual end date. No officer recommendation or automatic threshold is required.
+
+#### Scenario: Enforce all ten completion blockers
+
+- **GIVEN** an Ongoing project under review for completion or recompletion
+- **WHEN** Admin opens the overview or saves completion
+- **THEN** explain each blocker and reject the write under the project lock while any Growing cycle, pending finance verification or change, unlinked purchase without a verified expense, unresolved issue, uncleared site damage, unresolved loss or reassessment, pending excess, unresolved return, future scheduled training or pending suspension endorsement remains.
+- **AND** a resubmission leaves the return unresolved until verification, authorized direct acceptance, formal withdrawal or applicable loss resolution.
+
+#### Scenario: Preserve history and limit changes after completion
+
+- **GIVEN** a Completed project
+- **WHEN** an authorized viewer accesses its records
+- **THEN** retain scoped history, timeline, analytics and already eligible public sites labeled Completed. Keep private records private and reject operational writes.
+- **AND** Admin or the currently assigned Field Officer may unpublish a site or gallery photo with a documented privacy or safety reason. Retain the audit and remove public access immediately, including direct image access and map listings.
+
+#### Scenario: Correct erroneous completion or operational records
+
+- **GIVEN** a Completed project and an Admin with a documented completion error or necessary correction
+- **WHEN** the Admin reopens the current version
+- **THEN** return the project to Ongoing and clear current closure fields while preserving the original closure and BFAR graduation in immutable history.
+- **AND** reject unauthorized, blank, stale or duplicate changes. Record each new completion separately with renewed confirmation, a valid end date and all ten checks.
 
 #### Scenario: Read status and issue audits
 
@@ -337,7 +477,14 @@ AssocMap SHALL derive project summaries and legacy-facing activity history from 
 - **GIVEN** a recorded harvest with a pending sale or a corrected sale awaiting renewed review
 - **WHEN** authorized staff open the legacy and canonical financial summaries
 - **THEN** each effective allocation reserves its quantity once, and only the current verified sale amount contributes to income.
-- **AND** a returned allocation releases its reservation.
+- **AND** a returned sale keeps its reservation. Resubmission replaces the reserved amount once, acceptance recognizes income once, and withdrawal releases the reservation.
+
+#### Scenario: A Field Officer checks upcoming training
+
+- **GIVEN** scheduled training on active projects within and outside the officer's current assignments
+- **WHEN** the officer opens the seven-day dashboard panel
+- **THEN** the panel lists scheduled sessions for assigned active projects from today through the next six Manila dates, ordered by date and time.
+- **AND** cancelled, completed, out-of-window and unassigned sessions are absent. Training scheduled today is labelled Today.
 
 #### Scenario: An unused receipt is corrected
 

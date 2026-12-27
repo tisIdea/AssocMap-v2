@@ -119,7 +119,6 @@
         clearSide(target);
         images[target] = URL.createObjectURL(blob);
         imageFiles[target] = blob;
-        sideState[target] = 'pending';
         preview.src = images[target];
         preview.hidden = false;
         remove.hidden = false;
@@ -127,6 +126,17 @@
         status.hidden = false;
         status.textContent = `Checking the ${target} image…`;
         window.dispatchEvent(new CustomEvent('id-capture-image', { detail: { blob, side: target } }));
+        // The processor reports pending synchronously, before it decodes the image.
+        if (!sideState[target]) {
+            sideState[target] = 'warning';
+            status.dataset.state = 'warning';
+            status.textContent = 'Scanning is unavailable. Enter your details manually.';
+            if (target === 'front') {
+                root.dataset.idTypeCheck = 'unknown';
+                window.dispatchEvent(new CustomEvent('id-front-scan-complete'));
+            }
+            updateSummary();
+        }
     }
     window.addEventListener('id-processing-result', event => {
         const { side: target, state } = event.detail;

@@ -17,9 +17,10 @@ class AssociationPolicy
         return Association::query()->visibleTo($user)->whereKey($associationId)->exists();
     }
 
-    public function managePositions(User $user): bool
+    public function managePositions(User $user, ?Association $association = null): bool
     {
-        return $user->role === AccountRole::Admin && $user->status === AccountStatus::Active;
+        return $user->status === AccountStatus::Active && ($user->role === AccountRole::Admin
+            || ($user->role === AccountRole::FieldOfficer && $association !== null && $this->view($user, $association->id)));
     }
 
     public function actAsOfficer(User $user, string $associationId, string ...$positions): bool

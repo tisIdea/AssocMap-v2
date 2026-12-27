@@ -232,8 +232,14 @@ trait ProjectSiteStatusScenarios
         }
         $harvests->record($treasurer, $project, $early, ProjectHarvestKind::Final, $this->today, 2);
         $loss = $issues->report($treasurer, $project, 'production_loss', 'Lost', $this->today, 'Synthetic', ['cycle_id' => $later]);
-        $harvests->record($treasurer, $project, $later, ProjectHarvestKind::Final, $this->today, 0, loss: $loss);
-        app(ProjectStatusTransitions::class)->complete($this->admin, $project, 'Graduated', $this->today, true);
+        $this->confirmRemaining($later, $loss->id);
+        $transitions = app(ProjectStatusTransitions::class);
+        $this->denies(fn () => $transitions->complete($this->admin, $project, 'Graduated', $this->today, true), 'open issues');
+        $issues->resolve($this->fo, $project, $critical, $this->today, 'Inspection complete');
+        $issues->assess($this->fo, $project, $unitIssue, ProjectIssueSeverity::Low, 'Inspect', 'Verify');
+        $issues->resolve($this->fo, $project, $unitIssue, $this->today, 'Verified');
+        $this->denies(fn () => $transitions->complete($this->admin, $project, 'Graduated', $this->today, true), 'confirmed loss');
+        $transitions->complete($this->admin, $project, 'Graduated', now('Asia/Manila')->toDateString(), true);
         $this->statusPage(['status' => 'Completed'])->assertSee($site->name)->assertSee($sibling->name);
         foreach (['Harvest Overdue', 'Harvest Due Today'] as $flag) {
             $this->statusPage(['flag' => $flag])->assertSee('No sites match');

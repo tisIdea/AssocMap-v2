@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Http\Requests\InventoryRevisionRequest;
 use App\Http\Requests\SaveInputReceiptRequest;
 use App\Models\Project;
 use App\Models\ProjectInput;
@@ -42,10 +43,13 @@ final class ProjectInputInventoryController extends Controller
             $data = DB::transaction(function () use ($request, $actor, $project, $input): array {
                 $balance = $this->receipts->balance($actor, $project, $input);
                 $workspace = $request->boolean('workspace');
-                $canCorrect = $workspace && $input->voided_at === null && $this->status->allowsInputs($project)
+                if ($workspace) {
+                    $project->refresh();
+                }
+                $canCorrect = $workspace && $input->voided_at === null && $this->status->allows($project, 'inventory_change')
                     && ! DevelopmentPreview::enabled($request) && $actor->can('correctEntry', $project);
                 $query = $input->receipts()->select([
-                    'id', 'quantity', 'received_on', 'receiver_name', 'recorded_by', 'covered_role',
+                    'id', 'quantity', 'excess_quantity', 'excess_status', 'excess_explanation', 'received_on', 'receiver_name', 'recorded_by', 'covered_role',
                     'fallback_reason', 'submitted_at', 'replaces_receipt_id', 'correction_reason',
                 ])->withExists('replacement');
                 if ($workspace) {
@@ -56,9 +60,11 @@ final class ProjectInputInventoryController extends Controller
                 }
                 $history = $query->orderByDesc('received_on')->orderByDesc('id')->simplePaginate(25);
                 $locks = $canCorrect ? $this->receipts->correctionLocks($input, $history->getCollection()) : collect();
-                $history->through(function (ProjectInputReceipt $receipt) use ($workspace, $locks, $canCorrect): array {
+                $deferred = $workspace ? $this->receipts->deferredReviews($project, $history->getCollection()->modelKeys()) : collect();
+                $history->through(function (ProjectInputReceipt $receipt) use ($workspace, $locks, $canCorrect, $deferred): array {
                     $row = array_replace($receipt->attributesToArray(), [
                         'received_on' => $receipt->received_on->toDateString(),
+                        'reported_quantity' => $receipt->reportedQuantity(),
                     ]);
                     unset($row['issues_exists']);
                     if (! $workspace) {
@@ -70,6 +76,7 @@ final class ProjectInputInventoryController extends Controller
                     return $row + [
                         'recorder_name' => $recorder ? trim($recorder->first_name.' '.$recorder->last_name) : null,
                         'replacement_id' => $receipt->replacement?->id,
+                        'review_deferred' => $deferred->contains($receipt->id),
                         'can_correct' => $canCorrect && $locks[$receipt->id] === null,
                         'correction_lock' => $locks[$receipt->id] ?? null,
                     ];
@@ -91,6 +98,7 @@ final class ProjectInputInventoryController extends Controller
         return $this->save(fn () => $this->receipts->record(
             $request->user('web'), $project, $input, $data['received_on'], (string) $data['quantity'], $data['unit'],
             $data['receiver_name'], $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null, $data['operation_key'],
+            $data['excess_explanation'] ?? null,
         ));
     }
 
@@ -115,14 +123,22 @@ final class ProjectInputInventoryController extends Controller
         ));
     }
 
+    public function revise(InventoryRevisionRequest $request, Project $project, ProjectInput $input, ProjectInputReceipt $receipt): JsonResponse
+    {
+        return $this->save(fn () => $this->receipts->revise(
+            $request->user('web'), $project, $input, $receipt, $request->action(), $request->validated(),
+        ));
+    }
+
     private function save(Closure $write): JsonResponse
     {
         try {
             $receipt = $write();
         } catch (DomainRuleException $exception) {
-            throw ValidationException::withMessages(['receipt' => $exception->getMessage()]);
+            throw ValidationException::withMessages([$exception->field ?? 'receipt' => $exception->getMessage()]);
         }
 
-        return response()->json(['id' => $receipt->id, 'input_id' => $receipt->input_id], 201);
+        return response()->json(['id' => $receipt->id, 'input_id' => $receipt->input_id,
+            'accepted' => $receipt->quantity, 'excess_status' => $receipt->excess_status, 'excess_quantity' => $receipt->excess_quantity], 201);
     }
 }

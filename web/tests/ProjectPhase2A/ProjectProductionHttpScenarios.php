@@ -3,6 +3,7 @@
 namespace Tests\ProjectPhase2A;
 
 use App\Models\Association;
+use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
 use App\Models\ProjectHarvestKind;
@@ -43,7 +44,9 @@ trait ProjectProductionHttpScenarios
         $this->actingAs($expired)->postJson($stock, $payload)->assertForbidden();
         $this->actingAs($this->fo)->postJson($stock, $payload)->assertUnprocessable();
         $this->postJson($stock, $payload + ['fallback_reason' => 'Away', 'fo_unavailable_reason' => 'Away'])->assertUnprocessable();
+        $reappoint = $this->vacateTestOffice('treasurer');
         $id = $this->postJson($stock, $payload + ['fallback_reason' => 'Treasurer away'])->assertCreated()->json('id');
+        $reappoint();
         $cycle = ProjectProductionCycle::query()->findOrFail($id);
         self::assertSame($this->fo->id, $cycle->recorded_by);
         self::assertSame('treasurer', $cycle->covered_role->value);
@@ -219,8 +222,8 @@ trait ProjectProductionHttpScenarios
 
     public function test_production_http_seaweed_and_restock_investment(): void
     {
+        $this->commodity = Commodity::query()->firstOrCreate(['name' => 'Seaweed']);
         [$project, $input, $first, $treasurer, $second] = $this->production();
-        $this->commodity->forceFill(['name' => 'Seaweed'])->save();
         $kg = $this->extraStockInput($project, 'Seaweed propagules', 'kg');
         $points = $this->extraStockInput($project, 'Planting material', 'points');
         $base = $this->productionUrl($project);
@@ -400,7 +403,10 @@ trait ProjectProductionHttpScenarios
         $this->actingAs($this->otherSecretary)->get($member.'&cycle='.$active)->assertNotFound();
         $this->actingAs($this->formerFo)->get($field)->assertNotFound();
         $this->actingAs($this->fo)->get($field.'&cycle='.$active)->assertOk()->assertSee('Adjust Forecast')->assertSee('View Monitoring');
-        $this->get($field)->assertOk()->assertSee('Register Existing Cycle')->assertSee('Record Stocking')->assertDontSee('Production Defaults');
+        $this->get($field)->assertOk()->assertSee('Register Existing Cycle')->assertDontSee('Record Stocking')->assertDontSee('Production Defaults');
+        $restore = $this->vacateTestOffice('treasurer');
+        $this->get($field)->assertOk()->assertSee('Record Stocking');
+        $restore();
         $this->actingAs($this->admin)->get($admin.'&cycle='.$active)->assertOk()
             ->assertSee('Correct Stocking')->assertSee('Void Stocking')->assertDontSee('View Monitoring');
         $this->get($admin.'&cycle='.Str::uuid())->assertNotFound();

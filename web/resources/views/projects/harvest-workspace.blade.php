@@ -16,10 +16,20 @@
     <button type="button" class="workspace-button workspace-button-secondary justify-self-start" data-harvest-retry hidden>Reload totals</button>
     <dl class="inventory-metrics" aria-label="Cycle harvest totals" data-harvest-metrics hidden></dl>
 
-    @if ($harvest['lossReported'] && $cycle->status === \App\Models\ProductionCycleStatus::Growing)
-        <p class="inventory-notice inventory-warning">Production loss has been documented. The cycle remains open until a final harvest is recorded.</p>
-    @elseif ($harvest['documentedLoss'])
-        <p class="inventory-notice inventory-warning">Documented production loss · {{ $dateLabel($harvest['documentedLoss']->incident_on) }} · {{ $harvest['documentedLoss']->title }}</p>
+    @if ($loss = $harvest['loss'])
+        <section class="inventory-notice {{ $harvest['pendingLoss'] ? 'inventory-warning' : 'inventory-info' }}">
+            <h4>{{ $harvest['pendingLoss'] ? 'Pending Loss Verification' : 'Production loss · '.Str::headline($loss->loss_state) }}</h4>
+            <p>{{ $loss->title }} · {{ $dateLabel($loss->incident_on) }}</p>
+            <p>{{ $loss->description }}</p>
+            <p>Reported by {{ $loss->recordedBy?->first_name }} {{ $loss->recordedBy?->last_name }} · {{ $loss->submitted_at->timezone('Asia/Manila')->format('M j, Y g:i A') }}</p>
+            @if ($harvest['pendingLoss'])
+                <p>The cycle remains open for eligible harvests. A final harvest ends this review.</p>
+                @if ($loss->loss_state === 'returned')<p><strong>Returned for correction</strong> · {{ $loss->loss_note }}</p>@endif
+                @if ($loss->needs_reassessment)<p><strong>Reassessment required</strong> · Harvest records changed. Review the current yield before confirming.</p>@endif
+            @elseif ($loss->resolution)
+                <p>{{ $loss->resolution }}</p>
+            @endif
+        </section>
     @elseif ($harvest['record'])
         <p class="inventory-notice inventory-info">Multiple partial harvests can be recorded while this cycle is Growing. A final harvest closes this cycle and releases its production unit from it.</p>
     @endif

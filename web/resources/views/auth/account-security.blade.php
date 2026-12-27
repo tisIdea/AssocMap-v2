@@ -14,6 +14,13 @@
                 <div><dt>Name</dt><dd>{{ implode(' ', array_filter([$user->first_name, $user->middle_name, $user->last_name], fn ($part) => filled($part))) }}</dd></div>
                 <div><dt>Sign-in email</dt><dd>{{ $user->email }}</dd></div>
             </dl>
+            @if (!$user->email_verified_at)
+                <form method="POST" action="{{ route('account.mailbox.send') }}">
+                    @csrf
+                    <p>Verify your sign-in email before you can use it to reset your password.</p>
+                    <button type="submit">Send verification link</button>
+                </form>
+            @endif
             <div class="admin-record-actions admin-record-panel-actions">
                 <a class="workspace-button" href="#change-email">Change Email</a>
                 <a class="workspace-button" href="#change-password">Change Password</a>

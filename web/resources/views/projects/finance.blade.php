@@ -45,7 +45,8 @@
     };
     $recordCycle = static fn ($record) => in_array($type, [FinanceEntryType::Sales, FinanceEntryType::Uses], true) ? $record->harvest?->cycle : $record->cycle;
     $scope = static fn ($cycle) => $cycle ? implode(' · ', array_filter([$cycle->unit?->site?->name, $cycle->unit?->label, 'Cycle '.$cycle->cycle_number])) : 'Project-wide';
-    $statusLabel = static fn ($record) => $type === FinanceEntryType::Investments ? 'Planned' : Str::headline($record->status->value);
+    $statusLabel = static fn ($record) => $type === FinanceEntryType::Investments ? 'Planned' : ($record->acceptance_method?->label() ?? Str::headline($record->status->value));
+    $change = $finance['change'];
     $person = static fn ($user) => $user ? trim($user->first_name.' '.$user->last_name) : '—';
 @endphp
 @vite('resources/js/project-finance.js')

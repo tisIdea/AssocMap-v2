@@ -49,7 +49,7 @@
                     @foreach ([
                         ['claims', 'Association Account Requests', 'Claim reviews and account approvals', 'Open requests', route('admin.claims.index', ['state' => 'needs-review'])],
                         ['issues', 'Projects with open issues', 'Site monitoring', 'Review projects', route('admin.projects.index', ['attention' => 'open-issues'])],
-                        ['invitations', 'Expired Field Officer invitations', 'System users', 'Manage users', route('admin.invitations.index', ['state' => 'expired'])],
+                        ['invitations', 'Expired staff invitations', 'System users', 'Manage users', route('admin.invitations.index', ['state' => 'expired'])],
                         ['municipalities', 'Municipalities without association', 'Cebu coverage', 'Area management', route('admin.areas.index', ['municipalities' => 'all', 'coverage' => 'no-association'])],
                     ] as [$key, $label, $scope, $action, $url])
                         <li><a href="{{ $url }}"><span>{{ $label }}</span><small>{{ $scope }}</small><strong @if ($key === 'claims') data-account-request-count @endif>{{ number_format($attention[$key] ?? 0) }}</strong><small>{{ $action }}</small></a></li>

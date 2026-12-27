@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\AdminAreaController;
 use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
@@ -24,7 +25,12 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
 
     Route::patch('/admin/users/{account}/status', SystemUserStatusController::class)
         ->whereUuid('account')->middleware('throttle:30,1')->name('admin.users.status');
+    Route::patch('/admin/users/{account}/assignments', [SystemUserStatusController::class, 'reassign'])
+        ->whereUuid('account')->middleware('throttle:30,1')->name('admin.users.reassign');
 
+    Route::post('/admin/recovery', [AccountRecoveryController::class, 'assist'])->middleware('throttle:10,1')->name('admin.recovery');
+    Route::post('/admin/activations/{membership}/cancel', [AccountRecoveryController::class, 'resolve'])->whereUuid('membership')->middleware('throttle:10,1')->name('admin.activations.cancel');
+    Route::patch('/admin/field-officer-invitations/{invitation}', [FieldOfficerInvitationController::class, 'correct'])->whereUuid('invitation')->middleware('throttle:10,1')->name('admin.invitations.correct');
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
     Route::post('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'store'])->middleware('throttle:10,1')->name('admin.invitations.store');
     Route::post('/admin/field-officer-invitations/{invitation}/resend', [FieldOfficerInvitationController::class, 'resend'])
@@ -32,6 +38,7 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
     Route::delete('/admin/field-officer-invitations/{invitation}', [FieldOfficerInvitationController::class, 'revoke'])
         ->name('admin.invitations.revoke');
 
+    Route::post('/admin/membership-claims/return', [MembershipClaimController::class, 'linkReturning'])->middleware('throttle:10,1')->name('admin.claims.return');
     Route::get('/admin/membership-claims', [MembershipClaimController::class, 'index'])->name('admin.claims.index');
     Route::get('/admin/membership-claims/{claim}', [MembershipClaimController::class, 'review'])->whereUuid('claim')->name('admin.claims.review');
     Route::post('/admin/membership-claims/{claim}/approve', [MembershipClaimController::class, 'approve'])

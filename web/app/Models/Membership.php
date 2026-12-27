@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,13 +35,14 @@ class Membership extends Model
 
     protected $dateFormat = 'Y-m-d';
 
-    protected $hidden = ['contact_number', 'contact_email', 'residential_address', 'birth_date', 'sex', 'identity_key', 'canonical_identity'];
+    protected $hidden = ['activation_revision', 'contact_number', 'contact_email', 'residential_address', 'birth_date', 'sex', 'identity_key', 'canonical_identity'];
 
     protected function casts(): array
     {
         return [
             'joined_on' => 'date',
             'ended_on' => 'date',
+            'archived_on' => 'date',
             'birth_date' => 'date',
             'association_role_set' => 'boolean',
             'association_role_starts_on' => 'date',
@@ -105,7 +107,7 @@ class Membership extends Model
     public function scopeForStaffRoster(Builder $query): void
     {
         $query->select('id', 'user_id', 'first_name', 'middle_name', 'last_name', 'suffix', 'fishr_number', 'joined_on', 'ended_on')
-            ->with('user:id,role,status,email_verified_at,roster_identity_verified_at');
+            ->with('user:id,role,status,email_verified_at,roster_identity_verified_at,membership_access_revoked_at');
     }
 
     public function scopeMatchingRosterName(Builder $query, string $search): void
@@ -117,15 +119,32 @@ class Membership extends Model
     public function scopeCurrentOn(Builder $query, string $date): void
     {
         $query->where('memberships.joined_on', '<=', $date)
+            ->where(fn (Builder $period) => $period->whereNull('memberships.archived_on')->orWhere('memberships.archived_on', '>', $date))
             ->where(function (Builder $query) use ($date): void {
                 $query->whereNull('memberships.ended_on')->orWhere('memberships.ended_on', '>', $date);
             });
     }
 
+    public function scopeAwaitingRestoration(Builder $query): void
+    {
+        $query->whereNotNull('memberships.archived_on')->whereDoesntHave('restoredMembership');
+    }
+
+    public function restoredMembership(): HasOne
+    {
+        return $this->hasOne(self::class, 'restored_from_id');
+    }
+
     public function scopeHoldingPositions(Builder $query, array $positions): void
     {
-        $query->where(function (Builder $memberships) use ($positions): void {
-            $memberships->whereHas('associationRole', fn (Builder $role) => $role->whereIn('code', $positions))
+        $recordedTerm = fn () => OfficerTerm::query()->selectRaw('1')->whereColumn('membership_id', 'memberships.id')
+            ->whereColumn('officer_terms.association_id', 'memberships.association_id')
+            ->whereColumn('officer_terms.position', 'association_roles.code');
+        $today = now('Asia/Manila')->toDateString();
+        $query->where(function (Builder $memberships) use ($positions, $recordedTerm, $today): void {
+            $memberships->whereHas('associationRole', fn (Builder $role) => $role->whereIn('code', $positions)
+                ->where(fn (Builder $valid) => $valid->whereNotExists($recordedTerm()->toBase())
+                    ->orWhereExists($recordedTerm()->currentOn($today)->toBase())))
                 ->orWhere(fn (Builder $legacy) => $legacy->where('memberships.association_role_set', false)
                     ->whereHas('associationRole', fn (Builder $role) => $role->where('code', AssociationPosition::Member->value))
                     ->holdingLegacyPositions($positions));

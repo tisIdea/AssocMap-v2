@@ -87,7 +87,7 @@ The system SHALL allow an active Field Officer to view the overview and staff ro
 
 ### Requirement: Assigned Field Officer initial roster import
 
-The system SHALL allow the active, currently assigned Field Officer to preview, correct, review, and submit a CSV for the pending initial roster of an unarchived association. The import SHALL save at least 15 distinct, valid, reviewed members and complete the pending roster in one operation. Officer appointment SHALL use the separate Admin action.
+The system SHALL allow the active, currently assigned Field Officer to preview, correct, review, and submit a CSV for the pending initial roster of an unarchived association. The import SHALL save at least 15 distinct, valid, reviewed members and complete the pending roster in one operation. Officer appointment SHALL use the separate staff action.
 
 #### Scenario: Review and submit a valid CSV
 
@@ -118,21 +118,52 @@ The system SHALL allow the active, currently assigned Field Officer to preview, 
 - **WHEN** an association created before the save-first option is opened after the change
 - **THEN** its roster remains available through the existing staff and member scopes and the association is not eligible for the pending initial roster import.
 
-### Requirement: Association roster is view-only for association accounts
+### Requirement: Association roster and President lifecycle actions
 
-The system SHALL show the roster of current member names and current officer positions to active, verified members of that association, including its officers. Roster edit routes SHALL require staff authorization.
+The system SHALL show the roster of current member names and positions to active, verified members of that association. Profile edit routes SHALL require staff authorization. Only the current President SHALL manage archival and restoration within the association.
 
 #### Scenario: A member or officer views the roster
 
 - **GIVEN** an active, verified association member has a current membership in an unarchived association
 - **WHEN** they open its roster, including while holding a current officer term
 - **THEN** they see current member names and current officer positions, or an empty state when applicable
-- **AND** the response excludes addresses, contact details, demographics, identifiers, attachments, and roster mutation controls.
+- **AND** the response excludes addresses, contact details, demographics, and attachments. Archival and restoration controls are available only to the current President.
 
 #### Scenario: Deny out-of-scope reads and association-account writes
 
 - **WHEN** a member tries to read another association's roster without a current membership, or an association member or officer directly submits a roster edit
 - **THEN** access is denied and roster data remains unchanged.
+
+#### Scenario: Archive with a reason
+
+- **GIVEN** a current President and a different current member of the same association
+- **WHEN** the President archives the member with a reason
+- **THEN** vacate their positions, end their membership and terms, revoke access and sessions, and append the lifecycle audit in one transaction.
+- **AND** if a new roster period started today, reserve its existing nonempty date range through the next Manila day and revoke access immediately.
+
+#### Scenario: Restore as Member
+
+- **GIVEN** an archived membership whose date range has ended
+- **WHEN** the current President restores it
+- **THEN** recheck identity and overlap under lock, create a new Member period, and preserve existing restriction and activation decisions.
+- **AND** duplicate attempts, overlap, or rollback create no new membership period or audit event.
+
+### Requirement: Scoped appointments and vacancy coverage
+
+An Administrator or currently assigned Field Officer SHALL be able to appoint or replace an officer within association scope. Any available current association officer may cover actual Secretary and Treasurer vacancies independently with a documented reason and the usual review requirements. Suspension does not end a term. Only association officers may cover meetings.
+
+#### Scenario: Replace a current officer
+
+- **WHEN** an authorized staff member appoints a replacement using a current roster
+- **THEN** preserve the former term and enforce the position limits.
+- **AND** deny stale forms, expired Field Officer assignments and out-of-scope members.
+
+#### Scenario: Cover a vacancy and hand off unfinished work
+
+- **GIVEN** a vacant Secretary or Treasurer position
+- **WHEN** a current association officer performs that office's duties
+- **THEN** record the actual actor and substitution reason without changing their position or bypassing existing verification.
+- **AND** a replacement immediately takes over unfinished work and former substitutes lose those write permissions.
 
 ### Requirement: Responsive association screens
 

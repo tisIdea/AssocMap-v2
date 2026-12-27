@@ -92,7 +92,8 @@ class AssociationRegistrationService
             $members = $this->applyPresidentSelection($result['members'], $presidentRow);
         }
 
-        $slot = $this->availableOfficerSlot($officer, $today);
+        $slot = FieldAssignment::availableSlot($officer, $today)
+            ?? throw ValidationException::withMessages(['field_officer_id' => 'This officer has no slot available for the full assignment period.']);
         $association = $this->createAssociation($data, $currentActor, $today, $approval === null);
         $this->references->save($association, $data, $attachmentPath);
         $this->createFirstAssignment($association, $officer, $slot, $today);
@@ -166,24 +167,6 @@ class AssociationRegistrationService
         $members[$index]['position_code'] = AssociationPosition::President->value;
 
         return $members;
-    }
-
-    private function availableOfficerSlot(User $officer, string $today): int
-    {
-        // An open-ended first assignment must avoid current and future bookings.
-        $occupiedSlots = FieldAssignment::query()->where('field_officer_id', $officer->id)
-            ->where(function ($query) use ($today) {
-                $query->whereNull('ends_on')->orWhere('ends_on', '>', $today);
-            })->pluck('capacity_slot')->all();
-        $availableSlots = array_values(array_diff(range(1, 4), $occupiedSlots));
-
-        if ($availableSlots === []) {
-            throw ValidationException::withMessages([
-                'field_officer_id' => 'This officer has no slot available for the full assignment period.',
-            ]);
-        }
-
-        return $availableSlots[0];
     }
 
     private function createAssociation(array $data, User $actor, string $today, bool $pending): Association

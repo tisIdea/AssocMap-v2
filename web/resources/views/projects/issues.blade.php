@@ -1,6 +1,6 @@
 @php
     $issueParams = ['project' => $project, 'tab' => 'issues'] + ($records->currentPage() > 1 ? ['page' => $records->currentPage()] : []);
-    $canAssess = $issue && $continuation['canAssess'] && $issue['status'] === \App\Models\ProjectIssueStatus::Open;
+    $canAssess = $issue && $issue['category'] !== 'production_loss' && $continuation['canAssess'] && $issue['status'] === \App\Models\ProjectIssueStatus::Open;
     $canResolve = $canAssess && $issue['severity'] && filled($issue['corrective_action']) && filled($issue['follow_up'])
         && $issue['investigated_by'] && $issue['investigated_at'];
 @endphp
@@ -32,8 +32,8 @@
                             <th scope="row">{{ $row->title }}</th>
                             <td><span class="inventory-mobile-label">Category</span>{{ Str::headline($row->category) }}</td>
                             <td><span class="inventory-mobile-label">Incident date</span>{{ $row->incident_on->format('M j, Y') }}</td>
-                            <td><span class="inventory-mobile-label">Severity</span>{{ $row->severity?->name ?? 'Awaiting assessment' }}</td>
-                            <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-issue-status="{{ $row->status->value }}">{{ $row->status->name }}</span></td>
+                            <td><span class="inventory-mobile-label">Severity</span>{{ $row->loss_state ? 'Cycle review' : ($row->severity?->name ?? 'Awaiting assessment') }}</td>
+                            <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-issue-status="{{ $row->status->value }}">{{ $row->loss_state ? Str::headline($row->loss_state) : $row->status->name }}</span></td>
                             <td><div class="inventory-actions"><a class="workspace-button workspace-button-secondary" data-issue-link="{{ $row->id }}" href="{{ route($showRoute, $issueParams + ['issue' => $row->id]) }}" aria-label="View details for {{ $row->title }}">View details</a></div></td>
                         </tr>
                     @endforeach

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\HarvestWeightBasis;
 use App\Models\ProjectHarvestKind;
+use App\Services\Project\ProductionLosses;
 use App\Services\Project\ProductionOperation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,8 @@ final class ProjectHarvestRequest extends FormRequest
 
         return $actor->can(match ($this->route()->getActionMethod()) {
             'store' => 'recordHarvest',
-            'reportLoss' => 'reportIssue',
+            'reportLoss' => 'reportLoss',
+            'decideLoss' => ProductionLosses::ability($this->route('action')),
             'correct' => 'correctEntry',
         }, $project);
     }
@@ -32,7 +34,7 @@ final class ProjectHarvestRequest extends FormRequest
         $text = ['string', 'max:2000', 'not_regex:/\x00/'];
         $harvest = [
             'harvest_date' => $date,
-            'quantity' => ['required', 'numeric', 'regex:/\A[0-9]{1,13}(?:\.[0-9]{1,3})?\z/'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'regex:/\A[0-9]{1,13}(?:\.[0-9]{1,3})?\z/'],
             'operation_key' => ['required', 'uuid'],
         ];
 
@@ -40,12 +42,26 @@ final class ProjectHarvestRequest extends FormRequest
             'store' => $harvest + [
                 'kind' => ['required', Rule::enum(ProjectHarvestKind::class)],
                 'weight_basis' => ['nullable', Rule::enum(HarvestWeightBasis::class)],
-                'loss_issue_id' => ['nullable', 'uuid'],
                 'remarks' => ['nullable', ...$text],
                 'fallback_reason' => ['nullable', ...$text],
                 'fo_unavailable_reason' => ['nullable', ...$text],
             ],
             'correct' => $harvest + ['reason' => ['required', ...$text]],
+            'decideLoss' => [
+                'version' => ['required', 'uuid'],
+                'operation_key' => ['required', 'uuid'],
+                'reason' => ['required', ...$text],
+            ] + ($this->route('action') === 'direct' ? [] : ['issue_id' => ['required', 'uuid']])
+                + match ($this->route('action')) {
+                    'resubmit' => [
+                        'incident_on' => $date,
+                        'title' => ['required', 'string', 'max:150', 'not_regex:/\x00/'],
+                        'description' => ['required', ...$text],
+                    ],
+                    'direct', 'confirm' => ['reviewed_kg' => ['required', 'numeric', 'min:0']]
+                        + ($this->route('action') === 'direct' ? ['incident_on' => $date] : []),
+                    default => [],
+                },
             'reportLoss' => [
                 'operation_key' => ['sometimes', 'required', 'uuid'],
                 'incident_on' => $date,
@@ -68,7 +84,7 @@ final class ProjectHarvestRequest extends FormRequest
     {
         $values = array_filter($this->safe()->except('operation_key'), fn ($value) => $value !== null);
 
-        return new ProductionOperation(mb_strtolower($this->validated('operation_key')), 'harvest_'.$this->route()->getActionMethod(), [
+        return new ProductionOperation(mb_strtolower($this->validated('operation_key')), 'harvest_'.$this->route()->getActionMethod().$this->route('action'), [
             'cycle' => $this->route('cycle')->getKey(),
             'harvest' => $this->route('harvest')?->getKey(),
         ] + array_map(fn ($value) => (string) $value, $values));

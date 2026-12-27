@@ -13,6 +13,7 @@ use App\Models\Barangay;
 use App\Models\FieldAssignment;
 use App\Models\Municipality;
 use App\Models\User;
+use App\Services\AssociationAccountAccess;
 use App\Services\AssociationOfficerService;
 use App\Services\AssociationRegistrationService;
 use App\Services\AssociationRosterService;
@@ -186,16 +187,18 @@ class AssociationEstablishmentController extends Controller
             : redirect()->route('field-officer.associations.roster.create', $association);
     }
 
-    public function editPresident(Association $association): Response
+    public function editPresident(Request $request, Association $association, AssociationOfficerService $officers, AssociationAccountAccess $accounts): Response
     {
         $today = now('Asia/Manila')->toDateString();
         abort_if($association->archived_at !== null, 404);
-        $memberships = $association->memberships()->where('joined_on', '<=', $today)
-            ->where(function ($query) use ($today) {
-                $query->whereNull('ended_on')->orWhere('ended_on', '>', $today);
-            })->orderBy('last_name')->orderBy('id')->get();
+        abort_unless($request->user('web')->can('managePositions', $association), 404);
+        $rosterRevision = $officers->rosterRevision($association);
+        $memberships = $association->memberships()->currentOn($today)->with(['associationRole', 'officerTerms'])
+            ->orderBy('last_name')->orderBy('id')->get();
+        $positions = $memberships->mapWithKeys(fn ($member) => [$member->id => $accounts->positions($member)]);
+        $fieldOfficer = $request->routeIs('field-officer.*');
 
-        return response()->view('admin.associations.president', compact('association', 'memberships'))
+        return response()->view('admin.associations.president', compact('association', 'memberships', 'positions', 'fieldOfficer', 'rosterRevision'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -203,14 +206,19 @@ class AssociationEstablishmentController extends Controller
     {
         $position = AssociationPosition::from($request->validated('position', AssociationPosition::President->value));
         $outgoing = AssociationPosition::from($request->validated('outgoing_position', AssociationPosition::Member->value));
-        $officers->changePosition($request->user('web'), $association, $request->validated('membership_id'), $position, $outgoing);
+        $officers->changePosition($request->user('web'), $association, $request->validated('membership_id'), $position,
+            $request->validated('roster_revision'), $outgoing, $request->validated('reason'));
+
+        if ($request->routeIs('field-officer.*')) {
+            return redirect()->route('field-officer.associations.show', $association)->with('status', 'Roster position updated.');
+        }
 
         return redirect()->route('admin')->with('status', 'Roster position updated.');
     }
 
     public function swapPositions(SwapAssociationPositionsRequest $request, Association $association, AssociationOfficerService $officers): RedirectResponse
     {
-        $officers->swap($request->user('web'), $association, $request->validated('first_membership_id'), $request->validated('second_membership_id'));
+        $officers->swap($request->user('web'), $association, $request->validated('first_membership_id'), $request->validated('second_membership_id'), $request->validated('roster_revision'));
 
         return redirect()->route('admin')->with('status', 'Roster positions swapped.');
     }

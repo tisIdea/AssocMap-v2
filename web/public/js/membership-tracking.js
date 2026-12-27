@@ -15,8 +15,8 @@
         unavailable: 'Account access unavailable',
     };
     const outcomes = { pending: 'Pending Finalization', attended: 'Attended', missed: 'Missed' };
-    const finalEvents = new Map([['approved', 'Application approved'], ['declined', 'Application declined']]);
-    const statusLabels = { submitted: 'Submitted', verified: 'Verified', approved: 'Approved', declined: 'Declined' };
+    const finalEvents = new Map([['approved', 'Application approved'], ['declined', 'Application declined'], ['withdrawn', 'Application withdrawn']]);
+    const statusLabels = { submitted: 'Submitted', verified: 'Verified', approved: 'Approved', declined: 'Declined', returned: 'Returned for correction', withdrawn: 'Withdrawn' };
     const date = value => {
         if (!value) return 'Not available';
         const normalized = value.replace(' ', 'T');
@@ -68,6 +68,8 @@
     }
 
     function nextAction({ status, account_access: access, attendance }) {
+        if (status === 'returned') return 'Use Manage application to verify your email and resubmit. Keep attending meetings.';
+        if (status === 'withdrawn') return 'You withdrew this application. A new application starts at zero attendance.';
         if (status === 'declined') return 'This application is closed. Contact the association if you have questions.';
         if (status === 'approved') {
             if (access === 'linkable') return signedIn
@@ -116,7 +118,7 @@
         field('status').textContent = `Current status: ${statusLabels[application.status] || 'Unavailable'}`;
         field('status').className = 'inline-flex rounded-full px-3 py-1 text-sm font-semibold ' + ({
             submitted: 'bg-blue-50 text-blue-800', verified: 'bg-indigo-50 text-indigo-800',
-            approved: 'bg-emerald-50 text-emerald-800', declined: 'bg-red-50 text-red-800',
+            approved: 'bg-emerald-50 text-emerald-800', declined: 'bg-red-50 text-red-800', returned: 'bg-amber-50 text-amber-900', withdrawn: 'bg-slate-100 text-slate-800',
         }[application.status] || 'bg-slate-100 text-slate-800');
         field('submitted').textContent = date(application.submitted_at);
         field('verification').textContent = application.verified_at ? 'Verified' : finalEvents.has(application.status) ? 'Not recorded' : 'Pending verification';

@@ -1,7 +1,8 @@
 @php
-    $sale = $mode === 'sale' || ($mode === 'correct' && $type === \App\Models\FinanceEntryType::Sales);
-    $use = $mode === 'use' || ($mode === 'correct' && $type === \App\Models\FinanceEntryType::Uses);
-    $expense = $mode === 'expense' || ($mode === 'correct' && $type === \App\Models\FinanceEntryType::Expenses);
+    $edit = in_array($mode, ['correct', 'resubmit', 'propose-correction'], true);
+    $sale = $mode === 'sale' || ($edit && $type === \App\Models\FinanceEntryType::Sales);
+    $use = $mode === 'use' || ($edit && $type === \App\Models\FinanceEntryType::Uses);
+    $expense = $mode === 'expense' || ($edit && $type === \App\Models\FinanceEntryType::Expenses);
     $allocation = in_array($mode, ['sale', 'use'], true);
     $created = $allocation || in_array($mode, ['expense', 'investment'], true);
     $path = match ($mode) {
@@ -10,12 +11,16 @@
         'expense' => route('projects.finance.expenses.store', $project, false),
         'investment' => route('projects.finance.investments.store', $project, false),
         'verify', 'return' => route('projects.finance.review', [$project, $type, $record->id], false),
+        'propose-correction', 'propose-withdrawal' => route('projects.finance.propose', [$project, $type, $record->id], false),
+        'approve-change', 'decline-change' => route('projects.finance.decide-change', [$project, $type, $record->id, $change->id], false),
         default => route('projects.finance.'.$mode, [$project, $type, $record->id], false),
     };
     $title = match ($mode) {
         'sale' => 'Record Harvest Sale', 'use' => 'Record Non-Sale Use', 'expense' => 'Record Expense',
         'investment' => 'Plan Investment', 'verify' => 'Verify Entry', 'return' => 'Return Entry',
-        'correct' => 'Correct Entry', 'resubmit' => 'Resubmit Unchanged',
+        'correct' => 'Correct and Accept', 'resubmit' => 'Resubmit for Review',
+        'withdraw' => 'Withdraw Entry', 'propose-correction' => 'Request Correction', 'propose-withdrawal' => 'Request Withdrawal',
+        'approve-change' => 'Approve Request', 'decline-change' => 'Decline Request',
     };
     $dateName = match (true) {
         $sale => 'sale_date', $use => 'used_on', $expense => 'incurred_on', $mode === 'investment' => 'planned_on', default => null,
@@ -24,11 +29,20 @@
 @endphp
 <template data-finance-template="{{ $mode }}" data-title="{{ $title }}">
     <form class="finance-form" action="{{ $path }}" method="post" data-finance-form
-          data-expected="{{ $created ? 201 : 204 }}" @if ($mode === 'sale') enctype="multipart/form-data" @endif>
+          data-expected="{{ $created ? 201 : 204 }}" @if ($sale) enctype="multipart/form-data" @endif>
         @csrf
         <div class="inventory-dialog-body">
             <div class="inventory-notice inventory-error" tabindex="-1" role="alert" data-finance-errors hidden></div>
             <fieldset data-finance-fields>
+                @if ($record && ! in_array($mode, ['approve-change', 'decline-change'], true))
+                    <input type="hidden" name="entry_version" value="{{ $record->entry_version ?? $record->id }}">
+                @endif
+                @if (in_array($mode, ['propose-correction', 'propose-withdrawal'], true))
+                    <input type="hidden" name="kind" value="{{ $mode === 'propose-correction' ? 'correction' : 'withdrawal' }}">
+                @endif
+                @if (in_array($mode, ['approve-change', 'decline-change'], true))
+                    <input type="hidden" name="decision" value="{{ $mode === 'approve-change' ? 'approve' : 'decline' }}">
+                @endif
                 @if ($allocation)
                     <div class="production-actions" role="group" aria-label="Harvest allocation type">
                         <button class="workspace-button {{ $sale ? '' : 'workspace-button-secondary' }}" type="button" data-finance-open="sale" aria-pressed="{{ $sale ? 'true' : 'false' }}">Record sale</button>
@@ -52,7 +66,7 @@
                 @if ($sale)
                     <label>Unit price (₱/kg)<input type="number" name="unit_price" value="{{ $record?->unit_price }}" min="0.01" step="0.01" max="99999999999999.99" required></label>
                     <label>Buyer (optional)<input name="buyer" value="{{ $record?->buyer }}" maxlength="150"></label>
-                    @if ($allocation)
+                    @if ($sale)
                         <label>Private evidence (optional)<input name="evidence" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf"
                             aria-describedby="finance-evidence-help" data-max-bytes="{{ config('project-workflow.evidence_max_kb') * 1024 }}">
                         </label>
@@ -70,7 +84,7 @@
                     </label>
                 @endif
                 @if ($allocation)
-                    <p class="inventory-notice inventory-info">{{ $sale ? 'Pending sales reserve stock. Income counts after verification.' : 'Pending non-sale uses reserve physical stock.' }}</p>
+                    <p class="inventory-notice inventory-info">{{ $sale ? 'Pending and returned sales reserve stock. Income counts after acceptance.' : 'Non-sale use reduces available stock immediately.' }}</p>
                 @endif
                 @if ($expense)
                     <label>Category
@@ -132,16 +146,20 @@
                 @endif
                 @if (in_array($mode, ['verify', 'return'], true))
                     <input type="hidden" name="decision" value="{{ $mode }}">
-                    <p>{{ $mode === 'verify' ? 'Confirm that you have independently checked the entry and any supporting evidence.' : 'The recorder can resubmit the returned entry. A returned sale or use releases its reserved stock.' }}</p>
+                    <p>{{ $mode === 'verify' ? 'Confirm that you have independently checked the entry and any supporting evidence.' : 'The Treasurer can correct or withdraw the returned entry. Returned sales keep their stock reservation.' }}</p>
                 @elseif ($mode === 'resubmit')
-                    <p>Resubmit the same values and evidence for independent review. The current stock balance will be checked again.</p>
+                    <p>The current stock balance will be checked again. Sales and expenses return to independent review.</p>
                 @elseif ($mode === 'correct')
-                    <p>Change at least one value. The original author and evidence remain in the record and the entry returns to Pending Verification.</p>
+                    <p>Change a value or attach replacement evidence. Your correction takes effect immediately with a recorded reason.</p>
+                @elseif ($mode === 'withdraw')
+                    <p>Withdrawal releases any reservation and keeps the record in history.</p>
+                @elseif (in_array($mode, ['propose-correction', 'propose-withdrawal'], true))
+                    <p>The current official values stay in effect until the assigned Field Officer approves this request.</p>
                 @endif
-                @if (in_array($mode, ['return', 'correct'], true))
-                    <label>{{ $mode === 'return' ? 'Return reason' : 'Correction reason' }}<textarea name="reason" maxlength="2000" required></textarea></label>
+                @if (! $created && $mode !== 'verify')
+                    <label>Reason<textarea name="reason" maxlength="2000" required></textarea></label>
                 @endif
-                @if (($created || $mode === 'resubmit') && $finance['fallback'])
+                @if (($created || in_array($mode, ['resubmit', 'withdraw', 'propose-correction', 'propose-withdrawal'], true)) && $finance['fallback'])
                     <label>Why is the Treasurer unavailable?<textarea name="fallback_reason" maxlength="2000" required></textarea></label>
                     @if ($finance['foUnavailable'])
                         <label>Why is the assigned Field Officer unavailable?<textarea name="fo_unavailable_reason" maxlength="2000" required></textarea></label>

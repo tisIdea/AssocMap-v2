@@ -30,7 +30,7 @@ class AssociationDashboard
         }
 
         return compact('membership', 'association', 'positions', 'today', 'memberCount', 'officers', 'projects', 'projectCounts')
-            + ['resolvedMembership' => $membership, 'actions' => $this->actions($positions, $association->id)]
+            + ['resolvedMembership' => $membership, 'actions' => $this->actions($user, $positions, $association->id)]
             + $this->activities->upcoming($association->id);
     }
 
@@ -50,7 +50,7 @@ class AssociationDashboard
         return $officers;
     }
 
-    private function actions(array $positions, string $association): array
+    private function actions(User $user, array $positions, string $association): array
     {
         $members = ['View Members', 'users', route('member.associations.roster', $association)];
         $projects = ['View Projects', 'folder-kanban', route('member.workspace.projects', ['association_id' => $association])];
@@ -69,6 +69,10 @@ class AssociationDashboard
             foreach ($items as $item) {
                 $actions[$item[0]] = $item;
             }
+        }
+        if ($this->access->coversVacancy($user, $association, AssociationPosition::Secretary)) {
+            $actions['Manage Meetings'] = ['Manage Meetings', 'calendar', route('member.meetings', $association)];
+            $actions['Applicant Attendance'] = ['Applicant Attendance', 'clipboard-check', route('membership-applications.attendance', $association)];
         }
 
         return $actions;

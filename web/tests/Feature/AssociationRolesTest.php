@@ -8,6 +8,8 @@ use App\Models\Association;
 use App\Models\AssociationPosition;
 use App\Models\Membership;
 use App\Models\User;
+use App\Services\AssociationOfficerService;
+use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +126,7 @@ class AssociationRolesTest extends AssociationEstablishmentTestCase
         $member = $this->insertMember($association, [
             'contact_email' => $email, 'association_role_id' => AssociationPosition::Treasurer->id(),
             'birth_date' => '1990-01-20',
-            'identity_key' => \App\Support\RosterIdentity::key(['first_name' => 'Roster', 'last_name' => 'Person']),
+            'identity_key' => RosterIdentity::key(['first_name' => 'Roster', 'last_name' => 'Person']),
         ]);
         $forgedRole = ['position' => AssociationPosition::President->value, 'association_role_id' => AssociationPosition::President->id()];
         $password = 'synthetic-password-123';
@@ -154,7 +156,7 @@ class AssociationRolesTest extends AssociationEstablishmentTestCase
         $account = User::factory()->create();
         $member = $this->insertMember($association, ['user_id' => $account->id]);
         $route = route('admin.associations.president.update', $association);
-        $payload = ['membership_id' => $member, 'position' => AssociationPosition::Secretary->value];
+        $payload = ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $member, 'position' => AssociationPosition::Secretary->value];
 
         $this->actingAs($this->officer)->patchJson($route, $payload)->assertForbidden();
         $this->actingAs($account)->patchJson($route, $payload)->assertForbidden();

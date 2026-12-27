@@ -162,6 +162,8 @@ trait ProjectNavigationHttpScenarios
         $this->get(route('member.workspace.projects'))->assertOk()->assertSee($member);
         $this->get($member)->assertOk()->assertSee('Inputs & Receipts')->assertDontSee($approval);
         $this->get($member.'?tab=inputs')->assertOk()->assertSee('Fingerlings');
+        $this->get($member.'?tab=finance')->assertOk();
+        $this->assignOfficer($this->association, User::factory()->create(), $this->today, position: 'treasurer');
         $this->get($member.'?tab=finance')->assertNotFound();
         $this->actingAs($this->formerSecretary)->get($member)->assertOk()->assertDontSee('Inputs & Receipts');
         $this->get($member.'?tab=inputs')->assertNotFound();
@@ -183,7 +185,7 @@ trait ProjectNavigationHttpScenarios
         [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest();
         $sale = $this->actingAs($treasurer)->postJson($this->financeHarvestUrl($project, $harvest).'/sales',
             $this->salePayload('10') + ['buyer' => 'Private synthetic buyer'])->assertCreated()->json('id');
-        $this->actingAs($this->fo)->postJson("/projects/{$project->id}/finance/sales/$sale/review", $this->reviewPayload())->assertNoContent();
+        $this->actingAs($this->fo)->postJson("/projects/{$project->id}/finance/sales/$sale/review", $this->reviewPayload($sale))->assertNoContent();
         $this->get(route('field-officer.projects.show', ['project' => $project, 'tab' => 'finance']))
             ->assertOk()->assertDontSee('1000.00')->assertDontSee('Private synthetic buyer');
         $member = route('member.projects.show', $project);
@@ -195,7 +197,7 @@ trait ProjectNavigationHttpScenarios
         $this->actingAs($this->admin)->get(route('admin.projects.show', ['project' => $project, 'tab' => 'finance']))
             ->assertOk()->assertDontSee('1000.00');
         app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 20);
-        $this->postJson("/projects/{$project->id}/status/complete", $this->completionPayload())->assertNoContent();
+        $this->postJson("/projects/{$project->id}/status/complete", $this->completionPayload($project))->assertNoContent();
         $this->assertSame(ProjectStatus::Completed, Project::findOrFail($project->id)->workflow_status);
         $this->actingAs($this->fo)->get(route('field-officer.projects.show', ['project' => $project, 'tab' => 'visits']))
             ->assertOk()->assertSee('records are read-only')->assertDontSee('Save visit')

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Services\AssociationOfficerService;
 use App\Support\UuidRecord;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
@@ -143,9 +144,11 @@ class AssociationRecordsTest extends AssociationTestCase
             'association_id' => $second->id, 'first_name' => 'Other', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
         $this->actingAs($this->admin, 'web')->patch('/admin/associations/'.$first->id.'/president', [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($first),
             'membership_id' => $memberId,
         ])->assertNotFound();
-        $this->assertDatabaseCount('officer_terms', 0);
+        $this->assertDatabaseMissing('officer_terms', ['association_id' => $first->id]);
+        $this->assertDatabaseMissing('officer_terms', ['membership_id' => $memberId]);
     }
 
     public function test_membership_identifiers_are_unique_within_the_association(): void

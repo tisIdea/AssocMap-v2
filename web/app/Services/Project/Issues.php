@@ -26,6 +26,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class Issues
 {
@@ -75,7 +76,7 @@ final class Issues
             [$actor, $project] = $this->scoped($actor, $project);
 
             return $project->issues()->orderByDesc('submitted_at')->orderByDesc('id')
-                ->paginate(25, ['id', 'category', 'title', 'incident_on', 'severity', 'status', 'submitted_at']);
+                ->paginate(25, ['id', 'category', 'title', 'incident_on', 'severity', 'status', 'loss_state', 'submitted_at']);
         });
     }
 
@@ -105,6 +106,9 @@ final class Issues
             }
             if ($workspace) {
                 $reporter = $issue->recordedBy()->first(['first_name', 'last_name']);
+                if ($issue->category === 'production_loss') {
+                    $details += $issue->only(['cycle_id', 'loss_state', 'loss_note', 'needs_reassessment']);
+                }
                 $details['reporter'] = trim($reporter?->first_name.' '.$reporter?->last_name);
                 $details['references'] = $references;
             }
@@ -138,7 +142,7 @@ final class Issues
         ?ProductionOperation $operation = null,
     ): ProjectIssue {
         return PrivateEvidence::transaction(function (PrivateEvidence $uploads) use ($actor, $project, $category, $title, $date, $description, $links, $photos, $operation) {
-            [$actor, $project] = $this->scoped($actor, $project, 'reportIssue');
+            [$actor, $project] = $this->scoped($actor, $project, $category === 'production_loss' ? 'reportLoss' : 'reportIssue');
             if ($previous = $operation?->previous($project, $actor)) {
                 return $project->issues()->findOrFail($previous);
             }
@@ -149,11 +153,13 @@ final class Issues
             }
             $ids = $this->links($actor, $project, $date, $links);
             if ($category === 'production_loss') {
-                $cycle = isset($ids['cycle_id']) ? $project->cycles()->find($ids['cycle_id']) : null;
-                if ($cycle?->status !== ProductionCycleStatus::Growing || $cycle->issues()->where('category', $category)->exists()) {
+                $cycle = isset($ids['cycle_id']) ? $project->cycles()->lockForUpdate()->find($ids['cycle_id']) : null;
+                if ($cycle?->status !== ProductionCycleStatus::Growing || $cycle->issues()->unresolvedLoss()->exists()) {
                     throw new DomainRuleException('Select a growing cycle without an existing loss report.');
                 }
                 $this->status->ensure($actor, $project, 'harvest_or_loss', $cycle);
+                $cycle->forceFill(['loss_version' => (string) Str::uuid()])->save();
+                $ids['loss_state'] = 'pending';
             }
             $issue = new ProjectIssue;
             $issue->forceFill($ids + [
@@ -176,7 +182,7 @@ final class Issues
             }
             $this->audit->write($actor, $project,
                 'issue_reported', $issue, $date,
-                new: $ids + ['category' => $category, 'status' => $issue->status->value] + ($operation?->metadata() ?? []));
+                new: ($category === 'production_loss' ? $issue->getAttributes() : $ids) + ['category' => $category, 'status' => $issue->status->value] + ($operation?->metadata() ?? []));
 
             return $issue;
         });
@@ -360,7 +366,7 @@ final class Issues
     {
         $this->status->ensure($actor, $project, 'issue');
 
-        return $project->issues()->where('status', ProjectIssueStatus::Open)
+        return $project->issues()->where('category', '<>', 'production_loss')->where('status', ProjectIssueStatus::Open)
             ->lockForUpdate()->find($this->recordId($issue)) ?? throw new DomainRuleException('Open issue unavailable.');
     }
 
@@ -404,13 +410,13 @@ final class Issues
     // The caller has already authorized the project.
     public function flagsForProject(Project $project): array
     {
-        $open = $project->issues()->where('status', ProjectIssueStatus::Open);
+        $open = $project->issues()->openForReview();
 
         return ['unresolved' => $open->exists(), 'admin_review' => (clone $open)
             ->where('severity', ProjectIssueSeverity::Critical)->exists(),
             'damage_issue_ids' => ProjectSiteDamage::query()
                 ->where('project_id', $project->id)
                 ->whereNull('cleared_at')->pluck('issue_id')->all(),
-            'loss_issue_ids' => $project->issues()->where('category', 'production_loss')->pluck('id')->all()];
+            'loss_issue_ids' => $project->issues()->unresolvedLoss()->pluck('id')->all()];
     }
 }

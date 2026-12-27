@@ -30,6 +30,9 @@ function setup(getUserMedia){
  const captured=camera.window.events.find(event=>event.type==='id-capture-image');
  assert.equal(captured.detail.side,'front');
  assert.equal(captured.detail.blob.type,'image/jpeg');
+ assert.equal(camera.window.AssocMapIdCapture.isReading(),false,'missing OCR bundle cannot leave processing pending');
+ assert.match(c['[data-id-status]'].textContent,/manually/);
+ assert.ok(camera.window.events.some(event=>event.type==='id-front-scan-complete'));
  assert.equal(c['[data-id-camera-panel]'].hidden,true);
  const denied=setup(async()=>{const error=new Error();error.name='NotAllowedError';throw error});
  denied.type.value='PhilSys ID';denied.type.fire('change');

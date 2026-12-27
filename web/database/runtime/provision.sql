@@ -22,6 +22,10 @@ SELECT set_config('assocmap_provision.queue', :'runtime_queue', true),
        set_config('assocmap_provision.large_object_creators', :'large_object_creators', true);
 
 DO $$
+DECLARE
+    new_workflow_tables integer := (to_regclass('assocmap.field_officer_transfers') IS NOT NULL)::integer
+        + (to_regclass('assocmap.membership_lifecycle_events') IS NOT NULL)::integer
+        + (to_regclass('assocmap.project_finance_changes') IS NOT NULL)::integer;
 BEGIN
     IF current_database() <> current_setting('assocmap_provision.database')
         OR (SELECT md5(string_agg(row_to_json(m)::text, chr(10) ORDER BY id))
@@ -42,8 +46,8 @@ BEGIN
         RAISE EXCEPTION 'Runtime role already exists, inspect the previous provisioning run';
     END IF;
 
-    IF (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relkind = 'r') <> 53
-        OR (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relrowsecurity) <> 43
+    IF (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relkind = 'r') <> 53 + new_workflow_tables
+        OR (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relrowsecurity) <> 43 + new_workflow_tables
         OR EXISTS (
             SELECT FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
             WHERE c.relnamespace = 'assocmap'::regnamespace
@@ -138,6 +142,8 @@ BEGIN
         ('association_meetings', 'SIU'),
         ('association_position_audits', 'I'),
         ('association_registration_references', 'SIU'),
+        ('account_lifecycle_events', 'I'),
+        ('attendance_corrections', 'SI'),
         ('association_roles', 'S'),
         ('associations', 'SIU'),
         ('barangays', 'SIL'),
@@ -146,11 +152,13 @@ BEGIN
         ('commodities', 'SL'),
         ('field_assignments', 'SIU'),
         ('field_officer_invitations', 'SIU'),
+        ('field_officer_transfers', 'I'),
         ('meeting_attendance', 'SID'),
         ('membership_activations', 'SIUD'),
         ('membership_application_daily_sequences', 'SIU'),
         ('membership_applications', 'SIU'),
         ('membership_claims', 'SIU'),
+        ('membership_lifecycle_events', 'I'),
         ('memberships', 'SIU'),
         ('municipalities', 'SL'),
         ('officer_terms', 'SIU'),
@@ -158,6 +166,7 @@ BEGIN
         ('project_approval_documents', 'SIL'),
         ('project_audit_logs', 'SI'),
         ('project_expenses', 'SIU'),
+        ('project_finance_changes', 'SI'),
         ('project_harvest_sales', 'SIU'),
         ('project_harvest_uses', 'SIU'),
         ('project_harvests', 'SIU'),
@@ -183,7 +192,10 @@ BEGIN
         ('sessions', 'SIUD'),
         ('training_attendance', 'S'),
         ('users', 'SIU')
-    ) AS acl(relation, commands) LOOP
+    ) AS acl(relation, commands)
+        WHERE relation NOT IN ('account_lifecycle_events','attendance_corrections','field_officer_transfers', 'membership_lifecycle_events', 'project_finance_changes')
+            OR to_regclass(format('assocmap.%I', relation)) IS NOT NULL
+    LOOP
         EXECUTE format('ALTER TABLE assocmap.%I ENABLE ROW LEVEL SECURITY', rule.relation);
         FOREACH permission_code IN ARRAY string_to_array(rule.commands, NULL) LOOP
             IF permission_code = 'L' THEN
@@ -195,13 +207,26 @@ BEGIN
                 EXECUTE format('GRANT %s ON assocmap.%I TO assocmap_web', command, rule.relation);
                 EXECUTE format('CREATE POLICY am_web_%s ON assocmap.%I FOR %s TO assocmap_web %s',
                     lower(command), rule.relation, command,
-                    CASE command WHEN 'INSERT' THEN 'WITH CHECK (true)'
+                    CASE command WHEN 'INSERT' THEN CASE WHEN rule.relation = 'project_finance_changes'
+                            THEN 'WITH CHECK (status = ''pending'')' ELSE 'WITH CHECK (true)' END
                         WHEN 'DELETE' THEN CASE WHEN rule.relation = 'meeting_attendance'
                             THEN 'USING (application_id IS NOT NULL)' ELSE 'USING (true)' END
                         WHEN 'UPDATE' THEN 'USING (true) WITH CHECK (true)' ELSE 'USING (true)' END);
             END IF;
         END LOOP;
     END LOOP;
+
+    IF to_regclass('assocmap.attendance_corrections') IS NOT NULL THEN
+        GRANT UPDATE(decision,decided_by,decided_at,decision_reason,review_membership_id,reviewed_by,reviewed_at,review_note)
+            ON assocmap.attendance_corrections TO assocmap_web;
+        CREATE POLICY am_web_update ON assocmap.attendance_corrections FOR UPDATE TO assocmap_web
+            USING (decision IS NULL OR (review_membership_id IS NOT NULL AND reviewed_at IS NULL));
+    END IF;
+    IF to_regclass('assocmap.project_finance_changes') IS NOT NULL THEN
+        GRANT UPDATE (status, decided_by, decided_at, decision_reason) ON assocmap.project_finance_changes TO assocmap_web;
+        CREATE POLICY am_web_update ON assocmap.project_finance_changes FOR UPDATE TO assocmap_web
+            USING (status = 'pending') WITH CHECK (status IN ('approved', 'declined'));
+    END IF;
 
     GRANT USAGE ON SEQUENCE assocmap.association_position_audits_id_seq TO assocmap_web;
     GRANT USAGE ON SEQUENCE assocmap.barangays_id_seq TO assocmap_web;

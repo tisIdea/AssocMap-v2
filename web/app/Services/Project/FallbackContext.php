@@ -5,6 +5,7 @@ namespace App\Services\Project;
 use App\Models\AccountRole;
 use App\Models\AssociationPosition;
 use App\Models\FieldAssignment;
+use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\Project;
 use App\Models\User;
@@ -16,6 +17,13 @@ final class FallbackContext
     use WorkflowContext;
 
     public function __construct(private AssociationAccountAccess $accounts) {}
+
+    public static function fieldOfficerBlocked(User $actor, Project $project, AssociationPosition $office): bool
+    {
+        return $actor->recognizedRole() === AccountRole::FieldOfficer
+            && Membership::query()->where('association_id', $project->association_id)
+                ->currentOn(now('Asia/Manila')->toDateString())->holdingPositions([$office->value])->exists();
+    }
 
     // The workflow already holds the actor, association and project locks.
     public function forRecording(User $actor, Project $project, AssociationPosition $office, string $eventOn, ?string $reason, ?string $foUnavailableReason = null): array
@@ -30,6 +38,10 @@ final class FallbackContext
         $reason = $actor->recognizedRole() === AccountRole::AssociationMember
             ? $this->requireOffice($actor, $project, $office, $reason)
             : $this->requireFallback($actor, $project, $reason, $foUnavailableReason);
+
+        if (self::fieldOfficerBlocked($actor, $project, $office)) {
+            throw new DomainRuleException('The '.$office->label().' position is occupied. Arrange a formal replacement if the officer cannot serve.');
+        }
 
         return [
             'recorded_by' => $actor->id,
@@ -47,11 +59,13 @@ final class FallbackContext
             ->where('association_id', $project->association_id)->where('position', $office->value)
             ->currentOn($today)->sharedLock()->first();
 
-        if ($term === null || $reason !== null) {
-            throw new DomainRuleException('Only the current officer can record directly for this association.');
+        if ($term !== null && $reason === null) {
+            return null;
         }
-
-        return null;
+        if ($term === null && $this->accounts->coversVacancy($actor, $project->association_id, $office)) {
+            return $this->text($reason ?? '', 'substitution reason');
+        }
+        throw new DomainRuleException('Only the current officer or authorized vacancy cover can record for this association.');
     }
 
     private function requireFallback(User $actor, Project $project, ?string $reason, ?string $foUnavailableReason = null): string

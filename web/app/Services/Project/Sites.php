@@ -167,9 +167,9 @@ final class Sites
         });
     }
 
-    public function withdraw(User $actor, Project $project, ProjectSite $site): void
+    public function withdraw(User $actor, Project $project, ProjectSite $site, ?string $reason = null): void
     {
-        DB::transaction(function () use ($actor, $project, $site): void {
+        DB::transaction(function () use ($actor, $project, $site, $reason): void {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             // Staff can still remove publication after the last approval has been voided.
@@ -179,9 +179,13 @@ final class Sites
             if ($site->published_at === null) {
                 throw new DomainRuleException('This site pin is already private.');
             }
+            if (! $project->acceptsMonitoring()) {
+                $reason = $this->text($reason, 'privacy or safety reason');
+            }
+            $old = $site->only(['published_at', 'published_by', 'verified_on', 'verified_by']);
             $site->forceFill(['published_by' => null, 'published_at' => null, 'verified_by' => null, 'verified_on' => null])->save();
             $this->audit->write($actor, $project, 'site_withdrawn', $site, now('Asia/Manila')->toDateString(),
-                old: ['published' => true], new: ['published' => false]);
+                reason: $reason, old: ['published' => true] + $old, new: ['published' => false]);
         });
     }
 

@@ -22,23 +22,33 @@ class AssociationOfficerService
         private MembershipEligibility $eligibility,
     ) {}
 
-    public function changePosition(User $actor, Association $association, string $membershipId, AssociationPosition $position, AssociationPosition $outgoingPosition = AssociationPosition::Member): void
+    public function changePosition(User $actor, Association $association, string $membershipId, AssociationPosition $position, string $revision, AssociationPosition $outgoingPosition = AssociationPosition::Member, ?string $reason = null): void
     {
         if ($position !== AssociationPosition::Member) {
-            $this->replace($actor, $association, $position, $membershipId, $outgoingPosition);
+            $this->replace($actor, $association, $position, $membershipId, $revision, $outgoingPosition);
 
             return;
         }
 
-        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($membershipId): void {
+        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($membershipId, $revision, $reason): void {
+            $this->requireRevision($currentAssociation, $revision);
             $member = $this->lockCurrentMembership($currentAssociation, $membershipId, $today);
-            $this->applyPositions($currentAssociation, $currentActor, $today, [[$member, $this->positionOf($member), AssociationPosition::Member]]);
+            $previous = $this->positionOf($member);
+            if ($previous === AssociationPosition::Member) {
+                throw ValidationException::withMessages(['membership_id' => 'Select a current officer to end their term.']);
+            }
+            $reason = trim($reason ?? '');
+            if ($reason === '' || mb_strlen($reason) > 500) {
+                throw ValidationException::withMessages(['reason' => 'Give a reason for ending the term in 500 characters or fewer.']);
+            }
+            $this->applyPositions($currentAssociation, $currentActor, $today, [[$member, $previous, AssociationPosition::Member]], $reason);
         });
     }
 
-    public function replace(User $actor, Association $association, AssociationPosition $position, string $membershipId, AssociationPosition $outgoingPosition = AssociationPosition::Member): void
+    public function replace(User $actor, Association $association, AssociationPosition $position, string $membershipId, string $revision, AssociationPosition $outgoingPosition = AssociationPosition::Member): void
     {
-        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($position, $membershipId, $outgoingPosition): void {
+        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($position, $membershipId, $outgoingPosition, $revision): void {
+            $this->requireRevision($currentAssociation, $revision);
             if ($position === AssociationPosition::Member) {
                 throw ValidationException::withMessages(['position' => 'Select an officer position to replace.']);
             }
@@ -65,9 +75,33 @@ class AssociationOfficerService
         });
     }
 
-    public function swap(User $actor, Association $association, string $firstId, string $secondId): void
+    public function rosterRevision(Association $association): string
     {
-        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($firstId, $secondId): void {
+        $today = now('Asia/Manila')->toDateString();
+        $roster = $association->memberships()->currentOn($today)->orderBy('id')
+            ->get(['id', 'position', 'association_role_id', 'association_role_set', 'association_role_starts_on'])
+            ->map(fn (Membership $member) => $member->getAttributes());
+        $terms = OfficerTerm::query()->where('association_id', $association->id)->currentOn($today)
+            ->orderBy('id')->get(['id', 'membership_id', 'position', 'starts_on', 'ends_on'])
+            ->map(fn (OfficerTerm $term) => $term->getAttributes());
+
+        // Include closed terms so a vacancy filled and vacated again still invalidates old forms.
+        $termCount = OfficerTerm::query()->where('association_id', $association->id)->count();
+
+        return hash('sha256', json_encode([$association->id, $today, $roster, $terms, $termCount], JSON_THROW_ON_ERROR));
+    }
+
+    private function requireRevision(Association $association, string $revision): void
+    {
+        if ($revision !== $this->rosterRevision($association)) {
+            throw ValidationException::withMessages(['position' => 'The officer roster changed. Review the latest appointments and try again.']);
+        }
+    }
+
+    public function swap(User $actor, Association $association, string $firstId, string $secondId, string $revision): void
+    {
+        $this->withLockedAssociation($actor, $association, function (User $currentActor, Association $currentAssociation, string $today) use ($firstId, $secondId, $revision): void {
+            $this->requireRevision($currentAssociation, $revision);
             $first = $this->lockCurrentMembership($currentAssociation, $firstId, $today, 'first_membership_id');
             $second = $this->lockCurrentMembership($currentAssociation, $secondId, $today, 'second_membership_id');
             $firstPosition = $this->positionOf($first);
@@ -87,9 +121,9 @@ class AssociationOfficerService
     {
         DB::transaction(function () use ($actor, $association, $operation): void {
             $currentActor = User::query()->sharedLock()->find($actor->id);
-            abort_if($currentActor === null, 403);
-            Gate::forUser($currentActor)->authorize('managePositions', Association::class);
+            abort_if($currentActor === null || $currentActor->access_version !== $actor->access_version, 403);
             $currentAssociation = $this->lockAssociation($association);
+            Gate::forUser($currentActor)->authorize('managePositions', $currentAssociation);
             $operation($currentActor, $currentAssociation, now('Asia/Manila')->toDateString());
         }, 3);
     }
@@ -125,7 +159,7 @@ class AssociationOfficerService
     private function isCurrentMembership(Membership $membership, string $today): bool
     {
         $joinedOn = $membership->joined_on;
-        if ($joinedOn === null || $joinedOn->toDateString() > $today) {
+        if ($joinedOn === null || $joinedOn->toDateString() > $today || $membership->archived_on !== null) {
             return false;
         }
 
@@ -135,8 +169,12 @@ class AssociationOfficerService
     }
 
     /** @param list<array{Membership, AssociationPosition, AssociationPosition}> $changes */
-    private function applyPositions(Association $association, User $actor, string $today, array $changes): void
+    private function applyPositions(Association $association, User $actor, string $today, array $changes, ?string $reason = null): void
     {
+        if (array_any($changes, fn (array $change) => $change[1] === AssociationPosition::President)
+            && ! array_any($changes, fn (array $change) => $change[2] === AssociationPosition::President)) {
+            throw ValidationException::withMessages(['position' => 'Appoint a successor before removing the current President.']);
+        }
         $this->eligibility->lockWrites();
         foreach ($changes as [$member, , $position]) {
             if ($position !== AssociationPosition::Member) {
@@ -157,7 +195,7 @@ class AssociationOfficerService
                 $this->startPosition($association, $member, $actor, $today, $position);
             }
             if ($previous !== $position) {
-                $this->audit->positionChanged($member, $actor, $previous, $position);
+                $this->audit->positionChanged($member, $actor, $previous, $position, $reason);
             }
         }
     }
@@ -184,6 +222,12 @@ class AssociationOfficerService
         if ($currentHolder || $scheduled->exists()) {
             throw ValidationException::withMessages(['position' => $position->label().' already has a current or scheduled holder.']);
         }
+
+        // Clear the roster projection for expired terms while preserving the terms themselves.
+        $association->memberships()->currentOn($today)->where('association_role_id', $position->id())
+            ->whereHas('officerTerms', fn ($term) => $term->where('association_id', $association->id)
+                ->where('position', $position->value)->where('ends_on', '<=', $today))
+            ->update($this->rosterPosition(AssociationPosition::Member, null));
 
         $term = new OfficerTerm;
         $term->association_id = $association->id;

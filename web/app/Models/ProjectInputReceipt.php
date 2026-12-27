@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Policies\ProjectRecordPolicy;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -30,7 +31,15 @@ class ProjectInputReceipt extends Model
 
     public function scopeEffective(Builder $query): void
     {
-        $query->whereDoesntHave('replacement')->whereHas('input', fn (Builder $input) => $input->whereNull('voided_at'));
+        $query->where('project_input_receipts.quantity', '>', 0)->whereDoesntHave('replacement')->whereHas('input', fn (Builder $input) => $input->whereNull('voided_at'));
+    }
+
+    public function reportedQuantity(): string
+    {
+        return match ($this->excess_status) {
+            ReceiptExcessStatus::Pending, ReceiptExcessStatus::Returned, ReceiptExcessStatus::Withdrawn => (string) BigDecimal::of($this->quantity)->plus($this->excess_quantity),
+            default => $this->quantity,
+        };
     }
 
     protected function casts(): array
@@ -40,6 +49,8 @@ class ProjectInputReceipt extends Model
             'submitted_at' => 'datetime',
             'received_on' => 'date',
             'quantity' => 'decimal:3',
+            'excess_quantity' => 'decimal:3',
+            'excess_status' => ReceiptExcessStatus::class,
         ];
     }
 

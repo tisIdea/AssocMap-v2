@@ -43,6 +43,7 @@ class MembershipContactService
             $currentAssociation = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->lockStaffAssignment($currentActor, $currentAssociation->id);
             $currentMembership = $currentAssociation->memberships()->lockForUpdate()->findOrFail($membershipId);
+            abort_if($currentMembership->archived_on !== null, 403);
             $oldEmail = $currentMembership->contact_email;
             $currentMembership->forceFill($contact)->save();
             if ($oldEmail !== $currentMembership->contact_email) {

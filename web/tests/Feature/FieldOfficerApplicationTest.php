@@ -139,7 +139,7 @@ class FieldOfficerApplicationTest extends AssociationTestCase
         $this->get($this->review)->assertOk()->assertSee('Age at submission: 25')->assertSee('Taylor Reyes')
             ->assertSee('Another Barangay')->assertSee('Join the coastal group')->assertSee('Gleaning')->assertSee('Consent recorded')
             ->assertSee('Confirm verification')->assertDontSee('synthetic/')->assertDontSee($this->number)
-            ->assertDontSee('Decline application')->assertDontSee('Approve application');
+            ->assertSee('Return for correction')->assertSee('Decline application')->assertDontSee('Approve application');
         foreach ($files as $index => [$type, $mime, $content]) {
             $url = $this->review.'/documents/'.$index;
             $this->get($url)->assertOk()->assertHeader('Content-Disposition', 'attachment')->assertContent($content);

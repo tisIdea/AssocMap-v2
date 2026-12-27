@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Association;
 use App\Models\AssociationPosition;
+use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\User;
+use App\Services\AssociationOfficerService;
 use App\Support\UuidRecord;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\AssociationTestCase;
 
@@ -23,6 +26,7 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         $incoming = $this->rosterMember($association);
 
         $this->actingAs($this->admin)->patchJson(route('admin.associations.president.update', $association), [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
             'membership_id' => $incoming,
         ])->assertRedirect(route('admin'));
 
@@ -45,6 +49,7 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         $incoming = $this->rosterMember($association, AssociationPosition::Treasurer);
 
         $this->actingAs($this->admin)->patchJson(route('admin.associations.president.update', $association), [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
             'membership_id' => $incoming, 'outgoing_position' => AssociationPosition::Treasurer->value,
         ])->assertRedirect(route('admin'));
 
@@ -66,11 +71,11 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         $second = $this->rosterMember($association);
         $route = route('admin.associations.president.update', $association);
 
-        $this->actingAs($this->admin)->patchJson($route, ['membership_id' => $first])->assertRedirect(route('admin'));
+        $this->actingAs($this->admin)->patchJson($route, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $first])->assertRedirect(route('admin'));
         $this->assertCurrentTerm($first, AssociationPosition::President);
         $this->assertDatabaseCount('association_position_audits', 1);
 
-        $this->patchJson($route, ['membership_id' => $second])->assertRedirect(route('admin'));
+        $this->patchJson($route, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $second])->assertRedirect(route('admin'));
         $this->assertDatabaseHas('officer_terms', [
             'membership_id' => $first, 'position' => AssociationPosition::President->value,
             'starts_on' => self::TODAY, 'ends_on' => self::TODAY,
@@ -88,6 +93,7 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         $treasurer = $this->rosterMember($association, AssociationPosition::Treasurer);
 
         $this->actingAs($this->admin)->patchJson(route('admin.associations.officers.swap', $association), [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
             'first_membership_id' => $secretary, 'second_membership_id' => $treasurer,
         ])->assertRedirect(route('admin'));
 
@@ -114,12 +120,13 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         });
 
         $this->actingAs($this->admin)->patchJson(route('admin.associations.officers.swap', $association), [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
             'first_membership_id' => $secretary, 'second_membership_id' => $treasurer,
         ])->assertUnprocessable()->assertJsonValidationErrors('position');
 
         $this->assertPosition($secretary, AssociationPosition::Secretary);
         $this->assertPosition($treasurer, AssociationPosition::Treasurer);
-        $this->assertDatabaseCount('officer_terms', 2);
+        self::assertSame(2, OfficerTerm::query()->where('association_id', $association->id)->count());
         $this->assertCurrentTerm($secretary, AssociationPosition::Secretary, '2026-11-27');
         $this->assertCurrentTerm($treasurer, AssociationPosition::Treasurer, '2026-11-27');
         $this->assertDatabaseCount('association_position_audits', 0);
@@ -136,11 +143,11 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
         DB::table('memberships')->where('id', $inactive)->update(['ended_on' => self::TODAY]);
         $route = route('admin.associations.president.update', $association);
 
-        $this->actingAs($this->admin)->patchJson($route, ['membership_id' => $foreign])
+        $this->actingAs($this->admin)->patchJson($route, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $foreign])
             ->assertNotFound()->assertJsonPath('message', 'Select an active member of this association.');
-        $this->patchJson($route, ['membership_id' => $inactive])->assertUnprocessable()
+        $this->patchJson($route, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $inactive])->assertUnprocessable()
             ->assertJsonValidationErrors(['membership_id' => 'Select an active member of this association.']);
-        $this->patchJson($route, ['membership_id' => $president])->assertUnprocessable()
+        $this->patchJson($route, ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $president])->assertUnprocessable()
             ->assertJsonValidationErrors(['membership_id' => 'This member already holds the selected position.']);
         $this->assertPosition($president, AssociationPosition::President);
         $this->assertDatabaseCount('association_position_audits', 0);
@@ -155,9 +162,11 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
 
         foreach ([$this->officer, $member] as $actor) {
             $this->actingAs($actor)->patchJson(route('admin.associations.president.update', $association), [
+                'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
                 'membership_id' => $incoming,
             ])->assertForbidden();
             $this->patchJson(route('admin.associations.officers.swap', $association), [
+                'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association),
                 'first_membership_id' => $president, 'second_membership_id' => $incoming,
             ])->assertForbidden();
         }
@@ -169,11 +178,14 @@ class AssociationOfficerHandoverTest extends AssociationTestCase
 
     private function rosterMember(Association $association, AssociationPosition $position = AssociationPosition::Member, ?User $user = null): string
     {
-        $id = UuidRecord::insert(DB::table('memberships'), [
+        $member = new Membership;
+        $member->forceFill([
             'association_id' => $association->id, 'user_id' => $user?->id,
-            'first_name' => 'Roster', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
+            'first_name' => 'Roster '.Str::ulid(), 'last_name' => 'Member',
+            'birth_date' => '1985-02-03', 'joined_on' => '2026-11-27',
             'association_role_id' => $position->id(), 'association_role_set' => true,
-        ]);
+        ])->save();
+        $id = $member->id;
         if ($position !== AssociationPosition::Member) {
             UuidRecord::insert(DB::table('officer_terms'), [
                 'association_id' => $association->id, 'membership_id' => $id, 'position' => $position->value,

@@ -21,6 +21,7 @@ class EnsureActiveAccount
 
         $current = User::query()->useWritePdo()->find($user->getAuthIdentifier());
         if ($current?->status !== AccountStatus::Active
+            || $current->membershipAccessIsRevoked()
             || $current->access_version !== $request->session()->get('account_access_version')) {
             $guard->logoutCurrentDevice();
             $request->session()->invalidate();

@@ -22,7 +22,7 @@ final class Harvests
 {
     use WorkflowContext;
 
-    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback, private Finances $finances) {}
+    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit, private FallbackContext $fallback, private Finances $finances, private ProductionLosses $losses) {}
 
     public function record(
         User $actor,
@@ -63,23 +63,11 @@ final class Harvests
             if ($this->seaweed($project) !== ($basis !== null) || $history->contains(fn ($h) => $h->weight_basis !== $basis)) {
                 throw new DomainRuleException('Use the same seaweed weight basis throughout the cycle.');
             }
-            $kg = $this->quantity($kg, true);
-            if ($kg === '0.000') {
-                if (! $loss
-                    || $kind !== ProjectHarvestKind::Final
-                    || ! $cycle->issues()->where('project_id', $project->id)->where('category', 'production_loss')
-                        ->whereBetween('incident_on', [$cycle->started_on->toDateString(), $date])
-                        ->sharedLock()->find($this->recordId($loss))) {
-                    throw new DomainRuleException('Zero yield requires a final harvest with a documented loss for this cycle.');
-                }
-                if ($history->isEmpty()) {
-                    $cycle->forceFill(['status' => ProductionCycleStatus::Lost, 'loss_issue_id' => $this->recordId($loss)])->save();
-                } else {
-                    $cycle->forceFill(['status' => ProductionCycleStatus::Completed])->save();
-                }
-            } elseif ($loss) {
-                throw new DomainRuleException('Only a zero final can carry a loss issue.');
-            } elseif ($kind === ProjectHarvestKind::Final) {
+            $kg = $this->quantity($kg);
+            if ($loss) {
+                throw new DomainRuleException('Use production loss review separately from harvest recording.');
+            }
+            if ($kind === ProjectHarvestKind::Final) {
                 $cycle->forceFill(['status' => ProductionCycleStatus::Completed])->save();
             }
             $harvest = new ProjectHarvest;
@@ -91,9 +79,9 @@ final class Harvests
                 'quantity' => $kg,
                 'unit' => 'kg',
                 'weight_basis' => $basis,
-                'loss_issue_id' => $loss ? $this->recordId($loss) : null,
                 'remarks' => $remarks === null ? null : $this->text($remarks, 'remarks'),
             ])->save();
+            $this->losses->harvestChanged($actor, $project, $cycle);
             $this->audit->write($actor, $project,
                 'harvest_recorded', $harvest, $date, $context['fallback_reason'],
                 new: $harvest->getAttributes() + ['cycle_status' => $cycle->status->value] + ($operation?->metadata() ?? []));
@@ -131,11 +119,13 @@ final class Harvests
             }
             $final = $harvest->kind === ProjectHarvestKind::Final;
             if ($date < $cycle->started_on->toDateString()
+                || ($cycle->loss_closed_on && $date > $cycle->loss_closed_on->toDateString())
                 || $cycle->harvests()->whereNull('voided_at')->where('kind', $final ? ProjectHarvestKind::Partial : ProjectHarvestKind::Final)->where('harvest_date', $final ? '>' : '<', $date)->exists()) {
                 throw new DomainRuleException('Invalid harvest chronology.');
             }
             $old = $harvest->only(['harvest_date', 'quantity']);
             $harvest->forceFill(['harvest_date' => $date, 'quantity' => $this->quantity($kg)])->save();
+            $this->losses->harvestChanged($actor, $project, $cycle);
             $this->audit->write($actor, $project,
                 'harvest_corrected', $harvest, $date, $this->text($reason, 'correction reason'),
                 $old, $harvest->only(array_keys($old)) + ($operation?->metadata() ?? []));
@@ -196,7 +186,7 @@ final class Harvests
             [$actor, $project] = $this->scoped($actor, $project, 'recordHarvest');
             $this->status->ensure($actor, $project, 'history');
 
-            return $this->lockedCycle($project, $cycle)->issues()->where('category', 'production_loss')
+            return $this->lockedCycle($project, $cycle)->issues()->whereIn('loss_state', ['pending', 'returned', 'confirmed', 'legacy_closed'])->latest('submitted_at')
                 ->withCasts(['incident_on' => 'date:Y-m-d'])->first($workspace ? ['id', 'incident_on', 'title'] : ['id', 'incident_on']);
         });
     }
@@ -232,13 +222,14 @@ final class Harvests
     public function comparison(ProjectProductionCycle $cycle, string $quantity, ?string $finalDate): array
     {
         $total = BigDecimal::of($quantity)->toScale(3);
-        $loss = $finalDate && $total->isZero() && $cycle->loss_issue_id;
-        $expected = $finalDate && $cycle->expected_kg !== null && BigDecimal::of($cycle->expected_kg)->isPositive() ? BigDecimal::of($cycle->expected_kg) : null;
+        $closed = $finalDate || $cycle->loss_closed_on;
+        $loss = $closed && $total->isZero() && $cycle->loss_issue_id;
+        $expected = $closed && $cycle->expected_kg !== null && BigDecimal::of($cycle->expected_kg)->isPositive() ? BigDecimal::of($cycle->expected_kg) : null;
         $due = $cycle->expected_harvest_on?->toDateString();
 
         return [
             'total_kg' => (string) $total, 'status' => $cycle->status->value,
-            'final_harvest_date' => $finalDate, 'expected_kg' => $expected === null ? null : (string) $expected,
+            'final_harvest_date' => $finalDate, 'loss_closed_on' => $cycle->loss_closed_on?->toDateString(), 'expected_kg' => $expected === null ? null : (string) $expected,
             'expected_harvest_on' => $due,
             'variance_kg' => $expected ? (string) $total->minus($expected) : null,
             'achievement_percent' => $expected ? (string) $total->multipliedBy(100)->dividedBy($expected, 2, RoundingMode::HalfUp) : null,

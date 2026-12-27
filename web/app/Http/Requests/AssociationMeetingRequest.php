@@ -19,14 +19,24 @@ class AssociationMeetingRequest extends FormRequest
                 'qualifies_for_membership' => ['required', 'boolean'],
             ],
             'attendance' => [
+                'attendance_snapshot' => ['required', 'string', 'size:64'],
+                'substitution_reason' => ['nullable', 'string', 'max:500'],
                 'membership_ids' => ['missing'],
                 'application_ids' => $ids, 'application_ids.*' => $id,
             ],
             'decide' => [
+                'substitution_reason' => ['nullable', 'string', 'max:500'],
                 'status' => ['required', 'in:finalized,cancelled'],
-                'attendance_snapshot' => ['sometimes', 'string', 'size:64'],
+                'attendance_snapshot' => ['required_if:status,finalized', 'string', 'size:64'],
                 'membership_ids' => ['missing'], 'application_ids' => ['missing'],
             ],
         };
+    }
+
+    public function messages(): array
+    {
+        return [
+            'attendance_snapshot.*' => 'Reload the meeting and review the latest attendance before continuing.',
+        ];
     }
 }

@@ -58,11 +58,7 @@ class Project extends Model
             ->visibleTo($user)->select('associations.id'));
 
         if ($position !== null && $role === AccountRole::AssociationMember) {
-            $today = now('Asia/Manila')->toDateString();
-            $query->whereIn('projects.association_id', app(AssociationAccountAccess::class)->memberships($user)
-                ->whereHas('officerTerms', fn (Builder $terms) => $terms
-                    ->whereColumn('officer_terms.association_id', 'memberships.association_id')
-                    ->where('officer_terms.position', $position->value)->currentOn($today))
+            $query->whereIn('projects.association_id', app(AssociationAccountAccess::class)->projectDutyMemberships($user, $position)
                 ->select('association_id'));
         }
     }
@@ -160,7 +156,7 @@ class Project extends Model
     {
         $query->whereNull('projects.archived_at')
             ->whereHas('association', fn (Builder $association) => $association->whereNull('archived_at'))
-            ->whereHas('issues', fn (Builder $issues) => $issues->where('status', ProjectIssueStatus::Open->value));
+            ->whereHas('issues', fn (Builder $issues) => $issues->openForReview());
     }
 
     public function inputs(): HasMany
@@ -211,6 +207,11 @@ class Project extends Model
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'project_id');
+    }
+
+    public function statusRequests(): HasMany
+    {
+        return $this->hasMany(ProjectStatusRequest::class);
     }
 
     public function auditLogs(): HasMany

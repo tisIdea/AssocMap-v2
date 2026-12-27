@@ -95,6 +95,16 @@ class ProjectPolicy
         return $this->withinScope($user, $project, AssociationPosition::Secretary);
     }
 
+    public function reviewExcess(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    public function reviseInventory(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::AssociationMember && $this->recordInput($user, $project);
+    }
+
     public function viewInputInventory(User $user, Project $project): bool
     {
         return $this->recordInput($user, $project)
@@ -139,6 +149,21 @@ class ProjectPolicy
         return $this->isStaff($user) && $this->withinScope($user, $project);
     }
 
+    public function decideFinance(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    public function reportLoss(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::AssociationMember && $this->withinScope($user, $project);
+    }
+
+    public function reviewLoss(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
     public function reportIssue(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project);
@@ -152,6 +177,11 @@ class ProjectPolicy
     public function correctEntry(User $user, Project $project): bool
     {
         return $user->recognizedRole() === AccountRole::Admin && $this->withinScope($user, $project);
+    }
+
+    public function requestStatus(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
     }
 
     public function transitionStatus(User $user, Project $project): bool

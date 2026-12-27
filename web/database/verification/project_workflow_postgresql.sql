@@ -142,11 +142,30 @@ CROSS JOIN LATERAL (
            (harvest_cycle_id, 3, 'completed')
 ) AS cycle(id, number, status);
 
+SELECT to_regclass('assocmap.project_issues_one_unresolved_loss') IS NOT NULL AS loss_review_ready \gset
+\if :loss_review_ready
+INSERT INTO project_issues (id, project_id, cycle_id, category, title, incident_on, description, recorded_by, loss_state)
+SELECT issue.id, project_id, issue.cycle_id, 'production_loss', 'Synthetic loss', DATE '2026-02-01',
+       'Synthetic remaining loss', actor_id, 'pending'
+FROM verification_fixture
+CROSS JOIN LATERAL (VALUES (issue_id, loss_cycle_id), (other_issue_id, growing_cycle_id)) AS issue(id, cycle_id);
+
+SELECT pg_temp.verify_write('duplicate_unresolved_loss', $sql$
+    INSERT INTO project_issues (id, project_id, cycle_id, category, title, incident_on, description, recorded_by, loss_state)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, 'production_loss', 'Duplicate', DATE '2026-02-01',
+           'Synthetic remaining loss', actor_id, 'pending' FROM verification_fixture
+$sql$, '23505', 'project_issues_one_unresolved_loss');
+
+UPDATE project_issues i SET loss_state = 'confirmed', status = 'resolved', resolved_by = f.actor_id,
+    resolved_on = DATE '2026-02-02', resolved_at = now(), resolution = 'Confirmed by inspection'
+FROM verification_fixture f WHERE i.id = f.issue_id;
+\else
 INSERT INTO project_issues (id, project_id, cycle_id, category, title, incident_on, description, recorded_by)
 SELECT issue.id, project_id, issue.cycle_id, 'production_loss', 'Synthetic loss', DATE '2026-02-01',
        'Synthetic zero-yield incident', actor_id
 FROM verification_fixture
 CROSS JOIN LATERAL (VALUES (issue_id, loss_cycle_id), (other_issue_id, growing_cycle_id)) AS issue(id, cycle_id);
+\endif
 
 SAVEPOINT lost_without_issue;
 SELECT pg_temp.verify_write('lost_without_issue', $sql$
@@ -183,6 +202,34 @@ SELECT pg_temp.verify_write('lost_cycle_positive_yield', $sql$
 $sql$, '23503', 'project_harvest_cycle_yield_fk');
 RELEASE SAVEPOINT lost_cycle_positive_yield;
 
+\if :loss_review_ready
+SELECT pg_temp.verify_write('manual_zero_final_blocked', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
+    SELECT gen_random_uuid(), project_id, loss_cycle_id, DATE '2026-02-02', 0, 'final', issue_id, actor_id
+    FROM verification_fixture
+$sql$, '23514', 'project_new_harvest_positive');
+
+SAVEPOINT remaining_loss;
+SELECT pg_temp.verify_write('partial_during_review', $sql$
+    INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, recorded_by)
+    SELECT gen_random_uuid(), project_id, growing_cycle_id, DATE '2026-02-01', 300, 'partial', actor_id FROM verification_fixture
+$sql$);
+SELECT pg_temp.verify_write('mixed_cannot_become_lost', $sql$
+    UPDATE project_production_cycles c SET status = 'lost', loss_issue_id = f.other_issue_id
+    FROM verification_fixture f WHERE c.id = f.growing_cycle_id
+$sql$, '23503', 'project_harvest_cycle_yield_fk');
+SELECT pg_temp.verify_write('confirm_remaining_loss', $sql$
+    UPDATE project_issues i SET loss_state = 'confirmed', status = 'resolved', resolved_by = f.actor_id,
+        resolved_on = DATE '2026-02-02', resolved_at = now(), resolution = 'Inspected after harvest'
+    FROM verification_fixture f WHERE i.id = f.other_issue_id
+$sql$);
+SELECT pg_temp.verify_write('mixed_completion', $sql$
+    UPDATE project_production_cycles c SET status = 'completed', loss_issue_id = f.other_issue_id, loss_closed_on = DATE '2026-02-02'
+    FROM verification_fixture f WHERE c.id = f.growing_cycle_id
+$sql$);
+ROLLBACK TO SAVEPOINT remaining_loss;
+RELEASE SAVEPOINT remaining_loss;
+\else
 SAVEPOINT lost_cycle_zero_yield;
 SELECT pg_temp.verify_write('lost_cycle_zero_yield', $sql$
     INSERT INTO project_harvests (id, project_id, cycle_id, harvest_date, quantity, kind, loss_issue_id, recorded_by)
@@ -239,6 +286,7 @@ ROLLBACK TO SAVEPOINT mixed_yield_checks;
 RELEASE SAVEPOINT mixed_yield_checks;
 \else
 \echo 'SKIP mixed-yield checks pending forward migration'
+\endif
 \endif
 
 SAVEPOINT second_growing_on_same_unit;

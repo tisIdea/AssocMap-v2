@@ -67,4 +67,5 @@
             <x-admin.record-pagination :records="$requests" label="Pending request pages" />
         @endif
     </div>
+@include('auth.returning-member',['assisted'=>true])
 @endsection

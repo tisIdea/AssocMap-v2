@@ -1,9 +1,10 @@
 @php
     $correction = $mode === 'harvest-correct';
     $report = $mode === 'loss';
-    $zero = $mode === 'zero-harvest';
-    $record = ! $correction && ! $report;
-    $path = match ($mode) {
+    $review = str_starts_with($mode, 'loss-');
+    $action = $review ? substr($mode, 5) : null;
+    $record = $mode === 'harvest';
+    $path = $review ? route('projects.production.cycles.loss.action', [$project, $cycle, $action], false) : match ($mode) {
         'harvest-correct' => route('projects.production.cycles.harvests.correct', [$project, $cycle ?? 'CYCLE_ID', 'HARVEST_ID'], false),
         'loss' => route('projects.production.cycles.loss.store', [$project, $cycle], false),
         default => route('projects.production.cycles.harvests.store', [$project, $cycle], false),
@@ -11,8 +12,7 @@
     $submitLabel = match ($mode) {
         'harvest-correct' => 'Review Correction',
         'loss' => 'Review Loss Report',
-        'zero-harvest' => 'Review Zero Final Harvest',
-        default => 'Save Partial Harvest',
+        default => $review ? 'Review decision' : 'Save Partial Harvest',
     };
 @endphp
 <dialog class="inventory-dialog inventory-drawer" aria-labelledby="production-{{ $mode }}-title" data-production-editor="{{ $mode }}" data-harvest-editor>
@@ -31,19 +31,31 @@
                 <button type="button" class="workspace-button workspace-button-secondary justify-self-start" data-options-retry hidden>Reload harvest options</button>
             @endif
             <fieldset data-production-fields>
-                @if ($report)
-                    <p class="inventory-notice inventory-info">A loss report documents the incident and leaves the cycle open.</p>
-                    <label>Incident title <input name="title" required maxlength="150"></label>
-                    <label>Incident date <input name="incident_on" type="date" required min="{{ $cycle->started_on->toDateString() }}" max="{{ $today }}"></label>
-                    <label>Description <textarea name="description" required maxlength="2000" rows="4"></textarea></label>
+                @if ($review)
+                    <input type="hidden" name="version" value="{{ $cycle->loss_version ?? $cycle->id }}">
+                    @if ($action !== 'direct')
+                        <input type="hidden" name="issue_id" value="{{ $harvest['loss']->id }}">
+                        <p>{{ $harvest['loss']->title }} · {{ $harvest['loss']->description }}</p>
+                    @endif
+                    @if (in_array($action, ['confirm', 'direct'], true))
+                        <input type="hidden" name="reviewed_kg" value="{{ $harvest['yieldKg'] }}">
+                        <p class="inventory-notice inventory-warning">Confirm that all remaining stock was lost. The cycle will close as {{ $harvest['yieldKg'] === '0.000' ? 'Lost' : 'Completed' }} with {{ $harvest['yieldKg'] }} kg harvested.</p>
+                    @endif
+                @endif
+                @if ($report || $review)
+                    @if ($report || $action === 'resubmit')
+                        <p class="inventory-notice inventory-info">Report only the loss of all remaining stock. The cycle stays Growing during verification.</p>
+                        <label>Incident title <input name="title" required maxlength="150" value="{{ $report ? '' : $harvest['loss']->title }}"></label>
+                        <label>Description <textarea name="description" required maxlength="2000" rows="4">{{ $report ? '' : $harvest['loss']->description }}</textarea></label>
+                    @endif
+                    @if ($report || in_array($action, ['resubmit', 'direct'], true))
+                        <label>Incident date <input name="incident_on" type="date" required min="{{ $cycle->started_on->toDateString() }}" max="{{ $today }}" value="{{ $action === 'resubmit' ? $harvest['loss']->incident_on->toDateString() : '' }}"></label>
+                    @endif
+                    @if ($review)
+                        <label>{{ $action === 'direct' ? 'On-site findings' : 'Reason' }} <textarea name="reason" required maxlength="2000" rows="3"></textarea></label>
+                    @endif
                 @else
-                    @if ($zero)
-                        <input type="hidden" name="kind" value="final">
-                        <input type="hidden" name="quantity" value="0">
-                        <input type="hidden" name="loss_issue_id">
-                        <p class="inventory-notice inventory-warning" data-linked-loss>Loading documented production loss…</p>
-                        <p>Harvest type <strong>Final</strong> · Quantity <strong>0 kg</strong></p>
-                    @elseif ($correction)
+                    @if ($correction)
                         <div class="inventory-notice inventory-info">
                             <strong>Recorded harvest</strong>
                             <p data-harvest-original></p>
@@ -55,18 +67,16 @@
                             <option value="final">Final</option>
                         </select></label>
                         <p class="inventory-notice inventory-warning" data-final-notice hidden>
-                            A final harvest closes this cycle. For zero remaining yield, document the loss and use Record Zero Final Harvest.
+                            A final harvest closes this cycle. Any unresolved loss report will be superseded. Report a loss separately if no stock was harvested.
                         </p>
                     @endif
                     <div class="inventory-form-grid">
                         <label>{{ $correction ? 'Corrected harvest date' : 'Actual harvest date' }}
                             <input name="harvest_date" type="date" required min="{{ $cycle?->started_on?->toDateString() }}" max="{{ $today }}">
                         </label>
-                        @unless ($zero)
                             <label>{{ $correction ? 'Corrected quantity (kg)' : 'Harvest quantity (kg)' }}
                                 <input name="quantity" type="number" min="0.001" max="9999999999999.999" step="0.001" required>
                             </label>
-                        @endunless
                     </div>
                     @if ($record && $harvest['seaweed'])
                         <label>Seaweed weight basis

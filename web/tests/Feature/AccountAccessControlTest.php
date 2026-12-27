@@ -8,6 +8,7 @@ use App\Models\AssociationPosition;
 use App\Models\Commodity;
 use App\Models\ProjectProductionCycle;
 use App\Models\User;
+use App\Services\AssociationOfficerService;
 use App\Services\Project\ApprovalImport;
 use App\Services\Project\Sites;
 use App\Services\Project\Units;
@@ -73,11 +74,17 @@ class AccountAccessControlTest extends AssociationTestCase
         $this->postJson(route('projects.production.harvests', $project), $harvest)->assertGone();
 
         $this->actingAs($this->admin)->patch(route('admin.associations.president.update', $assigned), [
+            'roster_revision' => app(AssociationOfficerService::class)->rosterRevision($assigned),
             'membership_id' => $membership, 'position' => AssociationPosition::Secretary->value,
         ])->assertRedirect(route('admin'));
         $this->actingAs($member);
         $this->postJson($receiptPath, $receipt)->assertCreated();
         $this->assertDatabaseHas('project_input_receipts', ['input_id' => $input->id, 'recorded_by' => $member->id]);
+        $this->postJson($harvestPath, $harvest)->assertUnprocessable();
+        UuidRecord::insert(DB::table('memberships'), [
+            'association_id' => $assigned->id, 'first_name' => 'Current', 'last_name' => 'Treasurer',
+            'joined_on' => '2026-11-27', 'association_role_id' => AssociationPosition::Treasurer->id(),
+        ]);
         $this->postJson($harvestPath, $harvest)->assertForbidden();
     }
 
@@ -109,7 +116,7 @@ class AccountAccessControlTest extends AssociationTestCase
         $id = UuidRecord::insert(DB::table('memberships'), [
             'association_id' => $association->id, 'first_name' => 'Roster', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
         ]);
-        $this->actingAs($this->admin)->patch(route('admin.associations.president.update', $association), ['membership_id' => $id])->assertRedirect(route('admin'));
+        $this->actingAs($this->admin)->patch(route('admin.associations.president.update', $association), ['roster_revision' => app(AssociationOfficerService::class)->rosterRevision($association), 'membership_id' => $id])->assertRedirect(route('admin'));
 
         foreach (['login_failed', 'login', 'logout'] as $action) {
             Log::shouldHaveReceived('info')->with('Account access '.$action, ['user_id' => $this->admin->id])->once();

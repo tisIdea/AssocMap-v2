@@ -4,10 +4,8 @@ namespace Tests\ProjectPhase2A;
 
 use App\Models\Association;
 use App\Models\Project;
-use App\Models\ProjectHarvestKind;
 use App\Models\User;
 use App\Services\MembershipEligibility;
-use App\Services\Project\Harvests;
 use App\Services\Project\Issues;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -62,13 +60,13 @@ trait ProjectTimelineHttpScenarios
         $this->actingAs($treasurer)->get($member)->assertOk()->assertDontSee('Harvest recorded');
     }
 
-    public function test_timeline_keeps_zero_and_denies_ambiguous_memberships(): void
+    public function test_timeline_keeps_actual_yield_after_loss_and_denies_ambiguous_memberships(): void
     {
         [$project, $cycle, $treasurer] = $this->financeHarvest('5.125');
         $loss = app(Issues::class)->report($treasurer, $project, 'production_loss', 'Remaining stock', $this->today, 'Storm', ['cycle_id' => $cycle]);
-        app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Final, $this->today, 0, loss: $loss);
+        $this->confirmRemaining($cycle, $loss->id);
         $url = route('member.workspace.timeline');
-        $this->actingAs($treasurer)->get($url)->assertOk()->assertSee('0.000 kg')->assertSee('5.125 kg');
+        $this->actingAs($treasurer)->get($url)->assertOk()->assertDontSee('0.000 kg')->assertSee('5.125 kg');
         $other = DB::table('memberships')->where('user_id', $this->otherSecretary->id)->value('association_id');
         if (Schema::hasColumn('membership_applications', 'distinct_identity_review')) {
             try {
@@ -77,7 +75,7 @@ trait ProjectTimelineHttpScenarios
             } catch (QueryException $exception) {
                 $this->assertTrue(MembershipEligibility::isDatabaseOverlap($exception));
             }
-            $this->get($url)->assertOk()->assertSee('0.000 kg');
+            $this->get($url)->assertOk()->assertSee('5.125 kg');
             $this->get($url.'?association='.$other)->assertNotFound();
 
             return;

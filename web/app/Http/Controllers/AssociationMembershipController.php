@@ -62,7 +62,7 @@ class AssociationMembershipController extends Controller
         $today = $now->toDateString();
         $association->loadCount([
             'memberships as active_memberships_count' => fn (Builder $query) => $query->currentOn($today),
-            'memberships as ended_memberships_count' => fn (Builder $query) => $query->where('ended_on', '<=', $today),
+            'memberships as ended_memberships_count' => fn (Builder $query) => $query->where(fn (Builder $ended) => $ended->where('ended_on', '<=', $today)->orWhereNotNull('archived_on')),
         ]);
 
         $members = $association->memberships()
@@ -71,7 +71,7 @@ class AssociationMembershipController extends Controller
                 $query->matchingRosterName($search)->orWhereLike('rsbsa_number', "%{$search}%");
             }))
             ->when($status === 'active', fn (Builder $query) => $query->currentOn($today))
-            ->when($status === 'ended', fn (Builder $query) => $query->where('ended_on', '<=', $today))
+            ->when($status === 'ended', fn (Builder $query) => $query->where(fn (Builder $ended) => $ended->where('ended_on', '<=', $today)->orWhereNotNull('archived_on')))
             ->when($joinedThisMonth, fn (Builder $query) => $query
                 ->whereBetween('joined_on', [$now->copy()->startOfMonth()->toDateString(), $today]));
 

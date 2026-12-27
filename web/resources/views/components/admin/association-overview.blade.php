@@ -24,7 +24,7 @@
     <section class="admin-association-summary-card" aria-labelledby="overview-president">
         <h2 id="overview-president">Association President</h2>
         <strong>{{ $presidentName }}</strong>
-        @if ($presidentUrl)<a href="{{ $presidentUrl }}">Appoint an officer</a>@endif
+        @if ($presidentUrl)<a href="{{ $presidentUrl }}">Manage association officers</a>@endif
     </section>
     <section class="admin-association-summary-card" aria-labelledby="overview-projects">
         <h2 id="overview-projects">Active Projects</h2>
@@ -49,7 +49,7 @@
         @unless ($showMemberCount)
             <div class="admin-association-mobile-fact"><dt>Field Officer</dt><dd>{{ $officerName }}</dd></div>
         @endunless
-        <div class="admin-association-mobile-fact"><dt>President</dt><dd>{{ $presidentName }} @if ($presidentUrl) · <a href="{{ $presidentUrl }}">Appoint an officer</a>@endif</dd></div>
+        <div class="admin-association-mobile-fact"><dt>President</dt><dd>{{ $presidentName }} @if ($presidentUrl) · <a href="{{ $presidentUrl }}">Manage association officers</a>@endif</dd></div>
         <div><dt>Municipality</dt><dd>{{ $municipality->name }}</dd></div>
         <div><dt>Barangay</dt><dd>{{ $barangay->name }}</dd></div>
         <div><dt>{{ $showMemberCount ? 'Number of members' : 'Current Members' }}</dt><dd>{{ number_format($association->member_count) }}{{ $association->initial_roster_pending ? ' · Roster pending' : '' }}</dd></div>

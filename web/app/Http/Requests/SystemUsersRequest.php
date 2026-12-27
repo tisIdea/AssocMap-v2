@@ -17,6 +17,19 @@ class SystemUsersRequest extends FormRequest
         return $this->user()->can('manageAccounts', User::class);
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (! $this->routeIs('admin.users.reassign')) {
+            return;
+        }
+
+        $assignment = $this->input('assignment_id');
+        $versions = $this->input('assignment_versions');
+        if (is_string($assignment) && is_array($versions)) {
+            $this->merge(['assignment_version' => $versions[$assignment] ?? null]);
+        }
+    }
+
     public function rules(): array
     {
         if ($this->isMethod('GET') || $this->isMethod('HEAD')) {
@@ -28,10 +41,23 @@ class SystemUsersRequest extends FormRequest
             ];
         }
 
-        return [
-            'action' => ['required', 'string', Rule::in(['deactivate', 'reactivate'])],
+        $confirmation = [
             'reason' => ['required', 'string', 'max:500'],
             'confirmed' => ['required', 'accepted'],
+        ];
+        if ($this->routeIs('admin.users.reassign')) {
+            return $confirmation + [
+                'assignment_id' => ['bail', 'required', 'uuid', Rule::exists('field_assignments', 'id')
+                    ->where('field_officer_id', $this->route('account'))],
+                'assignment_version' => ['required', 'uuid'],
+                'field_officer_id' => ['bail', 'required', 'uuid', Rule::exists('users', 'id')
+                    ->where('role', AccountRole::FieldOfficer->value)->where('status', AccountStatus::Active->value)],
+            ];
+        }
+
+        return $confirmation + [
+            'action' => ['required', 'string', Rule::in(['deactivate', 'reactivate'])],
+            'access_version' => ['present', 'nullable', 'uuid'],
         ];
     }
 }

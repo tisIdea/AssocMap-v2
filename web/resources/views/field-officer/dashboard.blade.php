@@ -174,7 +174,7 @@
                     @forelse ($upcoming as $activity)
                         @php
                             [$title, $status, $tone] = match ($activity->kind) {
-                                'training' => [$activity->title, 'Upcoming', ''],
+                                'training' => [$activity->title, \App\Services\ProjectTrainingRecords::label('scheduled', $activity->activity_date), ''],
                                 'readiness' => [$activity->title.' readiness check', 'Pending Ready', 'field-dashboard-amber'],
                                 'batch' => [$activity->title.' delivery batch', 'Scheduled', 'field-dashboard-blue'],
                                 'delivery' => [\App\Services\StockingMaterial::deliveryLabel($activity->title).' delivery', 'Scheduled', 'field-dashboard-blue'],

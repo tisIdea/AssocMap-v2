@@ -14,10 +14,13 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\MeetingSnapshots;
 use Tests\Support\UuidFixtures;
 
 class CoreBackendSmokeTest extends AssociationTestCase
 {
+    use MeetingSnapshots;
+
     private const DAY = '2026-11-28';
 
     public function test_admin_establishes_an_association_and_registers_an_approved_project(): void
@@ -123,14 +126,14 @@ class CoreBackendSmokeTest extends AssociationTestCase
 
         $verify = "/field-officer/membership-applications/{$application}/verify";
         $decide = "/member/membership-applications/{$application}/decision";
-        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
+        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertForbidden();
         $this->actingAs($otherOfficer)->postJson($verify, ['verified' => true, 'fishr_number' => '000015'])->assertNotFound();
         $this->actingAs($this->officer)->postJson($verify, [])->assertUnprocessable();
         $this->postJson($verify, ['verified' => true, 'fishr_number' => '000015'])->assertOk()->assertJsonPath('status', 'verified');
         $this->postJson($decide, ['decision' => 'approved'])->assertForbidden();
         $this->actingAs($otherOfficer)->getJson($submit)->assertNotFound();
         $this->actingAs($president)->getJson($submit)->assertOk()->assertJsonPath('data.0.status', 'verified');
-        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
+        $this->actingAs($president)->postJson($decide, ['decision' => 'approved'])->assertForbidden();
         $this->assertDatabaseCount('memberships', 1);
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'fishr_number' => '000015']);
         $this->assertDatabaseCount('membership_claims', 0);
@@ -186,8 +189,8 @@ class CoreBackendSmokeTest extends AssociationTestCase
                 'title' => 'Qualifying meeting', 'starts_at' => $start, 'qualifies_for_membership' => true,
             ])->assertCreated()->json('id');
             $this->travelTo(Carbon::parse($start, 'Asia/Manila')->addHour());
-            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", ['application_ids' => [$application->id]])->assertNoContent();
-            $this->patchJson("$meetings/$meeting", ['status' => 'finalized'])->assertNoContent();
+            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", $this->meetingSnapshot($meeting) + ['application_ids' => [$application->id]])->assertNoContent();
+            $this->patchJson("$meetings/$meeting", $this->meetingSnapshot($meeting) + ['status' => 'finalized'])->assertNoContent();
         }
         $this->assertDatabaseHas('membership_applications', ['id' => $application->id, 'status' => 'approved', 'acceptance_method' => 'automatic']);
         Mail::fake();
@@ -225,11 +228,13 @@ class CoreBackendSmokeTest extends AssociationTestCase
             'verified' => true,
         ])->assertOk();
         $decide = "/member/membership-applications/{$application}/decision";
-        $this->actingAs($president)->postJson($decide, ['decision' => 'declined'])->assertUnprocessable()->assertJsonValidationErrors('decline_reason');
-        $this->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'No available membership slots.'])
+        $this->actingAs($president)->postJson($decide, ['decision' => 'declined'])->assertForbidden();
+        $decide = route('membership-applications.review-decision', $application);
+        $this->actingAs($this->officer)->postJson($decide, ['revision' => 1, 'decision' => 'declined'])->assertUnprocessable()->assertJsonValidationErrors('decline_reason');
+        $this->postJson($decide, ['revision' => 1, 'decision' => 'declined', 'decline_reason' => 'No available membership slots.'])
             ->assertOk()->assertJsonPath('status', 'declined');
         $this->assertDatabaseHas('membership_applications', [
-            'id' => $application, 'verified_by' => $this->officer->id, 'decided_by' => $president->id,
+            'id' => $application, 'verified_by' => $this->officer->id, 'decided_by' => $this->officer->id,
             'decline_reason' => 'No available membership slots.', 'membership_id' => null,
         ]);
         $this->assertDatabaseCount('memberships', 1);

@@ -54,7 +54,7 @@ class ProjectInputs
         $approved = $input->approved_quantity === null ? null : BigDecimal::of($input->approved_quantity);
         $input->planned = $approved === null ? null : (string) $approved;
         $input->received = (string) $received;
-        $input->remaining = $approved === null ? null : (string) $approved->minus($received);
+        $input->remaining = $approved === null ? null : (string) BigDecimal::max('0.000', $approved->minus($received));
         $input->progress = match (true) {
             $received->isZero() => 'Not received',
             $approved === null => 'Received',

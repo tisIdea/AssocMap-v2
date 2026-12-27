@@ -11,6 +11,10 @@
     <div class="mx-auto max-w-[920px]">
         <div data-tracking-entry class="mx-auto max-w-xl">
             <a href="{{ route('public.application') }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#125db2] hover:text-[#00274e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>Back to application</a>
+            @if(session('status')) <p role="status">{{ session('status') }}</p> @endif
+            @if($errors->any()) <p role="alert">{{ $errors->first() }}</p> @endif
+            <a class="block py-3 font-semibold text-blue-800 underline" href="{{ route('applicant.show') }}">Manage application or replace a lost receipt</a>
+            @include('auth.returning-member',['assisted'=>false])
             <form data-tracking-form @auth('web') data-signed-in="true" @endauth method="post" action="{{ route('public.application.tracking.lookup') }}" class="mt-4 space-y-3 rounded-xl border border-[#dce3ef] bg-white p-4 shadow-sm sm:p-5">
                 @csrf
                 <label class="block text-xs font-semibold text-[#00274e]">

@@ -21,6 +21,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -40,7 +41,7 @@ class MembershipClaims
     public function trackingAccess(MembershipApplication $application, ?User $actor = null): string
     {
         if ($application->status !== 'approved') {
-            return $application->status === 'declined' ? 'unavailable' : 'awaiting_approval';
+            return in_array($application->status, ['declined', 'withdrawn'], true) ? 'unavailable' : 'awaiting_approval';
         }
 
         $today = now('Asia/Manila')->toDateString();
@@ -113,6 +114,51 @@ class MembershipClaims
         return true;
     }
 
+    public function returnMember(array $data, ?User $admin = null): void
+    {
+        DB::transaction(function () use ($data, $admin) {
+            $deny = fn () => throw ValidationException::withMessages(['returning' => 'Unable to link this membership. Check your details or ask an administrator for identity review.']);
+            if ($admin) {
+                $current = User::query()->lockForUpdate()->findOrFail($admin->id);
+                abort_unless($current->is_active && $current->staff_role === 'system_admin' && $current->access_version === $admin->access_version, 403);
+            }
+            $owner = User::query()->whereRaw('lower(email) = ?', [Str::lower($data['email'])])->lockForUpdate()->first();
+            $parts = explode('-', strtoupper($data['tracking_number']));
+            $secret = array_pop($parts);
+            $number = implode('-', $parts);
+            $app = MembershipApplication::query()->where('tracking_number', $number)->where('status', 'approved')->first();
+            if (! $owner || ! $app || ! $app->tracking_access_hash || ! Hash::check($secret, $app->tracking_access_hash)
+                || $owner->role !== AccountRole::AssociationMember || ! $owner->hasVerifiedAssociationIdentity() || $owner->activation_rejected_at
+                || $owner->status === AccountStatus::Invited || (! $admin && ! Hash::check($data['password'], $owner->password))) {
+                $deny();
+            }
+            Association::query()->whereNull('archived_at')->lockForUpdate()->findOrFail($app->association_id);
+            $app = MembershipApplication::query()->where('tracking_access_hash', $app->tracking_access_hash)->where('status', 'approved')->lockForUpdate()->findOrFail($app->id);
+            $member = Membership::query()->where('association_id', $app->association_id)->currentOn(now('Asia/Manila')->toDateString())->lockForUpdate()->find($app->membership_id);
+            $this->eligibility->lockWrites();
+            if (! $member || $member->user_id || $member->birth_date?->toDateString() !== $data['birth_date']
+                || $member->identity_key !== RosterIdentity::key($app->getAttributes()) || $app->birth_date !== $data['birth_date']
+                || app(AssociationAccountAccess::class)->positions($member) !== [] || ! $this->canLinkAccount($member, $owner->id)) {
+                $deny();
+            }
+            $prior = Membership::query()->where('user_id', $owner->id)->where('ended_on', '<=', $member->joined_on->toDateString());
+            if (! $admin) {
+                $prior->where('identity_key', $member->identity_key)->where('birth_date', $data['birth_date']);
+            }
+            if (! $prior->exists()) {
+                $deny();
+            }
+            $member->forceFill(['user_id' => $owner->id])->save();
+            $owner->membership_access_revoked_at = null;
+            $owner->access_version = (string) Str::uuid();
+            $owner->setRememberToken(Str::random(60));
+            $owner->save();
+            DB::table('membership_activations')->where('membership_id', $member->id)->whereNull('user_id')->delete();
+            DB::table('membership_claims')->where('membership_id', $member->id)->update(['token_hash' => null]);
+            AccountAudit::lifecycle('returning_member_linked', $admin?->id ?? $owner->id, $owner->id, $app->id, $member->id, $data['reason'] ?? null, ['status' => $owner->status->value, 'assisted' => (bool) $admin]);
+        }, 3);
+    }
+
     public function matchActivation(array $details): array
     {
         $members = $this->activationMatches($details)->limit(2)->get();
@@ -131,7 +177,7 @@ class MembershipClaims
         }
 
         return [
-            'identity_version' => 2,
+            'identity_version' => 2, 'activation_revision' => (int) $member->activation_revision,
             'match' => $details,
             'membership_id' => $member->id,
             'roster_email' => $this->rosterEmail($member),
@@ -257,6 +303,7 @@ class MembershipClaims
                 $owner = $this->linkActivationAccount($activation, $member);
                 $audit = null;
                 if ($activation['channel'] === 'sms') {
+                    $owner->forceFill(['verified_recovery_phone' => Crypt::encryptString($activation['roster_phone'])])->save();
                     $verifiedAt = now()->toIso8601String();
                     $audit = Crypt::encryptString(json_encode([
                         'membership_id' => $member->id, 'old_email' => $member->contact_email,
@@ -269,6 +316,7 @@ class MembershipClaims
                     ]);
                 }
                 $member->forceFill(['contact_email' => $owner->email])->save();
+                AccountAudit::lifecycle('membership_activated', $owner->id, $owner->id, member: $member->id, changes: ['channel' => $activation['channel'], 'request_id' => $activation['request_id']]);
                 $challenge->update(['code_hash' => null, 'user_id' => $owner->id, 'email_change_audit' => $audit]);
 
                 return $owner;
@@ -305,6 +353,7 @@ class MembershipClaims
                     'roster_phone_at_review' => $activation['roster_phone'],
                     'roster_identity_at_verification' => $this->rosterIdentitySnapshot($member),
                 ]);
+                AccountAudit::lifecycle('activation_requested', $owner->id, $owner->id, member: $member->id, changes: ['request_id' => $activation['request_id']]);
                 DB::afterCommit(fn () => $this->auditActivation('activated_pending_approval', $activation));
             }, 3);
         } catch (UniqueConstraintViolationException) {
@@ -342,7 +391,7 @@ class MembershipClaims
             ?? throw $this->activationUnavailable();
         $members = $this->activationMatches($details)->orderBy('id')->lockForUpdate()->limit(2)->get();
         $member = $members->first();
-        if ($members->count() !== 1 || $member->id !== $activation['membership_id'] || $member->user_id !== null
+        if ($members->count() !== 1 || (int) $member->activation_revision !== ($activation['activation_revision'] ?? 0) || $member->id !== $activation['membership_id'] || $member->user_id !== null
             || RosterIdentity::key($member->getAttributes()) !== $member->identity_key
             || $this->rosterEmail($member) !== $activation['roster_email']
             || TextBeeSms::normalizeMobile($member->contact_number) !== $activation['roster_phone']
@@ -457,12 +506,38 @@ class MembershipClaims
     public function eligibleCandidates(MembershipClaim $claim): Collection
     {
         return $this->matchingMembers($claim->association_id, $claim->only(['first_name', 'middle_name', 'last_name']))
-            ->whereNull('user_id')->orderBy('id')->get()->filter(function (Membership $member) use ($claim) {
-                $result = $this->eligibility->assess(['user_id' => $claim->requested_by] + $member->getAttributes(),
-                    $member->joined_on->toDateString(), $member->ended_on?->toDateString(), $member->id);
+            ->whereNull('user_id')->orderBy('id')->get()->filter(fn (Membership $member) => $this->canLinkAccount($member, $claim->requested_by));
+    }
 
-                return ! $result['overlap'] && $result['review'] === null;
-            });
+    public function cancelPending(array $data, ?User $admin = null, ?string $membership = null): void
+    {
+        DB::transaction(function () use ($data, $admin, $membership) {
+            if ($admin) {
+                $staff = User::query()->sharedLock()->findOrFail($admin->id);
+                abort_unless($staff->is_active && $staff->staff_role === 'system_admin' && $staff->access_version === $admin->access_version, 403);
+            }
+            $ownerId = $admin ? DB::table('membership_activations')->where('membership_id', $membership)->where('request_id', $data['request_id'])->value('user_id') :
+                User::query()->whereRaw('lower(email)=?', [Str::lower($data['email'])])->value('id');
+            $owner = $ownerId ? User::query()->lockForUpdate()->find($ownerId) : null;
+            if (! $owner || $owner->role !== AccountRole::AssociationMember || $owner->status !== AccountStatus::Invited ||
+                (! $admin && ! Hash::check($data['password'], $owner->password))) {
+                throw $this->activationUnavailable();
+            }
+            $activation = DB::table('membership_activations')->where('user_id', $owner->id)->where('pending_approval', true)->lockForUpdate()->first();
+            if (! $activation || ($admin && ($activation->request_id !== $data['request_id'] || $activation->membership_id !== $membership))) {
+                throw $this->activationUnavailable();
+            }
+            $member = Membership::query()->where('user_id', $owner->id)->lockForUpdate()->findOrFail($activation->membership_id);
+            if (! $admin && $member->birth_date?->toDateString() !== $data['birth_date']) {
+                throw $this->activationUnavailable();
+            }
+            $member->forceFill(['user_id' => null, 'activation_revision' => $member->activation_revision + 1])->save();
+            $owner->forceFill(['status' => AccountStatus::Suspended, 'activation_rejected_at' => now(), 'email' => $owner->id.'@cancelled.invalid',
+                'email_verified_at' => null, 'password' => Str::random(64), 'remember_token' => Str::random(60), 'access_version' => (string) Str::uuid()])->save();
+            DB::table('membership_activations')->where('request_id', $activation->request_id)->where('membership_id', $member->id)->delete();
+            AccountAudit::lifecycle('activation_'.($data['action'] ?? 'cancel'), $admin?->id ?? $owner->id, $owner->id, member: $member->id, reason: $data['reason'],
+                changes: ['request_id' => $activation->request_id, 'stage' => $activation->stage]);
+        }, 3);
     }
 
     public function reviewActivation(User $actor, string $membershipId, bool $approve, ?string $requestId = null): void
@@ -519,7 +594,7 @@ class MembershipClaims
                     'Sign in',
                 ));
             } else {
-                $member->forceFill(['user_id' => null])->save();
+                $member->forceFill(['user_id' => null, 'activation_revision' => (int) $member->activation_revision + 1])->save();
                 $owner->forceFill([
                     'status' => AccountStatus::Suspended, 'activation_rejected_at' => now(),
                     'email' => $owner->id.'@rejected.invalid', 'email_verified_at' => null,
@@ -527,6 +602,7 @@ class MembershipClaims
                 $pending->delete();
             }
 
+            AccountAudit::lifecycle($approve ? 'activation_approved' : 'activation_rejected', $admin->id, $owner->id, member: $member->id, changes: ['request_id' => $activation->request_id]);
             app(AccountAudit::class)->record($approve ? 'roster_email_changed' : 'activation_rejected', $owner->id, $context);
         }, 3);
     }
@@ -665,6 +741,7 @@ class MembershipClaims
                 abort_if(Carbon::parse($claim->expires_at)->lte(now()), 404);
                 $owner->forceFill(['email_verified_at' => $owner->email_verified_at ?? now()])->save();
 
+                AccountAudit::lifecycle('membership_claim_linked', $owner->id, $owner->id, member: $member->id, changes: ['claim_id' => $claim->id]);
                 $member->user_id = $owner->id;
                 $member->save();
                 DB::table('membership_claims')->where('id', $claim->id)->update([

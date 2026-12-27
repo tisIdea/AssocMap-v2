@@ -49,15 +49,33 @@ class FieldOfficerInvitations
         }, 3);
     }
 
-    public function revoke(User $actor, string $id): void
+    public function revoke(User $actor, string $id, ?string $email, string $reason, int $revision): void
     {
-        DB::transaction(function () use ($actor, $id): void {
-            $this->lockAdministrator($actor);
-            $updated = $this->pending()->where('id', $id)->update([
-                'revoked_at' => now(), 'token_hash' => null, 'updated_at' => now(),
-            ]);
-            abort_unless($updated === 1, 404);
-        }, 3);
+        try {
+            DB::transaction(function () use ($actor, $id, $email, $reason, $revision) {
+                $this->lockAdministrator($actor);
+                $invite = $this->pending()->where('id', $id)->lockForUpdate()->firstOrFail();
+                abort_if($revision !== $invite->revision, 409);
+                $user = $this->invitedAccount($invite->email, $invite);
+                if ($email && (! $user || $email === $invite->email || $this->records()->where('email', $email)->exists() ||
+                    User::query()->whereRaw('lower(email)=?', [$email])->exists())) {
+                    throw ValidationException::withMessages(['email' => 'Choose an unused replacement address.']);
+                }
+                $this->records()->where('id', $id)->update(['revoked_at' => now(), 'token_hash' => null,
+                    'email' => $id.'@revoked.invalid', 'user_id' => $email ? null : $user?->id, 'updated_at' => now()]);
+                AccountAudit::lifecycle($email ? 'invitation_corrected' : 'invitation_cancelled', $actor->id, $user?->id, reason: $reason,
+                    changes: ['invitation_id' => $id, 'previous' => AccountAudit::maskEmail($invite->email), 'replacement' => AccountAudit::maskEmail($email)]);
+                if ($user) {
+                    $user->forceFill(['email' => $email ?? $user->id.'@revoked.invalid', 'status' => $email ? AccountStatus::Invited : AccountStatus::Suspended,
+                        'password' => Str::random(64), 'access_version' => (string) Str::uuid(), 'remember_token' => Str::random(60)])->save();
+                    if ($email) {
+                        $this->issue($user, $actor);
+                    }
+                }
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['email' => 'Choose an unused replacement address.']);
+        }
     }
 
     public function pending(): Builder
@@ -68,6 +86,12 @@ class FieldOfficerInvitations
     public function records(): Builder
     {
         return DB::table('field_officer_invitations');
+    }
+
+    public function withStaffRole(Builder $records): Builder
+    {
+        return $records->addSelect(['staff_role' => User::query()->select('role')
+            ->whereColumn('users.id', 'field_officer_invitations.user_id')]);
     }
 
     public function valid(FieldOfficerInvitationToken $token): Builder
@@ -88,6 +112,7 @@ class FieldOfficerInvitations
                 DB::table('field_officer_invitations')->where('id', $invitation->id)->update([
                     'user_id' => $user->id, 'accepted_at' => now(), 'token_hash' => null, 'updated_at' => now(),
                 ]);
+                AccountAudit::lifecycle('invitation_accepted', $user->id, $user->id, changes: ['invitation_id' => $invitation->id]);
                 $this->audit->record('invitation_accepted', $user->id);
             }, 3);
         } catch (UniqueConstraintViolationException) {
@@ -101,13 +126,16 @@ class FieldOfficerInvitations
         $expiresAt = now()->addHours(48);
         $link = $this->acceptanceLink($token, $expiresAt);
 
+        $existing = $this->records()->where('email', $user->email)->lockForUpdate()->first();
         DB::table('field_officer_invitations')->upsert([[
-            'id' => (string) Str::uuid7(),
+            'id' => (string) Str::uuid7(), 'revision' => ($existing->revision ?? -1) + 1,
             'email' => $user->email, 'user_id' => $user->id, 'invited_by' => $actor->id,
             'token_hash' => $token->hash(),
             'expires_at' => $expiresAt->toIso8601String(), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
-        ]], ['email'], ['user_id', 'token_hash', 'invited_by', 'expires_at', 'revoked_at', 'updated_at']);
+        ]], ['email'], ['revision', 'user_id', 'token_hash', 'invited_by', 'expires_at', 'revoked_at', 'updated_at']);
 
+        AccountAudit::lifecycle($existing ? 'invitation_reissued' : 'invitation_issued', $actor->id, $user->id, changes: ['role' => $user->role->value,
+            'invitation_id' => $this->records()->where('email', $user->email)->value('id')]);
         $staffTitle = $user->role === AccountRole::Admin ? 'Administrator' : 'Field Officer';
         SendAccountMail::deliverMessage($user->email, new AccountMessage(
             "AssocMap {$staffTitle} invitation",
@@ -147,7 +175,8 @@ class FieldOfficerInvitations
     private function lockAdministrator(User $actor): void
     {
         $admin = User::query()->sharedLock()->find($actor->id);
-        abort_unless($admin?->status === AccountStatus::Active && $admin->role === AccountRole::Admin, 403);
+        abort_unless($admin?->status === AccountStatus::Active && $admin->role === AccountRole::Admin
+            && $admin->access_version === $actor->access_version, 403);
     }
 
     private function invitedAccount(string $email, ?stdClass $invitation): ?User

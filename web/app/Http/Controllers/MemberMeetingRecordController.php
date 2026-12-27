@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AssociationPosition;
 use App\Services\AssociationAccountAccess;
 use App\Services\AssociationWorkflowAccess;
 use Illuminate\Http\Request;
@@ -22,7 +23,8 @@ class MemberMeetingRecordController extends Controller
             $association = $this->access->lockAssociation($association);
             $this->access->requireMember($actor, $association->id);
             $meeting = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $meeting)->firstOrFail();
-            $canManageMeeting = $this->accounts->canActAs($actor, $association->id, 'secretary');
+            $canManageMeeting = $this->accounts->canActAs($actor, $association->id, 'secretary')
+                || $this->accounts->coversVacancy($actor, $association->id, AssociationPosition::Secretary);
 
             return compact('association', 'meeting', 'canManageMeeting');
         }, 3);

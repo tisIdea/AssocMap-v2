@@ -33,6 +33,7 @@ final class SaveInputReceiptRequest extends FormRequest
         }
 
         $rules += [
+            'excess_explanation' => ['nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
             'fallback_reason' => ['nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
             'fo_unavailable_reason' => ['nullable', 'string', 'max:2000', 'not_regex:/\x00/'],
         ];

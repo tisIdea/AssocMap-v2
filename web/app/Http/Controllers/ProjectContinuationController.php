@@ -99,26 +99,9 @@ final class ProjectContinuationController extends Controller
         return response()->noContent();
     }
 
-    public function suspend(ProjectContinuationRequest $request, Project $project): Response
+    public function changeStatus(ProjectContinuationRequest $request, Project $project, string $command): Response
     {
-        $this->run(fn () => $this->status->suspend($request->user('web'), $project,
-            $request->validated('reason'), $request->validated('effective_on'), $request->operation()));
-
-        return response()->noContent();
-    }
-
-    public function resume(ProjectContinuationRequest $request, Project $project): Response
-    {
-        $this->run(fn () => $this->status->resume($request->user('web'), $project,
-            $request->validated('reason'), $request->validated('effective_on'), $request->operation()));
-
-        return response()->noContent();
-    }
-
-    public function complete(ProjectContinuationRequest $request, Project $project): Response
-    {
-        $this->run(fn () => $this->status->complete($request->user('web'), $project, $request->validated('reason'),
-            $request->validated('actual_end_on'), $request->boolean('bfar_confirmed'), $request->operation()));
+        $this->run(fn () => $this->status->submit($request->user('web'), $project, $command, $request->validated(), $request->operation()));
 
         return response()->noContent();
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AccountRole;
 use App\Models\FinanceEntryType;
 use App\Models\HarvestUsePurpose;
 use App\Services\Project\ProductionOperation;
@@ -19,9 +20,13 @@ final class ProjectFinanceRequest extends FormRequest
         $project = $this->route('project');
         abort_if($project->archived_at !== null || $actor->cannot('view', $project), 404);
 
-        return $actor->can(match ($this->route()->getActionMethod()) {
-            'review' => 'reviewFinance',
-            'correct' => 'correctEntry',
+        $action = $this->route()->getActionMethod();
+        if (in_array($action, ['resubmit', 'withdraw', 'propose'], true) && $actor->role !== AccountRole::AssociationMember) {
+            return false;
+        }
+
+        return $actor->can(match ($action) {
+            'review', 'correct', 'decideChange' => 'decideFinance',
             default => 'recordFinance',
         }, $project);
     }
@@ -32,7 +37,14 @@ final class ProjectFinanceRequest extends FormRequest
             'fallback_reason' => ['nullable', ...$this->text(2000)],
             'fo_unavailable_reason' => ['nullable', ...$this->text(2000)],
         ];
-        $fields = match ($this->route()->getActionMethod()) {
+        $action = $this->route()->getActionMethod();
+        $reason = ['reason' => ['required', ...$this->text(2000)]];
+        $version = ['entry_version' => ['required', 'uuid']];
+        $type = $this->route('type');
+        $evidence = ['evidence' => ['nullable', File::types(['jpg', 'jpeg', 'png', 'webp', 'pdf'])->max(config('project-workflow.evidence_max_kb'))]];
+        $revision = $type instanceof FinanceEntryType
+            ? $this->materialFields($type, 'sometimes') + ($type === FinanceEntryType::Sales ? $evidence : []) : [];
+        $fields = match ($action) {
             'sale' => $this->materialFields(FinanceEntryType::Sales, 'required') + $fallback + [
                 'evidence' => ['nullable', File::types(['jpg', 'jpeg', 'png', 'webp', 'pdf'])->max(config('project-workflow.evidence_max_kb'))],
             ],
@@ -47,12 +59,16 @@ final class ProjectFinanceRequest extends FormRequest
                 'amount' => ['nullable', 'required_without:expense_id', 'prohibits:expense_id', ...$this->money()],
                 'expense_id' => ['nullable', 'uuid'],
             ],
-            'review' => [
+            'review' => $version + [
                 'decision' => ['required', Rule::in(['verify', 'return'])],
                 'reason' => ['required_if:decision,return', 'nullable', ...$this->text(2000)],
             ],
-            'correct' => $this->materialFields($this->route('type'), 'sometimes') + ['reason' => ['required', ...$this->text(2000)]],
-            'resubmit' => $fallback,
+            'correct' => $version + $reason + $revision,
+            'resubmit' => $version + $reason + $revision + $fallback,
+            'withdraw' => $version + $reason + ['fallback_reason' => $fallback['fallback_reason']],
+            'propose' => $version + $reason + ['kind' => ['required', 'in:correction,withdrawal'], 'fallback_reason' => $fallback['fallback_reason']]
+                + ($this->input('kind') === 'correction' ? $revision : []),
+            'decideChange' => $reason + ['decision' => ['required', 'in:approve,decline']],
         };
 
         return $fields + ['operation_key' => ['required', 'uuid']];
@@ -113,6 +129,7 @@ final class ProjectFinanceRequest extends FormRequest
             'harvest' => $this->route('harvest')?->getKey(),
             'type' => $this->route('type')?->value,
             'entry' => $this->route('entry'),
-        ] + array_map(fn ($value) => $value === null ? null : (string) $value, $values));
+        ] + ($this->route('change') ? ['change' => $this->route('change')] : [])
+            + array_map(fn ($value) => $value === null ? null : (string) $value, $values));
     }
 }

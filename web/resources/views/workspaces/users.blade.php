@@ -4,7 +4,7 @@
 
 @section('content')
     <x-admin.page-header title="System Users" description="Review account access and association affiliations.">
-        <a class="workspace-button" href="{{ route('admin.invitations.index') }}">Field Officer Invitations</a>
+        <a class="workspace-button" href="{{ route('admin.invitations.index') }}">Staff Invitations</a>
     </x-admin.page-header>
     <x-admin.feedback heading="Please review your request." />
     @unless ($enabled)
@@ -48,7 +48,8 @@
                     @php
                         $self = $user->is(auth()->user());
                         $status = $user->status->value;
-                        $action = ! $enabled || $self ? null : ($user->is_active ? 'Deactivate' : ($user->canBeReactivated() ? 'Reactivate' : null));
+                        $assigned = $user->coverage->isNotEmpty();
+                        $action = ! $enabled || $self || $assigned ? null : ($user->is_active ? 'Deactivate' : ($user->canBeReactivated() ? 'Reactivate' : null));
                         $role = $roles[$user->role->value];
                         $association = implode(', ', $user->affiliations) ?: '—';
                     @endphp
@@ -64,7 +65,7 @@
                         <td class="user-state"><x-admin.status :active="$user->is_active" class="user-{{ $status }}">{{ ucfirst($status) }}</x-admin.status></td>
                         <td>
                             <div class="user-actions">
-                                <button type="button" data-user-open="details-{{ $user->id }}" class="workspace-button workspace-button-secondary">View details</button>
+                                <button type="button" data-user-open="details-{{ $user->id }}" class="workspace-button workspace-button-secondary">{{ $assigned ? 'View & reassign' : 'View details' }}</button>
                                 @if ($action)
                                     <button type="button" data-user-open="confirm-{{ $user->id }}" class="workspace-button user-{{ strtolower($action) }}">{{ $action }}</button>
                                 @endif
@@ -83,7 +84,44 @@
                                         <dt>Association</dt><dd>{{ $association }}</dd>
                                         <dt>Account created</dt><dd>{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?? 'Unavailable' }}</dd>
                                     </dl>
-                                    @if ($status === 'invited')
+                                    @if ($assigned)
+                                        <h3>Reassign coverage</h3>
+                                        <p>Transfer all current and future assignments before deactivation. Current coverage and pending work move immediately. Scheduled coverage keeps its start date.</p>
+                                        @if (! $user->coverage->first()->supportsTransferHistory())
+                                            <p>Reassignment requires the database update.</p>
+                                        @elseif ($officers->count() > 1)
+                                            <form method="POST" action="{{ route('admin.users.reassign', $user->id) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                @foreach ($user->coverage as $period)
+                                                    <input type="hidden" name="assignment_versions[{{ $period->id }}]" value="{{ $period->transferVersion() }}">
+                                                @endforeach
+                                                <label>Assignment (Manila dates)
+                                                    <select name="assignment_id" required>
+                                                        <option value="">Choose an assignment</option>
+                                                        @foreach ($user->coverage as $period)
+                                                            <option value="{{ $period->id }}">{{ $period->association->name }} · {{ max($today, $period->starts_on->toDateString()) }}{{ $period->ends_on ? ' until '.$period->ends_on->toDateString().' (exclusive)' : ' onward' }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </label>
+                                                <label>Replacement Field Officer
+                                                    <select name="field_officer_id" required>
+                                                        <option value="">Choose an officer</option>
+                                                        @foreach ($officers as $officer)
+                                                            @continue($officer->is($user))
+                                                            <option value="{{ $officer->id }}">{{ $officer->first_name }} {{ $officer->last_name }} ({{ $officer->email }})</option>
+                                                        @endforeach
+                                                    </select>
+                                                </label>
+                                                <label>Reason (required)
+                                                    <textarea name="reason" required maxlength="500" rows="3"></textarea>
+                                                </label>
+                                                <button class="workspace-button" name="confirmed" value="1">Confirm reassignment</button>
+                                            </form>
+                                        @else
+                                            <p>No other active Field Officer is available. Coverage must remain in place.</p>
+                                        @endif
+                                    @elseif ($status === 'invited')
                                         <p>Complete the existing invitation or activation process to enable access.</p>
                                     @elseif ($status === 'suspended' && ! $action)
                                         <p>This account cannot be reactivated here.</p>
@@ -91,7 +129,21 @@
                                 </div>
                                 <footer class="user-actions">
                                     <button type="button" class="workspace-button workspace-button-secondary" data-user-close>Close</button>
-                                    @if ($action)
+                                    @if(!$self && $enabled && $status!=='invited' && !$user->activation_rejected_at)
+                                    <details>
+                                        <summary class="cursor-pointer text-blue-800 underline">Assist recovery</summary>
+                                        <form method="post" class="admin-project-form" action="{{ route('admin.recovery') }}">
+                                            @csrf
+                                            <input type="hidden" name="user_id" value="{{ $user->id }}">
+                                            <input type="hidden" name="access_version" value="{{ $user->access_version }}">
+                                            <label>Replacement email<input class="block w-full border p-2" type="email" name="replacement" required></label>
+                                            <label>Reason<input class="block w-full border p-2" name="reason" required maxlength="500"></label>
+                                            <label><input type="checkbox" name="identity_checked" required> I verified identity and account ownership independently.</label>
+                                            <button class="workspace-button">Send verification</button>
+                                        </form>
+                                    </details>
+                                @endif
+                                @if ($action)
                                         <button type="button" data-user-open="confirm-{{ $user->id }}" class="workspace-button user-{{ strtolower($action) }}">{{ $action }} account</button>
                                     @endif
                                 </footer>
@@ -102,6 +154,7 @@
                                         @csrf
                                         @method('PATCH')
                                         <input type="hidden" name="action" value="{{ strtolower($action) }}">
+                                        <input type="hidden" name="access_version" value="{{ $user->access_version }}">
                                         <div class="admin-area-dialog-body">
                                             <h2 id="question-{{ $user->id }}">{{ $action }} account?</h2>
                                             <p><strong>{{ $user->display_name }}</strong><br>{{ $user->email }} · {{ $role }}</p>

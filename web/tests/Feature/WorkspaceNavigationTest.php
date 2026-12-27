@@ -82,7 +82,8 @@ class WorkspaceNavigationTest extends AssociationTestCase
             ->assertSee('<dt>Number of members</dt><dd>1</dd>', false)
             ->assertSee('Member Roster')
             ->assertDontSee($other->name)
-            ->assertDontSee('Appoint an officer');
+            ->assertSee(route('field-officer.associations.officers.appoint', $assigned))
+            ->assertDontSee(route('admin.associations.president.edit', $assigned));
         $this->get(route('field-officer.associations.show', $other))->assertForbidden();
         $this->get(route('field-officer.associations.members.index', $assigned))->assertOk()
             ->assertSee('Visible Member')->assertDontSee('Outside Roster');

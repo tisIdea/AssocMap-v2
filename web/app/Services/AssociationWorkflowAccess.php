@@ -84,6 +84,17 @@ class AssociationWorkflowAccess
         Gate::forUser($actor)->authorize('actAsOfficer', [Association::class, $associationId, ...$positions]);
     }
 
+    public function requireSecretaryDuty(User $actor, string $associationId): bool
+    {
+        $this->requireMember($actor, $associationId);
+        if ($this->accounts->canActAs($actor, $associationId, 'secretary')) {
+            return false;
+        }
+        abort_unless($this->accounts->coversVacancy($actor, $associationId, AssociationPosition::Secretary), 403);
+
+        return true;
+    }
+
     public function requireMember(User $actor, string $associationId): void
     {
         abort_unless($actor->hasVerifiedAssociationIdentity(), 403);

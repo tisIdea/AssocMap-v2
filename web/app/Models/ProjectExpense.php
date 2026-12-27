@@ -33,6 +33,7 @@ class ProjectExpense extends Model
             'covered_role' => AssociationPosition::class,
             'submitted_at' => 'datetime',
             'status' => FinanceVerificationStatus::class,
+            'acceptance_method' => FinanceAcceptance::class,
             'reviewed_at' => 'datetime',
             'incurred_on' => 'date',
             'amount' => 'decimal:2',

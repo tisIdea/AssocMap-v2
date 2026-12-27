@@ -7,6 +7,7 @@ use App\Models\AccountStatus;
 use App\Models\Association;
 use App\Models\ProjectStatus;
 use App\Models\User;
+use App\Services\Project\ApprovalImport;
 use App\Services\ProjectTrainingRecords;
 use App\Services\WorkspaceProjectEvents;
 use App\Support\ProjectSchema;
@@ -169,7 +170,8 @@ trait ProjectTrainingHttpScenarios
         $this->get(route('field-officer.workspace.schedules', $get))->assertOk()->assertSee($secret);
         $this->get(route('field-officer.workspace.schedules', ['date' => '2026-12-11', 'view' => 'week']))->assertOk()
             ->assertSee('Historical cage training')->assertSee('Completed');
-        $foreignProject = DB::table('projects')->where('id', '<>', $project->id)->value('id');
+        $other = Association::query()->visibleTo($this->otherSecretary)->sole();
+        $foreignProject = app(ApprovalImport::class)->import($this->admin, $other, $this->commodity, $this->pdf('training scope'), $this->review());
         $this->actingAs($this->admin)->postJson(route('projects.training-sessions.cancel', [$foreignProject, $id]), [
             'operation_key' => (string) Str::uuid(), 'cancellation_reason' => 'Cross-project request',
         ])->assertNotFound();

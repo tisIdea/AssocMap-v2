@@ -46,6 +46,7 @@ final class ProjectSiteRequest extends FormRequest
             ]),
             'setPublication' => [
                 'published' => ['required', 'boolean'],
+                'reason' => $this->route('project')->acceptsMonitoring() ? $reason : [...$text, 'max:2000'],
                 'checked_on' => [$this->boolean('published') ? 'required' : 'nullable', ...$date],
             ],
             'startInstallation', 'completeInstallation' => [

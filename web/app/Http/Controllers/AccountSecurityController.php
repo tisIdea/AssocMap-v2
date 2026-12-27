@@ -8,6 +8,7 @@ use App\Services\AccountPasswords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -57,10 +58,34 @@ class AccountSecurityController extends Controller
         $data = $request->validate([
             'current_password' => ['required', 'string', 'max:4096'], 'password' => AccountPasswords::rules(),
         ]);
-        $passwords->change($request->user('web'), $data['current_password'], $data['password']);
-        $request->session()->regenerate();
+        $version = $passwords->change($request->user('web'), $data['current_password'], $data['password']);
+        $request->session()->regenerate(true);
+        $request->session()->put('account_access_version', $version);
 
         return redirect()->route('account.security')->with('status', 'Password changed.');
+    }
+
+    public function sendVerification(Request $request, AccountEmailChanges $changes): RedirectResponse
+    {
+        $changes->sendVerification($request->user('web'));
+
+        return redirect()->route('account.security')->with('status', 'Check your sign-in email for a verification link. It expires in one hour.');
+    }
+
+    public function showVerification(Request $request, string $proof, AccountEmailChanges $changes): Response
+    {
+        $user = $request->user('web');
+        abort_unless($user->email_verified_at === null && hash_equals($changes->mailboxProof($user), $proof), 403);
+
+        return response()->view('auth.verify-mailbox', ['confirmationUrl' => $request->fullUrl()])
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function verifyMailbox(Request $request, string $proof, AccountEmailChanges $changes): RedirectResponse
+    {
+        $changes->verifyMailbox($request->user('web'), $proof);
+
+        return redirect()->route('account.security')->with('status', 'Email verified. You can now use it to reset your password.');
     }
 
     public function requestEmailChange(Request $request, AccountEmailChanges $changes): RedirectResponse
@@ -84,6 +109,11 @@ class AccountSecurityController extends Controller
     public function confirmEmail(Request $request, string $side, string $token, AccountEmailChanges $changes): RedirectResponse
     {
         $completed = $changes->confirm($side, $token);
+        if ($completed && $completed->is($request->user('web'))) {
+            Auth::guard('web')->logoutCurrentDevice();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return redirect()->route($request->user('web') ? 'account.security' : 'login')
             ->with('status', $completed ? 'Email updated.' : 'Mailbox confirmed. The other mailbox must also confirm.');

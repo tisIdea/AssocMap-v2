@@ -79,7 +79,28 @@
         @elseif ($record->status === 'submitted' || ($record->status === 'verified' && $record->distinct_identity_review_needed))
             <form method="POST" action="{{ route('membership-applications.verify', $record->id) }}" class="admin-project-form" data-verification-form>
                 @csrf
+                <input type="hidden" name="revision" value="{{ $record->revision }}">
                 <p>Check the identity, residence and supporting documents. FishR and RSBSA numbers are optional.</p>
+                @if (!empty($details['pending_identity']))
+                    <h3>Applicant's requested identity correction</h3>
+                    @foreach($details['pending_identity'] as $key=>$value)
+                        @if($value !== $record->$key)
+                            <p class="break-words">{{ ucfirst(str_replace('_',' ',$key)) }} from {{ $record->$key ?? 'blank' }} to {{ $value ?? 'blank' }}</p>
+                        @endif
+                    @endforeach
+                    <label><input type="checkbox" name="same_identity_reviewed" value="1" required>
+                        I checked the evidence and confirmed this is the original applicant. A different person must apply separately.
+                    </label>
+                @else
+                    <details>
+                        <summary>Correct name formatting</summary>
+                        <p>Use only for capitalization, spacing or punctuation. Return identity changes to the applicant.</p>
+                        @foreach(['first_name'=>'First name','middle_name'=>'Middle name','last_name'=>'Last name','suffix'=>'Suffix'] as $field=>$label)
+                            <label class="block">{{ $label }}<input class="block w-full rounded border p-2" name="format[{{ $field }}]" value="{{ $record->$field }}"></label>
+                        @endforeach
+                        <label>Reason for formatting change<input class="block w-full rounded border p-2" name="format_reason" maxlength="500"></label>
+                    </details>
+                @endif
                 <x-admin.project-field id="review-fishr" name="fishr_number" label="FishR number" :value="$record->fishr_number" maxlength="100" />
                 <x-admin.project-field id="review-rsbsa" name="rsbsa_number" label="RSBSA number" :value="$record->rsbsa_number" maxlength="100" />
                 @if ($record->distinct_identity_review_needed)
@@ -107,6 +128,22 @@
             </form>
         @else
             <p>No further verification is required.</p>
+        @endif
+        @if(in_array($record->status,['submitted','verified'],true))
+            <form class="admin-project-form mt-4" method="post" action="{{ route('membership-applications.review-decision',$record) }}">
+                @csrf
+                <input type="hidden" name="revision" value="{{ $record->revision }}">
+                <label>Reason for return or decline
+                    <textarea class="block w-full rounded-lg border p-2" required name="decline_reason" maxlength="2000"></textarea>
+                </label>
+                <p>Returned applicants can read the reason. Decline only for ineligibility. A decline closes this application.</p>
+                <div class="flex flex-wrap gap-3">
+                    <button class="workspace-button" name="decision" value="returned">Return for correction</button>
+                    <button class="workspace-button workspace-button-secondary" name="decision" value="declined">Decline application</button>
+                </div>
+            </form>
+        @elseif($record->status==='returned')
+            <p>Waiting for corrections. {{ $record->correction_reason }}</p>
         @endif
     </section>
     </div>

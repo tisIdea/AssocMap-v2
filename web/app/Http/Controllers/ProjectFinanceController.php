@@ -101,6 +101,7 @@ final class ProjectFinanceController extends Controller
         $record = $this->entry($project, $type, $entry);
         $this->run(fn () => $this->finances->review(
             $request->user('web'), $project, $record, $request->validated('decision') === 'verify', $request->validated('reason'), $request->operation(),
+            $request->validated('entry_version'),
         ));
 
         return response()->noContent();
@@ -110,8 +111,9 @@ final class ProjectFinanceController extends Controller
     {
         $record = $this->entry($project, $type, $entry);
         $this->run(fn () => $this->finances->resubmit(
-            $request->user('web'), $project, $record, reason: $request->validated('fallback_reason'),
+            $request->user('web'), $project, $record, $this->changes($request), reason: $request->validated('fallback_reason'),
             foUnavailableReason: $request->validated('fo_unavailable_reason'), operation: $request->operation(),
+            revisionReason: $request->validated('reason'), version: $request->validated('entry_version'), evidence: $request->file('evidence'),
         ));
 
         return response()->noContent();
@@ -120,14 +122,50 @@ final class ProjectFinanceController extends Controller
     public function correct(ProjectFinanceRequest $request, Project $project, FinanceEntryType $type, string $entry): Response
     {
         $record = $this->entry($project, $type, $entry);
-        $changes = $request->safe()->except(['reason', 'operation_key']);
+        $this->run(fn () => $this->finances->correct($request->user('web'), $project, $record, $this->changes($request),
+            $request->validated('reason'), $request->operation(), $request->validated('entry_version'), $request->file('evidence')));
+
+        return response()->noContent();
+    }
+
+    public function withdraw(ProjectFinanceRequest $request, Project $project, FinanceEntryType $type, string $entry): Response
+    {
+        $record = $this->entry($project, $type, $entry);
+        $this->run(fn () => $this->finances->withdraw($request->user('web'), $project, $record,
+            $request->validated('reason'), $request->validated('fallback_reason'), $request->operation(), $request->validated('entry_version')));
+
+        return response()->noContent();
+    }
+
+    public function propose(ProjectFinanceRequest $request, Project $project, FinanceEntryType $type, string $entry): Response
+    {
+        $record = $this->entry($project, $type, $entry);
+        $this->run(fn () => $this->finances->propose($request->user('web'), $project, $record, $request->validated('kind'),
+            $this->changes($request), $request->validated('reason'), $request->validated('fallback_reason'),
+            $request->operation(), $request->validated('entry_version'), $request->file('evidence')));
+
+        return response()->noContent();
+    }
+
+    public function decideChange(ProjectFinanceRequest $request, Project $project, FinanceEntryType $type, string $entry, string $change): Response
+    {
+        $record = $this->entry($project, $type, $entry);
+        $this->run(fn () => $this->finances->decideChange($request->user('web'), $project, $record, $change,
+            $request->validated('decision') === 'approve', $request->validated('reason'), $request->operation()));
+
+        return response()->noContent();
+    }
+
+    private function changes(ProjectFinanceRequest $request): array
+    {
+        $changes = $request->safe()->only(['amount', 'category', 'incurred_on', 'quantity_sold', 'unit_price', 'sale_date', 'buyer',
+            'quantity_used', 'purpose', 'used_on']);
         $changes = array_map(fn ($value) => $value === null ? null : (string) $value, $changes);
         if (isset($changes['purpose'])) {
             $changes['purpose'] = HarvestUsePurpose::from($changes['purpose']);
         }
-        $this->run(fn () => $this->finances->correct($request->user('web'), $project, $record, $changes, $request->validated('reason'), $request->operation()));
 
-        return response()->noContent();
+        return $changes;
     }
 
     public function summary(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
@@ -137,10 +175,10 @@ final class ProjectFinanceController extends Controller
         return response()->json($this->run(fn () => $this->finances->summary($request->user('web'), $project, $cycle)));
     }
 
-    public function evidence(Request $request, Project $project, string $entry): StreamedResponse
+    public function evidence(Request $request, Project $project, string $entry, ?string $change = null): StreamedResponse
     {
         $this->authorizeRead($project, 'recordFinance');
-        $key = $this->run(fn () => $this->finances->evidence($request->user('web'), $project, $entry));
+        $key = $this->run(fn () => $this->finances->evidence($request->user('web'), $project, $entry, $change));
         abort_unless(is_string($key) && preg_match('/\Aproject-sales\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|png|webp|pdf)\z/', $key, $matches), 404);
         $mime = match ($matches[1]) {
             'jpg' => 'image/jpeg',

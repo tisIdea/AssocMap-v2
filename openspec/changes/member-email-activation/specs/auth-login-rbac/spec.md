@@ -71,11 +71,11 @@ Each roster row SHALL reference a fixed association role by stable code. The loo
 
 ### Requirement: Replace or swap association officers atomically
 
-Only an active administrator SHALL replace a holder or swap two active members' positions in the same association.
+An active Admin or currently assigned Field Officer may replace a holder or end a non-presidential term with a reason in that association. Only an Admin may use the dedicated swap action. All three actions SHALL require a current roster revision.
 
 #### Scenario: Replace or fill an officer position
 
-- **WHEN** the administrator selects a new holder who does not already hold the position
+- **WHEN** authorized staff select a new holder who does not already hold the position
 - **THEN** any outgoing holder SHALL move to the requested position or Member by default, and the incoming holder SHALL take the officer position on the same local date.
 
 #### Scenario: Swap positions or reject the entire operation

@@ -95,13 +95,13 @@ The system SHALL accept the complete receipt credential only in the POST body, v
 
 #### Scenario: Show consecutive attendance independently of verification
 
-- **GIVEN** a submitted or verified application with a valid credential
+- **GIVEN** a submitted, returned or verified application with a valid credential
 - **WHEN** the applicant views progress
 - **THEN** show the association, Manila submission instant, canonical status, verification, next step and qualifying meetings starting strictly after submission, using consent only if the submission time is null. Show up to five upcoming meetings and ten recent outcomes, newest history first. Ignore cancelled and nonqualifying meetings. Finalized attendance counts up to three in a row. A finalized absence resets the count. The earliest started unresolved qualifying meeting displays Pending Finalization and preserves preceding progress while blocking eligibility, including when the gap precedes the ten visible outcomes.
 
 #### Scenario: Preserve the decision cutoff
 
-- **GIVEN** an approved or declined application
+- **GIVEN** an approved, withdrawn or declined application
 - **WHEN** later meetings start or an earlier meeting is finalized after the decision
 - **THEN** exclude later meetings, withhold credit for later finalization and show no upcoming schedule.
 
@@ -133,7 +133,7 @@ The Field Officer workspace SHALL show a searchable, paginated queue of applicat
 
 ### Requirement: Confirm verification without changing approval authority
 
-The system SHALL require explicit verification confirmation, allow optional FishR and RSBSA numbers, lock the current assignment and application, recheck membership identity, and retain verification attribution and time. It SHALL preserve the existing acceptance and decline permissions.
+The system SHALL require explicit verification confirmation, allow optional FishR and RSBSA numbers, lock the current assignment and application, recheck membership identity, and retain verification attribution and time. Only the current assigned Field Officer may verify, return or decline. Approval is automatic.
 
 #### Scenario: Attendance completes before or after verification
 
@@ -149,13 +149,43 @@ The system SHALL require explicit verification confirmation, allow optional Fish
 
 ### Requirement: Decide pending applications in the association
 
-The system SHALL allow only the current President or Vice President of the applicant's association to decline a pending application with a required internal reason or manually approve it after verification, identity clearance and qualifying attendance. It SHALL keep intake and scheduling exclusive to the President and applicant attendance, finalization and cancellation exclusive to the Secretary.
+Only the current President SHALL control intake and scheduling. The assigned Field Officer SHALL verify, return for correction or decline with a reason. Neither the President nor Vice President may manually accept or decline applications. Only the Secretary or an eligible current officer covering a genuine vacancy may record, finalize, cancel or request corrections. Coverage requires attribution and a reason.
+
+#### Scenario: Resubmit and accept
+
+- **GIVEN** an applicant returned for correction with three consecutive qualifying finalized attendances
+- **WHEN** the applicant proves control of the recorded mailbox with matching identity details and replaces information or evidence
+- **THEN** preserve attendance, require fresh assigned verification and identity clearance, and accept once if still eligible. Never move attendance between people.
+
+#### Scenario: Preserve the original person during review
+
+- **GIVEN** a returned application with corrected identity details
+- **WHEN** the assigned Field Officer compares the proposed values and evidence to the original applicant
+- **THEN** retain the original identity until explicit same-person confirmation, recheck active applications and membership eligibility and preserve the prior details privately. A different person must apply separately. Direct Field Officer presentation edits require justification and must preserve the canonical identity.
+
+#### Scenario: Recover a missing receipt
+
+- **GIVEN** matching identity details and proof of the original application mailbox
+- **WHEN** the applicant requests a replacement receipt
+- **THEN** rotate the secret, reject the old credential and never display private documents or identity records on tracking.
+
+#### Scenario: Withdraw and start over
+
+- **GIVEN** an unresolved application and a current proof of identity and mailbox control
+- **WHEN** the applicant withdraws
+- **THEN** retain the historical application, allow a new application at zero when intake is open, and prevent duplicates or archival while unresolved. Decline also permits fresh submission. No automatic abandonment timeout applies.
+
+#### Scenario: Review finalized attendance
+
+- **GIVEN** a reasoned Secretary correction request for a finalized register
+- **WHEN** the current assigned Field Officer approves or declines
+- **THEN** preserve the original entry and both actors, apply only approved changes, recalculate eligibility and require explicit review of affected accepted memberships without revoking access. The reviewer cannot perform meeting operations.
 
 #### Scenario: Confirm attendance and prevent stale changes
 
 - **GIVEN** a started scheduled meeting and eligible applicants
 - **WHEN** the Secretary saves a corrected or empty selection and reviews the present and absent totals
-- **THEN** the system preserves historical member attendance and rejects a stale confirmation or any edits after finalization.
+- **THEN** the system preserves historical member attendance and rejects a stale confirmation or any ordinary edits after finalization.
 
 #### Scenario: Earlier meeting remains unresolved
 
@@ -166,7 +196,7 @@ The system SHALL allow only the current President or Vice President of the appli
 #### Scenario: Decline a pending application
 
 - **GIVEN** a submitted or verified application
-- **WHEN** a current President or Vice President declines with a reason
+- **WHEN** the assigned Field Officer declines for ineligibility with a reason
 - **THEN** record the actor, reason and decision time, keep the reason private and prevent subsequent approval.
 
 ### Requirement: Activate an approved membership separately
@@ -202,3 +232,25 @@ The system SHALL keep approval independent of sign-in, reuse the current roster 
 - **GIVEN** an administrator sends a 48-hour staff invitation and the database session uses a different time zone from Laravel
 - **WHEN** the invitee follows the signed link or the administrator filters pending or expired invitations
 - **THEN** the stored expiry, validity check, invitation list and dashboard use the same instant as the signed link. At expiry the invitation no longer grants access.
+
+### Requirement: Preserve ownership and accountable recovery
+
+The system SHALL bind protected actions to the current identity, role, record and revision, invalidate superseded proofs and record attributable lifecycle outcomes without credentials.
+
+#### Scenario: Link a former member
+
+- **GIVEN** a newly accepted person with an ended membership and blocked ordinary login
+- **WHEN** the applicant proves the former account and new membership, or an administrator independently resolves unavailable evidence
+- **THEN** recheck overlap and identity, reuse the account UUID and clear only the membership restriction. Keep former privileges closed and administrative suspensions in effect.
+
+#### Scenario: Recover an inaccessible mailbox
+
+- **GIVEN** a previously verified member contact or independent Admin identity review, with another Admin required for staff recovery
+- **WHEN** the owner proves control of the replacement mailbox
+- **THEN** replace the password, invalidate earlier sessions and credentials, retain restrictions and record the outcome. Sole Admin recovery requires the system owner procedure.
+
+#### Scenario: Release an unused reservation
+
+- **GIVEN** an unaccepted invitation or an unresolved activation
+- **WHEN** an Admin corrects or cancels an invitation, or a verified requester or Admin cancels a pending activation
+- **THEN** retain action history and invalidate obsolete links and approvals. Allow a fresh request. Activated accounts and their relationships remain unchanged.
