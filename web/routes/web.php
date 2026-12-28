@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AdminAreaController;
+use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
@@ -101,6 +102,11 @@ Route::get('/account/email-change/{side}/{token}', [AccountSecurityController::c
     ->whereIn('side', ['old', 'new'])->where('token', '[a-f0-9]{64}')->middleware('throttle:15,1,email-change-view')->name('account.email.confirm');
 Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::class, 'confirmEmail'])
     ->whereIn('side', ['old', 'new'])->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,email-change-confirm')->name('account.email.apply');
+
+Route::middleware(['auth:web', 'system-admin'])->prefix('admin/audit-logs')->name('admin.audit-logs.')->group(function () {
+    Route::get('/', [AdminAuditLogController::class, 'index'])->name('index');
+    Route::get('/{id}', [AdminAuditLogController::class, 'show'])->whereUuid('id')->name('show');
+});
 
 Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(function () {
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');

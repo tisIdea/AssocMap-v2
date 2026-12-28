@@ -1,0 +1,53 @@
+name: Audit Log PostgreSQL
+
+on:
+  push:
+    branches: [rehs, feat/audit-log]
+    paths:
+      - '.github/workflows/audit-postgresql.yml'
+      - 'web/database/migrations/**'
+      - 'web/tests/Feature/AuditLogMigrationTest.php'
+      - 'web/tests/Support/**'
+      - 'web/tests/TestCase.php'
+      - 'web/config/database.php'
+      - 'web/phpunit.pgsql.xml'
+      - 'web/composer.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: assocmap_roster_test
+          POSTGRES_USER: assocmap_roster_test
+          POSTGRES_PASSWORD: assocmap_roster_test
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U assocmap_roster_test -d assocmap_roster_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      # The existing PHPUnit guard accepts only the disposable loopback database.
+      - name: Verify audit migration and PostgreSQL protections
+        run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/AuditLogMigrationTest.php
