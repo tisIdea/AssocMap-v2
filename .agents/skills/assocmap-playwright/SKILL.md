@@ -1,9 +1,9 @@
 ---
-name: assocmap-pwa-browser-check
-description: Verify changed AssocMap PWA behavior or browser interactions, including layout, service worker updates, and offline handling.
+name: assocmap-playwright
+description: Use Playwright with Google Chrome to verify AssocMap browser interactions, responsive layouts, accessibility, and PWA behavior.
 ---
 
-# AssocMap PWA and browser verification
+# AssocMap Playwright browser and PWA verification
 
 1. Follow root AGENTS.md and use the browser checks in web/docs/pwa.md. Choose checks that match the change. Use available browser tools and an authorized environment with synthetic data or an approved test account. An approved test account does not itself authorize data-changing checks. Do not submit forms, upload files, send real email, or create/change/delete hosted records unless explicitly authorized by the task. Prefer an isolated test environment for checks that change application data.
 2. For UI changes, verify the affected interaction by keyboard and at representative viewport sizes. Check focus, readable labels, overflow, and the states relevant to the task.
