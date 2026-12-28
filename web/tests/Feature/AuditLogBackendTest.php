@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\AuditRecorder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Bus;
 use Tests\TestCase;
 
 class AuditLogBackendTest extends TestCase
@@ -12,6 +13,7 @@ class AuditLogBackendTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Authentication tests use only a fresh in-memory database and synthetic accounts.
         $this->assertSame('sqlite', DB::getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         (require database_path('migrations/0001_01_01_000000_create_users_table.php'))->up();
@@ -42,5 +44,29 @@ class AuditLogBackendTest extends TestCase
     public function test_guest_cannot_read_global_audit_log(): void
     {
         $this->getJson(route('admin.audit-logs.index'))->assertUnauthorized();
+    }
+
+    public function test_login_and_logout_record_the_authenticated_account(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create(['staff_role' => 'system_admin']);
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route('admin'));
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.login', 'outcome' => 'success', 'actor_id' => (string) $user->id]);
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.logout', 'outcome' => 'success', 'actor_id' => (string) $user->id]);
+    }
+
+    public function test_failed_login_does_not_attribute_an_unverified_identity(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create(['staff_role' => 'system_admin']);
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'incorrect-password'])->assertSessionHasErrors('email');
+        $entry = DB::table('audit_logs')->sole();
+        $this->assertSame('failed', $entry->outcome);
+        $this->assertNull($entry->actor_id);
+        $this->assertNull($entry->subject_id);
+        $this->assertNull($entry->old_values);
+        $this->assertNull($entry->new_values);
     }
 }

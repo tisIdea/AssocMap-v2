@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use LogicException;
 
 final class AuditRecorder
 {
@@ -14,25 +13,32 @@ final class AuditRecorder
     private const EVENTS = [
         'auth.login' => ['accounts_access', []],
         'auth.logout' => ['accounts_access', []],
+        'account.password_reset' => ['accounts_access', []],
+        'account.password_changed' => ['accounts_access', []],
+        'account.email_change_requested' => ['accounts_access', []],
+        'account.email_changed' => ['accounts_access', []],
+        'account.password_reset_requested' => ['accounts_access', []],
+        'account.invitation_issued' => ['accounts_access', []],
+        'account.invitation_reissued' => ['accounts_access', []],
+        'account.invitation_revoked' => ['accounts_access', []],
+        'account.invitation_accepted' => ['accounts_access', []],
+        'access.admin_denied' => ['accounts_access', []],
         'account.status_changed' => ['accounts_access', ['is_active' => 'boolean']],
         'audit.viewed' => ['accounts_access', []],
     ];
 
-    public function record(string $event, string $outcome, ?string $subjectType = null, ?string $subjectId = null, array $before = [], array $after = []): void
+    public function record(string $event, string $outcome, ?string $subjectType = null, ?string $subjectId = null, array $before = [], array $after = [], ?User $authenticatedActor = null): void
     {
         if (! isset(self::EVENTS[$event]) || ! in_array($outcome, ['success', 'failed', 'denied'], true)) {
             throw new InvalidArgumentException('Unsupported audit event or outcome.');
         }
         if (($subjectType === null) !== ($subjectId === null)
-            || ($subjectType !== null && ($subjectType !== 'user' || (! Str::isUuid($subjectId) && ! ctype_digit($subjectId))))) {
+            || ($subjectType !== null && (! in_array($subjectType, ['user', 'field_officer_invitation'], true) || (! Str::isUuid($subjectId) && ! ctype_digit($subjectId))))) {
             throw new InvalidArgumentException('Unsupported audit subject.');
         }
-        if ($outcome !== 'success' && DB::transactionLevel() > 0) {
-            throw new LogicException('Record failed or denied events after the business transaction rolls back.');
-        }
-
+        // Callers record failed or denied actions after rolling back their business transaction.
         [$category, $fields] = self::EVENTS[$event];
-        $actor = auth('web')->user();
+        $actor = $authenticatedActor ?? auth('web')->user();
         $actor = $actor instanceof User && $actor->exists ? $actor : null;
 
         DB::table('audit_logs')->insert([
@@ -47,7 +53,7 @@ final class AuditRecorder
             'subject_id' => $subjectId,
             'old_values' => $this->safeValues($before, $fields),
             'new_values' => $this->safeValues($after, $fields),
-            'channel' => app()->runningInConsole() ? 'console' : 'web',
+            'channel' => request()->route() === null && app()->runningInConsole() ? 'console' : 'web',
         ]);
     }
 

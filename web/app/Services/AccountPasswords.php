@@ -28,6 +28,8 @@ class AccountPasswords
                     'Use this link to reset your password. It expires in '.config('auth.passwords.users.expire').' minutes. If you did not request this, ignore this message.',
                     SendAccountMail::linkTo('account.password.reset', ['token' => $token, 'email' => $owner->email]));
             });
+            // A reset request is anonymous until the recipient proves control of the account.
+            app(AuditRecorder::class)->record('account.password_reset_requested', 'success');
         }, 3);
     }
 
@@ -38,6 +40,7 @@ class AccountPasswords
             $credentials['email'] = $user?->email ?? $credentials['email'];
             $status = Broker::reset($credentials + ['is_active' => true], function (User $owner, string $password): void {
                 $this->savePassword($owner, $password);
+                app(AuditRecorder::class)->record('account.password_reset', 'success', 'user', (string) $owner->id);
                 DB::afterCommit(fn () => event(new PasswordReset($owner)));
             });
 
@@ -51,6 +54,7 @@ class AccountPasswords
             $owner = self::lockAndVerify($actor, $currentPassword);
             $this->savePassword($owner, $password);
             Broker::deleteToken($owner);
+            app(AuditRecorder::class)->record('account.password_changed', 'success', 'user', (string) $owner->id);
         }, 3);
     }
 

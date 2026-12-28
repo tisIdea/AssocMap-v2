@@ -30,6 +30,9 @@ class AccountEmailChanges
                 'new_confirmed_at', 'completed_at', 'expires_at', 'updated_at',
             ]);
 
+            // Record the request without storing either email address or confirmation token.
+            app(AuditRecorder::class)->record('account.email_change_requested', 'success', 'user', (string) $owner->id);
+
             SendAccountMail::deliver($owner->email, 'Confirm the change from your current AssocMap email',
                 'An email change was requested. If this was you, confirm within 24 hours. If you did not request this, ignore the link and change your password.',
                 SendAccountMail::linkTo('account.email.confirm', ['side' => 'old', 'token' => $oldToken]));
@@ -64,6 +67,9 @@ class AccountEmailChanges
                     $changes['completed_at'] = now();
                 }
                 DB::table('account_email_changes')->where('id', $change->id)->update($changes);
+                if ($complete) {
+                    app(AuditRecorder::class)->record('account.email_changed', 'success', 'user', (string) $user->id);
+                }
 
                 return $complete;
             }, 3);

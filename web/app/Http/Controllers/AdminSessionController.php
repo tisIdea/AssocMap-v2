@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendAccountMail;
 use App\Models\User;
+use App\Services\AuditRecorder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ class AdminSessionController extends Controller
         return view('auth.login');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AuditRecorder $audit): RedirectResponse
     {
         $accountPortal = $request->routeIs('account.login.store');
         $loginRoute = $accountPortal ? 'account.login' : 'login';
@@ -43,6 +44,8 @@ class AdminSessionController extends Controller
             || ($user->staff_role === null && $user->email_verified_at !== null));
 
         if (! $signedIn) {
+            // An unsuccessful attempt cannot establish the identity of its actor.
+            $audit->record('auth.login', 'failed');
             return redirect()->route($loginRoute)->withErrors([
                 'email' => self::FAILURE_MESSAGE,
             ])->onlyInput('email');
@@ -50,6 +53,7 @@ class AdminSessionController extends Controller
 
         $request->session()->regenerate();
         $user = $guard->user();
+        $audit->record('auth.login', 'success', 'user', (string) $user->getAuthIdentifier());
         $time = now('Asia/Manila')->format('M j, Y g:i a T');
         SendAccountMail::deliver($user->email, 'New sign-in to your AssocMap account',
             "Your account signed in on {$time}. If you do not recognize this sign-in, reset your password and contact your AssocMap administrator.");
@@ -61,11 +65,14 @@ class AdminSessionController extends Controller
         });
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AuditRecorder $audit): RedirectResponse
     {
+        $user = $request->user('web');
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        // Retain the server-authenticated actor after the session has ended.
+        $audit->record('auth.logout', 'success', 'user', (string) $user->getAuthIdentifier(), authenticatedActor: $user);
 
         return redirect()->route('login')->with('status', 'You have been signed out.');
     }

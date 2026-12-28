@@ -7,6 +7,11 @@ on:
       - '.github/workflows/audit-postgresql.yml'
       - 'web/database/migrations/**'
       - 'web/tests/Feature/AuditLogMigrationTest.php'
+      - 'web/tests/Feature/AuditLogBackendTest.php'
+      - 'web/tests/Feature/AccountSecurityTest.php'
+      - 'web/tests/Feature/FieldOfficerAccountTest.php'
+      - 'web/app/Services/**'
+      - 'web/app/Http/**'
       - 'web/tests/Support/**'
       - 'web/tests/TestCase.php'
       - 'web/config/database.php'
@@ -51,3 +56,5 @@ jobs:
       # The existing PHPUnit guard accepts only the disposable loopback database.
       - name: Verify audit migration and PostgreSQL protections
         run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/AuditLogMigrationTest.php
+      - name: Verify audit backend and account workflows with isolated SQLite
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AuditLogBackendTest.php tests/Feature/AccountSecurityTest.php tests/Feature/FieldOfficerAccountTest.php

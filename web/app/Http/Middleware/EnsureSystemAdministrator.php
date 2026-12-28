@@ -4,6 +4,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AuditRecorder;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class EnsureSystemAdministrator
         $currentUser = $user?->newQuery()->useWritePdo()->find($user->getAuthIdentifier());
 
         if (! $this->isActiveSystemAdministrator($currentUser)) {
+            app(AuditRecorder::class)->record('access.admin_denied', 'denied');
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
