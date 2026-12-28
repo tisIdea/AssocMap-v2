@@ -38,3 +38,15 @@ After separate authorization, rehearse the forward migration on a disposable cop
 ## Risks / Trade-offs
 
 The inspected database has zero training, attendance and Visit Report rows. Historical preservation needs a representative synthetic Completed row linked to attendance and a Visit Report fixture. Check stale assignments and concurrent lifecycle changes on independent connections. Hosted and physical-device acceptance, and any future decision to show cancellation reasons to members, remain open.
+
+## Unified Schedule follow-up
+
+Use the same authorized association scope and effective receipt, training and production readers as Timeline. Limit visits to visible reports, installations to authorized project duties and inspections to staff. Read one installation milestone per event date. A completion row also stores the original start. Use the visit date, inspection date, cycle start and effective harvest date. Compare meeting instants against half-open Manila boundaries. Never project attendance, evidence, personnel, private notes or finances into previews.
+
+Use one filtered collection for the month or Monday-through-Sunday week, agenda and day templates. The native dialog receives a day and an optional kind plus record ID. Only explicit authorized links leave the calendar. Existing management routes recheck access. No new tables, write actions or calendar dependencies are needed.
+
+## Project Details training tab
+
+The existing project show routes and view policy guard the tab. The project UUID comes from the authorized model. ProjectTrainingRecords groups the effective dates and statuses for the unfiltered totals and returns ten results per page. Today counts toward Upcoming, historical Completed counts toward Past, and Cancelled belongs only to its own total. Title search treats wildcard characters literally. Status matches the displayed label and the date range includes both ends.
+
+A selected training goes through the calendar detail query with both the actor's association scope and the selected project. Only staff projections include cancellation metadata. The shared create form fixes its project on this tab and still requires a description and review. The existing JSON writes and operation keys remain authoritative. After acknowledgement, project submissions flash feedback and reload the validated list context. Calendar submissions retain their own destination. No new route, calendar, schema or offline storage is involved.

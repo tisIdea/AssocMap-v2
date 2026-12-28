@@ -85,7 +85,7 @@ trait AccountReviewScenarios
             self::assertSame(! $approved, $owner->fresh()->activation_rejected_at !== null);
             $this->getJson(route('admin.navigation-badges'))->assertExactJson(['claims' => $before]);
             if ($before === 0) {
-                $this->get(route('admin.claims.index'))->assertSee('All caught up!');
+                $this->get(route('admin.claims.index'))->assertSee('No pending account requests.')->assertSee('Link an Existing Account');
             }
         }
         Mail::assertSent(AccountMessage::class, 1);

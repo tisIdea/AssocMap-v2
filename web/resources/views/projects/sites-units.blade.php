@@ -9,6 +9,7 @@
         'register' => route('projects.sites.units.store', [$project, 'SITE_ID'], false),
         'inspect' => route('projects.sites.units.inspect', [$project, 'SITE_ID', 'UNIT_ID'], false),
         'retire' => route('projects.sites.units.retire', [$project, 'SITE_ID', 'UNIT_ID'], false),
+        'reactivate' => route('projects.sites.units.reactivate', [$project, 'SITE_ID', 'UNIT_ID'], false),
     ];
     $today = now('Asia/Manila')->toDateString();
     $actor = auth('web')->user();

@@ -3,6 +3,7 @@
 namespace App\Services\Project;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Http\Requests\ProjectTrainingListRequest;
 use App\Models\AccountRole;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
@@ -12,6 +13,7 @@ use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use App\Services\ProjectInputs;
+use App\Services\TrainingCalendar;
 use App\Support\ProjectSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,7 @@ class ProjectOverview
         private FinanceWorkspace $finance,
         private ProjectStatusTransitions $status,
         private ProjectStatusGuard $statusGuard,
+        private TrainingCalendar $training,
     ) {}
 
     public function data(User $actor, Project $project, mixed $requestedTab, mixed $issueId = null): array
@@ -62,6 +65,7 @@ class ProjectOverview
             'sites' => $this->sites($project, $staff),
             'production' => $this->production->data($actor, $project, $archived, request()),
             'finance' => $this->finance->data($actor, $project, request()),
+            'trainings' => $this->training->projectList(app(ProjectTrainingListRequest::class), $actor, $project),
             'issues' => $this->issues->history($actor, $project)->appends(['tab' => 'issues']),
             'history' => $project->auditLogs()->with('actor:id,first_name,last_name')
                 ->orderByDesc('submitted_at')->orderByDesc('id')
@@ -113,6 +117,7 @@ class ProjectOverview
             'production' => Schema::hasTable('project_production_cycles') ? 'Production' : null,
             'finance' => ! $archived && Schema::hasTable('project_expenses') && Schema::hasTable('project_harvest_sales')
                 && ($actor->can('reviewFinance', $project) || $actor->can('recordFinance', $project)) ? 'Financial Records' : null,
+            'trainings' => ! $archived && Schema::hasTable('project_trainings') ? 'Training schedules' : null,
             'issues' => ! $archived && Schema::hasTable('project_issues') ? 'Issues' : null,
             'history' => Schema::hasTable('project_audit_logs') && $actor->can('viewAuditHistory', $project) ? 'History' : null,
             'visits' => ! $archived && Schema::hasTable('project_visits') && $actor->can('viewVisitReports', $project) ? 'Visit Reports' : null,

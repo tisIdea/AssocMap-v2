@@ -114,49 +114,229 @@ class MembershipClaims
         return true;
     }
 
-    public function returnMember(array $data, ?User $admin = null): void
+    public function canReturnTo(MembershipApplication $application, string $access): bool
     {
-        DB::transaction(function () use ($data, $admin) {
-            $deny = fn () => throw ValidationException::withMessages(['returning' => 'Unable to link this membership. Check your details or ask an administrator for identity review.']);
-            if ($admin) {
-                $current = User::query()->lockForUpdate()->findOrFail($admin->id);
-                abort_unless($current->is_active && $current->staff_role === 'system_admin' && $current->access_version === $admin->access_version, 403);
+        return $application->status === 'approved' && $application->membership_id && $access !== 'pending_review'
+            && $this->returnDestinations($application->association_id, false)->whereKey($application->membership_id)->exists();
+    }
+
+    public function returnMember(array $data, array $context): void
+    {
+        if (! isset($context['target']) || ($context['version'] ?? null) !== $data['context']
+            || $context['expires'] <= now()->timestamp) {
+            $this->denyReturn();
+        }
+        DB::transaction(function () use ($data, $context) {
+            $owner = $this->formerOwner($data['email']);
+            if (! Hash::check($data['password'], $owner->password)) {
+                $this->denyReturn();
             }
-            $owner = User::query()->whereRaw('lower(email) = ?', [Str::lower($data['email'])])->lockForUpdate()->first();
-            $parts = explode('-', strtoupper($data['tracking_number']));
-            $secret = array_pop($parts);
-            $number = implode('-', $parts);
-            $app = MembershipApplication::query()->where('tracking_number', $number)->where('status', 'approved')->first();
-            if (! $owner || ! $app || ! $app->tracking_access_hash || ! Hash::check($secret, $app->tracking_access_hash)
-                || $owner->role !== AccountRole::AssociationMember || ! $owner->hasVerifiedAssociationIdentity() || $owner->activation_rejected_at
-                || $owner->status === AccountStatus::Invited || (! $admin && ! Hash::check($data['password'], $owner->password))) {
-                $deny();
-            }
-            Association::query()->whereNull('archived_at')->lockForUpdate()->findOrFail($app->association_id);
-            $app = MembershipApplication::query()->where('tracking_access_hash', $app->tracking_access_hash)->where('status', 'approved')->lockForUpdate()->findOrFail($app->id);
-            $member = Membership::query()->where('association_id', $app->association_id)->currentOn(now('Asia/Manila')->toDateString())->lockForUpdate()->find($app->membership_id);
-            $this->eligibility->lockWrites();
-            if (! $member || $member->user_id || $member->birth_date?->toDateString() !== $data['birth_date']
-                || $member->identity_key !== RosterIdentity::key($app->getAttributes()) || $app->birth_date !== $data['birth_date']
-                || app(AssociationAccountAccess::class)->positions($member) !== [] || ! $this->canLinkAccount($member, $owner->id)) {
-                $deny();
-            }
-            $prior = Membership::query()->where('user_id', $owner->id)->where('ended_on', '<=', $member->joined_on->toDateString());
-            if (! $admin) {
-                $prior->where('identity_key', $member->identity_key)->where('birth_date', $data['birth_date']);
-            }
-            if (! $prior->exists()) {
-                $deny();
-            }
-            $member->forceFill(['user_id' => $owner->id])->save();
-            $owner->membership_access_revoked_at = null;
-            $owner->access_version = (string) Str::uuid();
-            $owner->setRememberToken(Str::random(60));
-            $owner->save();
-            DB::table('membership_activations')->where('membership_id', $member->id)->whereNull('user_id')->delete();
-            DB::table('membership_claims')->where('membership_id', $member->id)->update(['token_hash' => null]);
-            AccountAudit::lifecycle('returning_member_linked', $admin?->id ?? $owner->id, $owner->id, $app->id, $member->id, $data['reason'] ?? null, ['status' => $owner->status->value, 'assisted' => (bool) $admin]);
+            $target = $context['target'];
+            [$member, $prior] = $this->returnRecords($owner, $target, $data['birth_date']);
+            $this->applyReturn($owner, $member, $prior, $target['application_id']);
         }, 3);
+    }
+
+    public function importedCandidates(User $admin, array $data): array
+    {
+        return DB::transaction(function () use ($admin, $data) {
+            $this->requireReturnAdmin($admin);
+            $owner = $this->formerOwner($data['email'], true);
+            $prior = $this->previousPeriod($owner);
+            $members = $this->returnDestinations($data['association_id'], true)
+                ->where('identity_key', $prior->identity_key)->where('birth_date', $prior->birth_date?->toDateString())
+                ->where(fn (Builder $query) => $query->matchingRosterName(addcslashes($data['search'], '\\%_')))
+                ->limit(2)->get();
+            $member = $members->first();
+            if ($members->count() !== 1 || ! $this->matchesPrior($member, $prior) || ! $this->canLinkAccount($member, $owner->id)) {
+                return [];
+            }
+
+            return [['id' => $member->id, 'name' => $member->full_name]];
+        });
+    }
+
+    public function reviewReturn(User $admin, array $data): array
+    {
+        return DB::transaction(function () use ($admin, $data) {
+            $this->requireReturnAdmin($admin);
+            $owner = $this->formerOwner($data['email'], true);
+            $target = match ($data['source']) {
+                'online' => $this->approvedReturn($data['tracking_number'], true),
+                'imported' => ['association_id' => $data['association_id'], 'membership_id' => $data['membership_id'], 'application_id' => null],
+                default => $this->denyReturn(true),
+            };
+            [$member, $prior, $revision] = $this->returnRecords($owner, $target, $data['birth_date'], $admin);
+
+            return $target + [
+                'owner' => $owner->id, 'email' => $owner->email, 'admin' => $admin->id, 'revision' => $revision, 'token' => (string) Str::uuid(),
+                'summary' => [
+                    'Existing account' => $owner->email,
+                    'Previous association' => $prior->association->name,
+                    'Previous membership' => ($prior->archived_on ? 'Archived' : 'Ended').' · '.$prior->ended_on->format('M j, Y'),
+                    'New association' => $member->association->name,
+                    'New membership' => $member->full_name.' · Joined '.$member->joined_on->format('M j, Y'),
+                    'Membership source' => $target['application_id'] ? 'Online Application' : 'Imported Roster',
+                    'Resulting role' => 'Member',
+                    'Account restrictions' => $owner->status === AccountStatus::Suspended ? 'Suspended · Sign-in remains blocked' : 'No separate suspension',
+                ],
+            ];
+        }, 3);
+    }
+
+    public function confirmReturn(User $admin, ?array $review, array $data): void
+    {
+        DB::transaction(function () use ($admin, $review, $data) {
+            $this->requireReturnAdmin($admin);
+            if (! $review || $review['admin'] !== $admin->id || $review['token'] !== $data['token']
+                || empty($data['identity_checked']) || empty($data['ownership_checked']) || blank($data['reason'] ?? null)) {
+                $this->denyReturn(true);
+            }
+            $owner = $this->formerOwner($review['email'], true);
+            [$member, $prior, $revision] = $this->returnRecords($owner, $review, null, $admin);
+            if ($review['owner'] !== $owner->id || ! hash_equals($review['revision'], $revision)) {
+                $this->denyReturn(true);
+            }
+            $this->applyReturn($owner, $member, $prior, $review['application_id'], $admin, $data['reason']);
+        }, 3);
+    }
+
+    private function requireReturnAdmin(User $admin): void
+    {
+        $current = User::query()->sharedLock()->find($admin->id);
+        abort_unless($current?->can('manageAccounts', User::class) && $current->access_version === $admin->access_version, 403);
+    }
+
+    private function formerOwner(string $email, bool $assisted = false): User
+    {
+        $owners = User::query()->whereRaw('lower(email) = ?', [Str::lower($email)])->limit(2)->lockForUpdate()->get();
+        $owner = $owners->first();
+        if ($owners->count() !== 1 || $owner->role !== AccountRole::AssociationMember || ! $owner->hasVerifiedAssociationIdentity()
+            || $owner->activation_rejected_at || $owner->status === AccountStatus::Invited) {
+            $this->denyReturn($assisted);
+        }
+
+        return $owner;
+    }
+
+    private function approvedReturn(string $tracking, bool $assisted = false): array
+    {
+        $parts = explode('-', strtoupper($tracking));
+        $secret = array_pop($parts);
+        $app = MembershipApplication::query()->where('tracking_number', implode('-', $parts))->where('status', 'approved')
+            ->first(['id', 'association_id', 'membership_id', 'tracking_access_hash']);
+        if (! $app?->tracking_access_hash || ! Hash::check($secret, $app->tracking_access_hash)) {
+            $this->denyReturn($assisted);
+        }
+
+        return ['application_id' => $app->id, 'association_id' => $app->association_id, 'membership_id' => $app->membership_id,
+            'receipt' => hash('sha256', implode('-', $parts).'|'.$app->tracking_access_hash)];
+    }
+
+    private function returnDestinations(string $association, bool $imported): Builder
+    {
+        $today = now('Asia/Manila')->toDateString();
+        $query = Membership::query()->currentOn($today)->where('association_id', $association)->whereNull('user_id')
+            ->whereHas('association', fn (Builder $query) => $query->whereNull('archived_at'))
+            ->whereNull('restored_from_id')->where('position', Membership::MEMBER)
+            ->whereHas('associationRole', fn (Builder $query) => $query->where('code', Membership::MEMBER))
+            ->whereDoesntHave('officerTerms', fn (Builder $query) => $query->whereNull('ends_on')->orWhere('ends_on', '>', $today))
+            ->whereNotExists(fn (QueryBuilder $query) => $query->from('membership_activations')
+                ->whereColumn('membership_id', 'memberships.id')->whereNotNull('user_id'));
+        if ($imported) {
+            $query->whereNotExists(fn (QueryBuilder $query) => $query->from('membership_applications')
+                ->whereColumn('membership_id', 'memberships.id'));
+        }
+
+        return $query;
+    }
+
+    private function previousPeriod(User $owner, bool $assisted = true): Membership
+    {
+        $prior = Membership::query()->where('user_id', $owner->id)->whereNotNull('ended_on')
+            ->orderByDesc('ended_on')->lockForUpdate()->first();
+        if (! $prior) {
+            $this->denyReturn($assisted);
+        }
+
+        return $prior;
+    }
+
+    private function matchesPrior(Membership $member, Membership $prior): bool
+    {
+        if ($prior->ended_on->gt($member->joined_on) || $prior->identity_key !== $member->identity_key
+            || $prior->identity_key !== RosterIdentity::key($prior->getAttributes())
+            || $prior->birth_date?->toDateString() !== $member->birth_date?->toDateString()
+            || ! $this->hasActivationIdentity($member, now('Asia/Manila')->toDateString())) {
+            return false;
+        }
+        foreach (MembershipEligibility::REGISTRIES as $field) {
+            $old = MembershipEligibility::registryNumber($prior->$field);
+            $new = MembershipEligibility::registryNumber($member->$field);
+            if ($old !== null && $new !== null && $old !== $new) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function returnRecords(User $owner, array $target, ?string $birthDate, ?User $admin = null): array
+    {
+        $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($target['association_id']);
+        $app = $target['application_id'] ? MembershipApplication::query()->where('status', 'approved')
+            ->where('association_id', $target['association_id'])->where('membership_id', $target['membership_id'])
+            ->lockForUpdate()->find($target['application_id'], ['id', 'first_name', 'middle_name', 'last_name', 'suffix',
+                'birth_date', 'tracking_number', 'tracking_access_hash', 'revision', 'distinct_identity_review']) : null;
+        $member = $this->returnDestinations($target['association_id'], ! $target['application_id'])->lockForUpdate()->find($target['membership_id']);
+        $this->eligibility->lockWrites();
+        if ((! $admin && ($app?->revision !== $target['revision']
+            || DB::table('membership_activations')->where('membership_id', $target['membership_id'])->where('pending_approval', true)->exists()))
+            || ! $association || ! $member || ($birthDate !== null && $member->birth_date?->toDateString() !== $birthDate)
+            || ($target['application_id'] && ! $this->matchesApproval($member, $app, $target['receipt']))
+            || ! $this->canLinkAccount($member, $owner->id)) {
+            $this->denyReturn((bool) $admin);
+        }
+        $prior = $this->previousPeriod($owner, (bool) $admin);
+        if (! $this->matchesPrior($member, $prior)) {
+            $this->denyReturn((bool) $admin);
+        }
+        $member->setRelation('association', $association);
+        $revision = hash('sha256', json_encode([$admin?->access_version, $owner->access_version, $owner->status,
+            $owner->membership_access_revoked_at, $member->getAttributes(), $prior->getAttributes(), $app?->revision, $app?->distinct_identity_review,
+            $association->name, $prior->association->name], JSON_THROW_ON_ERROR));
+
+        return [$member, $prior, $revision];
+    }
+
+    private function matchesApproval(Membership $member, ?MembershipApplication $app, string $receipt): bool
+    {
+        return $app?->tracking_access_hash && hash_equals($receipt, hash('sha256', $app->tracking_number.'|'.$app->tracking_access_hash))
+            && $member->identity_key === RosterIdentity::key($app->getAttributes())
+            && $app->birth_date === $member->birth_date?->toDateString();
+    }
+
+    private function applyReturn(User $owner, Membership $member, Membership $prior, ?string $application, ?User $admin = null, ?string $reason = null): void
+    {
+        $member->forceFill(['user_id' => $owner->id])->save();
+        $owner->membership_access_revoked_at = null;
+        $owner->access_version = (string) Str::uuid();
+        $owner->setRememberToken(Str::random(60));
+        $owner->save();
+        DB::table('membership_activations')->where('membership_id', $member->id)->whereNull('user_id')->delete();
+        DB::table('membership_claims')->where('membership_id', $member->id)->update(['token_hash' => null]);
+        AccountAudit::lifecycle('returning_member_linked', $admin?->id ?? $owner->id, $owner->id, $application, $member->id, $reason, [
+            'status' => $owner->status->value, 'assisted' => (bool) $admin, 'source' => $application ? 'online' : 'imported',
+            'previous_membership_id' => $prior->id, 'previous_association_id' => $prior->association_id,
+            'association_id' => $member->association_id, 'identity_checked' => (bool) $admin, 'ownership_checked' => (bool) $admin,
+        ]);
+    }
+
+    private function denyReturn(bool $assisted = false): never
+    {
+        throw ValidationException::withMessages(['returning' => $assisted
+            ? 'Unable to link this membership. Check the account, membership and identity evidence, then start a new review.'
+            : 'Unable to link this membership. Check your details or ask an administrator for identity review.']);
     }
 
     public function matchActivation(array $details): array

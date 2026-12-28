@@ -12,8 +12,12 @@ class ApplicantActionRequest extends FormRequest
     public function rules(): array
     {
         return match ($this->route()->getActionMethod()) {
-            'send' => ['association' => 'nullable|string|max:255', 'email' => 'required|email|max:254', 'birth_date' => 'required|date_format:Y-m-d', 'last_name' => 'required|string|max:100'],
-            'confirm' => ['code' => 'required|digits:8'],
+            'send' => $this->has('action') ? [
+                'action' => 'required|in:withdraw,correct', 'context' => 'required|uuid',
+                'email' => 'prohibited', 'application_id' => 'prohibited', 'tracking_number' => 'prohibited',
+            ] : ['association' => 'nullable|string|max:255', 'email' => 'required|email|max:254', 'birth_date' => 'required|date_format:Y-m-d', 'last_name' => 'required|string|max:100'],
+            'confirm' => ['code' => 'required|digits:8', 'version' => 'required|uuid'],
+            'resend', 'cancel' => ['version' => 'required|uuid'],
             'act' => ['action' => 'required|in:receipt,withdraw', 'confirm' => 'accepted', 'version' => 'required|uuid'],
             'correct' => [
                 'version' => 'required|uuid', 'same_person' => 'accepted', 'first_name' => 'prohibited', 'last_name' => 'prohibited', 'birth_date' => 'prohibited',

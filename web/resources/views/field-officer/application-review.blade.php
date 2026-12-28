@@ -12,21 +12,26 @@
     <x-membership-hero :title="$record->full_name" :description="$record->association_name">
         <a href="{{ route('field-officer.workspace.member-applications', ['association' => $record->association_id]) }}">Back to applications</a>
     </x-membership-hero>
-    @if ($record->tracking_number)<p>{{ $record->tracking_number }}</p>@endif
     <x-admin.feedback />
-    <section class="workspace-card admin-record-panel" aria-label="Application progress">
-        <p class="font-semibold">{{ match ($record->status) {
+    <section class="workspace-card admin-record-panel grid gap-3" aria-label="Application progress">
+        <div class="grid items-center gap-3 sm:flex sm:justify-between">
+            <p class="min-w-0 font-semibold">Application reference: {{ $record->tracking_number ?? 'Not recorded' }}</p>
+            @include('field-officer.tracking-numbers-button', ['applicant' => $record])
+        </div>
+        <p class="w-fit rounded-lg bg-[#ebf2fc] px-3 py-1 text-sm font-semibold text-[#00274e]">{{ match ($record->status) {
             'submitted' => 'Submitted · Awaiting verification',
             'verified' => $record->attendance_pending ? 'Verified - Pending Finalization' : ($record->attendance_streak >= 3 ? 'Verified - Attendance complete' : 'Verified - Waiting for qualifying attendance'),
             'approved' => $record->acceptance_method === 'automatic' ? 'Approved automatically' : 'Approved',
             default => ucfirst($record->status),
         } }}</p>
-        <p>Submitted: {{ $date($record->submitted_at) }} (Philippine time)</p>
-        <p>Consent recorded: {{ $date($record->consented_at) }}</p>
+        <div class="grid gap-2 text-sm md:grid-cols-2">
+            <p>Submitted: {{ $date($record->submitted_at) }} (Philippine time)</p>
+            <p>Consent recorded: {{ $date($record->consented_at) }}</p>
+        </div>
         @if ($record->verified_at)<p>Verified: {{ $date($record->verified_at) }}</p>@endif
         @if ($record->decided_at)<p>Decision recorded: {{ $date($record->decided_at) }}</p>@endif
         @if ($record->status === 'declined' && $record->decline_reason)<p>Reason for declining: {{ $record->decline_reason }}</p>@endif
-        <p class="mt-2 rounded-lg bg-[#edf2fa] p-4 font-semibold">{{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</p>
+        <p class="rounded-lg bg-[#edf2fa] p-3 font-semibold">{{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</p>
         @if ($record->attendance_pending && $record->status === 'submitted')<p>Pending Finalization</p>@endif
     </section>
     <div class="grid gap-6 md:grid-cols-2">
@@ -41,12 +46,12 @@
     </section>
     <section class="workspace-card admin-record-panel">
         <h2 class="mb-3 border-b border-slate-200 pb-2 !text-base">Contact and livelihood</h2>
-        <p>Email: {{ $record->contact_email }} &middot; Mobile: {{ $record->contact_number }}</p>
+        <p>Email: {{ $record->contact_email }}</p>
+        <p>Mobile: {{ $record->contact_number }}</p>
         <p>Livelihood: {{ $details['livelihood'] ?? 'Not available' }}</p>
         <p>Fishing activity: {{ ($details['fishing_activity'] ?? '') === 'Other' ? ($details['fishing_activity_other'] ?? 'Other') : ($details['fishing_activity'] ?? 'Not recorded') }}</p>
         <p class="whitespace-pre-wrap">Reason for applying: {{ $details['reason'] ?? 'Not provided' }}</p>
         @if ($record->fishr_number)<p>FishR: {{ $record->fishr_number }}</p>@endif
-        @if ($record->rsbsa_number)<p>RSBSA: {{ $record->rsbsa_number }}</p>@endif
         <p><a href="tel:{{ $record->contact_number }}">Call applicant</a> &middot; <a href="mailto:{{ $record->contact_email }}">Email applicant</a></p>
     </section>
     </div>
@@ -77,10 +82,10 @@
         @elseif ($record->identity_update_required)
             <p class="admin-form-alert" role="alert">A roster record may match. Distinct identity review requires the membership policy database update. Contact the administrator.</p>
         @elseif ($record->status === 'submitted' || ($record->status === 'verified' && $record->distinct_identity_review_needed))
-            <form method="POST" action="{{ route('membership-applications.verify', $record->id) }}" class="admin-project-form" data-verification-form>
+            <form method="POST" action="{{ route('membership-applications.verify', $record->id) }}" class="admin-project-form mt-4 grid gap-4" data-verification-form>
                 @csrf
                 <input type="hidden" name="revision" value="{{ $record->revision }}">
-                <p>Check the identity, residence and supporting documents. FishR and RSBSA numbers are optional.</p>
+                <p>Verify the applicant's identity, residence and supporting documents. If the submitted information does not match the provided identification, return the application for correction.</p>
                 @if (!empty($details['pending_identity']))
                     <h3>Applicant's requested identity correction</h3>
                     @foreach($details['pending_identity'] as $key=>$value)
@@ -91,18 +96,8 @@
                     <label><input type="checkbox" name="same_identity_reviewed" value="1" required>
                         I checked the evidence and confirmed this is the original applicant. A different person must apply separately.
                     </label>
-                @else
-                    <details>
-                        <summary>Correct name formatting</summary>
-                        <p>Use only for capitalization, spacing or punctuation. Return identity changes to the applicant.</p>
-                        @foreach(['first_name'=>'First name','middle_name'=>'Middle name','last_name'=>'Last name','suffix'=>'Suffix'] as $field=>$label)
-                            <label class="block">{{ $label }}<input class="block w-full rounded border p-2" name="format[{{ $field }}]" value="{{ $record->$field }}"></label>
-                        @endforeach
-                        <label>Reason for formatting change<input class="block w-full rounded border p-2" name="format_reason" maxlength="500"></label>
-                    </details>
                 @endif
                 <x-admin.project-field id="review-fishr" name="fishr_number" label="FishR number" :value="$record->fishr_number" maxlength="100" />
-                <x-admin.project-field id="review-rsbsa" name="rsbsa_number" label="RSBSA number" :value="$record->rsbsa_number" maxlength="100" />
                 @if ($record->distinct_identity_review_needed)
                     <p id="distinct-identity-help">A roster record may match. Check the supporting records with a System Administrator if the record is outside your assigned scope.</p>
                     <label>
@@ -110,7 +105,7 @@
                         I checked the records and confirmed this is a different person.
                     </label>
                 @endif
-                <button type="button" class="workspace-button" data-user-open="verify-application">Verify application</button>
+                <button type="button" class="workspace-button sm:justify-self-start" data-user-open="verify-application">Verify application</button>
                 <dialog class="admin-area-dialog" id="verify-application" aria-labelledby="verification-title">
                     <div class="admin-area-dialog-body">
                         <h2 id="verification-title">Verify {{ $record->full_name }}?</h2>
@@ -130,16 +125,15 @@
             <p>No further verification is required.</p>
         @endif
         @if(in_array($record->status,['submitted','verified'],true))
-            <form class="admin-project-form mt-4" method="post" action="{{ route('membership-applications.review-decision',$record) }}">
+            <form class="admin-project-form mt-6 grid gap-4 border-t border-slate-200 pt-6" method="post" action="{{ route('membership-applications.review-decision',$record) }}">
                 @csrf
                 <input type="hidden" name="revision" value="{{ $record->revision }}">
-                <label>Reason for return or decline
-                    <textarea class="block w-full rounded-lg border p-2" required name="decline_reason" maxlength="2000"></textarea>
-                </label>
-                <p>Returned applicants can read the reason. Decline only for ineligibility. A decline closes this application.</p>
+                <x-admin.project-field id="review-reason" name="decline_reason" type="textarea" rows="4" required maxlength="2000"
+                    label="Reason for return or decline"
+                    help="Returned applicants can read the reason. Decline only for ineligibility. A decline closes this application." />
                 <div class="flex flex-wrap gap-3">
-                    <button class="workspace-button" name="decision" value="returned">Return for correction</button>
-                    <button class="workspace-button workspace-button-secondary" name="decision" value="declined">Decline application</button>
+                    <button class="workspace-button workspace-button-secondary" name="decision" value="returned">Return for correction</button>
+                    <button class="workspace-button action-danger" name="decision" value="declined">Decline application</button>
                 </div>
             </form>
         @elseif($record->status==='returned')

@@ -5,7 +5,8 @@ const actions = {
     start: { title: 'Record Installation Start', save: 'Record Start', success: 'Installation start recorded.' },
     complete: { title: 'Record Installation Completion', save: 'Record Completion', success: 'Installation completion recorded.' },
     register: { title: 'Register Production Unit', save: 'Register Unit', success: 'Production unit registered as Planned.' },
-    inspect: { title: 'Conduct Unit Inspection', save: 'Mark as Ready', success: 'Inspection recorded. The unit is Ready.' },
+    inspect: { title: 'Conduct Unit Inspection', save: 'Mark as Ready', success: 'Inspection recorded. The unit is Ready.', keyed: true },
+    reactivate: { title: 'Reactivate Production Unit', save: 'Reactivate Unit', success: 'Production unit reactivated. The unit is Ready.', keyed: true },
     retire: { title: 'Retire Production Unit', save: 'Retire Unit', success: 'Production unit retired.' },
 };
 const dates = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
@@ -40,8 +41,8 @@ function badge(value) {
 }
 
 function facts(container, rows) {
-    container.replaceChildren(...rows.map(([name, value]) => {
-        const item = node('div');
+    container.replaceChildren(...rows.map(([name, value, className]) => {
+        const item = node('div', '', className);
         const detail = node('dd');
         detail.append(value ?? '—');
         item.append(node('dt', name), detail);
@@ -296,7 +297,12 @@ function initialize(root) {
 
     function unitActions(unit) {
         const commands = node('div', '', 'inventory-actions');
-        if (!access.inspect_unit || unit.status === 'inactive') return commands;
+        if (!access.inspect_unit) return commands;
+        if (unit.status === 'inactive') {
+            if (site.damaged) commands.append(node('small', 'Clear site damage before reactivation.'));
+            else commands.append(button('Reactivate Unit', event => openEditor('reactivate', event.currentTarget, unit), true));
+            return commands;
+        }
         if (site.damaged) commands.append(node('small', 'Ready inspection blocked by site damage.'));
         else commands.append(button('Conduct Inspection', event => openEditor('inspect', event.currentTarget, unit), true));
         commands.append(button('Retire Unit', event => openEditor('retire', event.currentTarget, unit)));
@@ -368,6 +374,7 @@ function initialize(root) {
         const registering = mode === 'register';
         const installation = mode === 'start' || mode === 'complete';
         const retiring = mode === 'retire';
+        const reactivating = mode === 'reactivate';
         const fieldsets = {
             installation,
             fallback: installation && access.fallback,
@@ -378,9 +385,13 @@ function initialize(root) {
         Object.entries(fieldsets).forEach(([key, visible]) => { get('editor-' + key).hidden = !visible; });
         editor.classList.toggle('inventory-drawer', registering);
         editor.querySelector('h2').textContent = actions[mode].title;
-        get('editor-inspection-date').textContent = retiring ? 'Effective inspection date' : 'Actual inspection date';
-        get('editor-findings').textContent = retiring ? 'Findings and retirement justification' : 'Inspection findings';
-        get('editor-confirm').textContent = retiring ? 'I confirm this unit should be retired.' : 'I confirm that I inspected this unit and found it suitable for stocking.';
+        get('editor-inspection-date').textContent = reactivating ? 'New inspection date'
+            : retiring ? 'Effective inspection date' : 'Actual inspection date';
+        get('editor-findings').textContent = reactivating ? 'Inspection findings and reason for reactivation'
+            : retiring ? 'Findings and retirement justification' : 'Inspection findings';
+        get('editor-confirm').textContent = reactivating
+            ? 'Reactivating this unit confirms that it has been inspected and is ready for production.'
+            : retiring ? 'I confirm this unit should be retired.' : 'I confirm that I inspected this unit and found it suitable for stocking.';
         form.elements.event_on.min = start ?? '0001-01-01';
         form.elements.inspected_on.min = unit?.inspected_on ?? '0001-01-01';
         form.elements.unit_type.replaceChildren(...access.unit_types.map(type => new Option(title(type), type)));
@@ -393,13 +404,18 @@ function initialize(root) {
                 ['Production unit', unit.label], ['Unit type', title(unit.unit_type)], ['Current unit status', badge(unit.status)],
                 ['Resulting status', badge(retiring ? 'inactive' : 'ready')], ['Inspecting Field Officer', root.dataset.actor],
             ] : []),
+            ...(reactivating ? [
+                ['Last inspection date', date(unit.inspected_on)],
+                ['Previous retirement findings', unit.retirement_findings || 'No findings recorded.', 'site-retirement-findings'],
+            ] : []),
         ]);
         const notice = get('editor-notice');
         notice.hidden = installation;
         notice.classList.toggle('inventory-warning', retiring);
         notice.classList.toggle('inventory-info', !retiring);
         notice.textContent = registering ? 'New production units require inspection before they can be used for stocking.'
-            : retiring ? 'Retiring this unit prevents future stocking. Existing production and inspection records will be preserved.'
+            : retiring ? 'Retiring this unit blocks stocking until reinspection and reactivation. Existing production and inspection records will be preserved.'
+                : reactivating ? 'Existing cycles and history will be preserved. Stocking restrictions still apply.'
                 : 'Save this inspection to mark the unit Ready.';
         updateEditor();
         editor.showModal();
@@ -408,7 +424,7 @@ function initialize(root) {
     }
 
     function updateEditor() {
-        const verifyFirst = pending && operation.mode !== 'inspect';
+        const verifyFirst = pending && !actions[operation.mode].keyed;
         form.querySelectorAll('fieldset').forEach(fields => { fields.disabled = fields.hidden || Boolean(pending) || reconciled; });
         const submit = get('submit-site');
         submit.disabled = busy || Boolean(verifyFirst) || reconciled;
@@ -451,13 +467,17 @@ function initialize(root) {
 
     async function submit(event) {
         event.preventDefault();
-        if (busy || reconciled || (pending && operation.mode !== 'inspect')) return;
+        if (busy || reconciled || (pending && !actions[operation.mode].keyed)) return;
         const { mode, selected, unit } = operation;
         clearError();
         if (!pending) {
             const data = Object.fromEntries(new FormData(form));
             delete data._token;
-            if (mode === 'inspect') {
+            if (mode === 'reactivate') {
+                data.inspection_count = unit.inspection_count;
+                data.clearance_count = unit.clearance_count;
+            }
+            if (actions[mode].keyed) {
                 if (!globalThis.crypto?.randomUUID) {
                     feedback('Open AssocMap over HTTPS or localhost to submit an inspection.');
                     return;
@@ -490,7 +510,7 @@ function initialize(root) {
             }
         } catch {
             pending.uncertain = true;
-            feedback(mode === 'inspect'
+            feedback(actions[mode].keyed
                 ? 'Save unconfirmed. Retry to send the same inspection values and operation key.'
                 : 'Save unconfirmed. Check current records before trying again.');
         } finally {

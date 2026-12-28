@@ -120,3 +120,53 @@ AssocMap SHALL recheck scope and eligibility under transaction locks and save ea
 - **GIVEN** the staff actor is offline
 - **WHEN** the actor opens or continues the create, edit or cancel workflow
 - **THEN** the interface explains that a connection is required to save and neither caches private training data nor queues a write.
+
+### Requirement: Unified role-scoped Schedule
+
+The calendar and Activity agenda SHALL use the same authorized business dates and filters. All seven roles SHALL use the shared Schedule.
+
+#### Scenario: Staff and association readers select a period
+- **GIVEN** an Admin, currently assigned Field Officer or current association account
+- **WHEN** they select a Manila month or week
+- **THEN** show scoped trainings, effective deliveries, association meetings and visible monitoring visits, including clearly labelled cancellations
+- **AND** restrict installation milestones to authorized readers, unit inspections to staff and non-void cycle starts and effective harvests to the Timeline production audience
+- **AND** exclude private notes, attendance, applicants, finances and superseded records.
+
+#### Scenario: Meetings have no project
+- **GIVEN** a meeting in an authorized association
+- **WHEN** the reader selects all activities or meetings without a project
+- **THEN** staff see a read-only summary and association readers can open the authorized meeting record
+- **AND** a specific project filter excludes the meeting, and missing meeting schema leaves project activities available.
+
+#### Scenario: Management and scope remain enforced
+- **GIVEN** the President opens Schedule from the sidebar
+- **WHEN** the President or Secretary follows the meeting management action
+- **THEN** existing scheduling, attendance, finalization, cancellation and vacancy rules still apply and association readers cannot manage training
+- **AND** foreign filters, expired permissions and unauthorized detail requests grant no access.
+
+#### Scenario: Inspect a busy day
+- **GIVEN** more than two activities on one day
+- **WHEN** a reader selects the date or overflow control, a card or an agenda entry
+- **THEN** the day drawer shows every matching activity, bringing a specifically selected activity into view with an authorized detail link when available
+- **AND** Close, Escape and backdrop dismissal restore focus without changing filters, period or scroll position.
+
+### Requirement: Project training schedules
+
+Project Details SHALL provide a scoped training list and reuse the existing training details and mutations.
+
+#### Scenario: Browse one project
+- **GIVEN** authorized staff or a current association officer or member viewing an unarchived project
+- **WHEN** they search titles, filter by status or inclusive Manila dates, paginate or open details
+- **THEN** only that project's sessions appear, with the same labels as Schedule and a distinct no-results state
+- **AND** project totals count today's and later plans together, earlier plans and historical completions together, and cancellations separately, regardless of filters.
+
+#### Scenario: Manage a session without leaving Project Details
+- **GIVEN** an Admin or currently assigned Field Officer with scheduling enabled
+- **WHEN** they confirm a new session, edit permitted fields or cancel with a reason
+- **THEN** the training tab refreshes with feedback and retains the list filters
+- **AND** suspension blocks creation, completion blocks every mutation and the existing edit and cancellation cutoffs apply.
+
+#### Scenario: Reject out-of-scope access
+- **GIVEN** a foreign project or training UUID, expired membership or stale assignment
+- **WHEN** the actor requests a restricted record
+- **THEN** the server denies access, and association readers receive neither management forms nor cancellation reasons or staff attribution.

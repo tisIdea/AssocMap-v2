@@ -2,6 +2,9 @@
 
 - [x] 1.1 Integrate discovery, requirements, progress, review and tracking presentation.
 - [x] 1.2 Integrate compatible capture and OCR improvements and protect preview privacy.
+- [x] 1.3 Show the tracking reference on assigned Field Officer lists and reviews without the receipt secret. [Verification](../../../docs/testing/test-results.md#field-officer-application-tracking-numbers)
+- [x] 1.4 Distinguish the application reference from the private tracking number and guide applicants to receipt replacement. [Verification](../../../docs/testing/test-results.md#public-tracking-and-application-references)
+- [x] 1.5 Let the currently assigned Field Officer reveal the applicant’s original, current and replaced numbers through an audited action. Preserve hash-only legacy receipts. [Verification](../../../docs/testing/test-results.md#assigned-officer-tracking-history)
 
 ## 2. Verification
 
@@ -68,3 +71,10 @@ See [Phase 6 local evidence](../../../docs/testing/test-results.md#2026-12-25-me
 - [x] 15.2 Verify attributed attendance review and retention of granted membership. See Phase 7C.6B.2F.
 - [x] 15.3 Verify assisted recovery and pending reservation invalidation. See Phase 7C.6B.2G.
 - [ ] 15.4 Confirm provider delivery, physical devices, populated historical upgrade and deployed runtime permissions before release.
+
+## 16. Applicant self-service
+- [x] 16.1 Deliver submission and replacement receipts through encrypted post-commit mail.
+- [x] 16.2 Bind tracking, OTP, recovery, correction, withdrawal and returning-account linking to eligible records.
+- [x] 16.3 Verify the public screens, synthetic email, privacy and authorization on disposable PostgreSQL.
+
+[Local verification](../../../docs/testing/test-results.md#applicant-self-service-and-receipts)

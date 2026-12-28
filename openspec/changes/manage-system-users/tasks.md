@@ -2,6 +2,7 @@
 - [x] 1.1 Build authorized directory, accessible details and confirmations.
 - [x] 1.2 Lock transitions, preserve relationships and audit changes.
 - [x] 1.3 Verify rollback scenarios, responsive views and static checks. Record evidence in docs/testing/test-results.md.
+- [x] Display current association roles separately in the list and details. [Role and responsive checks](../../../docs/testing/test-results.md#system-users-association-roles)
 
 Evidence for tasks 1.1 to 1.3 is in the Admin System Users entry of docs/testing/test-results.md.
 

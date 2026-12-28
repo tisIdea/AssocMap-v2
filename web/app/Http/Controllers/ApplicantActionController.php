@@ -8,7 +8,6 @@ use App\Services\ApplicantActions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -16,22 +15,34 @@ class ApplicantActionController extends Controller
 {
     public function show(Request $request, ApplicantActions $actions)
     {
-        $grant = $request->session()->get('applicant_access');
+        $session = $request->session();
+        $recover = $request->routeIs('applicant.recover');
+        $grant = $recover ? null : $session->get('applicant_access');
+        $challenge = $recover ? null : $session->get('applicant_code');
         $record = $associationName = null;
         $details = $barangays = [];
-        if (($grant['expires'] ?? 0) > now()->timestamp) {
+        if ($challenge && ! isset($challenge['version'], $challenge['action'])) {
+            $session->forget('applicant_code');
+            $challenge = null;
+        }
+        if ($grant && (! isset($grant['action'], $grant['mailbox']) || $grant['expires'] <= now()->timestamp)) {
+            $session->forget('applicant_access');
+
+            return redirect()->route('public.application.tracking')->with('status', 'Verification expired. Please start again.');
+        }
+        if ($grant) {
             try {
                 $record = $actions->authorized($grant, $grant['version']);
             } catch (HttpException $exception) {
                 if ($exception->getStatusCode() !== 409) {
                     throw $exception;
                 }
-                $request->session()->forget('applicant_access');
+                $session->forget('applicant_access');
 
                 return redirect()->route('applicant.show')->with('status', 'Your application changed. Verify your details again.');
             }
             $associationName = DB::table('associations')->where('id', $record->association_id)->value('name');
-            if ($record->status === 'returned') {
+            if ($grant['action'] === 'correct') {
                 $details = $actions->metadata($record->encrypted_details);
             }
             if (isset($details['municipality_id'])) {
@@ -39,36 +50,61 @@ class ApplicantActionController extends Controller
             }
         }
 
-        return response()->view('public.manage-application', compact('grant', 'record', 'details', 'barangays', 'associationName'))->header('Cache-Control', 'private, no-store');
+        return response()->view('public.manage-application', compact('grant', 'challenge', 'record', 'details', 'barangays', 'associationName'))->header('Cache-Control', 'private, no-store');
     }
 
     public function send(ApplicantActionRequest $request, ApplicantActions $actions)
     {
-        $request->session()->forget('applicant_access');
-        $request->session()->put('applicant_code', $actions->challenge($request->validated()));
+        $session = $request->session();
+        $data = $request->validated();
+        $context = $session->get('applicant_tracking', []);
+        if (isset($data['action'])) {
+            abort_unless(in_array($data['action'], $context['actions'] ?? [], true), 403);
+        }
+        $challenge = $actions->challenge($data, $context);
+        $session->forget(['applicant_access', 'applicant_tracking']);
+        $session->put('applicant_code', $challenge);
 
-        return redirect()->route('applicant.show')->with('status', 'If your details match, check your application email for a code.');
+        return redirect()->route('applicant.show', [], 303);
     }
 
-    public function confirm(ApplicantActionRequest $request)
+    public function resend(ApplicantActionRequest $request, ApplicantActions $actions)
+    {
+        $session = $request->session();
+        $session->put('applicant_code', $actions->resend($session->get('applicant_code', []), $request->validated('version')));
+
+        return redirect()->route('applicant.show', [], 303)->with('status', 'If the details match, use the newest code sent to your registered email.');
+    }
+
+    public function cancel(ApplicantActionRequest $request)
+    {
+        $session = $request->session();
+        $proof = $session->get('applicant_code') ?? $session->get('applicant_access');
+        abort_unless(($proof['version'] ?? null) === $request->validated('version'), 403);
+        $session->forget(['applicant_code', 'applicant_access', 'applicant_tracking']);
+
+        return redirect()->route('public.application.tracking', [], 303)->with('status', 'Cancelled. Your application is unchanged.');
+    }
+
+    public function confirm(ApplicantActionRequest $request, ApplicantActions $actions)
     {
         $session = $request->session();
         $challenge = $session->get('applicant_code');
-        if (! $challenge || $challenge['expires'] <= now()->timestamp || $challenge['attempts'] >= 5 ||
+        if (($challenge['version'] ?? null) !== $request->validated('version')) {
+            throw ValidationException::withMessages(['code' => 'Request a new code and try again.']);
+        }
+        if ($challenge['expires'] <= now()->timestamp || $challenge['attempts'] >= 5 ||
             ! Hash::check($request->validated('code'), $challenge['hash']) || ! $challenge['id']) {
-            if ($challenge) {
-                $session->increment('applicant_code.attempts');
-            }
+            $session->increment('applicant_code.attempts');
             throw ValidationException::withMessages(['code' => 'Invalid or expired code. Request another code if needed.']);
         }
         $record = MembershipApplication::findOrFail($challenge['id']);
         $session->forget('applicant_code');
-        if ($record->revision !== ($challenge['revision'] ?? null) || $record->tracking_access_hash !== ($challenge['receipt'] ?? null)) {
+        if (! $actions->matches($record, $challenge)) {
             throw ValidationException::withMessages(['code' => 'Your application changed. Request a new code.']);
         }
-        $session->regenerate();
-        $session->put('applicant_access', ['id' => $record->id, 'association' => $record->association_id, 'revision' => $record->revision,
-            'status' => $record->status, 'version' => (string) Str::uuid(), 'receipt' => $record->tracking_access_hash, 'expires' => now()->addMinutes(10)->timestamp]);
+        $session->regenerate(true);
+        $session->put('applicant_access', $actions->context($record) + ['action' => $challenge['action']]);
 
         return redirect()->route('applicant.show');
     }
@@ -86,6 +122,6 @@ class ApplicantActionController extends Controller
         $actions->correct($request->session()->get('applicant_access', []), $request->validated(), $request->allFiles());
         $request->session()->forget('applicant_access');
 
-        return redirect()->route('applicant.show')->with('status', 'Resubmitted for Field Officer verification. Keep attending qualifying meetings.');
+        return redirect()->route('public.application.tracking', [], 303)->with('status', 'Resubmitted for Field Officer verification. Keep attending qualifying meetings.');
     }
 }

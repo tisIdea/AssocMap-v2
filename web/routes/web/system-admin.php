@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminProjectController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerInvitationController;
+use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\MembershipClaimController;
 use App\Http\Controllers\ProductionCycleController;
 use App\Http\Controllers\ProjectActivityController;
@@ -38,6 +39,11 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
     Route::delete('/admin/field-officer-invitations/{invitation}', [FieldOfficerInvitationController::class, 'revoke'])
         ->name('admin.invitations.revoke');
 
+    Route::get('/admin/member-applications/{application}', [MembershipApplicationController::class, 'monitorDetails'])
+        ->whereUuid('application')->name('admin.applications.show');
+    Route::post('/admin/membership-claims/roster', [MembershipClaimController::class, 'roster'])->middleware('throttle:20,1,roster-search')->name('admin.claims.roster');
+    Route::post('/admin/membership-claims/preview', [MembershipClaimController::class, 'preview'])->middleware('throttle:10,1,return-preview')->name('admin.claims.preview');
+    Route::get('/admin/membership-claims/confirm', [MembershipClaimController::class, 'confirmReturn'])->name('admin.claims.confirm');
     Route::post('/admin/membership-claims/return', [MembershipClaimController::class, 'linkReturning'])->middleware('throttle:10,1')->name('admin.claims.return');
     Route::get('/admin/membership-claims', [MembershipClaimController::class, 'index'])->name('admin.claims.index');
     Route::get('/admin/membership-claims/{claim}', [MembershipClaimController::class, 'review'])->whereUuid('claim')->name('admin.claims.review');

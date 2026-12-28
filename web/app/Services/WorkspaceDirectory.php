@@ -125,15 +125,17 @@ class WorkspaceDirectory
         foreach ($rows as $account) {
             $account->setRelation('coverage', $assignments->get($account->id, collect()));
             $account->display_name = trim(implode(' ', array_filter([$account->first_name, $account->middle_name, $account->last_name]))) ?: 'Invited user';
+            $memberships = $account->role === AccountRole::AssociationMember ? $members->get($account->id, collect()) : collect();
+            $account->association_roles = $memberships->map(function (Membership $member) {
+                $positions = $this->accounts->positions($member) ?: [Membership::MEMBER];
+
+                return implode(', ', array_map(fn (string $code) => AssociationPosition::from($code)->label(), $positions));
+            })->all();
             $account->affiliations = match ($account->role) {
                 AccountRole::Admin => [],
                 AccountRole::FieldOfficer => $account->coverage->filter(fn ($period) => $period->starts_on->toDateString() <= $today)
                     ->pluck('association.name')->all(),
-                AccountRole::AssociationMember => $members->get($account->id, collect())->map(function (Membership $member) {
-                    $positions = array_map(fn (string $code) => AssociationPosition::from($code)->label(), $this->accounts->positions($member));
-
-                    return $member->association->name.($positions ? ' ('.implode(', ', $positions).')' : '');
-                })->all(),
+                AccountRole::AssociationMember => $memberships->pluck('association.name')->all(),
             };
         }
 

@@ -103,6 +103,7 @@ foreach (array_keys($contextPages) as $workspace) {
         foreach ($pages as $page => $title) {
             $action = match (true) {
                 $workspace === 'admin' && $page === 'monitoring' => ProjectSiteStatusController::class,
+                $workspace === 'admin' && $page === 'member-applications' => [MembershipApplicationController::class, 'monitor'],
                 $workspace === 'field-officer' && $page === 'member-applications' => [MembershipApplicationController::class, 'workspace'],
                 $page === 'projects' => [ProjectWorkspaceController::class, 'index'],
                 default => WorkspaceDirectoryController::class,

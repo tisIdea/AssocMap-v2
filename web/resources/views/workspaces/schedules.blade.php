@@ -10,15 +10,17 @@
         $canCreate = $write && ($project ? $eligible->contains('id', $project->id) : $eligible->isNotEmpty());
     @endphp
     @vite('resources/js/training-schedule.js')
+    <div class="schedule-workspace">
     <div class="training-heading">
-        <div><h1>@yield('title')</h1><p>Project activities in Philippine Time (PHT)</p></div>
+        <div><h1>@yield('title')</h1><p>Activities in Philippine Time (PHT)</p></div>
+        @if ($manageMeetings)<a class="workspace-button" href="{{ $manageMeetings }}">Manage meetings</a>@endif
         @if ($canCreate)<button type="button" class="workspace-button" data-training-open="training-create" disabled>Schedule training</button>@endif
     </div>
     <form method="GET" action="{{ route($calendarRoute) }}" class="workspace-card training-filters" data-training-filters>
         <input type="hidden" name="view" value="{{ $view }}"><input type="hidden" name="date" value="{{ $date->toDateString() }}">
         <label>Event type
             <select name="type">
-                @foreach (['all' => 'All activities', 'trainings' => 'Training', 'deliveries' => 'Received deliveries'] as $value => $label)
+                @foreach (['all' => 'All activities'] + $types as $value => $label)
                     <option value="{{ $value }}" @selected(($filters['type'] ?? 'all') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
@@ -49,7 +51,7 @@
         <p class="training-notice">Training on a completed project is read-only.</p>
     @endif
     <div class="training-calendar-layout @if($detail) training-calendar-with-detail @endif">
-    <section class="workspace-card schedule-calendar @if(($filters['type'] ?? null) === 'trainings') training-calendar @endif" aria-labelledby="calendar-period">
+    <section class="workspace-card schedule-calendar" aria-labelledby="calendar-period">
         <header class="schedule-toolbar">
             <h2 id="calendar-period">{{ $heading }}</h2>
             <nav class="schedule-controls" aria-label="Calendar date">
@@ -64,6 +66,11 @@
                 @endforeach
             </nav>
         </header>
+        <ul class="schedule-legend" aria-label="Activity types">
+            @foreach ($types as $kind => $label)
+                <li data-kind="{{ $kind }}">{{ $label }}</li>
+            @endforeach
+        </ul>
         @if ($events->isEmpty())
             <p>{{ ($filters['type'] ?? null) === 'deliveries' ? 'No deliveries were received in this period.' : 'No activities in this period.' }}</p>
         @endif
@@ -75,8 +82,8 @@
         <ol class="schedule-days schedule-{{ $view }}" role="list" aria-label="{{ ucfirst($view) }} calendar">
             @foreach ($days as $day)
                 @php($dayEvents = $events->get($day->toDateString(), collect()))
-                <li class="schedule-day @if($dayEvents->isEmpty() && ! $day->isSameDay($today)) schedule-day-empty @endif @if($view === 'month' && ! $day->isSameMonth($date)) schedule-day-adjacent @endif @if($detail?->activity_date === $day->toDateString()) schedule-day-selected @endif">
-                    @if ($dayEvents->isNotEmpty())
+                <li data-calendar-date="{{ $day->toDateString() }}" class="schedule-day @if($dayEvents->isEmpty() && ! $day->isSameDay($today)) schedule-day-empty @endif @if($view === 'month' && ! $day->isSameMonth($date)) schedule-day-adjacent @endif @if(($detail?->activity_date ?? $date->toDateString()) === $day->toDateString()) schedule-day-selected @endif">
+                    @if ($view === 'week' || $day->isSameMonth($date))
                         <button class="schedule-date schedule-day-trigger" type="button" data-schedule-day-open="{{ $day->toDateString() }}"
                             aria-haspopup="dialog" aria-controls="schedule-day-drawer" @if($day->isSameDay($today)) aria-current="date" @endif
                             aria-label="{{ $day->format('F j, Y') }}: {{ $dayEvents->count() }} {{ Str::plural('activity', $dayEvents->count()) }}" disabled>
@@ -96,7 +103,8 @@
                             @endforeach
                         </ul>
                         @if ($dayEvents->count() > 2)
-                            <small class="schedule-day-more">+{{ $dayEvents->count() - 2 }} more</small>
+                            <button class="schedule-day-more" type="button" data-schedule-day-open="{{ $day->toDateString() }}"
+                                aria-haspopup="dialog" aria-controls="schedule-day-drawer" disabled>+{{ $dayEvents->count() - 2 }} more<span class="sr-only"> on {{ $day->format('F j') }}</span></button>
                         @endif
                     @endif
                 </li>
@@ -107,13 +115,10 @@
         @include('workspaces.training-detail')
     @endif
     </div>
-    @if (($filters['type'] ?? 'all') !== 'deliveries')
-        @include('workspaces.training-agenda')
-    @endif
-    @if ($events->isNotEmpty())
-        @include('workspaces.schedule-day-drawer')
-    @endif
+    @include('workspaces.training-agenda')
+    @include('workspaces.schedule-day-drawer')
     @if ($canCreate)
         @include('workspaces.training-create')
     @endif
+    </div>
 @endsection

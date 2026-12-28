@@ -6,6 +6,28 @@ Track approved BFAR livelihood interventions and the inputs, units, production, 
 
 ## ADDED Requirements
 
+### Requirement: Assist a former member and monitor applications separately
+
+The system SHALL reserve assisted linking and cross-association application monitoring for active System Administrators.
+
+#### Scenario: Confirm an independently verified return
+
+- **GIVEN** an existing verified account with an ended period and a matching current unlinked Member
+- **WHEN** an Admin reviews the new approved application's complete tracking credential or selects an imported roster entry, confirms independent identity and ownership evidence and supplies a reason
+- **THEN** revalidate the reviewed records under lock, reuse the UUID, preserve history and suspension, revoke stale sessions and audit the actor and both periods. Imported links have no application.
+
+#### Scenario: Refuse unsafe reassignment
+
+- **GIVEN** a stale review, ambiguous identity, conflicting registry, overlapping period, restored row, officer role, occupied membership or unauthorized actor
+- **WHEN** someone attempts assisted linking
+- **THEN** reject without changing access, history or ordinary activation and restoration workflows.
+
+#### Scenario: Monitor submitted applications
+
+- **GIVEN** an Admin searching by applicant, association or status
+- **WHEN** they open a paginated result or its details
+- **THEN** show only names, association, dates, verification, status and applicable attendance and decision history. Deny direct changes and document access. Omit tracking credentials, contacts, evidence and private reasons.
+
 ### Requirement: Preserve officer continuity and staff invitation authority
 
 The system SHALL keep the staff role selected by the inviting Admin and protect officer changes using the current scoped roster.
@@ -215,6 +237,22 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 - **WHEN** the currently assigned Field Officer creates a compatible unit with a project-unique label
 - **THEN** it begins Planned and becomes Ready after a valid inspection on an undamaged site
 - **AND** retirement records an Inactive decision and preserves inspection and cycle history.
+
+#### Scenario: A Field Officer reverses retirement by reinspection
+
+- **GIVEN** an Inactive unit on an undamaged, unarchived site in a project open to unit inspection
+- **WHEN** the currently assigned Field Officer selects Reactivate Unit from the table or details, reviews the unit, site, last inspection and retirement findings, and confirms a new inspection with date, findings and reason
+- **THEN** the same unit becomes Ready and gains one inspection and one audit recording reactivation, actor, time, old and new status, and clearance evidence
+- **AND** the workspace refreshes actions, history and counts while retaining filters
+- **AND** previous records remain intact, an existing Growing cycle still occupies the unit and suspension still blocks stocking and cycle registration.
+
+#### Scenario: An invalid or stale reactivation is submitted
+
+- **GIVEN** a request to reactivate a production unit
+- **WHEN** the actor lacks current assignment, the project or site scope differs, the project is Completed, the site is archived or damaged, the unit is no longer Inactive or its inspection or clearance history changed
+- **THEN** the system rejects the new decision without changing any records
+- **AND** it rejects ordinary inspection of an Inactive unit, invalid or future Manila dates, dates before the latest inspection, retirement or site clearance, and missing findings
+- **AND** an authorized identical retry returns the original inspection without another transition, while a conflicting operation key is rejected.
 
 #### Scenario: A pin placement or unit inspection response is lost
 
@@ -557,3 +595,24 @@ The web and worker database logins SHALL use separate least-privilege roles. The
 #### Scenario: Permanent creation remains available through ambient privileges
 - **WHEN** a candidate runtime login can create a permanent PostgreSQL large object using an inherited routine privilege
 - **THEN** provisioning fails and rolls back the proposed roles and grants
+
+### Requirement: Independent named development environments
+
+The two named Artisan servers SHALL isolate database targets, application keys, sessions, cache, private files and logs. The hosted profile SHALL require the restricted web identity and verified TLS. Existing personal demo settings SHALL remain independent.
+
+#### Scenario: Developer uses both origins
+- **GIVEN** a developer has the two named profiles and independent keys
+- **WHEN** the developer opens both login pages in one browser on ports 8000 and 8001
+- **THEN** each origin retains its own session and service worker and can load local OCR assets
+- **AND** a token from one session cannot authorize a write in the other
+
+#### Scenario: Unsafe environment selection
+- **GIVEN** a named file is missing, a shared configuration cache exists or an inherited database setting overrides the target
+- **WHEN** the developer starts that profile
+- **THEN** startup fails before opening the unintended database
+
+#### Scenario: Capture disposable verification mail
+- **GIVEN** a developer selects Mailpit for the disposable profile
+- **WHEN** an applicant requests a verification email
+- **THEN** send synchronously to the local SMTP inbox on 127.0.0.1 port 1025 and ignore unrelated SMTP URLs and credentials
+- **AND** keep log mode available, reject arbitrary outgoing mailers and keep the hosted development profile restricted to log mail

@@ -16,6 +16,7 @@ use App\Models\ProjectUnit;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use App\Services\Project\ApprovalImport;
+use App\Services\Project\Finances;
 use App\Services\Project\Harvests;
 use App\Services\Project\Issues;
 use App\Services\Project\ProjectStatusTransitions;
@@ -366,6 +367,161 @@ trait ProjectSiteHttpScenarios
             ->update(['field_officer_id' => $this->formerFo->id]);
         $this->actingAs($this->fo)->postJson($url, ['label' => 'Replacement cage'] + $payload)->assertNotFound();
         $this->actingAs($this->formerFo)->postJson($url, ['label' => 'Replacement cage'] + $payload)->assertCreated();
+    }
+
+    private function reactivationPayload(): array
+    {
+        return [
+            'inspected_on' => $this->today, 'findings' => 'Replaced and inspected netting. Safe to reopen.',
+            'operation_key' => (string) Str::uuid(), 'inspection_count' => 2, 'clearance_count' => 0,
+        ];
+    }
+
+    public function test_unit_reactivation_preserves_history_and_growing_cycle_and_replays_only_the_same_decision(): void
+    {
+        [$project, $input, $unit, $treasurer, , $site] = $this->production();
+        $stocking = app(Stocking::class);
+        $cycle = $stocking->record($treasurer, $project, $unit, $input, $this->today, 10, 'Original stock');
+        $harvest = app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Partial, $this->today, 4);
+        $sale = app(Finances::class)->sale($treasurer, $project, $harvest, $this->today, 1, 20);
+        app(Finances::class)->review($this->fo, $project, $sale, true);
+        $this->actingAs($this->fo);
+        $records = [$cycle, $cycle->stocking()->sole(), $harvest, $sale];
+        $snapshot = fn () => array_map(fn ($record) => $record->refresh()->getAttributes(), $records);
+        $before = $snapshot();
+        $list = $this->siteUrl($project, $site->id).'/units';
+        $url = "$list/{$unit->id}";
+        $data = $this->reactivationPayload();
+        $this->postJson("$url/retire", ['findings' => 'Torn netting'] + $data)->assertNoContent();
+        $this->getJson("$list?workspace=1&status=inactive")->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.retirement_findings', 'Torn netting')->assertJsonPath('data.0.inspection_count', 2)
+            ->assertJsonPath('data.0.clearance_count', 0)->assertJsonPath('unit_counts.inactive', 1);
+        $history = $this->getJson("$url/inspections")->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $this->postJson("$url/inspections", $data)->assertUnprocessable();
+        $id = $this->postJson("$url/reactivate", $data)->assertCreated()->json('id');
+        $this->postJson("$url/reactivate", $data)->assertCreated()->assertExactJson(['id' => $id]);
+        $this->postJson("$url/reactivate", ['findings' => 'Changed'] + $data)->assertJsonValidationErrors('operation_key');
+        $this->postJson("$url/inspections", $data)->assertJsonValidationErrors('operation_key');
+        $this->postJson("$url/reactivate", $this->reactivationPayload())->assertUnprocessable();
+        $this->getJson("$list?workspace=1&status=inactive")->assertJsonCount(0, 'data')
+            ->assertJsonPath('unit_counts.inactive', 0)->assertJsonPath('unit_counts.ready', 2);
+        $this->getJson("$url/inspections")->assertJsonCount(3, 'data')->assertJsonFragment($history[0])->assertJsonFragment($history[1])
+            ->assertJsonFragment(['id' => $id, 'status' => 'ready', 'findings' => $data['findings']]);
+        self::assertSame(ProjectUnitStatus::Ready, $unit->refresh()->status);
+        $audit = ProjectAuditLog::query()->where('record_id', $unit->id)->where('new_values->reactivated', true)->sole();
+        self::assertSame('unit_inspected', $audit->action);
+        self::assertSame($this->fo->id, $audit->actor_id);
+        self::assertNotNull($audit->submitted_at);
+        self::assertSame('inactive', $audit->old_values['status']);
+        self::assertSame('ready', $audit->new_values['status']);
+        self::assertSame($id, $audit->new_values['inspection_id']);
+        self::assertSame($before, $snapshot());
+        $this->denies(fn () => $stocking->record($treasurer, $project, $unit, $input, $this->today, 5, 'Duplicate'));
+        self::assertSame(1, $unit->cycles()->count());
+
+        $this->postJson("$url/retire", $data)->assertNoContent();
+        $this->postJson("$url/reactivate", $this->reactivationPayload())->assertUnprocessable();
+        $this->postJson("$url/reactivate", $data)->assertCreated()->assertExactJson(['id' => $id]);
+        self::assertSame(ProjectUnitStatus::Inactive, $unit->refresh()->status);
+        self::assertSame(4, $unit->inspections()->count());
+    }
+
+    public function test_unit_reactivation_rechecks_role_scope_state_dates_and_assignment(): void
+    {
+        [$project, , $unit, $treasurer, , $site] = $this->production();
+        $units = app(Units::class);
+        $list = $this->siteUrl($project, $site->id).'/units';
+        $url = "$list/{$unit->id}/reactivate";
+        $data = $this->reactivationPayload();
+        $planned = $units->create($this->fo, $project, $site, 'C', 'Cage');
+        $this->actingAs($this->fo)->postJson("$list/{$planned->id}/reactivate", ['inspection_count' => 0] + $data)->assertUnprocessable();
+        $this->postJson($url, ['inspection_count' => 1] + $data)->assertUnprocessable();
+        $units->retire($this->fo, $project, $site, $unit, $this->today, 'Unsafe cage');
+        foreach ([$this->admin, $this->secretary, $treasurer] as $actor) {
+            $this->actingAs($actor)->postJson($url, $data)->assertForbidden();
+            $this->getJson("$list?workspace=1&status=inactive")->assertOk()->assertJsonMissingPath('data.0.retirement_findings');
+        }
+        $this->actingAs($this->formerFo)->postJson($url, $data)->assertNotFound();
+        $other = $this->pin($project);
+        $foreign = app(ApprovalImport::class)->import($this->admin, Association::query()->visibleTo($this->otherSecretary)->sole(),
+            $this->commodity, $this->pdf('foreign cage'), $this->review());
+        $this->actingAs($this->fo)->postJson(str_replace($site->id, $other->id, $url), $data)->assertNotFound();
+        $this->postJson(str_replace($project->id, $foreign->id, $url), $data)->assertNotFound();
+        foreach (['2026-02-30', $this->yesterday, $this->future(), null] as $date) {
+            $this->postJson($url, ['inspected_on' => $date] + $data)->assertUnprocessable()->assertJsonValidationErrors('inspected_on');
+        }
+        foreach (['findings', 'operation_key', 'inspection_count', 'clearance_count'] as $field) {
+            $this->postJson($url, [$field => ' '] + $data)->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
+        $this->postJson($url, $data)->assertUnprocessable();
+        DB::table('field_assignments')->where('association_id', $project->association_id)->whereNull('ends_on')
+            ->update(['field_officer_id' => $this->formerFo->id]);
+        $this->postJson($url, $data)->assertNotFound();
+        self::assertSame(ProjectUnitStatus::Inactive, $unit->refresh()->status);
+        self::assertSame(2, DB::table('project_unit_inspections')->where('unit_id', $unit->id)->count());
+    }
+
+    public function test_unit_reactivation_requires_clearance_and_does_not_resume_stocking(): void
+    {
+        [$project, $input, $unit, $treasurer, , $site] = $this->production();
+        app(Units::class)->retire($this->fo, $project, $site, $unit, $this->yesterday, 'Unsafe cage');
+        $issue = app(Issues::class)->report($this->fo, $project, 'site', 'Storm', $this->yesterday, 'Damage', ['site_id' => $site]);
+        $sites = app(Sites::class);
+        $damage = $sites->flagDamage($this->fo, $project, $site, $issue, $this->yesterday, 'Damaged mooring');
+        $url = $this->siteUrl($project, $site->id)."/units/{$unit->id}/reactivate";
+        $data = $this->reactivationPayload();
+        $this->actingAs($this->fo)->postJson($url, $data)->assertUnprocessable();
+        $sites->clearDamage($this->fo, $project, $site, $this->today, 'Repaired', $damage->id);
+        $this->postJson($url, $data)->assertUnprocessable();
+        $data['clearance_count'] = 1;
+        $this->postJson($url, ['inspected_on' => $this->yesterday] + $data)->assertUnprocessable()->assertJsonValidationErrors('inspected_on');
+        $statuses = app(ProjectStatusTransitions::class);
+        $statuses->suspend($this->admin, $project, 'Review', $this->today);
+        $this->postJson($url, $data)->assertCreated();
+        self::assertSame(ProjectStatus::Suspended, $project->refresh()->workflow_status);
+        $stocking = app(Stocking::class);
+        $stock = fn () => $stocking->record($treasurer, $project, $unit, $input, $this->today, 10, 'Replacement stock');
+        $this->denies($stock);
+        $this->denies(fn () => $stocking->register($this->fo, $project, $unit, $this->today, 10, 'Existing', ProjectFundingSource::Saad));
+        $statuses->resume($this->admin, $project, 'Review complete', $this->today, reviewed: true);
+        self::assertTrue($stocking->availableUnits($project)->whereKey($unit->id)->exists());
+        self::assertSame(ProductionCycleStatus::Growing, $stock()->status);
+        $this->denies($stock);
+    }
+
+    public function test_unit_reactivation_rolls_back_failed_audit_and_reserves_its_operation_key(): void
+    {
+        [$project, , $unit, , , $site] = $this->production();
+        app(Units::class)->retire($this->fo, $project, $site, $unit, $this->today, 'Unsafe cage');
+        $url = $this->siteUrl($project, $site->id)."/units/{$unit->id}/reactivate";
+        $data = $this->reactivationPayload();
+        $fail = true;
+        ProjectAuditLog::creating(function (ProjectAuditLog $audit) use (&$fail): void {
+            if ($fail && ($audit->new_values['reactivated'] ?? false)) {
+                $audit->actor_id = (string) Str::uuid();
+            }
+        });
+        $this->actingAs($this->fo)->postJson($url, $data)->assertInternalServerError()->assertJsonMissingPath('exception');
+        self::assertSame(ProjectUnitStatus::Inactive, $unit->refresh()->status);
+        self::assertSame(2, $unit->inspections()->count());
+        $fail = false;
+        $id = $this->postJson($url, $data)->assertCreated()->json('id');
+        $inspection = (array) DB::table('project_unit_inspections')->where('id', $id)->sole();
+        $competitor = $this->financeBlocker();
+        try {
+            $competitor->beginTransaction();
+            $competitor->statement("SET LOCAL lock_timeout = '400ms'");
+            $competitor->table('project_unit_inspections')->insert(['id' => (string) Str::uuid()] + $inspection);
+            self::fail('Concurrent inspection must wait on the operation key.');
+        } catch (QueryException $exception) {
+            self::assertSame('55P03', $exception->errorInfo[0]);
+            self::assertStringContainsString('project_unit_inspections_operation_unique', $exception->errorInfo[2]);
+        } finally {
+            $competitor->rollBack();
+            DB::purge('finance_blocker');
+        }
+        self::assertSame(3, $unit->inspections()->count());
     }
 
     public function test_site_http_damage_clearance_reinspection_and_status_guards(): void

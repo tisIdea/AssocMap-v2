@@ -1,5 +1,22 @@
 # Tasks
 
+## Production unit reactivation
+
+- [x] Verify assigned Field Officer reinspection, history, audit, scope, chronology, retries, stale decisions, damage and stocking safeguards. [PostgreSQL results](../../../docs/testing/test-results.md#production-unit-reactivation)
+- [x] Verify the table and details actions, confirmation and filtered refresh on desktop and mobile layouts. [Browser results](../../../docs/testing/test-results.md#production-unit-reactivation)
+
+## Administrator membership workflows
+
+- [x] Verify assisted application and imported roster links, independent evidence, locking, history and access restrictions. [Local regression and lock evidence](../../../docs/testing/test-results.md#administrator-membership-workflows)
+- [x] Verify read-only application monitoring, privacy, direct denials and responsive browser flows. [Local HTTP and browser evidence](../../../docs/testing/test-results.md#administrator-membership-workflows)
+
+## Phase 7D.3 dual development
+
+- [x] Allow loopback Mailpit only for disposable development and verify the applicant recovery code flow. [Mailpit evidence](../../../docs/testing/test-results.md#disposable-mailpit)
+
+- [x] Restore-check the backup, migrate disposable forward, compare the retained rows and schema, and verify named-server isolation and local application grants. [Phase 7D.3 evidence](../../../docs/testing/test-results.md#phase-7d3-dual-development)
+- [ ] After provider clearance and owner provisioning, verify the actual restricted hosted login, effective privileges and authorized application workflows. Keep worker activation separate.
+
 ## Phase 7C.6D local regression closure
 
 - [x] Verify sale reservations across return, revision, reassignment, independent review and withdrawal.

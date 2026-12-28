@@ -3,16 +3,19 @@
 use App\Exceptions\AssociationQueryFailure;
 use App\Exceptions\ServiceFailureResponse;
 use App\Http\Controllers\ConnectionStatusController;
+use App\Http\Middleware\DevelopmentCsrfToken;
 use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\PreventPrivateResponseCaching;
 use App\Http\Middleware\RequireAccountRole;
 use App\Http\Middleware\RequireProjectSchema;
 use App\Http\Middleware\UseRailwayClientIp;
+use App\Support\DevelopmentEnvironment;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -30,6 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        if (app()->bound('development.profile')) {
+            $middleware->web(replace: [ValidateCsrfToken::class => DevelopmentCsrfToken::class]);
+        }
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->append(UseRailwayClientIp::class);
         $middleware->web(prepend: [PreventPrivateResponseCaching::class]);
@@ -73,3 +79,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(AssociationQueryFailure::render(...));
         $exceptions->render(ServiceFailureResponse::render(...));
     })->create();
+
+DevelopmentEnvironment::configure($app);
+
+return $app;

@@ -139,7 +139,8 @@ test('login, admin records and APIs always use the network without caching', asy
     await worker.lifecycle('install');
     const before = worker.stores.get(cacheName).size;
     for (const route of [
-        'application', 'application/form', 'track-application', 'field-officer/member-applications',
+        'application', 'application/form', 'track-application', 'application/manage', 'application/manage/recover',
+        'field-officer/member-applications',
         'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176',
         'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176/documents/0?preview=1',
         'login', 'account/security', 'account/sign-in?link_membership=1', 'account/signup', 'account/claims/synthetic',
@@ -192,7 +193,9 @@ test('write requests use the network once and are never cached or queued', async
         assert.equal(worker.requests.at(-1).options.referrer, formUrl);
         assert.equal(worker.requests.at(-1).options.referrerPolicy, 'strict-origin-when-cross-origin');
     }
-    for (const route of ['application', 'track-application', 'account/signup', 'account/signup/code', 'account/signup/verify',
+    for (const route of ['application', 'track-application', 'application/manage/send', 'application/manage/resend',
+        'application/manage/confirm', 'application/manage/act', 'application/manage/correct', 'application/manage/cancel',
+        'account/returning-member', 'account/signup', 'account/signup/code', 'account/signup/verify',
         'account/signup/review', 'account/claims/synthetic', 'field-officer/membership-applications/01970c1e-7083-7f10-a717-abb3d070f176/verify']) {
         const count = worker.requests.length;
         await worker.request(route, 'POST', 'cors');

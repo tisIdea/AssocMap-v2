@@ -91,7 +91,7 @@ The system SHALL accept the complete receipt credential only in the POST body, v
 
 - **GIVEN** a missing, incomplete, unknown or incorrect receipt credential
 - **WHEN** a visitor tries to track an application
-- **THEN** the same generic failure is returned until the rate limit applies.
+- **THEN** the same generic failure is returned until the rate limit applies. The form explains that the complete tracking number includes a private 32-character code and offers receipt replacement without confirming whether the reference exists.
 
 #### Scenario: Show consecutive attendance independently of verification
 
@@ -119,6 +119,25 @@ Tracking SHALL derive account access without creating a new application status o
 
 The Field Officer workspace SHALL show a searchable, paginated queue of applications for currently assigned, unarchived associations. It SHALL show the applicant, association, barangay and municipality, submission time, status, qualifying attendance and review link. The detail view SHALL show submitted information, consent, progress, identity warnings and document actions only after a current assignment check.
 
+#### Scenario: Identify an assigned application by tracking number
+
+- **GIVEN** a Field Officer with a current assignment to the applicant's association
+- **WHEN** the officer opens the application list or individual review
+- **THEN** label the short number “Application reference” on both screens or indicate that none was recorded. Offer the action to view tracking numbers only on the review page. The reference alone cannot authorize public tracking.
+
+#### Scenario: View an applicant’s exact tracking numbers
+
+- **GIVEN** a signed-in Field Officer currently assigned to the applicant’s unarchived association
+- **WHEN** the officer requests tracking numbers from the application review
+- **THEN** recheck the assignment, audit the access without credentials and return a private, non-cacheable page with the full current number and dated original and replacement history. Identify inactive numbers. Mark unavailable older numbers without changing them.
+- **AND** retain newly issued numbers encrypted from submission and on verified replacement. Only the current receipt passes tracking or returning-member proof.
+
+#### Scenario: Deny unauthorized access to tracking numbers
+
+- **GIVEN** a former or unrelated officer, another role, a guest or an archived association
+- **WHEN** tracking numbers are requested directly
+- **THEN** deny access without disclosing any number. Keep full numbers out of ordinary lists, reviews, URLs, logs and Admin monitoring.
+
 #### Scenario: End an assignment after opening a record
 
 - **GIVEN** a Field Officer has opened an assigned application and the assignment subsequently ends
@@ -134,6 +153,18 @@ The Field Officer workspace SHALL show a searchable, paginated queue of applicat
 ### Requirement: Confirm verification without changing approval authority
 
 The system SHALL require explicit verification confirmation, allow optional FishR and RSBSA numbers, lock the current assignment and application, recheck membership identity, and retain verification attribution and time. Only the current assigned Field Officer may verify, return or decline. Approval is automatic.
+
+#### Scenario: Reject officer-supplied identity edits
+
+- **GIVEN** an assigned Field Officer reviewing an application
+- **WHEN** a verification or review decision includes formatting fields, a proposed identity or any other unexpected field
+- **THEN** reject the request without changing the application, membership, attendance or audit history. The verification form offers only FishR for registry entry. The endpoint retains support for both optional registry numbers and preserves omitted values.
+
+#### Scenario: Confirm only the applicant's stored correction
+
+- **GIVEN** the applicant resubmitted a proposed identity through verified correction
+- **WHEN** the assigned officer confirms the original applicant against the evidence with same_identity_reviewed
+- **THEN** apply only the stored proposal after conflict and eligibility checks. Retain original identity history, historical formatting events and attendance, and audit the confirmation. Without confirmation, reject verification.
 
 #### Scenario: Attendance completes before or after verification
 
@@ -154,7 +185,7 @@ Only the current President SHALL control intake and scheduling. The assigned Fie
 #### Scenario: Resubmit and accept
 
 - **GIVEN** an applicant returned for correction with three consecutive qualifying finalized attendances
-- **WHEN** the applicant proves control of the recorded mailbox with matching identity details and replaces information or evidence
+- **WHEN** the applicant selects correction from the tracked record, proves control of the recorded mailbox and replaces information or evidence
 - **THEN** preserve attendance, require fresh assigned verification and identity clearance, and accept once if still eligible. Never move attendance between people.
 
 #### Scenario: Preserve the original person during review
@@ -254,3 +285,33 @@ The system SHALL bind protected actions to the current identity, role, record an
 - **GIVEN** an unaccepted invitation or an unresolved activation
 - **WHEN** an Admin corrects or cancels an invitation, or a verified requester or Admin cancels a pending activation
 - **THEN** retain action history and invalidate obsolete links and approvals. Allow a fresh request. Activated accounts and their relationships remain unchanged.
+
+### Requirement: Private applicant self-service
+
+The system SHALL keep the tracking page read-only until the applicant selects an eligible action. Use session-bound tracking proof without exposing the credential and require additional verification for each mutation.
+
+#### Scenario: Issue an application receipt
+- **GIVEN** a valid public application
+- **WHEN** the submission commits
+- **THEN** display the complete receipt and dispatch one encrypted branded email with the Manila submission time and a tracking link without credentials. A mail failure keeps the submission valid. Failed, rolled-back and duplicate submissions send nothing.
+
+#### Scenario: Manage the exact tracked application
+- **GIVEN** a valid current tracking number
+- **WHEN** the applicant reviews progress
+- **THEN** preserve the timeline, attendance, meetings and account guidance. Offer correction for returned applications and withdrawal for undecided submitted, verified or returned applications. Viewing sends no code.
+- **AND** require an explicit selection before sending an eight-digit code to the stored mailbox. Bind the challenge and grant to the session, application, revision, receipt, status and action. Refuse stale, expired, exhausted, replayed and mismatched proof.
+
+#### Scenario: Finish or cancel an action
+- **GIVEN** the applicant proved mailbox ownership for one action
+- **WHEN** the applicant corrects the original application or confirms withdrawal separately
+- **THEN** preserve history, attendance and the receipt, recheck eligibility under lock and audit the transition. Cancelling changes nothing. Withdrawal requires a final confirmation and reapplication starts at zero.
+
+#### Scenario: Replace a lost number
+- **GIVEN** matching original details or an unknown application
+- **WHEN** recovery is requested
+- **THEN** respond generically and use the latest matching application, optionally within the named association. Require mailbox verification and explicit confirmation before rotating the receipt. Preserve the reference and history, invalidate previous proof and email the displayed replacement after commit.
+
+#### Scenario: Link an eligible returning account
+- **GIVEN** a tracked approved membership with an eligible unlinked destination
+- **WHEN** a former member submits their account email, birth date and password
+- **THEN** use the verified session proof under lock, preserving identity checks, account UUID, prior periods, suspension, audit and single active membership. Reject stale or ineligible proof. Keep Admin-assisted and new activation paths independent.

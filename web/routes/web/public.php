@@ -22,15 +22,16 @@ Route::post('/application/municipalities/{municipality}/associations/{associatio
 Route::get('/application/form', [AssociationDiscoveryController::class, 'form'])->name('public.application.form');
 Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
 Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
-Route::prefix('application/manage')->name('applicant.')->controller(ApplicantActionController::class)->group(function () {
-    Route::get('/', 'show')->name('show');
-    foreach (['send', 'confirm', 'act', 'correct'] as $method) {
-        Route::post('/'.$method, $method)->block()->middleware('throttle:5,1,applicant-'.$method)->name($method);
+Route::prefix('application/manage')->name('applicant.')->group(function () {
+    Route::get('/', [ApplicantActionController::class, 'show'])->name('show');
+    Route::get('/recover', [ApplicantActionController::class, 'show'])->name('recover');
+    foreach (['send', 'resend', 'confirm', 'act', 'correct', 'cancel'] as $method) {
+        Route::post('/'.$method, [ApplicantActionController::class, $method])->block()->middleware('throttle:5,1,applicant-'.($method === 'resend' ? 'send' : $method))->name($method);
     }
 });
 
 Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');
-Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->middleware('throttle:5,1')->name('public.application.tracking.lookup');
+Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->block()->middleware('throttle:5,1')->name('public.application.tracking.lookup');
 Route::view('/privacy-notice', 'public.policy', ['policy' => 'privacy'])->name('public.privacy');
 Route::view('/terms-of-use', 'public.policy', ['policy' => 'terms'])->name('public.terms');
 Route::post('/_development/testing', function (Request $request) {

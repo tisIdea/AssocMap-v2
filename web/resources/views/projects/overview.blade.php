@@ -15,7 +15,7 @@
 </x-admin.page-header>
 <x-admin.feedback />
 
-<nav class="admin-record-tabs mb-5 flex flex-wrap" aria-label="Project modules">
+<nav @class(['admin-record-tabs mb-5 flex flex-wrap', 'project-training-tabs' => $tab === 'trainings']) aria-label="Project modules">
     @foreach ($tabs as $key => $label)
         @continue($key === 'history')
         @php
@@ -28,9 +28,6 @@
         <a href="{{ $key === 'overview' ? $overviewUrl : route($showRoute, ['project' => $project, 'tab' => $key] + $context) }}"
             @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
-    @unless ($archived)
-        <a href="{{ route(str($showRoute)->before('.')->append('.workspace.schedules')->toString(), ['project' => $project->id, 'type' => 'trainings']) }}">Training schedules</a>
-    @endunless
 </nav>
 @if (isset($tabs['history']) && ($tab === 'history' || ($tab === 'overview' && ! isset($continuation['eligibility']))))
     <a class="admin-record-name mb-4 inline-block" href="{{ route($showRoute, ['project' => $project, 'tab' => 'history']) }}"
@@ -137,6 +134,8 @@
     @include('projects.production')
 @elseif ($tab === 'finance')
     @include('projects.finance')
+@elseif ($tab === 'trainings')
+    @include('projects.trainings', $records)
 @elseif ($tab === 'issues')
     @include('projects.issues')
 @elseif ($tab === 'visits')

@@ -8,6 +8,11 @@ The system SHALL limit account browsing and changes to authenticated active syst
 - **WHEN** filtering by name or email, role and status
 - **THEN** show paged accounts, global totals, current affiliations, details and the invitation link
 
+#### Scenario: Distinguish an account role from an association role
+- **GIVEN** an active administrator viewing System Users
+- **WHEN** a listed association account has a current membership
+- **THEN** show its current officer positions or Member in both the list and details, separately from the account role. Exclude expired positions and ended memberships. Field Officer coverage alone grants no association role.
+
 #### Scenario: Unauthorized access
 - **WHEN** a guest, suspended user or non-administrator requests the directory or a transition
 - **THEN** deny access without changing accounts

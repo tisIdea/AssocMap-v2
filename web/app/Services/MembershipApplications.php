@@ -96,9 +96,12 @@ class MembershipApplications
 
             abort_unless((int) ($details['revision'] ?? 0) === $application->revision || (! isset($details['revision']) && $application->status === 'verified' && $application->revision === 1), 409);
             $this->eligibility->lockWrites();
+            if (array_diff(array_keys($details), ['verified', 'revision', 'same_identity_reviewed', 'distinct_identity_reviewed', ...MembershipEligibility::REGISTRIES])) {
+                throw ValidationException::withMessages(['application' => 'Return identity changes to the applicant for correction.']);
+            }
             $registration = Arr::only($details, MembershipEligibility::REGISTRIES)
                 + Arr::only($application->getAttributes(), MembershipEligibility::REGISTRIES);
-            $registration += $this->reviewEdits($application, $details, $officer);
+            $registration += $this->confirmPendingIdentity($application, $details['same_identity_reviewed'] ?? null, $officer);
             $match = $this->applicationEligibility($application, $registration);
             if ($application->status === 'verified' && $match['review'] === $application->distinct_identity_review && ! $match['overlap']) {
                 throw ValidationException::withMessages(['application' => 'The application is already verified.']);
@@ -147,6 +150,67 @@ class MembershipApplications
         }, 3);
     }
 
+    private function monitoredApplications(User $actor): Builder
+    {
+        $admin = $this->access->lockActor($actor, 'system_admin');
+
+        return MembershipApplication::query()
+            ->whereIn('association_id', Association::query()->visibleTo($admin)->select('id'))
+            ->join('associations', 'associations.id', '=', 'membership_applications.association_id')
+            ->select([...array_map(fn ($field) => 'membership_applications.'.$field, self::ATTENDANCE_QUEUE_FIELDS),
+                'membership_applications.verified_at', 'associations.name as association_name']);
+    }
+
+    public function adminQueue(User $actor, array $filters): array
+    {
+        return DB::transaction(function () use ($actor, $filters) {
+            $query = $this->monitoredApplications($actor);
+            $associations = Association::query()->visibleTo($actor)->orderBy('name')->pluck('name', 'id');
+            if (isset($filters['association'])) {
+                abort_unless($associations->has($filters['association']), 404);
+                $query->where('association_id', $filters['association']);
+            }
+            if (isset($filters['status'])) {
+                $query->where('membership_applications.status', $filters['status']);
+            }
+            if (isset($filters['q'])) {
+                $pattern = '%'.addcslashes($filters['q'], '\\%_').'%';
+                $query->where(fn (Builder $names) => $names
+                    ->whereRaw("concat_ws(' ', first_name, middle_name, last_name, suffix) ilike ?", [$pattern])
+                    ->orWhereRaw("concat_ws(' ', first_name, last_name) ilike ?", [$pattern]));
+            }
+            $queue = $query->orderByDesc('membership_applications.submitted_at')->orderByDesc('membership_applications.id')
+                ->paginate(25)->appends(Arr::except($filters, 'page'));
+
+            return compact('queue', 'associations', 'filters');
+        });
+    }
+
+    public function adminDetails(User $actor, string $id, array $filters, int $page): array
+    {
+        return DB::transaction(function () use ($actor, $id, $filters, $page) {
+            $record = $this->monitoredApplications($actor)
+                ->addSelect('membership_applications.consented_at', 'membership_applications.decided_at')->findOrFail($id);
+            $attendance = null;
+            if (ProjectSchema::membershipAttendanceAvailable()) {
+                $this->loadProgress($record);
+                $cutoff = $record->decided_at ?? AssociationMeetings::databaseInstant(now());
+                $attendance = $this->attendanceHistory($record, $cutoff)->addSelect('meeting.starts_at', 'meeting.title')
+                    ->paginate(10, ['*'], 'meetings', $page)->appends($filters)
+                    ->through(fn (stdClass $meeting) => [
+                        'title' => $meeting->title, 'starts_at' => $meeting->starts_at,
+                        'outcome' => $this->attendanceOutcome($meeting, $cutoff),
+                    ]);
+            }
+            $events = DB::table('account_lifecycle_events')->where('application_id', $id)
+                ->whereIn('action', ['application_submitted', 'application_verified', 'application_returned',
+                    'application_resubmitted', 'application_declined', 'application_accepted', 'application_withdrawn'])
+                ->orderBy('created_at')->orderBy('id')->get(['action', 'created_at']);
+
+            return compact('record', 'attendance', 'events');
+        });
+    }
+
     public function assignedQueue(User $actor, array $filters): array
     {
         return DB::transaction(function () use ($actor, $filters): array {
@@ -175,7 +239,8 @@ class MembershipApplications
             $queue = $query->orderByDesc('membership_applications.submitted_at')->orderByDesc('membership_applications.id')
                 ->paginate(25, [
                     ...array_map(fn ($field) => 'membership_applications.'.$field, self::ATTENDANCE_QUEUE_FIELDS),
-                    'membership_applications.consented_at', 'membership_applications.decided_at', 'membership_applications.encrypted_details',
+                    'membership_applications.tracking_number', 'membership_applications.consented_at',
+                    'membership_applications.decided_at', 'membership_applications.encrypted_details',
                     'associations.name as association_name', 'barangays.name as barangay', 'municipalities.name as municipality',
                 ])->appends(Arr::except($filters, 'page'));
             $this->addAttendanceProgress($queue);
@@ -239,6 +304,19 @@ class MembershipApplications
         }, 3);
     }
 
+    public function officerTrackingNumbers(User $actor, string $id): array
+    {
+        return DB::transaction(function () use ($actor, $id): array {
+            $officer = $this->access->lockActor($actor, 'field_officer');
+            $record = $this->lockApplication($id, $officer);
+            abort_unless($record->tracking_number, 404);
+            $history = app(ApplicantActions::class)->receiptHistory($record);
+            AccountAudit::lifecycle('application_tracking_viewed', $officer->id, application: $id);
+
+            return ['application' => $id, 'name' => $record->full_name, 'reference' => $record->tracking_number, 'history' => $history];
+        }, 3);
+    }
+
     public function fieldOfficerReview(User $actor, string $id): MembershipApplication
     {
         return DB::transaction(function () use ($actor, $id): MembershipApplication {
@@ -259,45 +337,32 @@ class MembershipApplications
         }, 3);
     }
 
-    private function reviewEdits(MembershipApplication $application, array $data, User $officer): array
+    private function confirmPendingIdentity(MembershipApplication $application, mixed $confirmation, User $officer): array
     {
         $details = app(ApplicantActions::class)->metadata($application->encrypted_details);
         if ($application->revision >= 2 && ! $details) {
             throw ValidationException::withMessages(['application' => 'The resubmitted details are unavailable. Return for correction.']);
         }
         $changes = $details['pending_identity'] ?? [];
-        $reason = null;
-        if ($changes) {
-            if (empty($data['same_identity_reviewed']) || isset($data['format'])) {
-                throw ValidationException::withMessages(['application' => 'Confirm the same applicant against the original evidence. A different person must apply separately.']);
-            }
-            $conflict = MembershipApplication::query()->where('association_id', $application->association_id)
-                ->where('id', '<>', $application->id)->whereIn('status', ['submitted', 'returned', 'verified'])
-                ->where('birth_date', $changes['birth_date'])->get(['first_name', 'middle_name', 'last_name', 'suffix'])
-                ->contains(fn ($row) => RosterIdentity::key($row->getAttributes()) === RosterIdentity::key($changes));
-            if ($conflict) {
-                throw ValidationException::withMessages(['application' => 'An active application already exists for this person.']);
-            }
-            unset($details['pending_identity']);
-        } elseif (isset($data['format'])) {
-            $changes = array_diff_assoc($data['format'], $application->getAttributes());
-            if (! $changes) {
-                return [];
-            }
-            $reason = trim($data['format_reason'] ?? '');
-            if ($reason === '' || RosterIdentity::key($changes + $application->getAttributes()) !== RosterIdentity::key($application->getAttributes())) {
-                throw ValidationException::withMessages(['format_reason' => 'Explain formatting changes. Return identity changes to the applicant.']);
-            }
-        } else {
+        if (! $changes) {
             return [];
         }
-        $fields = array_keys(array_diff_assoc($changes, $application->getAttributes()));
-        if ($details) {
-            $details['previous_identity'][$application->revision] = $application->only($fields);
-            $changes['encrypted_details'] = Crypt::encryptString(json_encode(array_replace($details, $changes), JSON_THROW_ON_ERROR));
+        if (! in_array($confirmation, ['yes', 'on', 1, '1', true, 'true'], true)) {
+            throw ValidationException::withMessages(['application' => 'Confirm the same applicant against the original evidence. A different person must apply separately.']);
         }
-        AccountAudit::lifecycle($reason !== null ? 'application_formatted' : 'same_applicant_confirmed', $officer->id, application: $application->id,
-            reason: $reason, changes: ['fields' => $fields, 'revision' => $application->revision]);
+        $conflict = MembershipApplication::query()->where('association_id', $application->association_id)
+            ->where('id', '<>', $application->id)->whereIn('status', ['submitted', 'returned', 'verified'])
+            ->where('birth_date', $changes['birth_date'])->get(['first_name', 'middle_name', 'last_name', 'suffix'])
+            ->contains(fn ($row) => RosterIdentity::key($row->getAttributes()) === RosterIdentity::key($changes));
+        if ($conflict) {
+            throw ValidationException::withMessages(['application' => 'An active application already exists for this person.']);
+        }
+        unset($details['pending_identity']);
+        $fields = array_keys(array_diff_assoc($changes, $application->getAttributes()));
+        $details['previous_identity'][$application->revision] = $application->only($fields);
+        $changes['encrypted_details'] = Crypt::encryptString(json_encode(array_replace($details, $changes), JSON_THROW_ON_ERROR));
+        AccountAudit::lifecycle('same_applicant_confirmed', $officer->id, application: $application->id,
+            changes: ['fields' => $fields, 'revision' => $application->revision]);
 
         return $changes;
     }

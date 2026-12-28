@@ -16,7 +16,7 @@
         const feedback = document.querySelector('[data-copy-receipt-message]');
         const tracking = document.querySelector('[data-receipt-tracking]').textContent;
         try {
-            await navigator.clipboard.writeText(`Tracking number: ${tracking}`);
+            await navigator.clipboard.writeText(tracking);
             feedback.textContent = 'Copied.';
         } catch {
             feedback.textContent = 'Could not copy. Please write down your tracking number.';

@@ -36,6 +36,14 @@ final class ProjectTrainingScheduleController extends Controller
             throw ValidationException::withMessages(['operation_key' => $exception->getMessage()]);
         }
 
+        if ($request->header('X-Project-Tab') === 'trainings') {
+            $request->session()->flash('status', match ($action) {
+                'training_scheduled' => 'Training scheduled.',
+                'training_updated' => 'Training details updated.',
+                'training_cancelled' => 'Training cancelled. The session remains in project history.',
+            });
+        }
+
         return response()->json(['id' => $id], $status)->header('Cache-Control', 'private, no-store');
     }
 }

@@ -16,7 +16,8 @@ use App\Http\Controllers\ProjectSiteReadinessController;
 use App\Http\Controllers\ProjectSiteWorkflowController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () {
+Route::middleware('auth:web')->prefix('/projects/{project}')
+    ->group(function () {
         Route::patch('/dates', [ProjectActivityController::class, 'retired'])->name('projects.dates');
         Route::prefix('/inputs')->name('projects.inputs')->where(['position' => '[1-5]'])->group(function () {
             Route::middleware('development-preview')->scopeBindings()->controller(ProjectInputInventoryController::class)->group(function () {
@@ -157,6 +158,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')->group(function () 
                     Route::post('/{site}/units', 'createUnit')->name('units.store');
                     Route::post('/{site}/units/{unit}/inspections', 'inspectUnit')->name('units.inspect');
                     Route::post('/{site}/units/{unit}/retire', 'retireUnit')->name('units.retire');
+                    Route::post('/{site}/units/{unit}/reactivate', 'reactivateUnit')->name('units.reactivate');
                 });
             });
     });

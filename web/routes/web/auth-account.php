@@ -13,7 +13,7 @@ Route::middleware('guest:web')->group(function () {
         ->middleware('throttle:workspace-login')->name('login.store');
 });
 
-Route::post('/account/returning-member', [MembershipClaimController::class, 'linkReturning'])->middleware('throttle:5,1,returning')->name('account.return');
+Route::post('/account/returning-member', [MembershipClaimController::class, 'linkReturning'])->block()->middleware('throttle:5,1,returning')->name('account.return');
 
 Route::post('/logout', [AdminSessionController::class, 'destroy'])
     ->middleware('auth:web')->name('logout');

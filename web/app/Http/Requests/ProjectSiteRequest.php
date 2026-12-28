@@ -16,7 +16,7 @@ final class ProjectSiteRequest extends FormRequest
         return $actor->can(match ($this->route()->getActionMethod()) {
             'setPublication' => in_array($this->input('published'), [false, 0, '0'], true) ? 'withdrawSite' : 'publishSite',
             'startInstallation', 'completeInstallation' => 'recordInstallation',
-            'createUnit', 'inspectUnit', 'retireUnit' => 'inspectUnit',
+            'createUnit', 'inspectUnit', 'retireUnit', 'reactivateUnit' => 'inspectUnit',
             default => 'manageSite',
         }, $this->route('project'));
     }
@@ -68,6 +68,10 @@ final class ProjectSiteRequest extends FormRequest
                 'unit_type' => [...$text, 'max:50'],
             ],
             'inspectUnit' => $inspection + $operation,
+            'reactivateUnit' => $inspection + $operation + [
+                'inspection_count' => ['required', 'integer', 'min:0'],
+                'clearance_count' => ['required', 'integer', 'min:0'],
+            ],
             'retireUnit' => $inspection,
         };
     }

@@ -50,6 +50,7 @@ use Throwable;
 final class ProjectPhase2ATest extends TestCase
 {
     use AccountReviewScenarios;
+    use AdminMembershipScenarios;
     use CriticalAccountScenarios;
     use DatabaseTransactions;
     use FinanceLifecycleScenarios;

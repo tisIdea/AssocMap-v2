@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
 use App\Models\Municipality;
+use App\Services\ApplicantActions;
 use App\Services\MembershipApplications;
 use App\Services\MembershipDemographics;
 use App\Support\PublicApplicationRequirements;
@@ -78,7 +79,7 @@ class PublicMembershipApplicationController extends Controller
             $stored = $this->storeDocuments($reference, $files, $types, $names);
             unset($data['documents'], $data['document_types'], $data['privacy_accepted'], $data['id_front'], $data['id_back']);
             $data['privacy_accepted_at'] = now()->toIso8601String();
-            $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash, $userId), 3);
+            $receipt = DB::transaction(fn (): array => $this->recordApplication($data, $reference, $stored, $accessHash, $userId, $trackingSecret), 3);
         } catch (Throwable $exception) {
             $this->discardUnreferencedDocuments($reference);
             throw $exception;
@@ -148,7 +149,7 @@ class PublicMembershipApplicationController extends Controller
         return $stored;
     }
 
-    private function recordApplication(array $data, string $reference, array $stored, string $accessHash, ?string $userId): array
+    private function recordApplication(array $data, string $reference, array $stored, string $accessHash, ?string $userId, #[\SensitiveParameter] string $trackingSecret): array
     {
         // The shared workflow uses the same association lock for opening and submission.
         $association = DB::table('associations')->where('id', $data['association_id'])->lockForUpdate()->first();
@@ -171,9 +172,14 @@ class PublicMembershipApplicationController extends Controller
             'submitted_at' => $submittedInstant, 'reference' => $reference,
             'tracking_number' => $tracking, 'tracking_access_hash' => $accessHash,
             'photo_uploaded_at' => $submittedInstant,
-            'encrypted_details' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+            'encrypted_details' => app(ApplicantActions::class)->withReceipt($data, $trackingSecret, original: true),
             'encrypted_documents' => Crypt::encryptString(json_encode($stored, JSON_THROW_ON_ERROR)),
         ]);
+
+        app(ApplicantActions::class)->emailReceipt(
+            Str::lower($data['email']), $association->name, $tracking.'-'.$trackingSecret,
+            $submittedAt->copy()->setTimezone('Asia/Manila')->format('F j, Y, g:i A').' (Philippine time)',
+        );
 
         return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedInstant];
     }

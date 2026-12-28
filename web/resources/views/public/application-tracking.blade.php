@@ -4,27 +4,23 @@
 @push('styles') @vite('resources/css/membership-flow.css') @endpush
 
 @section('content')
-<div class="membership-discovery">
-    <x-membership-hero title="Track your application" description="Enter the complete tracking number from your receipt." />
-</div>
 <div class="min-h-dvh bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-6">
     <div class="mx-auto max-w-[920px]">
-        <div data-tracking-entry class="mx-auto max-w-xl">
+        <div data-tracking-entry class="self-service mx-auto max-w-xl">
             <a href="{{ route('public.application') }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#125db2] hover:text-[#00274e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>Back to application</a>
-            @if(session('status')) <p role="status">{{ session('status') }}</p> @endif
-            @if($errors->any()) <p role="alert">{{ $errors->first() }}</p> @endif
-            <a class="block py-3 font-semibold text-blue-800 underline" href="{{ route('applicant.show') }}">Manage application or replace a lost receipt</a>
-            @include('auth.returning-member',['assisted'=>false])
-            <form data-tracking-form @auth('web') data-signed-in="true" @endauth method="post" action="{{ route('public.application.tracking.lookup') }}" class="mt-4 space-y-3 rounded-xl border border-[#dce3ef] bg-white p-4 shadow-sm sm:p-5">
+            <x-membership-hero title="Track Your Application" description="Enter your tracking number to check your application status and manage your application." />
+            @if(session('status')) <p class="self-status" role="status">{{ session('status') }}</p> @endif
+            @if($errors->any()) <p class="self-error" role="alert">{{ $errors->first() }}</p> @endif
+            <form data-tracking-form @auth('web') data-signed-in="true" @endauth method="post" action="{{ route('public.application.tracking.lookup') }}" class="self-service-panel" autocomplete="off">
                 @csrf
-                <label class="block text-xs font-semibold text-[#00274e]">
-                    Tracking number
-                    <input type="password" name="tracking_number" spellcheck="false" required maxlength="100" autocomplete="off" placeholder="Enter your complete tracking number" class="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 !text-xs font-normal uppercase focus:border-[#125db2] focus:outline-2 focus:outline-[#125db2]">
+                <label>Tracking Number
+                    <input type="text" name="tracking_number" spellcheck="false" required maxlength="100" autocomplete="off" autocapitalize="off" placeholder="Enter your complete tracking number" aria-describedby="tracking-message">
                 </label>
-                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#125db2] px-4 !text-xs font-semibold !text-white hover:bg-[#0f4d92]">
-                    <x-icon name="magnifying-glass" stroke-width="1.5" class="size-4" /> Find application
+                <button type="submit" class="public-button public-button-primary">
+                    <x-icon name="magnifying-glass" stroke-width="1.5" class="size-4" /> Find Application
                 </button>
-                <p data-tracking-message role="status" aria-live="polite" class="text-xs leading-4 text-red-700"></p>
+                <a class="self-link justify-center" href="{{ route('applicant.recover') }}">Lost your tracking number?</a>
+                <p id="tracking-message" data-tracking-message role="status" aria-live="polite" class="self-error"></p>
             </form>
             <p class="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-600"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6A2.25 2.25 0 0 1 6.75 10.5Z"/></svg>Keep your complete tracking number private.</p>
         </div>
@@ -49,10 +45,6 @@
                         <h2 class="font-bold">Account access</h2>
                         <p data-tracking-claim-status class="mt-1"></p>
                         <a hidden data-tracking-login href="{{ route('account.login') }}" class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#125db2] underline">Sign in</a>
-                        <div class="flex flex-wrap gap-x-5">
-                            <a hidden data-tracking-claim-link href="{{ route('account.signup') }}" class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#125db2] underline">Claim your membership account</a>
-                            <a hidden data-tracking-existing href="{{ auth('web')->check() ? route('account.signup') : route('account.login', ['link_membership' => 1]) }}" class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#125db2] underline">Link an existing account</a>
-                        </div>
                     </div>
                     <div class="mt-5 flex items-start gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-[#0f3d6e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25 12 11v5.25m9-4.25a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg><span>Membership approval and SAAD assistance are subject to separate assessments.</span></div>
                 </section>
@@ -77,6 +69,20 @@
                     </section>
                 </div>
             </div>
+            <section data-tracking-management hidden class="self-service self-service-panel" aria-labelledby="manage-heading">
+                <h2 id="manage-heading">Manage Application</h2>
+                @foreach (['correct' => 'Correct and Resubmit Application', 'withdraw' => 'Withdraw Application'] as $action => $label)
+                    <form hidden data-action="{{ $action }}" method="post" action="{{ route('applicant.send') }}">
+                        @csrf
+                        <input type="hidden" name="context">
+                        <input type="hidden" name="action" value="{{ $action }}">
+                        <button class="public-button {{ $action === 'withdraw' ? 'action-danger-outline' : 'public-button-primary' }}" type="submit">{{ $label }}</button>
+                    </form>
+                @endforeach
+                <a hidden data-tracking-claim-link href="{{ route('account.signup') }}" class="public-button public-button-primary">Claim Membership Account</a>
+                <a hidden data-tracking-existing href="{{ auth('web')->check() ? route('account.signup') : route('account.login', ['link_membership' => 1]) }}" class="self-link">Link an existing account</a>
+                @include('auth.returning-member')
+            </section>
         </section>
     </div>
 </div>

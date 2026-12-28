@@ -70,6 +70,8 @@ Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->group
     Route::post('/field-officer/associations/{association}/attendance-corrections/{correction}', [AssociationMeetingController::class, 'reviewCorrection'])->whereUuid(['association', 'correction'])->middleware('throttle:30,1')->name('field-officer.corrections.decide');
     Route::get('/field-officer/membership-applications/{application}', [MembershipApplicationController::class, 'review'])
         ->name('membership-applications.review');
+    Route::post('/field-officer/membership-applications/{application}/tracking-numbers', [MembershipApplicationController::class, 'trackingNumbers'])
+        ->whereUuid('application')->middleware('throttle:20,1')->name('membership-applications.tracking-numbers');
     Route::get('/field-officer/membership-applications/{application}/documents/{document}', [MembershipApplicationController::class, 'document'])
         ->whereNumber('document')->name('membership-applications.document');
     Route::post('/field-officer/membership-applications/{application}/decision', [MembershipApplicationController::class, 'decide'])->whereUuid('application')->middleware('throttle:20,1')->name('membership-applications.review-decision');

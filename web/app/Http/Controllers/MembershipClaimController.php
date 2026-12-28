@@ -10,6 +10,7 @@ use App\Services\AccountReviewQueue;
 use App\Services\MembershipClaims;
 use App\Services\MembershipDemographics;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,11 +23,48 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MembershipClaimController extends Controller
 {
-    public function linkReturning(ReturningMemberRequest $request, MembershipClaims $claims): RedirectResponse
+    public function roster(ReturningMemberRequest $request, MembershipClaims $claims): JsonResponse
     {
-        $claims->returnMember($request->validated(), $request->routeIs('admin.claims.return') ? $request->user('web') : null);
+        return response()->json($claims->importedCandidates($request->user(), $request->validated()))
+            ->header('Cache-Control', 'no-store, private');
+    }
 
-        return back(303)->with('status', 'Membership linked. Existing account restrictions still apply.');
+    public function preview(ReturningMemberRequest $request, MembershipClaims $claims): RedirectResponse
+    {
+        $request->session()->forget('return_review');
+        $review = $claims->reviewReturn($request->user(), $request->validated());
+        $request->session()->put('return_review', $review);
+
+        return redirect()->route('admin.claims.confirm', [], 303);
+    }
+
+    public function confirmReturn(AccountReviewRequest $request): View|RedirectResponse
+    {
+        $review = $request->session()->get('return_review');
+        if (! $review || $review['admin'] !== $request->user()->id) {
+            return redirect()->route('admin.claims.index');
+        }
+
+        return view('admin.membership-claims.confirm', ['summary' => $review['summary'], 'token' => $review['token']]);
+    }
+
+    public function linkReturning(ReturningMemberRequest $request, MembershipClaims $claims): RedirectResponse|JsonResponse
+    {
+        if ($request->routeIs('admin.claims.return')) {
+            $claims->confirmReturn($request->user(), $request->session()->get('return_review'), $request->validated());
+            $request->session()->forget('return_review');
+
+            return redirect()->route('admin.claims.index', [], 303)->with('status', 'Membership linked. Existing account restrictions still apply.');
+        }
+        $claims->returnMember($request->validated(), $request->session()->get('applicant_tracking', []));
+        $request->session()->forget(['applicant_tracking', 'applicant_code', 'applicant_access']);
+        $request->session()->regenerate(true);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Membership linked. Existing account restrictions still apply.']);
+        }
+
+        return redirect()->route('public.application.tracking', [], 303)->with('status', 'Membership linked. Existing account restrictions still apply.');
     }
 
     public function create(Request $request): View
@@ -162,7 +200,9 @@ class MembershipClaimController extends Controller
 
     public function index(AccountReviewRequest $request, AccountReviewQueue $queue): View
     {
-        return view('admin.membership-claims.index', $queue->page($request->filters()));
+        return view('admin.membership-claims.index', $queue->page($request->filters()) + [
+            'destinations' => Association::query()->visibleTo($request->user())->orderBy('name')->pluck('name', 'id'),
+        ]);
     }
 
     public function decideActivation(AccountReviewRequest $request, string $membership, MembershipClaims $claims): RedirectResponse|Response

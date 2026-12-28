@@ -5,6 +5,33 @@
 .account-requests .user-table td:last-child > .workspace-button { width: 100%; }
 .account-requests .user-table .user-actions button { flex: 1 1 auto; }
 .claim-review { max-width: 46rem; margin: 1rem auto; }
+.account-link { margin-top: 1.5rem; overflow-wrap: anywhere; }
+.account-link form { max-width: 42rem; display: grid; gap: 1.25rem; }
+.account-link fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.account-link legend { font-weight: 650; }
+.account-link .admin-field, .account-link .admin-record-note, .account-link .workspace-button[data-find-member] { margin-top: .75rem; }
+.account-link .claim-option input:is([type="radio"], [type="checkbox"]) {
+    flex: 0 0 1.15rem;
+    width: 1.15rem;
+    min-height: 0;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: var(--workspace-primary);
+}
+.account-link .claim-option { justify-content: flex-start; }
+.account-link form > .claim-option { margin: 0; }
+.account-link .claim-option:focus-within { outline: 2px solid var(--workspace-primary); outline-offset: 2px; }
+.account-link .admin-field label { display: block; }
+.account-link form > button { justify-self: start; }
+.link-sources, .membership-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .5rem 1rem; }
+.membership-facts { margin: 1rem 0; overflow-wrap: anywhere; }
+.membership-facts dt { color: #536879; font-size: .875rem; }
+.membership-facts dd { margin: .15rem 0 .5rem; font-weight: 600; }
+.membership-monitor .admin-record-panel { margin-bottom: 1.25rem; }
+.membership-monitor .admin-record-panel li { padding-block: .55rem; border-bottom: 1px solid var(--workspace-line); }
+@media (max-width: 52rem) {
+    .membership-monitor .admin-record-filters:has(select) { grid-template-columns: minmax(0, 1fr); }
+}
 .claim-review dt { color: var(--workspace-muted); font-size: .875rem; margin-top: .75rem; }
 .claim-review dd { margin: 0; }
 .claim-review fieldset { padding: 0; margin: 1.5rem 0; border: none; min-width: 0; }

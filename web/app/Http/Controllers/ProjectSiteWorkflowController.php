@@ -104,7 +104,14 @@ final class ProjectSiteWorkflowController extends Controller
             'unit' => ['nullable', 'uuid'],
         ]);
         $counts = $site->units()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-        $page = $query->select($columns)->withExists(['cycles as growing_cycle' => fn ($cycles) => $cycles->where('status', ProductionCycleStatus::Growing)])
+        $query->select($columns);
+        if ($request->user('web')->can('inspectUnit', $project)) {
+            $query->selectRaw('case when status = ? then inspection_findings end as retirement_findings', [ProjectUnitStatus::Inactive->value])
+                ->withCount('inspections as inspection_count')
+                ->addSelect(['clearance_count' => ProjectSiteDamage::query()->selectRaw('count(*)')
+                    ->where('site_id', $site->id)->whereNotNull('cleared_at')]);
+        }
+        $page = $query->withExists(['cycles as growing_cycle' => fn ($cycles) => $cycles->where('status', ProductionCycleStatus::Growing)])
             ->when(isset($filters['q']), fn ($units) => $units->whereRaw('strpos(lower(label), lower(?)) > 0', [$filters['q']]))
             ->when($filters['status'] ?? null, fn ($units, $status) => $units->where('status', $status))
             ->when($filters['unit'] ?? null, fn ($units, $id) => $units->whereKey($id))
@@ -246,6 +253,15 @@ final class ProjectSiteWorkflowController extends Controller
         $data = $request->validated();
         $inspection = $this->write(fn () => $this->units->inspect($request->user('web'), $project, $site, $unit,
             $data['inspected_on'], $data['findings'], $data['operation_key']));
+
+        return response()->json(['id' => $inspection->id], 201);
+    }
+
+    public function reactivateUnit(ProjectSiteRequest $request, Project $project, ProjectSite $site, ProjectUnit $unit): JsonResponse
+    {
+        $data = $request->validated();
+        $inspection = $this->write(fn () => $this->units->reactivate($request->user('web'), $project, $site, $unit,
+            $data['inspected_on'], $data['findings'], $data['operation_key'], $data['inspection_count'], $data['clearance_count']));
 
         return response()->json(['id' => $inspection->id], 201);
     }

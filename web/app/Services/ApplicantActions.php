@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendAccountMail;
+use App\Mail\AccountMessage;
 use App\Models\MembershipApplication;
 use App\Support\PublicApplicationRequirements as Requirements;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -15,19 +16,91 @@ use Illuminate\Validation\ValidationException;
 
 class ApplicantActions
 {
-    public function challenge(array $data): array
+    public function emailReceipt(string $email, string $association, #[\SensitiveParameter] string $number, ?string $submitted = null): void
     {
+        $message = new AccountMessage(
+            $submitted ? 'AssocMap | Membership Application Received' : 'AssocMap | Replacement Tracking Number',
+            $submitted ? 'Your membership application has been successfully submitted.'
+                : 'Your tracking number has been replaced. Your previous number no longer works.',
+            SendAccountMail::linkTo('public.application.tracking', []),
+            'Track My Application',
+            compact('association', 'number', 'submitted'),
+        );
+        SendAccountMail::deliverMessage($email, $message, sensitive: true);
+    }
+
+    public function context(MembershipApplication $record): array
+    {
+        return ['id' => $record->id, 'association' => $record->association_id, 'revision' => $record->revision,
+            'status' => $record->status, 'receipt' => $record->tracking_access_hash,
+            'mailbox' => hash('sha256', (string) $record->contact_email),
+            'version' => (string) Str::uuid(), 'expires' => now()->addMinutes(10)->timestamp];
+    }
+
+    public function available(MembershipApplication $record): array
+    {
+        if ($record->decided_at || ! $record->contact_email || ! in_array($record->status, ['submitted', 'verified', 'returned'], true)) {
+            return [];
+        }
+
+        return $record->status === 'returned' ? ['correct', 'withdraw'] : ['withdraw'];
+    }
+
+    public function challenge(array $data, array $context = []): array
+    {
+        if (isset($data['action'])) {
+            $record = $this->authorized($context, $data['context']);
+            abort_unless(in_array($data['action'], $this->available($record), true), 403);
+
+            return $this->issue($record, $data['action']);
+        }
+
         $record = MembershipApplication::query()->where('contact_email', Str::lower($data['email']))
             ->where('birth_date', $data['birth_date'])->whereRaw('lower(last_name)=?', [mb_strtolower($data['last_name'])])
             ->when(filled($data['association'] ?? null), fn ($q) => $q->whereIn('association_id',
                 DB::table('associations')->select('id')->whereRaw('lower(name)=?', [mb_strtolower($data['association'])])))
             ->whereNotNull('tracking_number')->orderByDesc('submitted_at')->orderByDesc('id')->first();
-        $code = (string) random_int(10000000, 99999999);
-        if ($record) {
-            SendAccountMail::deliver($record->contact_email, 'Manage your AssocMap application', "Your verification code is $code. Use it within 10 minutes. Do not share it.", sensitive: true);
+
+        return $this->issue($record, 'receipt');
+    }
+
+    public function resend(array $challenge, string $version): array
+    {
+        abort_unless(($challenge['version'] ?? null) === $version, 403);
+        $record = null;
+        if ($challenge['id'] ?? null) {
+            $record = MembershipApplication::find($challenge['id']);
+            if (! $record || ! $this->matches($record, $challenge)) {
+                $record = null;
+            }
         }
 
-        return ['id' => $record?->id, 'revision' => $record?->revision, 'receipt' => $record?->tracking_access_hash, 'hash' => Hash::make($code), 'expires' => now()->addMinutes(10)->timestamp, 'attempts' => 0];
+        return $this->issue($record, $challenge['action']);
+    }
+
+    private function issue(?MembershipApplication $record, string $action): array
+    {
+        $code = (string) random_int(10000000, 99999999);
+        $purpose = match ($action) {
+            'correct' => 'correct your application',
+            'withdraw' => 'withdraw your application',
+            'receipt' => 'recover your tracking number',
+        };
+        if ($record) {
+            SendAccountMail::deliver($record->contact_email, 'Manage your AssocMap application',
+                "Your verification code is $code. Use it within 10 minutes to $purpose. Do not share it.", sensitive: true);
+        }
+
+        return $this->context($record ?? new MembershipApplication) + ['action' => $action, 'hash' => Hash::make($code), 'attempts' => 0];
+    }
+
+    public function matches(MembershipApplication $record, array $proof): bool
+    {
+        return isset($proof['mailbox']) && $record->id === $proof['id'] && $record->association_id === $proof['association']
+            && $record->revision === $proof['revision'] && $record->status === $proof['status']
+            && $record->tracking_access_hash === $proof['receipt']
+            && hash('sha256', (string) $record->contact_email) === $proof['mailbox']
+            && (! isset($proof['action']) || $proof['action'] === 'receipt' || in_array($proof['action'], $this->available($record), true));
     }
 
     public function authorized(array $grant, string $version, bool $lock = false): MembershipApplication
@@ -37,23 +110,30 @@ class ApplicantActions
             app(AssociationWorkflowAccess::class)->lockAssociation($grant['association'], true);
         }
         $application = MembershipApplication::query()->where('association_id', $grant['association'])->when($lock, fn ($q) => $q->lockForUpdate())->findOrFail($grant['id']);
-        abort_unless($grant['revision'] === $application->revision && $grant['status'] === $application->status
-            && $grant['receipt'] === $application->tracking_access_hash, 409);
+        abort_unless($this->matches($application, $grant), 409);
 
         return $application;
     }
 
     public function act(array $grant, array $data): ?string
     {
+        abort_unless(($grant['action'] ?? null) === $data['action'] && in_array($data['action'], ['receipt', 'withdraw'], true), 403);
+
         return DB::transaction(function () use ($grant, $data) {
             $app = $this->authorized($grant, $data['version'], true);
             if ($data['action'] === 'receipt') {
                 $secret = strtoupper(bin2hex(random_bytes(16)));
+                $details = $app->encrypted_details === null ? [] : $this->metadata($app->encrypted_details);
+                abort_if($details === null, 409);
+                $app->encrypted_details = $this->withReceipt($details, $secret, original: false);
                 $app->tracking_access_hash = Hash::make($secret);
                 $app->save();
                 AccountAudit::lifecycle('receipt_replaced', null, application: $app->id);
 
-                return $app->tracking_number.'-'.$secret;
+                $number = $app->tracking_number.'-'.$secret;
+                $this->emailReceipt($app->contact_email, DB::table('associations')->where('id', $app->association_id)->value('name'), $number);
+
+                return $number;
             }
             abort_unless(in_array($app->status, ['submitted', 'verified', 'returned'], true), 409);
             AccountAudit::lifecycle('application_withdrawn', null, application: $app->id, changes: ['from' => $app->status]);
@@ -61,6 +141,32 @@ class ApplicantActions
 
             return null;
         }, 3);
+    }
+
+    public function withReceipt(array $details, #[\SensitiveParameter] string $secret, bool $original): string
+    {
+        // Keep credentials sealed even when ordinary application details are read.
+        $history = $original || ! isset($details['receipt_history']) ? [] : $this->metadata($details['receipt_history']);
+        abort_if($history === null, 409);
+        $history[] = ['secret' => $secret, 'issued_at' => now()->utc()->toIso8601String(), 'original' => $original];
+        $details['receipt_history'] = Crypt::encryptString(json_encode($history, JSON_THROW_ON_ERROR));
+
+        return Crypt::encryptString(json_encode($details, JSON_THROW_ON_ERROR));
+    }
+
+    public function receiptHistory(MembershipApplication $application): array
+    {
+        $details = $this->metadata($application->encrypted_details);
+        $history = $this->metadata($details['receipt_history'] ?? null);
+        if (! $history || ! $application->tracking_access_hash
+            || ! Hash::check($history[array_key_last($history)]['secret'], $application->tracking_access_hash)) {
+            return [];
+        }
+
+        return array_map(fn ($entry) => [
+            'number' => $application->tracking_number.'-'.$entry['secret'],
+            'issued_at' => $entry['issued_at'], 'original' => $entry['original'],
+        ], array_reverse($history));
     }
 
     public function metadata(?string $encrypted): ?array
@@ -76,6 +182,7 @@ class ApplicantActions
 
     public function correct(array $grant, array $data, array $files): void
     {
+        abort_unless(($grant['action'] ?? null) === 'correct', 403);
         $app = $this->authorized($grant, $data['version']);
         abort_unless($app->status === 'returned', 409);
         $details = $this->metadata($app->encrypted_details);

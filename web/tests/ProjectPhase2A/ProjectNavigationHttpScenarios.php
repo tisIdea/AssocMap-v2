@@ -64,7 +64,7 @@ trait ProjectNavigationHttpScenarios
             self::assertSame([$role, 'My Association', ...$links, 'Projects & Activities', 'Projects', 'Schedule',
                 'Timeline', 'Monitoring', 'Project Map', 'Project Status', 'Insights', 'Reports and Analytics'],
                 array_map('html_entity_decode', $labels[1]));
-            $schedule = $role === 'Association President' ? route('member.meetings', $association) : route('member.workspace.schedules');
+            $schedule = route('member.workspace.schedules');
             self::assertStringContainsString('href="'.$schedule.'"', $nav);
             $this->get($schedule)->assertOk();
             if (! $member && $links) {

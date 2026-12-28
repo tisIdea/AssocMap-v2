@@ -31,7 +31,7 @@
         </x-admin.record-filters>
     @endif
 
-    <div class="overflow-hidden rounded-xl border border-[#c3c6d0] bg-white">
+    <div @if ($role === 'field_officer') data-officer-applications @endif class="overflow-hidden rounded-xl border border-[#c3c6d0] bg-white">
     <div class="hidden grid-cols-[1.25fr_1fr_1fr_auto] gap-4 bg-[#edf2fa] px-6 py-4 text-xs font-bold uppercase md:grid" aria-hidden="true">
         <span>Applicant</span><span>Submitted</span><span>Status</span><span>Action</span>
     </div>
@@ -40,10 +40,12 @@
             <div class="min-w-0 break-words">
                 <h2 class="!text-base">{{ $application->full_name }}</h2>
                 @if ($role === 'field_officer')
+                    <p class="mt-1 text-sm">Application reference: <strong>{{ $application->tracking_number ?? 'Not recorded' }}</strong></p>
                     <p class="mt-2 text-sm font-semibold">{{ $application->association_name }}</p>
                     <p class="text-sm text-slate-600">{{ isset($application->residence) ? 'Residence: '.$application->residence : 'Association location: '.$application->barangay.', '.$application->municipality }}</p>
+                @elseif ($application->tracking_number ?? null)
+                    <p class="font-mono text-xs">{{ $application->tracking_number }}</p>
                 @endif
-                @if ($application->tracking_number ?? null)<p class="font-mono text-xs">{{ $application->tracking_number }}</p>@endif
             </div>
             <p class="text-sm">{{ $application->submitted_at ? \Illuminate\Support\Carbon::parse($application->submitted_at)->tz('Asia/Manila')->format('M j, Y, g:i A') : 'Submission date unavailable' }}</p>
             <div>

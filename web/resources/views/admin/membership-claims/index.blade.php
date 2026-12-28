@@ -29,8 +29,7 @@
                     <h2>No matching requests</h2>
                     <p>Try a different member name or reset the filters.</p>
                 @else
-                    <h2>All caught up!</h2>
-                    <p>There are no association account requests requiring your review.</p>
+                    <h2>No pending account requests.</h2>
                 @endif
             </section>
         @else
@@ -67,5 +66,5 @@
             <x-admin.record-pagination :records="$requests" label="Pending request pages" />
         @endif
     </div>
-@include('auth.returning-member',['assisted'=>true])
+    @include('admin.membership-claims.link')
 @endsection

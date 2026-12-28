@@ -10,7 +10,7 @@ return [
         'Area & Association' => [
             ['Area Management', 'map-pin', 'admin.areas.index', 'admin.areas.*'],
             ['Association Management', 'building', 'admin.associations.index', ['admin.associations.*', 'admin.workspace.members']],
-            ['Membership Applications', 'users', 'admin.workspace.member-applications'],
+            ['Membership Applications', 'users', 'admin.workspace.member-applications', ['admin.workspace.member-applications', 'admin.applications.*']],
         ],
         'Projects & Activities' => [
             ['Projects', 'folder-kanban', 'admin.projects.index', ['admin.projects.*', 'admin.workspace.trainings', 'admin.workspace.program-activities', 'admin.workspace.issues', 'projects.issues.index', 'projects.production', 'admin.commodities.*', 'gis.*']],

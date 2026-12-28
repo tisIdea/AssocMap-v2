@@ -7,6 +7,54 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Dual development on Windows
+
+Use two clean PowerShell windows in `C:\AssocMap v2\web`. Keep the ignored `.env.disposable` and `.env.supabase` in place. Do not swap files into `.env`. Use the existing production asset build or run `npm run build` once after changing frontend sources. This also copies the local OCR worker, cores and English model. Stop Vite dev mode first. Both servers use the same public build.
+
+**Disposable** uses the retained loopback PostgreSQL database. Verify the host, port 55433, database and username `assocmap_phase1_test`, and schema `assocmap`. Use disabled TLS only for that loopback connection.
+
+```powershell
+php artisan db:show --env=disposable
+php artisan migrate:status --env=disposable
+php artisan serve --env=disposable --port=8001
+```
+
+**Supabase** requires the owner to provision and verify the restricted web login first. The login page can load without a working database login. Keep migration credentials outside the web profile. Stop if the private owner preflight fails. The Phase 7D.3 operator procedure is in the ignored `.private/phase7d3/README.md` at the repository root. Do not use the historic role scripts against this migrated target.
+
+```powershell
+php artisan serve --env=supabase --port=8000
+```
+
+Open [disposable](http://127.0.0.1:8001/login) and [Supabase](http://127.0.0.1:8000/login) in separate tabs. Switch tabs to switch targets. Use Ctrl+C in one terminal to stop only that server. Leave the independent personal demo on 8017 under its existing procedure.
+
+| Setting | Disposable | Supabase |
+| --- | --- | --- |
+| APP_ENV and APP_URL | `disposable`, `http://127.0.0.1:8001` | `supabase`, `http://127.0.0.1:8000` |
+| Database | PostgreSQL on 127.0.0.1 | Session pooler on 5432, `assocmap_web.<project-ref>`, verify-full |
+| SESSION_COOKIE | `assocmap_disposable_session` | `assocmap_supabase_session` |
+| Storage root | Existing `storage` | `storage/development/supabase` |
+| Queue | Synchronous | Dedicated `assocmap_supabase_dev`, paused |
+
+Use distinct, stable application keys. Keep DB_URL empty. The hosted file supplies the independently checked SUPABASE_PROJECT_REF, SUPABASE_POOLER_HOST, PGSSLROOTCERT path and SUPABASE_CA_SHA256. Both profiles use encrypted file sessions, file cache, local private uploads, single-file logs and no SMS credentials. The hosted profile requires log mail. The disposable profile accepts log mail or the local Mailpit inbox. Sensitive verification mail cannot be delivered through log mail. Existing remote objects are unavailable through local storage. Keep workers stopped. Never run `composer run dev` for these profiles.
+
+Cookies share a host across ports. Each server uses its own session name and the forms send their own CSRF token. The optional shared XSRF cookie is omitted. Browser storage and service workers remain scoped to each origin. Keep private files and logs out of Git.
+
+### Local verification email on Windows
+
+For the disposable server only, set `MAIL_MAILER=mailpit` in the ignored `.env.disposable`. The named profile fixes the SMTP destination to `127.0.0.1:1025`. Keep other profiles unchanged. The launcher uses the [Mailpit v1.35.1 Windows x64 release](https://github.com/axllent/mailpit/releases/tag/v1.35.1) extracted to `.private\mailpit\v1.35.1\mailpit.exe` from the repository root. It verifies the executable before startup.
+
+Run from `web` after restarting Windows or stopping Mailpit.
+
+```powershell
+pwsh.exe -NoProfile -File .\scripts\Start-Mailpit.ps1
+```
+
+Use synthetic data. In [Manage application](http://127.0.0.1:8001/application/manage), enter the matching application details and send a new code. Open the latest **Manage your AssocMap application** message for that address in [Mailpit](http://127.0.0.1:8025/). Enter its eight digits in the same browser session within 10 minutes. Requests made while Mailpit was stopped do not replay.
+
+Mailpit runs in the background with a temporary inbox accessible to local users. Keep it on loopback with no forwarding or relay. Exit Mailpit when finished. Set `MAIL_MAILER=log` to restore log-only mode.
+
+If startup refuses a profile, check the named file, port, CA, inherited APP/DB/PG variables, `public/hot` and cached configuration. Use a clean shell. Clear a stale shared configuration cache only after stopping the affected applications and confirming the checkout. Do not run `config:cache`, `optimize` or `--no-reload` here. The release, invitation-delivery and migration procedures below are separate workflows.
+
 ## Project approval PDFs
 
 The approval review endpoint accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates up to five 5 MB delivery proof photos. Use the same request limit at your web server or proxy.
@@ -78,7 +126,7 @@ The **Register approved project** and **Add approved provision** screens use the
 
 Handle `processing`, `ready`, `manual_review`, and `failed` outcomes, and show an expired or unavailable state for HTTP 410. Keep corrected input available on validation or retryable failures. Display source schedules and pages. The Admin allocation void action uses `POST /projects/{project}/allocations/{input}/void` with `reason` and `event_on`. The retired create and preview write routes return 410. The wizard uses the authorized project URL returned by confirmation and only renders a source download link for Administrators.
 
-For a disposable browser walkthrough, use the verified disposable environment for both the web process and the worker. Set the same application key, `PRIVATE_UPLOADS_DISK=local`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, and a dedicated `DB_QUEUE=assocmap-approval-ui` in both terminals. Set the absolute `APPROVAL_PDF_OPENDATALOADER_JAR` path and Java for the worker. Start the worker from `web/` with `php artisan queue:work database --env=disposable --queue=assocmap-approval-ui --timeout=60`. Use `--no-reload` on the Laravel dev server when passing the disposable settings as process variables.
+For a named disposable browser walkthrough, configure Java and the absolute `APPROVAL_PDF_OPENDATALOADER_JAR` in the disposable file if needed. The sync queue runs extraction in the web process. Keep the file cache and local private disk. A dedicated database-worker walkthrough requires a separately isolated setup.
 
 ## Authenticated workspaces
 
@@ -218,6 +266,8 @@ php artisan queue:work database --queue=default --tries=3 --timeout=60
 Restart workers after code or configuration changes. Check HTTPS at `/up`, sign in as the initial admin, verify the migration ledger and Cebu records, and run one invitation with a mailbox you control. Check the queue and Resend delivery as described below. A valid GET displays the form and a valid POST consumes the invitation once. New invitations expire after 48 hours. Use **Resend** to replace any pending links issued before the signing change. Revoked and replaced links cannot be used.
 
 ### Send one development invitation on Windows
+
+This live-delivery procedure requires separate authorization and a separate checkout without the dual-development profiles. Do not run it on the paused development queues.
 
 Privately keep the existing **development** Supabase database fields in `.env`. Set `APP_URL=http://127.0.0.1:8000`, `MAIL_MAILER=resend`, `MAIL_FROM_ADDRESS=info@assocmap.app`, `RESEND_API_KEY` to your development key, `QUEUE_CONNECTION=database`, and `SESSION_SECURE_COOKIE=false` for this loopback HTTP check. Keep the existing development application key. Start with the usual queue so any sign-in notification stays separate from the test.
 

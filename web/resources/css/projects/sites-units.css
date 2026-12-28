@@ -19,6 +19,8 @@
 .site-unit-filters label:nth-child(2) { flex: 0 1 10rem; }
 .site-unit-filters .workspace-button { min-height: 2.6rem; }
 .site-action-dialog:not(.inventory-drawer) { width: 43rem; }
+.site-retirement-findings { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.site-action-dialog .inventory-confirm input[type="checkbox"] { flex: none; width: 1rem; height: 1rem; }
 .site-badge:is([data-status="ready"], [data-status="completed"]) { background: #e4f1e9; color: #20523c; }
 .site-badge:is([data-status="started"], [data-status="in progress"]) { background: #e9f3fc; color: #153f60; }
 .site-badge[data-status="damaged"] { background: #fff0ef; color: #842124; }

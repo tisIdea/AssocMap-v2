@@ -25,3 +25,15 @@
 - [x] 4.5 Record executed evidence in [Phase 5F.1 Step B](../../../docs/testing/test-results.md#2026-12-23-project-workflow-phase-5f1-step-b).
 - [ ] 4.6 Verify hosted staff-only cancellation reason visibility and physical-device behavior under separate authorization. Parent task 2.4 remains open.
 - [x] 4.7 Verify the default-off deployment setting, explicit enablement, cached configuration and graceful handling of missing scheduling or audit schema. See [Phase 6B.1](../../../docs/testing/test-results.md#2026-12-24-phase-6b1-training-write-gate-remediation).
+
+## 5. Unified Schedule follow-up
+
+- [x] 5.1 Combine eight scoped event sources, authorize filters and preserve existing management permissions.
+- [x] 5.2 Connect the shared calendar and Activity agenda to the day drawer, with responsive and keyboard controls.
+- [x] 5.3 Record seven-role rollback tests, desktop and mobile browser verification and focused quality checks. See [Unified Schedule evidence](../../../docs/testing/test-results.md#2026-12-28-unified-schedule-calendar).
+
+## 6. Project Details training tab
+
+- [x] 6.1 Add scoped totals, filters, pagination and responsive training details to the shared project view.
+- [x] 6.2 Reuse the authorized schedule, review, edit and cancel workflows and restore list context after saves.
+- [x] 6.3 Verify role scope, privacy, cutoffs, retries and Schedule consistency with rollback tests and desktop and mobile browser checks. See [project training evidence](../../../docs/testing/test-results.md#2026-12-28-project-training-schedules).

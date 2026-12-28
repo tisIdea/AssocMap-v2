@@ -40,7 +40,8 @@
 
         <x-admin.record-table label="System user accounts" class="user-table">
             <thead><tr>
-                <th scope="col">User</th><th scope="col">Role</th><th scope="col">Association</th>
+                <th scope="col">User</th><th scope="col">Account role</th><th scope="col">Association</th>
+                <th scope="col">Association role</th>
                 <th scope="col">Status</th><th scope="col">Actions</th>
             </tr></thead>
             <tbody>
@@ -52,6 +53,7 @@
                         $action = ! $enabled || $self || $assigned ? null : ($user->is_active ? 'Deactivate' : ($user->canBeReactivated() ? 'Reactivate' : null));
                         $role = $roles[$user->role->value];
                         $association = implode(', ', $user->affiliations) ?: '—';
+                        $associationRole = implode(', ', $user->association_roles);
                     @endphp
                     <tr>
                         <th scope="row">
@@ -60,8 +62,9 @@
                                 <div>{{ $user->display_name }} @if ($self) (You) @endif<small>{{ $user->email }}</small></div>
                             </div>
                         </th>
-                        <td data-label="Role">{{ $role }}</td>
+                        <td data-label="Account role">{{ $role }}</td>
                         <td data-label="Association">{{ $association }}</td>
+                        <td data-label="Association role">{{ $associationRole ?: '—' }}</td>
                         <td class="user-state"><x-admin.status :active="$user->is_active" class="user-{{ $status }}">{{ ucfirst($status) }}</x-admin.status></td>
                         <td>
                             <div class="user-actions">
@@ -82,6 +85,9 @@
                                         <dt>Email address</dt><dd>{{ $user->email }}</dd>
                                         <dt>Account role</dt><dd>{{ $role }}</dd>
                                         <dt>Association</dt><dd>{{ $association }}</dd>
+                                        @if ($associationRole)
+                                            <dt>Association role</dt><dd>{{ $associationRole }}</dd>
+                                        @endif
                                         <dt>Account created</dt><dd>{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?? 'Unavailable' }}</dd>
                                     </dl>
                                     @if ($assigned)
@@ -173,7 +179,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5">No accounts found. Try a different search or reset the filters.</td></tr>
+                    <tr><td colspan="6">No accounts found. Try a different search or reset the filters.</td></tr>
                 @endforelse
             </tbody>
         </x-admin.record-table>

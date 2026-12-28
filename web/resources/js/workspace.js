@@ -1,4 +1,5 @@
 import './project-intake';
+import './account-link';
 
 const sidebarPreferenceKey = 'assocmap.workspace.sidebar';
 

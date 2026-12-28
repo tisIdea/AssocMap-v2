@@ -24,6 +24,8 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
 
     public ?array $activation = null;
 
+    public ?array $receipt = null;
+
     public function __construct(
         public string $recipient,
         public string $heading,
@@ -42,6 +44,7 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
         $job = new self($recipient, $message->heading, $message->messageText, $message->link, $sensitive);
         $job->buttonLabel = $message->buttonLabel;
         $job->activation = $activation;
+        $job->receipt = $message->receipt;
 
         $dispatch = static function () use ($job): void {
             try {
@@ -98,12 +101,12 @@ class SendAccountMail implements ShouldBeEncrypted, ShouldQueue
             if (($this->link || ($this->sensitive ?? false)) && in_array(config("mail.mailers.{$mailer}.transport"), ['log', 'failover', 'roundrobin'], true)) {
                 throw new RuntimeException('Use a direct mail transport for account verification.');
             }
-            Mail::to($this->recipient)->send(new AccountMessage($this->heading, $this->messageText, $this->link, $this->buttonLabel));
+            Mail::to($this->recipient)->send(new AccountMessage($this->heading, $this->messageText, $this->link, $this->buttonLabel, $this->receipt));
         } catch (Throwable) {
             throw new RuntimeException('Account mail transport failed.');
         }
 
-        if ($this->sensitive ?? false) {
+        if (($this->sensitive ?? false) && $this->receipt === null) {
             rescue(fn () => Log::info('Membership activation code_sent', [
                 'email' => Str::substr($this->recipient, 0, 1).'***@***',
             ]), report: false);

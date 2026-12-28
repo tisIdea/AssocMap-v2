@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Http\Requests\ProjectTrainingListRequest;
+use App\Http\Requests\ScheduleRequest;
 use App\Models\Association;
+use App\Models\AssociationPosition;
 use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\User;
@@ -10,21 +13,30 @@ use App\Services\Project\TrainingSchedule;
 use App\Support\ProjectSchema;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 final class TrainingCalendar
 {
-    public function __construct(private WorkspaceProjectEvents $events) {}
+    public const TYPES = [
+        'trainings' => 'Training', 'deliveries' => 'Received deliveries', 'meetings' => 'Meetings',
+        'visits' => 'Monitoring visits', 'installations' => 'Installation milestones',
+        'inspections' => 'Unit inspections', 'cycle' => 'Production cycle starts', 'harvest' => 'Harvests',
+    ];
 
-    public function data(Request $request, User $actor, Builder $scope): array
+    public function __construct(
+        private WorkspaceProjectEvents $events,
+        private WorkspaceDirectory $directory,
+        private AssociationAccountAccess $accounts,
+    ) {}
+
+    public function data(ScheduleRequest $request, User $actor): array
     {
-        $filters = array_filter($request->validate([
-            'association' => ['nullable', 'uuid'], 'project' => ['nullable', 'uuid'],
-            'training' => ['nullable', 'uuid'], 'type' => ['nullable', 'in:all,trainings,deliveries'],
-        ]));
-        abort_if($actor->staff_role === null && ! (clone $scope)->exists(), 404);
+        $filters = array_filter($request->validated());
+        $scope = $this->directory->associationIds($actor);
         $associations = Association::query()->whereIn('id', clone $scope)->orderBy('name')->get(['id', 'name']);
+        $staff = $actor->staff_role !== null;
+        abort_if(! $staff && $associations->count() !== 1, 404);
         if (isset($filters['association'])) {
             abort_unless($associations->contains('id', $filters['association']), 404);
             $scope->whereKey($filters['association']);
@@ -33,15 +45,56 @@ final class TrainingCalendar
             ->orderBy('project_name')->orderBy('id')->get(['id', 'association_id', 'project_name', 'implementation_status']);
         $project = isset($filters['project']) ? $projects->firstWhere('id', $filters['project']) : null;
         abort_if(isset($filters['project']) && $project === null, 404);
-        $staff = $actor->staff_role !== null;
+        $production = $this->directory->productionAssociations($actor, clone $scope);
+        $types = self::TYPES;
+        $manageMeetings = null;
+        if (! ProjectSchema::meetingsAvailable()) {
+            unset($types['meetings']);
+        }
+        if (! $staff) {
+            $association = $associations->sole()->id;
+            unset($types['inspections']);
+            if (! (clone $production)->exists()) {
+                unset($types['cycle'], $types['harvest']);
+            }
+            $secretary = $this->accounts->projectDutyMemberships($actor, AssociationPosition::Secretary)
+                ->where('association_id', $association)->exists();
+            if (! $secretary) {
+                unset($types['installations']);
+            }
+            if (isset($types['meetings']) && ($secretary || $this->accounts->canActAs($actor, $association, 'president'))) {
+                $manageMeetings = route('member.meetings', $association);
+            }
+        }
+        $type = $filters['type'] ?? 'all';
+        abort_if($type !== 'all' && ! isset($types[$type]), 404);
+        abort_if(isset($filters['training']) && ! in_array($type, ['all', 'trainings'], true), 404);
         $write = $staff && TrainingSchedule::writesAvailable($request);
         $detail = isset($filters['training']) ? $this->detail($scope, $filters['training'], $project, $staff) : null;
-        $calendar = $this->events->schedule($actor, $scope, $request->query('view'), $request->query('date', $detail?->activity_date), $filters);
+        $filters['date'] ??= $detail?->activity_date;
+        $calendar = $this->events->schedule($actor, $scope, $production, $types, $filters);
         $earliest = $calendar['today']->addDays(7)->toDateString();
-        $agenda = $calendar['events']->flatten(1)->where('kind', 'trainings');
-        $filters = array_diff_key($filters, ['training' => true]);
+        $agenda = $calendar['events']->flatten(1);
+        unset($filters['training'], $filters['view'], $filters['date']);
 
-        return $calendar + compact('associations', 'projects', 'project', 'filters', 'detail', 'write', 'earliest', 'agenda');
+        return $calendar + compact('associations', 'projects', 'project', 'filters', 'types', 'manageMeetings', 'detail', 'write', 'earliest', 'agenda');
+    }
+
+    public function projectList(ProjectTrainingListRequest $request, User $actor, Project $project): array
+    {
+        $filters = array_filter($request->validated(), fn ($value) => $value !== null);
+        $staff = $actor->can('manageTraining', $project);
+        $write = $staff && $project->workflow_status !== ProjectStatus::Completed && TrainingSchedule::writesAvailable($request);
+        $canCreate = $write && $project->workflow_status !== ProjectStatus::Suspended;
+        $today = CarbonImmutable::today(TrainingSchedule::ZONE);
+        $earliest = $today->addDays(7)->toDateString();
+        $detail = isset($filters['training'])
+            ? $this->detail($this->directory->associationIds($actor), $filters['training'], $project, $staff) : null;
+        $page = (int) ($filters['page'] ?? 1);
+        $filters = Arr::except($filters, ['training', 'page']);
+
+        return ProjectTrainingRecords::page($project->id, $today->toDateString(), $filters, $page)
+            + compact('filters', 'detail', 'write', 'canCreate', 'earliest');
     }
 
     private function detail(Builder $scope, string $training, ?Project $project, bool $staff): object

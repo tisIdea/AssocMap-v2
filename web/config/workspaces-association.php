@@ -16,8 +16,6 @@ $associationGroups = [
 ];
 $officerGroups = $associationGroups;
 $officerGroups['Projects & Activities'][0][3][] = 'member.workspace.issues';
-$presidentGroups = $officerGroups;
-$presidentGroups['Projects & Activities'][1][2] = 'member.meetings';
 
 return [
     'member' => [
@@ -27,7 +25,7 @@ return [
         ],
     ] + $associationGroups,
     'association-officers' => [
-        'president' => ['Association President' => [$myAssociation, $applicants]] + $presidentGroups,
+        'president' => ['Association President' => [$myAssociation, $applicants]] + $officerGroups,
         'vice_president' => ['Association Vice President' => [$myAssociation, $applicants]] + $officerGroups,
         'secretary' => [
             'Association Secretary' => [

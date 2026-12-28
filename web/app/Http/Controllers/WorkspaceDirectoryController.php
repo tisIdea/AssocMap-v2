@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ScheduleRequest;
 use App\Http\Requests\SystemUsersRequest;
 use App\Http\Requests\TimelineRequest;
 use App\Services\AssociationWorkflowAccess;
@@ -32,7 +33,7 @@ class WorkspaceDirectoryController extends Controller
 
             return match ($page) {
                 'users' => $directory->users($actor, app(SystemUsersRequest::class)->validated()),
-                'schedules' => $training->data($request, $actor, $directory->associationIds($actor)),
+                'schedules' => $training->data(app(ScheduleRequest::class), $actor),
                 'timeline' => $directory->timeline($actor, app(TimelineRequest::class)->validated()),
                 default => ['rows' => $directory->records($actor, $page, $associationId)],
             };

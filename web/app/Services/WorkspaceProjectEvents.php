@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\ProductionCycleStatus;
 use App\Models\ProjectHarvest;
+use App\Models\ProjectInstallation;
+use App\Models\ProjectUnitInspection;
+use App\Models\ProjectVisit;
 use App\Models\User;
 use App\Support\ProjectSchema;
 use Carbon\CarbonImmutable;
@@ -17,40 +20,53 @@ class WorkspaceProjectEvents
 {
     private const TIMEZONE = 'Asia/Manila';
 
-    public function schedule(User $actor, EloquentBuilder $associations, mixed $mode, mixed $requestedDate, array $filters = []): array
+    public function schedule(User $actor, EloquentBuilder $associations, EloquentBuilder $production, array $types, array $filters): array
     {
-        $view = $mode === 'week' ? 'week' : 'month';
+        $view = $filters['view'] ?? 'month';
         $today = CarbonImmutable::now(self::TIMEZONE)->startOfDay();
-        $date = $this->anchor($requestedDate, $today);
+        $date = isset($filters['date']) ? CarbonImmutable::parse($filters['date'], self::TIMEZONE) : $today;
         $week = $view === 'week';
-        $start = ($week ? $date : $date->startOfMonth())->startOfWeek(WeekDay::Monday);
-        $end = ($week ? $date : $date->endOfMonth())->endOfWeek(WeekDay::Sunday);
-        $days = iterator_to_array($start->daysUntil($end), false);
+        $start = $week ? $date->startOfWeek(WeekDay::Monday) : $date->startOfMonth();
+        $end = $week ? $date->endOfWeek(WeekDay::Sunday) : $date->endOfMonth();
+        $days = iterator_to_array($start->startOfWeek(WeekDay::Monday)->daysUntil($end->endOfWeek(WeekDay::Sunday)), false);
         $bounds = [$start->toDateString(), $end->toDateString()];
         $type = $filters['type'] ?? 'all';
         $project = $filters['project'] ?? null;
-        $deliveries = $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds)
-            ->where('activity.quantity', '>', 0);
-        $trainings = $this->trainingEvents($associations)->where(function (Builder $query) use ($bounds): void {
-            $query->whereBetween('activity.held_on', $bounds);
-            if (ProjectSchema::trainingSchedulingAvailable()) {
-                $query->orWhereBetween('activity.scheduled_on', $bounds);
+        $sources = [];
+        foreach ($type === 'all' ? array_keys($types) : [$type] as $kind) {
+            if ($kind === 'meetings') {
+                if ($project === null) {
+                    $sources[] = $this->meetings($associations, $start, $end)->selectRaw('null::uuid as context_id');
+                }
+
+                continue;
             }
-        });
-        if ($project !== null) {
-            $deliveries->where('projects.id', $project);
-            $trainings->where('projects.id', $project);
+
+            $source = match ($kind) {
+                'trainings' => $this->trainingEvents($associations)->whereBetween(DB::raw(ProjectTrainingRecords::dateExpression()), $bounds),
+                'deliveries' => $this->deliveryEvents($associations)->whereBetween('activity.received_on', $bounds),
+                'visits' => $this->visits($actor, $associations)->whereBetween('activity.visit_date', $bounds),
+                'installations' => $this->installations($actor, $associations)->whereBetween('activity.event_on', $bounds),
+                'inspections' => $this->inspections($actor, $associations)->whereBetween('activity.inspected_on', $bounds),
+                'cycle' => $this->cycles($production)->whereBetween('activity.started_on', $bounds),
+                'harvest' => $this->harvests($production)->whereBetween('activity.harvest_date', $bounds),
+            };
+            if ($project !== null) {
+                $source->where('projects.id', $project);
+            }
+            $sources[] = $source->selectRaw(match ($kind) {
+                'installations', 'inspections' => 'activity.site_id as context_id',
+                'harvest' => 'activity.cycle_id as context_id',
+                default => 'null::uuid as context_id',
+            });
         }
-        $activities = match ($type) {
-            'trainings' => $trainings,
-            'deliveries' => $deliveries,
-            default => $deliveries->unionAll($trainings),
-        };
-        if ($type === 'all' && $project === null && $actor->staff_role === null && ProjectSchema::meetingsAvailable()) {
-            $activities->unionAll($this->meetings($associations, $start, $end));
+
+        $query = array_shift($sources);
+        foreach ($sources as $source) {
+            $query->unionAll($source);
         }
-        $events = DB::query()->fromSub($activities, 'schedule')->orderBy('activity_date')->orderBy('scheduled_time')->orderBy('title')->orderBy('id')
-            ->get()->each(fn (object $event) => $this->present($event, $actor, $today))->groupBy('day');
+        $events = $query ? $query->get()->each(fn (object $event) => $this->present($event, $actor))
+            ->sortBy([['day', 'asc'], ['sortTime', 'asc'], ['title', 'asc'], ['id', 'asc']])->groupBy('day') : collect();
 
         return [
             'view' => $view, 'date' => $date, 'today' => $today, 'days' => $days, 'events' => $events,
@@ -64,16 +80,7 @@ class WorkspaceProjectEvents
     {
         $deliveries = $this->deliveryEvents($associations);
         $trainings = $this->trainingEvents($associations);
-        $cycles = $this->projectEvents($productionAssociations, 'project_production_cycles')
-            ->where('activity.status', '<>', ProductionCycleStatus::Voided->value)
-            ->selectRaw("'cycle' as kind, cast(activity.started_on as text) as activity_date, 'Cycle started' as title,
-                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
-        $harvests = $this->projectEvents($productionAssociations, 'project_harvests')
-            ->whereIn('activity.id', ProjectHarvest::query()->effective()->select('id'))
-            ->selectRaw("'harvest' as kind, cast(activity.harvest_date as text) as activity_date, 'Harvest recorded' as title,
-                'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
-
-        $events = DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($cycles)->unionAll($harvests), 'timeline');
+        $events = DB::query()->fromSub($deliveries->unionAll($trainings)->unionAll($this->cycles($productionAssociations))->unionAll($this->harvests($productionAssociations)), 'timeline');
         if (isset($filters['q'])) {
             $term = '%'.addcslashes($filters['q'], '\\\\%_').'%';
             $events->where(fn (Builder $query) => $query->whereLike('project_name', $term)
@@ -104,15 +111,54 @@ class WorkspaceProjectEvents
             });
     }
 
-    private function anchor(mixed $requested, CarbonImmutable $today): CarbonImmutable
+    private function cycles(EloquentBuilder $productionAssociations): Builder
     {
-        if (! is_string($requested) || ! preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $requested, $parts)) {
-            return $today;
-        }
+        return $this->projectEvents($productionAssociations, 'project_production_cycles')
+            ->where('activity.status', '<>', ProductionCycleStatus::Voided->value)
+            ->selectRaw("'cycle' as kind, cast(activity.started_on as text) as activity_date, 'Cycle started' as title,
+                'completed' as status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
+    }
 
-        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
-            ? CarbonImmutable::parse($requested, self::TIMEZONE)
-            : $today;
+    private function harvests(EloquentBuilder $productionAssociations): Builder
+    {
+        return $this->projectEvents($productionAssociations, 'project_harvests')
+            ->whereIn('activity.id', ProjectHarvest::query()->effective()->select('id'))
+            ->selectRaw("'harvest' as kind, cast(activity.harvest_date as text) as activity_date, 'Harvest recorded' as title,
+                'completed' as status, cast(activity.quantity as text) as quantity, concat_ws(' ', 'kg', activity.weight_basis) as unit, cast(null as text) as scheduled_time, cast(null as text) as venue, cast(null as text) as description");
+    }
+
+    private function visits(User $actor, EloquentBuilder $associations): Builder
+    {
+        return $this->projectEvents($associations, 'project_visits')
+            ->whereIn('activity.id', ProjectVisit::query()->visibleTo($actor)->select('id'))
+            ->selectRaw("'visits' as kind, activity.visit_date::text as activity_date, 'Project monitoring visit' as title,
+                'completed' as status, null::text as quantity, null::text as unit, null::text as scheduled_time,
+                null::text as venue, null::text as description");
+    }
+
+    private function installations(User $actor, EloquentBuilder $associations): Builder
+    {
+        return $this->projectEvents($associations, 'project_installations')
+            ->whereIn('activity.id', ProjectInstallation::query()->visibleTo($actor)->select('id'))
+            ->join('project_sites as site', 'site.id', '=', 'activity.site_id')
+            ->selectRaw("'installations' as kind, activity.event_on::text as activity_date,
+                case when activity.completed_on is null then 'Installation started' else 'Installation completed' end as title,
+                case when activity.completed_on is null then 'started' else 'completed' end as status,
+                null::text as quantity, null::text as unit, null::text as scheduled_time, site.name as venue, null::text as description");
+    }
+
+    private function inspections(User $actor, EloquentBuilder $associations): Builder
+    {
+        $inspections = ProjectUnitInspection::query()->visibleTo($actor)
+            ->join('project_units as unit', 'unit.id', '=', 'project_unit_inspections.unit_id')
+            ->select('project_unit_inspections.id', 'unit.project_id', 'unit.site_id', 'unit.label',
+                'project_unit_inspections.inspected_on', 'project_unit_inspections.status');
+
+        return $this->scopedEvents($associations, DB::query()->fromSub($inspections, 'activity'))
+            ->join('project_sites as site', 'site.id', '=', 'activity.site_id')
+            ->selectRaw("'inspections' as kind, activity.inspected_on::text as activity_date, concat('Inspection of ', activity.label) as title,
+                activity.status, null::text as quantity, null::text as unit, null::text as scheduled_time,
+                site.name as venue, null::text as description");
     }
 
     public function deliveryEvents(EloquentBuilder $associations): Builder
@@ -159,47 +205,67 @@ class WorkspaceProjectEvents
                 activity.title, activity.status, cast(null as text) as quantity, cast(null as text) as unit, cast(null as text) as scheduled_time, activity.location as venue, cast(null as text) as description");
     }
 
-    private function present(object $event, User $actor, CarbonImmutable $today): void
+    private function present(object $event, User $actor): void
     {
         $meeting = $event->kind === 'meetings';
         $date = CarbonImmutable::parse($event->activity_date, $meeting ? 'UTC' : self::TIMEZONE)->tz(self::TIMEZONE);
         $event->day = $date->toDateString();
+        $event->sortTime = $meeting ? $date->toTimeString() : ($event->scheduled_time ?? '24:00:00');
         $event->time = $meeting ? $date->format('g:i A') : null;
         $event->type = match ($event->kind) {
             'deliveries' => 'Delivery',
             'trainings' => 'Training',
             'meetings' => 'Meeting',
+            'visits' => 'Monitoring visit',
+            'installations' => 'Installation',
+            'inspections' => 'Unit inspection',
+            'cycle' => 'Production cycle',
+            'harvest' => 'Harvest',
         };
         if ($event->kind === 'deliveries') {
             $event->title = StockingMaterial::deliveryLabel($event->title);
         }
-        $event->state = match ($event->kind === 'deliveries' ? 'received' : $event->status) {
-            'received' => 'Received',
-            'completed', 'finalized' => 'Completed',
-            'cancelled' => 'Cancelled',
-            default => $date->lt($today) ? 'Awaiting completion' : 'Scheduled',
-        };
-        if ($meeting) {
-            $event->state = AssociationMeetings::statusLabel($event->status, $event->activity_date);
+        if ($event->scheduled_time !== null) {
+            $event->time = CarbonImmutable::parse($event->day.' '.$event->scheduled_time, self::TIMEZONE)->format('g:i A');
         }
-        if ($event->kind === 'trainings') {
-            $workspace = match ($actor->staff_role) {
-                'system_admin' => 'admin',
-                'field_officer' => 'field-officer',
-                default => 'member',
-            };
-            $event->state = ProjectTrainingRecords::label($event->status, $event->day);
-            $event->time = $event->scheduled_time === null ? null : CarbonImmutable::parse($event->day.' '.$event->scheduled_time, self::TIMEZONE)->format('g:i A');
-            $event->url = route("$workspace.workspace.schedules", ['training' => $event->id, 'date' => $event->day, 'type' => 'trainings']);
+        $event->state = match ($event->kind) {
+            'meetings' => AssociationMeetings::statusLabel($event->status, $event->activity_date),
+            'trainings' => ProjectTrainingRecords::label($event->status, $event->day),
+            'deliveries' => 'Received',
+            'cycle' => 'Started',
+            'harvest' => 'Recorded',
+            default => ucfirst($event->status),
+        };
+        $event->url = $this->destination($event, $actor);
+    }
 
-            return;
+    private function destination(object $event, User $actor): ?string
+    {
+        if ($event->kind === 'meetings') {
+            return $actor->staff_role === null ? route('member.meeting-record', [$event->association_id, $event->id]) : null;
         }
-        $event->url = match ($actor->staff_role) {
-            'system_admin' => route('admin.projects.show', ['project' => $event->project_id, 'records' => $event->kind, 'activity' => $event->id]).'#activity-records',
-            'field_officer' => route('field-officer.projects.schedule', ['project' => $event->project_id, 'type' => $event->kind, 'activity' => $event->id]),
-            default => $meeting
-                ? route('member.meeting-record', [$event->association_id, $event->id])
-                : route('member.project-activity', [$event->project_id, $event->kind, $event->id]),
+        $workspace = match ($actor->staff_role) {
+            'system_admin' => 'admin',
+            'field_officer' => 'field-officer',
+            default => 'member',
         };
+        if ($event->kind === 'trainings') {
+            return null; // The view preserves the current calendar filters in the training link.
+        }
+        if ($event->kind === 'deliveries') {
+            return match ($workspace) {
+                'admin' => route('admin.projects.show', ['project' => $event->project_id, 'records' => $event->kind, 'activity' => $event->id]).'#activity-records',
+                'field-officer' => route('field-officer.projects.schedule', ['project' => $event->project_id, 'type' => $event->kind, 'activity' => $event->id]),
+                'member' => route('member.project-activity', [$event->project_id, $event->kind, $event->id]),
+            };
+        }
+
+        return route("$workspace.projects.show", ['project' => $event->project_id] + match ($event->kind) {
+            'visits' => ['tab' => 'visits', 'visit' => $event->id],
+            'installations' => ['tab' => 'sites', 'section' => 'installation', 'site' => $event->context_id],
+            'inspections' => ['tab' => 'sites', 'section' => 'units', 'site' => $event->context_id],
+            'cycle' => ['tab' => 'production', 'cycle' => $event->id],
+            'harvest' => ['tab' => 'production', 'cycle' => $event->context_id, 'harvest_view' => 'harvests'],
+        });
     }
 }

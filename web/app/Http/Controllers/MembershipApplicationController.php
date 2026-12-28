@@ -16,6 +16,22 @@ use League\Flysystem\FilesystemException;
 
 class MembershipApplicationController extends Controller
 {
+    public function monitor(MembershipApplicationRequest $request, MembershipApplications $applications): Response
+    {
+        $data = $applications->adminQueue($request->user(), $request->validated());
+
+        return response()->view('admin.applications.index', $data)->header('Cache-Control', 'no-store, private');
+    }
+
+    public function monitorDetails(MembershipApplicationRequest $request, string $application, MembershipApplications $applications): Response
+    {
+        $filters = $request->safe()->except('meetings');
+        $data = $applications->adminDetails($request->user(), $application, $filters, (int) $request->validated('meetings', 1));
+
+        return response()->view('admin.applications.show', $data + ['filters' => $filters])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
     public function workspace(MembershipApplicationRequest $request, MembershipApplications $applications): Response
     {
         return $this->officerQueue($request, $applications, $request->validated());
@@ -67,6 +83,14 @@ class MembershipApplicationController extends Controller
         $applications->setOpen($request->user('web'), $association, $request->boolean('open'));
 
         return $request->expectsJson() ? response()->noContent() : back(303)->with('status', 'Applications setting saved.');
+    }
+
+    public function trackingNumbers(Request $request, string $application, MembershipApplications $applications): Response
+    {
+        $data = $applications->officerTrackingNumbers($request->user('web'), $application);
+
+        return response()->view('field-officer.application-tracking-numbers', $data)
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function review(Request $request, string $application, MembershipApplications $applications): Response

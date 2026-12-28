@@ -60,6 +60,29 @@ trait SystemUsersScenarios
         $this->get('/admin/users?role=invalid&status=other')->assertSessionHasErrors(['role', 'status']);
     }
 
+    public function test_system_users_show_current_association_roles_separately_from_account_roles(): void
+    {
+        $this->actingAs($this->admin);
+        $directory = fn (User $user) => $this->get(route('admin.workspace.users', ['q' => $user->email]))->assertOk();
+        $directory($this->secretary)
+            ->assertSee('<td data-label="Account role">Association Member</td>', false)
+            ->assertSee('<td data-label="Association role">Secretary</td>', false)
+            ->assertSee('<dt>Association role</dt><dd>Secretary</dd>', false);
+
+        // The former secretary's term ended today, but their membership remains current.
+        $directory($this->formerSecretary)
+            ->assertSee('<td data-label="Association role">Member</td>', false)
+            ->assertSee('<dt>Association role</dt><dd>Member</dd>', false)
+            ->assertDontSee('Secretary');
+
+        $former = User::factory()->create();
+        $this->membershipRecord($this->association, ['user_id' => $former->id, 'joined_on' => $this->yesterday, 'ended_on' => $this->today]);
+        foreach ([$former, $this->fo, $this->admin] as $account) {
+            $directory($account)->assertSee('<td data-label="Association role">—</td>', false)
+                ->assertDontSee('<dt>Association role</dt>', false);
+        }
+    }
+
     public function test_system_users_rejects_current_coverage_without_changing_access(): void
     {
         // Exercise the installed trigger on the real table before any temporary fixture.

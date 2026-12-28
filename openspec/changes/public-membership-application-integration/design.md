@@ -8,3 +8,9 @@
 - Verify using synthetic ID images, fake private storage, and rollback-only PostgreSQL tests. Confine committed concurrency fixtures to a separately authorized disposable clone.
 - Reuse the approved membership UUID for account access. Tracking is read-only. Offer the signed-in claim form only to the eligible mailbox owner. A returning registry owner can link a subsequent period without opening another account. The optional sign-in flag selects a fixed member destination and carries no receipt or roster identifier.
 - Reuse row locks and the membership eligibility service for activation and confirmation. Store confirmation expiry with a UTC offset and recheck it after lock waits. Retain separate encrypted account mail and private PDF jobs on the shared database queue.
+
+## Applicant self-service
+
+- Issue receipts through the encrypted account mail job inside the existing transaction. The dispatcher waits for commit. Show the receipt independently of delivery. Use the configured application URL and keep credentials out of links.
+- Use a random session version for each lookup, challenge and verified grant. The browser submits the version, never the destination record or OTP address. Recheck the receipt, application version, mailbox, status and action before authorization and again under the existing mutation locks.
+- Bind returning-member linking to the verified online application and reuse the prior account password, identity, overlap, suspension and period checks. Keep Admin online and imported-roster review separate.
