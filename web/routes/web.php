@@ -22,12 +22,14 @@ use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
+use App\Http\Controllers\ReportingPreviewController;
 use App\Http\Controllers\PublicMembershipApplicationController;
 use App\Http\Middleware\DevelopmentPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'public.landing')->name('home');
+Route::get('/reporting-preview', ReportingPreviewController::class)->name('reporting-preview.index');
 Route::get('/application', [AssociationDiscoveryController::class, 'municipalities'])->name('public.application');
 Route::get('/application/municipalities', [AssociationDiscoveryController::class, 'chooseMunicipality'])->name('public.application.municipality.choose');
 Route::get('/application/municipalities/{municipality}', [AssociationDiscoveryController::class, 'associations'])

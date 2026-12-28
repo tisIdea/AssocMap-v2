@@ -23,6 +23,8 @@ export default defineConfig({
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/records.css',
                 'resources/css/workspace.css',
+                'resources/css/reporting-preview.css',
+                'resources/js/reporting-preview.js',
             ],
             refresh: true,
         }),
