@@ -5,6 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+// Adds the append-only audit store without changing existing workflow records.
 return new class extends Migration
 {
     public function up(): void

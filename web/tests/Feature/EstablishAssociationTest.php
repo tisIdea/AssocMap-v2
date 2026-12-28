@@ -62,6 +62,8 @@ class EstablishAssociationTest extends AssociationTestCase
         $this->submitRoster($draft, $preview['approved'])
             ->assertRedirect('/admin/associations/create')->assertSessionHasErrors('draft');
         $this->assertDatabaseCount('associations', 1);
+        // Retrying the consumed draft must not create a second establishment event.
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'association.established')->where('subject_id', (string) $association->id)->count());
     }
 
     public function test_contact_csv_previews_and_saves_optional_fields_for_members_and_the_president(): void

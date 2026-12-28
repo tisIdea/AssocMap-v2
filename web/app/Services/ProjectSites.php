@@ -42,9 +42,13 @@ class ProjectSites
             abort_unless($staff->staff_role === 'field_officer', 403);
             $this->requireMappingEligibility($project);
 
-            return DB::table('project_sites')->insertGetId($data + [
+            $id = DB::table('project_sites')->insertGetId($data + [
                 'project_id' => $project->id, 'published_at' => now(), 'published_by' => $staff->id,
             ]);
+            // Creating a pin publishes it in the same transaction. Keep exact coordinates out of the log.
+            app(AuditRecorder::class)->record('project.site_created', 'success', 'project_site', (string) $id, after: ['published' => true], authenticatedActor: $staff);
+
+            return $id;
         });
     }
 
@@ -56,14 +60,26 @@ class ProjectSites
             $publication = $staff->staff_role === 'field_officer' && $site->published_at === null
                 ? ['published_at' => now(), 'published_by' => $staff->id] : [];
             $this->sites($project)->where('id', $site->id)->update($data + $publication + ['updated_at' => now()]);
+            $changed = $publication !== [] || $site->name !== $data['name']
+                || (int) $site->barangay_id !== (int) $data['barangay_id']
+                || (float) $site->longitude !== (float) $data['longitude']
+                || (float) $site->latitude !== (float) $data['latitude'];
+            if ($changed) {
+                // A repeated identical update keeps the existing workflow but adds no duplicate audit entry.
+                $published = $site->published_at !== null;
+                $before = $publication === [] ? [] : ['published' => $published];
+                $after = $publication === [] ? [] : ['published' => true];
+                app(AuditRecorder::class)->record('project.site_updated', 'success', 'project_site', (string) $site->id, $before, $after, $staff);
+            }
         });
     }
 
     public function archive(User $actor, Project $project, string $siteId): void
     {
-        $this->forStaff($actor, $project, function (Project $project) use ($siteId): void {
+        $this->forStaff($actor, $project, function (Project $project, User $staff) use ($siteId): void {
             $site = $this->lockSite($project, $siteId);
             $this->sites($project)->where('id', $site->id)->update($this->unpublishedFields() + ['archived_at' => now()]);
+            app(AuditRecorder::class)->record('project.site_archived', 'success', 'project_site', (string) $site->id, ['published' => $site->published_at !== null], ['published' => false], $staff);
         });
     }
 

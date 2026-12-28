@@ -44,6 +44,10 @@ class MembershipContactService
             $currentAssociation = Association::query()->whereNull('archived_at')->lockForUpdate()->findOrFail($associationId);
             $currentMembership = $currentAssociation->memberships()->lockForUpdate()->findOrFail($membershipId);
             $currentMembership->forceFill($contact)->save();
+            if ($currentMembership->wasChanged()) {
+                // Contact and demographic values are deliberately excluded from audit history.
+                app(AuditRecorder::class)->record('membership.contact_updated', 'success', 'membership', (string) $currentMembership->id, authenticatedActor: $currentActor);
+            }
         }, 3);
     }
 }

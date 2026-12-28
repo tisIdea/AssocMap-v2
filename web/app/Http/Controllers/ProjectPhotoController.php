@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\ProjectPhoto;
+use App\Services\AuditRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -33,12 +36,23 @@ class ProjectPhotoController extends Controller
         $path = $validated['photo']->store('project-photos', 'local');
         abort_if($path === false, 503, 'The photo could not be stored.');
         try {
-            ProjectPhoto::query()->forceCreate([
-                'project_id' => $project->id, 'uploaded_by' => $request->user()->id,
-                'path' => $path, 'caption' => $validated['caption'],
-            ]);
+            DB::transaction(function () use ($request, $project, $path, $validated): void {
+                $photo = ProjectPhoto::query()->forceCreate([
+                    'project_id' => $project->id, 'uploaded_by' => $request->user()->id,
+                    'path' => $path, 'caption' => $validated['caption'],
+                ]);
+                // Persist the private photo and its audit event atomically, without copying its caption or file path.
+                app(AuditRecorder::class)->record('project.photo_uploaded', 'success', 'project_photo', (string) $photo->id);
+            });
         } catch (Throwable $failure) {
-            $disk->delete($path);
+            // A failed commit can have an uncertain outcome. Keep the file if its record might exist.
+            try {
+                if (! ProjectPhoto::query()->useWritePdo()->where('path', $path)->exists() && ! $disk->delete($path)) {
+                    Log::warning('Project photo cleanup could not be confirmed.');
+                }
+            } catch (Throwable) {
+                Log::warning('Project photo cleanup could not be confirmed.');
+            }
             throw $failure;
         }
 
@@ -49,9 +63,17 @@ class ProjectPhotoController extends Controller
     {
         abort_unless(Schema::hasTable('project_photos'), 404);
         $request->validate(['published' => ['required', 'boolean']]);
-        $record = ProjectPhoto::query()->where('project_id', $project->id)->findOrFail($photo);
-        abort_if($request->boolean('published') && ($project->archived_at || $project->association->archived_at), 404);
-        $record->forceFill(['published_at' => $request->boolean('published') ? now() : null])->save();
+        DB::transaction(function () use ($request, $project, $photo): void {
+            $record = ProjectPhoto::query()->where('project_id', $project->id)->lockForUpdate()->findOrFail($photo);
+            $published = $request->boolean('published');
+            abort_if($published && ($project->archived_at || $project->association->archived_at), 404);
+            $previous = $record->published_at !== null;
+            $record->forceFill(['published_at' => $published ? now() : null])->save();
+            // Repeating an existing visibility setting is not another publication transition.
+            if ($previous !== $published) {
+                app(AuditRecorder::class)->record('project.photo_visibility_changed', 'success', 'project_photo', (string) $record->id, ['published' => $previous], ['published' => $published]);
+            }
+        });
 
         return back()->with('status', 'Photo visibility saved.');
     }

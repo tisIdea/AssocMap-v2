@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Requests\StoreProjectRequest;
 use App\Models\Association;
 use App\Models\Commodity;
 use App\Models\Project;
 use App\Models\ProjectApprovalDocument;
+use App\Services\AuditRecorder;
 use App\Services\ProjectActivityService;
 use App\Services\ProjectRegistrationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -111,6 +113,15 @@ class AdminProjectController extends Controller
         $fallback = preg_match('/\A[\x20-\x7e]+\z/', $filename) ? str_replace('%', '_', $filename) : 'project-approval.pdf';
         $stream = $disk->readStream($key);
         abort_unless(is_resource($stream), 404);
+        // Record authorized access to a private document without retaining its path, filename or contents.
+        if (! DevelopmentPreview::enabled(request())) {
+            try {
+                app(AuditRecorder::class)->record('project.approval_accessed', 'success', 'project', $project);
+            } catch (\Throwable $exception) {
+                fclose($stream);
+                throw $exception;
+            }
+        }
 
         return response()->streamDownload(static function () use ($stream): void {
             try {

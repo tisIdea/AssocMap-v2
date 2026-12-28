@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MembershipApplicationRequest;
+use App\Services\AuditRecorder;
 use App\Services\MembershipApplications;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,11 @@ class MembershipApplicationController extends Controller
         abort_unless($file && in_array($file['mime'] ?? '', ['image/jpeg', 'image/png', 'application/pdf'], true), 404);
         abort_unless(Storage::disk('local')->exists($file['path']), 404);
 
-        return response(Crypt::decryptString(Storage::disk('local')->get($file['path'])))
+        // Record authorized document access using the application ID alone.
+        $contents = Crypt::decryptString(Storage::disk('local')->get($file['path']));
+        app(AuditRecorder::class)->record('membership.document_accessed', 'success', 'membership_application', (string) $record->id);
+
+        return response($contents)
             ->header('Content-Type', $file['mime'])->header('Content-Disposition', 'attachment')
             ->header('X-Content-Type-Options', 'nosniff')->header('Cache-Control', 'no-store, private');
     }

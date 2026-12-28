@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\AssociationMeetings;
 use App\Services\MembershipApplications;
 use App\Services\ProductionCycles;
 use Database\Seeders\CommoditySeeder;
@@ -10,6 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssociationTestCase;
 use Tests\Support\PublicProjectSiteFixture;
 
@@ -45,6 +47,10 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->assertDatabaseCount('project_production_cycles', 0);
         $delivery = DB::table('project_deliveries')->sole()->id;
         $confirmed = $payload + ['status' => 'completed', 'delivered_on' => self::DAY];
+        // A stocking mismatch fails after persisting the delivery update and must roll it back.
+        $this->putJson("$url/$delivery", array_replace($confirmed, ['stock_type' => 'seaweed_seedlings']))->assertUnprocessable();
+        $this->assertDatabaseHas('project_deliveries', ['id' => $delivery, 'status' => 'scheduled']);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'operation.delivery_saved')->where('outcome', 'success')->count());
         $this->putJson("$url/$delivery", $confirmed)->assertOk();
         $this->putJson("$url/$delivery", $confirmed)->assertOk();
         $this->putJson("$url/$delivery", array_replace($confirmed, ['quantity' => '125']))->assertOk();
@@ -60,6 +66,14 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->postJson($url, $receipt)->assertCreated();
         $this->postJson($url, array_replace($receipt, ['quantity' => '50']))->assertUnprocessable();
         $this->assertDatabaseCount('project_production_cycles', 2);
+        // A receipt replay or identical edit must not add another successful event.
+        $this->assertSame(4, DB::table('audit_logs')->where('event', 'operation.delivery_saved')->where('outcome', 'success')->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('event', 'operation.cycle_started')->count());
+        $this->assertDatabaseHas('audit_logs', ['event' => 'operation.delivery_saved', 'outcome' => 'failed', 'subject_id' => null]);
+        $this->actingAs($this->admin)->postJson($url, $receipt)->assertForbidden();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'operation.delivery_saved', 'outcome' => 'denied', 'subject_id' => null]);
+        $this->assertDatabaseCount('project_deliveries', 2);
+        $this->actingAs($this->officer);
         $this->assertDatabaseHas('project_production_cycles', ['window_starts_on' => '2026-12-03', 'window_ends_on' => '2026-12-04']);
         $this->assertDatabaseHas('project_production_cycles', ['delivery_id' => $delivery, 'window_ends_on' => '2026-11-30']);
         $this->get("/field-officer/projects/$project/schedule")->assertOk()->assertSee('Milkfish fingerlings');
@@ -127,6 +141,8 @@ class AssociationOperationsTest extends AssociationTestCase
         $decide = "/member/membership-applications/$application/decision";
         $this->actingAs($vice)->postJson($decide, ['decision' => 'approved'])->assertUnprocessable();
         $this->actingAs($outsider)->postJson($decide, ['decision' => 'declined', 'decline_reason' => 'withdrew'])->assertNotFound();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'membership.application_decided', 'outcome' => 'failed', 'actor_id' => (string) $vice->id, 'subject_id' => null]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'membership.application_decided', 'outcome' => 'denied', 'actor_id' => (string) $outsider->id, 'subject_id' => null]);
 
         $url = "/member/associations/{$association->id}/meetings";
         $payload = ['title' => 'Members meeting', 'qualifies_for_membership' => true];
@@ -166,6 +182,9 @@ class AssociationOperationsTest extends AssociationTestCase
                 ->assertOk()->assertJsonPath('status', 'approved');
         }
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'approved', 'acceptance_method' => 'manual']);
+        $this->actingAs($vice)->postJson($decide, ['decision' => 'approved'])->assertOk();
+        // Repeating an already approved decision must not produce another successful audit entry.
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'membership.application_decided')->where('subject_id', (string) $application)->where('outcome', 'success')->count());
         $this->assertDatabaseCount('memberships', 6);
 
         $future = $this->actingAs($president)->postJson($url, $payload + ['starts_at' => '2026-12-11T09:00'])->assertCreated()->json('id');
@@ -173,7 +192,7 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->putJson("$url/$future/attendance", [])->assertUnprocessable();
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('meetingAttendanceDeadlineCases')]
+    #[DataProvider('meetingAttendanceDeadlineCases')]
     public function test_attendance_is_locked_after_submission_and_late_entry_opens_at_manila_midnight(bool $qualifies, bool $legacy): void
     {
         $association = $this->existingAssociation(1);
@@ -347,7 +366,7 @@ class AssociationOperationsTest extends AssociationTestCase
         DB::table('memberships')->where('id', $newMember)->update(['joined_on' => '2026-12-01']);
         DB::table('membership_applications')->where('id', $applicationId)->update([
             'status' => 'approved',
-            'decided_at' => \App\Services\AssociationMeetings::databaseInstant(now()),
+            'decided_at' => AssociationMeetings::databaseInstant(now()),
             'decided_by' => $president->id,
             'verified_at' => now(),
             'verified_by' => $this->officer->id,

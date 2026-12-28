@@ -122,6 +122,8 @@ class AdminRecordsTest extends TestCase
         $this->assertSame('Aquaculture', $project->project_type);
         $this->assertSame('Collective', $project->implementation_type);
         $this->assertSame('Not Started', $project->implementation_status);
+        // The approval PDF remains private; the audit records only the registered project identity.
+        $this->assertDatabaseHas('audit_logs', ['event' => 'project.registered', 'outcome' => 'success', 'subject_id' => (string) $project->id, 'actor_id' => (string) $this->admin->id, 'new_values' => null]);
         $this->assertSame($this->admin->id, $project->created_by);
         $this->assertFalse(Schema::hasColumn('projects', 'approved_on'));
         $this->assertFalse(Schema::hasColumn('projects', 'approved_by'));
@@ -237,7 +239,15 @@ class AdminRecordsTest extends TestCase
                 ->assertHeader('Content-Length', (string) $document->size_bytes)
                 ->assertDownload('approval.pdf');
             $this->assertSame(Storage::disk('local')->get($document->storage_key), $download->streamedContent());
+            $this->assertDatabaseHas('audit_logs', ['event' => 'project.approval_accessed', 'outcome' => 'success', 'subject_id' => (string) $record->id]);
         }
+        // A local preview read must not create persistent audit history.
+        config(['app.env' => 'local']);
+        $this->withSession(['development_preview' => true])->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->get('http://localhost/admin/projects/'.$project->id.'/approval-document')->assertOk();
+        $this->assertSame(2, DB::table('audit_logs')->where('event', 'project.approval_accessed')->where('outcome', 'success')->count());
+        config(['app.env' => 'testing']);
+        $this->withSession(['development_preview' => false]);
 
         $legacyId = DB::table('projects')->insertGetId(array_replace($fields, ['project_code' => 'AQ-003']) + ['created_by' => $this->admin->id]);
         $this->get(route('admin.projects.show', $legacyId))->assertOk()->assertSee('No approval PDF is attached');
@@ -280,6 +290,8 @@ class AdminRecordsTest extends TestCase
         $this->assertDatabaseCount('projects', 1);
         $this->assertDatabaseCount('project_approval_documents', 1);
         $this->assertSame([$document->storage_key], Storage::disk('local')->allFiles());
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'project.registered')->where('outcome', 'success')->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('event', 'project.registered')->where('outcome', 'failed')->count());
     }
 
     private function barangayIn(string $municipality): int

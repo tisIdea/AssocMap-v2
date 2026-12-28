@@ -27,13 +27,19 @@ class ProjectMonitoringService
             if ($harvest->exists) {
                 $this->requireCompatibleDistribution($harvest, $data);
             }
+            $before = $harvest->exists ? ['quantity' => $harvest->quantity] : [];
 
             $harvest->forceFill([
                 'cycle_id' => $cycleId, 'harvest_date' => $data['harvest_date'], 'quantity' => $data['quantity'],
                 'unit' => $data['unit'], 'remarks' => $data['remarks'] ?? null,
                 'recorded_by' => $harvest->recorded_by ?? $recorder->id,
             ]);
+            $changed = ! $harvest->exists || $harvest->isDirty();
             $project->harvests()->save($harvest);
+            // Audit the actual change without changing the original recorder or storing remarks.
+            if ($changed) {
+                app(AuditRecorder::class)->record('operation.harvest_saved', 'success', 'project_harvest', (string) $harvest->id, $before, ['quantity' => $harvest->quantity], $recorder);
+            }
 
             return $harvest;
         }, 3);
@@ -108,11 +114,17 @@ class ProjectMonitoringService
                 throw ValidationException::withMessages([$quantity => 'The quantity exceeds the stock remaining from this harvest.']);
             }
 
+            $fields = $sale ? ['quantity_sold', 'unit_price'] : ['quantity_used'];
+            $before = $record->exists ? $record->only($fields) : [];
             $record->forceFill($data + ['recorded_by' => $record->recorded_by ?? $recorder->id]);
+            $changed = ! $record->exists || $record->isDirty();
             $records->save($record);
 
             // Advance the locked row version as well as persisting the child record.
             Project::query()->whereKey($project->id)->update(['updated_at' => now()]);
+            if ($changed) {
+                app(AuditRecorder::class)->record($sale ? 'operation.sale_saved' : 'operation.harvest_use_saved', 'success', $sale ? 'project_harvest_sale' : 'project_harvest_use', (string) $record->id, $before, $record->only($fields), $recorder);
+            }
 
             return $record->refresh();
         }, 3);
@@ -140,6 +152,7 @@ class ProjectMonitoringService
             $visit->recommendations = $data['recommendations'];
             $visit->follow_up_date = $data['follow_up_date'] ?? null;
             $project->monitoringVisits()->save($visit);
+            app(AuditRecorder::class)->record('operation.visit_recorded', 'success', 'project_visit', (string) $visit->id, authenticatedActor: $officer);
 
             return $visit;
         }, 3);

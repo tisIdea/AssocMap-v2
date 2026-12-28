@@ -73,6 +73,8 @@ class ProjectRegistrationService
         $project->implementation_status = 'Not Started';
         $project->created_by = $admin->id;
         throw_unless($project->save(), RuntimeException::class, 'The project could not be saved.');
+        // Registration and its audit record commit together; the PDF reference stays in its private document record.
+        app(AuditRecorder::class)->record('project.registered', 'success', 'project', (string) $project->id, authenticatedActor: $admin);
 
         return $project;
     }

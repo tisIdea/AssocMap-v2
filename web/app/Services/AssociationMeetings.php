@@ -29,7 +29,7 @@ class AssociationMeetings
             $startsAt = CarbonImmutable::parse($data['starts_at'], 'Asia/Manila');
             $deadline = $data['qualifies_for_membership'] ? self::databaseInstant($this->attendanceDeadline($startsAt)) : null;
 
-            return DB::table('association_meetings')->insertGetId([
+            $id = DB::table('association_meetings')->insertGetId([
                 'association_id' => $association,
                 'title' => $data['title'],
                 'starts_at' => self::databaseInstant($startsAt),
@@ -39,6 +39,10 @@ class AssociationMeetings
                 'recorded_by' => $president->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+            // The event omits meeting titles and locations, which can contain personal information.
+            app(AuditRecorder::class)->record('operation.meeting_scheduled', 'success', 'association_meeting', (string) $id, after: ['qualifies_for_membership' => (bool) $data['qualifies_for_membership']], authenticatedActor: $president);
+
+            return $id;
         }, 3);
     }
 
@@ -84,6 +88,7 @@ class AssociationMeetings
                 'late_attendance_reason' => $late ? $reason : null,
                 'updated_at' => $submittedAt,
             ]);
+            app(AuditRecorder::class)->record('operation.meeting_attendance_recorded', 'success', 'association_meeting', (string) $meeting->id, after: ['late' => $late, 'substituted' => $substitution !== null], authenticatedActor: $recorder);
         }, 3);
     }
 
@@ -132,6 +137,7 @@ class AssociationMeetings
                 'finalization_substitution_reason' => $substitution,
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
             ]);
+            app(AuditRecorder::class)->record('operation.meeting_decided', 'success', 'association_meeting', (string) $meeting->id, ['status' => $meeting->status], ['status' => $status], $recorder);
 
         }, 3);
     }

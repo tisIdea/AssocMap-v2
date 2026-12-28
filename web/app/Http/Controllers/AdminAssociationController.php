@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Association;
+use App\Services\AuditRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,9 +45,17 @@ class AdminAssociationController extends Controller
     public function updateDescription(Request $request, string $association): RedirectResponse
     {
         // Archived associations cannot have their public description changed.
-        $record = Association::query()->whereNull('archived_at')->findOrFail($association);
         $validated = $request->validate(['description' => ['nullable', 'string', 'max:2000']]);
-        $record->forceFill(['description' => $validated['description'] ?? null])->save();
+        $record = DB::transaction(function () use ($association, $validated): Association {
+            $record = Association::query()->whereNull('archived_at')->lockForUpdate()->findOrFail($association);
+            $record->forceFill(['description' => $validated['description'] ?? null])->save();
+            if ($record->wasChanged('description')) {
+                // Free-text descriptions can contain private information; log only the change event.
+                app(AuditRecorder::class)->record('association.description_changed', 'success', 'association', (string) $record->id);
+            }
+
+            return $record;
+        }, 3);
 
         return redirect()->route('admin.associations.show', $record)->with('status', 'Association description saved.');
     }

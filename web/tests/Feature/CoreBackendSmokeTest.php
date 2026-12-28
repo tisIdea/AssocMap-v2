@@ -6,6 +6,7 @@ use App\Mail\AccountMessage;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\MembershipApplications;
+use App\Services\MembershipIntake;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -160,11 +161,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
             'title' => 'Qualifying meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => true,
         ])->assertCreated();
         $this->travelTo(Carbon::parse('2026-12-02 10:00', 'Asia/Manila'));
-        $this->assertTrue(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->assertTrue(app(MembershipIntake::class)->isOpen($association->fresh()));
         $this->patchJson($url, ['open' => false])->assertNoContent();
-        $this->assertFalse(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->assertFalse(app(MembershipIntake::class)->isOpen($association->fresh()));
         $this->patchJson($url, ['open' => true])->assertNoContent();
-        $this->assertTrue(app(\App\Services\MembershipIntake::class)->isOpen($association->fresh()));
+        $this->assertTrue(app(MembershipIntake::class)->isOpen($association->fresh()));
         $this->actingAs($this->officer)->patchJson($url, ['open' => false])->assertForbidden();
     }
 
@@ -197,6 +198,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($this->officer)->get($review)->assertOk()->assertSee('Example Street')->assertSee('Valid ID: PhilSys ID');
         $this->get("$review/documents/0")->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->actingAs($this->otherOfficer())->get("$review/documents/0")->assertNotFound();
+        // A denied download reveals no subject.
+        $this->assertDatabaseHas('audit_logs', ['event' => 'membership.document_accessed', 'outcome' => 'success', 'subject_id' => (string) $application->id, 'new_values' => null]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'membership.document_accessed', 'outcome' => 'denied', 'subject_id' => null]);
         $this->actingAs($this->officer)->getJson("/associations/{$association->id}/membership-applications")
             ->assertOk()->assertJsonPath('data.0.status', 'submitted');
         $this->postJson("/field-officer/membership-applications/{$application->id}/verify", ['verified' => true])
@@ -353,6 +357,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $this->actingAs($otherOfficer)->postJson("$fieldProject/issues/$issue/resolve", ['resolution' => 'Repaired.'])->assertNotFound();
         $this->actingAs($this->officer)->postJson("$fieldProject/issues/$issue/resolve", ['resolution' => 'Repaired.'])->assertUnprocessable();
         $this->postJson("$fieldProject/issues/$issue/investigate", ['corrective_action' => 'Replace damaged net.'])->assertOk();
+        // An identical investigation can refresh timestamps without duplicating audit history.
+        $this->postJson("$fieldProject/issues/$issue/investigate", ['corrective_action' => 'Replace damaged net.'])->assertOk();
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'operation.issue_investigated')->where('subject_id', (string) $issue)->count());
         $this->getJson($summary)->assertJsonFragment(['Resolve all open official issues.']);
         $this->postJson("$fieldProject/issues/$issue/resolve", ['resolution' => 'Net repaired.'])->assertOk();
         $this->postJson("$fieldProject/visits", $this->visit('Final'))->assertCreated();
@@ -364,6 +371,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
             ->assertSee('An approved income stability rule is required.')->assertDontSee('Confirm project closure');
         $this->postJson($close)->assertUnprocessable();
         $this->assertNull($project->fresh()->actual_end_date);
+        // A blocked closure must produce a failed attempt, never a successful lifecycle event.
+        $this->assertDatabaseHas('audit_logs', ['event' => 'project.closed', 'outcome' => 'failed', 'actor_id' => (string) $this->admin->id]);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'project.closed', 'outcome' => 'success']);
         $this->actingAs($member)->get("/projects/{$project->id}/issues")->assertOk()->assertSee('resolved')->assertSee('Outside project scope.');
     }
 

@@ -27,6 +27,9 @@
     <a class="workspace-nav-link" href="{{ route('admin.invitations.index') }}" @if (request()->routeIs('admin.invitations.*')) aria-current="page" @endif>
         <x-workspace-icon name="officer" /> Field Officer invitations
     </a>
+    <a class="workspace-nav-link" href="{{ route('admin.audit-logs.index') }}" @if (request()->routeIs('admin.audit-logs.*')) aria-current="page" @endif>
+        <x-workspace-icon name="overview" /> Audit Log
+    </a>
     <p class="workspace-nav-label">Projects</p>
     <a class="workspace-nav-link" href="{{ route('admin.projects.index') }}" @if (request()->routeIs('admin.projects.*')) aria-current="page" @endif>
         <x-workspace-icon name="project" /> Projects and monitoring

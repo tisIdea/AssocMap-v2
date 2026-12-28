@@ -241,6 +241,8 @@ class MembershipApplicationSubmissionTest extends TestCase
         $row = DB::table('membership_applications')->first();
         $this->assertSame($response->json('reference'), $row->reference);
         $this->assertSame('submitted', $row->status);
+        // Public applications record a stable subject without applicant details.
+        $this->assertDatabaseHas('audit_logs', ['event' => 'membership.application_submitted', 'subject_id' => (string) $row->id, 'actor_id' => null, 'old_values' => null, 'new_values' => null]);
         $this->assertStringNotContainsString('Maria', $row->encrypted_details);
         $details = json_decode(Crypt::decryptString($row->encrypted_details), true);
         $this->assertSame('Maria', $details['first_name']);

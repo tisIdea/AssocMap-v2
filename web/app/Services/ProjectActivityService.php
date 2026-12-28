@@ -51,11 +51,14 @@ class ProjectActivityService
                 throw ValidationException::withMessages(['project' => $review['blockers']]);
             }
 
+            $previous = $project->implementation_status;
             $project->forceFill([
                 'implementation_status' => 'Completed', 'actual_end_date' => now('Asia/Manila')->toDateString(),
                 'closed_by' => $admin->id, 'closed_at' => now(), 'final_visit_id' => $review['final_visit']->id,
                 'updated_by' => $admin->id,
             ])->save();
+            // A closure retry returns before saving or recording another successful closure.
+            app(AuditRecorder::class)->record('project.closed', 'success', 'project', (string) $project->id, ['status' => $previous], ['status' => 'Completed'], $admin);
         }, 3);
     }
 

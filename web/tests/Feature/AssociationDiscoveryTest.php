@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
-use Database\Seeders\TestAssociationSeeder;
-use Illuminate\Support\Carbon;
 use App\Services\AssociationMeetings;
+use App\Services\MembershipApplications;
+use Database\Seeders\TestAssociationSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\AssociationTestCase;
 use Tests\Support\PublicProjectSiteFixture;
 
@@ -45,8 +47,8 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $this->post($start)->assertForbidden();
         $this->get($browse)->assertOk()->assertSee('Not accepting applications');
         $this->get(route('public.application.form'))->assertRedirect(route('public.application'));
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
-        app(\App\Services\MembershipApplications::class)->submit((string) $association->id, []);
+        $this->expectException(ValidationException::class);
+        app(MembershipApplications::class)->submit((string) $association->id, []);
     }
 
     public function test_public_discovery_requires_at_least_one_project_with_an_eligible_pin(): void
@@ -129,6 +131,8 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $this->actingAs($this->officer)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertForbidden();
         $this->actingAs($this->admin)->from($adminPhotos)->post($adminPhotos, ['photo' => $image, 'caption' => 'Test project picture'])->assertRedirect($adminPhotos);
         $photo = DB::table('project_photos')->sole();
+        // Private uploads and publication transitions have distinct audit events.
+        $this->assertDatabaseHas('audit_logs', ['event' => 'project.photo_uploaded', 'subject_id' => (string) $photo->id, 'outcome' => 'success', 'new_values' => null]);
         $publicPhoto = route('public.application.photo', $photo->id);
         $profile = route('public.application.profile', [$municipality, $association]);
 
@@ -136,12 +140,24 @@ class AssociationDiscoveryTest extends AssociationTestCase
         $this->get($profile)->assertOk()->assertDontSee('Test project picture');
         $this->get(route('public.map.association', $association))->assertOk()->assertDontSee('Test project picture');
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '1'])->assertRedirect();
+        $this->patch($adminPhotos.'/'.$photo->id, ['published' => '1'])->assertRedirect();
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'project.photo_visibility_changed')->where('subject_id', (string) $photo->id)->count());
         $this->get($publicPhoto)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->get($profile)->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
         $this->get(route('public.map.association', $association))->assertOk()->assertSee('Test project picture')->assertSee($publicPhoto);
         $this->get(route('public.application.associations', $municipality))->assertOk()->assertSee($publicPhoto);
         $this->patch($adminPhotos.'/'.$photo->id, ['published' => '0'])->assertRedirect();
+        $this->assertSame(2, DB::table('audit_logs')->where('event', 'project.photo_visibility_changed')->where('subject_id', (string) $photo->id)->count());
         $this->get($publicPhoto)->assertNotFound();
+
+        if (DB::getDriverName() === 'sqlite') {
+            // Force an audit insert failure to verify the photo row and new upload are rolled back.
+            $files = Storage::disk('local')->allFiles('project-photos');
+            DB::statement("CREATE TRIGGER reject_photo_audit BEFORE INSERT ON audit_logs WHEN NEW.event = 'project.photo_uploaded' BEGIN SELECT RAISE(ABORT, 'Simulated audit failure'); END");
+            $this->post($adminPhotos, ['photo' => $image, 'caption' => 'Another photo'])->assertStatus(500);
+            $this->assertDatabaseCount('project_photos', 1);
+            $this->assertSame($files, Storage::disk('local')->allFiles('project-photos'));
+        }
     }
 
     public function test_applicant_selects_a_municipality_then_reviews_an_association_before_applying(): void

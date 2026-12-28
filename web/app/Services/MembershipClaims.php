@@ -21,6 +21,7 @@ class MembershipClaims
     {
         $email = Str::lower(trim($details['email']));
         if ($actor !== null && ! $this->ownsActiveMailbox($actor, $email)) {
+            app(AuditRecorder::class)->record('membership.claim_requested', 'denied', authenticatedActor: $actor);
             return;
         }
 
@@ -29,6 +30,7 @@ class MembershipClaims
         DB::transaction(function () use ($associationId, $name, $email, $actor): void {
             $association = Association::query()->whereNull('archived_at')->lockForUpdate()->find($associationId);
             if (! $association) {
+                app(AuditRecorder::class)->record('membership.claim_requested', 'failed', authenticatedActor: $actor);
                 return;
             }
 
@@ -37,6 +39,8 @@ class MembershipClaims
             $member = $members->first();
             if ($members->count() !== 1 || $member->user_id !== null || ! $member->contact_email
                 || Str::lower(trim($member->contact_email)) !== $email) {
+                // Keep the public response generic and omit the submitted identity from the audit entry.
+                app(AuditRecorder::class)->record('membership.claim_requested', 'failed', authenticatedActor: $actor);
                 return;
             }
 
@@ -48,6 +52,7 @@ class MembershipClaims
             $claim = DB::table('membership_claims')->where('association_id', $associationId)
                 ->where('email', $email)->lockForUpdate()->first();
             if (! $claim || $claim->completed_at || ($claim->requested_by && (int) $claim->requested_by !== $actor?->id)) {
+                app(AuditRecorder::class)->record('membership.claim_requested', 'failed', authenticatedActor: $actor);
                 return;
             }
 
@@ -58,6 +63,8 @@ class MembershipClaims
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
             ]);
             $this->sendVerificationEmail($email, $token);
+            // Record issuance against the claim ID, never its mailbox or verification token.
+            app(AuditRecorder::class)->record('membership.claim_requested', 'success', 'membership_claim', (string) $claim->id, authenticatedActor: $actor);
         }, 3);
     }
 
@@ -95,6 +102,7 @@ class MembershipClaims
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'updated_at' => now(),
             ]);
             $this->sendVerificationEmail($email, $token);
+            app(AuditRecorder::class)->record('membership.claim_approved', 'success', 'membership_claim', $id, authenticatedActor: $admin);
         }, 3);
     }
 
@@ -147,6 +155,7 @@ class MembershipClaims
                 DB::table('membership_claims')->where('id', $claim->id)->update([
                     'token_hash' => null, 'completed_at' => now(), 'updated_at' => now(),
                 ]);
+                app(AuditRecorder::class)->record('membership.claim_completed', 'success', 'membership_claim', (string) $claim->id, authenticatedActor: $owner);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['claim' => 'This claim could not be linked. Sign in if you already have an account or contact the administrator.']);

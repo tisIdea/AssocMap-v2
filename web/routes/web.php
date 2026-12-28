@@ -103,6 +103,7 @@ Route::get('/account/email-change/{side}/{token}', [AccountSecurityController::c
 Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::class, 'confirmEmail'])
     ->whereIn('side', ['old', 'new'])->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,email-change-confirm')->name('account.email.apply');
 
+// Global audit data requires a real authenticated administrator, including during local previews.
 Route::middleware(['auth:web', 'system-admin'])->prefix('admin/audit-logs')->name('admin.audit-logs.')->group(function () {
     Route::get('/', [AdminAuditLogController::class, 'index'])->name('index');
     Route::get('/{id}', [AdminAuditLogController::class, 'show'])->whereUuid('id')->name('show');

@@ -58,6 +58,8 @@ class AssociationRegistrationService
             $this->createFirstAssignment($association, $officer, $slot, $today);
             $president = $this->saveApprovedRoster($association, $members, $presidentRow, $today);
             $this->appointInitialPresident($association, $president, $currentActor, $today);
+            // One event represents the complete roster import and initial assignment transaction.
+            app(AuditRecorder::class)->record('association.established', 'success', 'association', (string) $association->id, authenticatedActor: $currentActor);
 
             return $association;
         }, 3);

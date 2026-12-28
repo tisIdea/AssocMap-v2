@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\AssociationQueryFailure;
+use App\Exceptions\WorkflowAuditFailure;
 use App\Exceptions\ServiceFailureResponse;
 use App\Http\Controllers\ConnectionStatusController;
 use App\Http\Middleware\DevelopmentPreview;
@@ -34,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(AuthenticatesRequests::class, DevelopmentPreview::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Record bounded workflow failures before the existing response renderers handle them.
+        $exceptions->render(WorkflowAuditFailure::render(...));
         $exceptions->report(AssociationQueryFailure::report(...));
         $exceptions->render(AssociationQueryFailure::render(...));
         $exceptions->render(ServiceFailureResponse::render(...));

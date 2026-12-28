@@ -26,7 +26,11 @@ class MembershipApplications
             $president = $this->access->lockActor($actor, null);
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->requirePresident($president, $association->id);
+            $previous = (bool) $association->membership_applications_open;
             $association->forceFill(['membership_applications_open' => $open])->save();
+            if ($previous !== $open) {
+                app(AuditRecorder::class)->record('membership.intake_changed', 'success', 'association', (string) $association->id, ['open' => $previous], ['open' => $open], $president);
+            }
         }, 3);
     }
 
@@ -53,6 +57,9 @@ class MembershipApplications
                 'consented_at' => AssociationMeetings::databaseInstant(now()),
             ]);
 
+            // The application ID is sufficient; applicant details and tracking secrets stay private.
+            app(AuditRecorder::class)->record('membership.application_submitted', 'success', 'membership_application', (string) $id);
+
             return ['id' => $id, 'status' => 'submitted'];
         }, 3);
     }
@@ -73,6 +80,7 @@ class MembershipApplications
 
             // Verification records the Field Officer's check; only an association decision approves membership.
             $application = DB::table('membership_applications')->where('id', $id)->firstOrFail();
+            app(AuditRecorder::class)->record('membership.application_verified', 'success', 'membership_application', (string) $id, ['status' => 'submitted'], ['status' => 'verified'], $officer);
             return ['id' => $application->id, 'status' => 'verified'];
         }, 3);
     }
@@ -103,6 +111,8 @@ class MembershipApplications
                     'applicant_decline_reason_code' => $reason->value,
                 ]);
             }
+
+            app(AuditRecorder::class)->record('membership.application_decided', 'success', 'membership_application', (string) $id, ['status' => $application->status], ['status' => $status], $reviewer);
 
             return ['id' => $application->id, 'status' => $status];
         }, 3);

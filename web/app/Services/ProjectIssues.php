@@ -36,9 +36,13 @@ class ProjectIssues
             }
             $this->access->requireOpenProject($project);
 
-            return $official
+            $id = $official
                 ? $this->createIssue($project, $member->id, $data)
                 : DB::table('project_issue_reports')->insertGetId($data + ['project_id' => $project->id, 'reported_by' => $member->id]);
+            // Keep issue narratives in their authorized workflow tables, outside the audit log.
+            app(AuditRecorder::class)->record($official ? 'operation.issue_logged' : 'operation.issue_reported', 'success', $official ? 'project_issue' : 'project_issue_report', (string) $id, authenticatedActor: $member);
+
+            return $id;
         }, 3);
     }
 
@@ -69,6 +73,7 @@ class ProjectIssues
                 'status' => $status, 'issue_id' => $issue, 'reviewed_by' => $secretary->id,
                 'reviewed_at' => now(), 'review_reason' => $data['review_reason'] ?? null,
             ]);
+            app(AuditRecorder::class)->record('operation.issue_reviewed', 'success', 'project_issue_report', (string) $report->id, ['status' => $report->status], ['status' => $status], $secretary);
         }, 3);
     }
 
@@ -96,7 +101,13 @@ class ProjectIssues
                 return;
             }
             $this->access->requireOpenProject($project);
-            $this->official($project)->where('id', $issueId)->update($this->investigationChanges($issue, $data, $officer));
+            $changes = $this->investigationChanges($issue, $data, $officer);
+            $this->official($project)->where('id', $issueId)->update($changes);
+            $resolved = isset($data['resolution']);
+            // Preserve the existing timestamp update while omitting duplicate investigation events.
+            if ($resolved || $changes['corrective_action'] !== $issue->corrective_action || (string) $issue->investigated_by !== (string) $officer->id) {
+                app(AuditRecorder::class)->record($resolved ? 'operation.issue_resolved' : 'operation.issue_investigated', 'success', 'project_issue', $issueId, ['resolved' => false], ['resolved' => $resolved], $officer);
+            }
         }, 3);
     }
 

@@ -27,7 +27,11 @@ class AssociationOfficerService
 
             $this->closePreviousTerms($currentAssociation, $currentMembership, $today, $position);
 
-            return $this->createTerm($currentMembership, $currentActor, $today, $position);
+            $term = $this->createTerm($currentMembership, $currentActor, $today, $position);
+            // The appointment closes prior terms and records the replacement atomically.
+            app(AuditRecorder::class)->record('association.officer_appointed', 'success', 'officer_term', (string) $term->id, after: ['position' => $position], authenticatedActor: $currentActor);
+
+            return $term;
         }, 3);
     }
 

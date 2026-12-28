@@ -22,6 +22,9 @@ class AssociationRecordsTest extends AssociationTestCase
             ->patch($url, ['description' => str_repeat('a', 2001)])->assertSessionHasErrors('description');
         $this->patch($url, ['description' => 'Community aquaculture'])->assertRedirect('/admin/associations/'.$association->id);
         $this->assertDatabaseHas('associations', ['id' => $association->id, 'description' => 'Community aquaculture']);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'association.description_changed', 'actor_id' => (string) $this->admin->id, 'subject_id' => (string) $association->id, 'old_values' => null, 'new_values' => null]);
+        $this->patch($url, ['description' => 'Community aquaculture'])->assertRedirect('/admin/associations/'.$association->id);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'association.description_changed')->where('outcome', 'success')->count());
         $this->get('/admin/associations/'.$association->id)->assertSee('Community aquaculture');
     }
 
@@ -44,6 +47,35 @@ class AssociationRecordsTest extends AssociationTestCase
         $this->assertSame($this->admin->id, $project->created_by);
         $this->assertNotNull($project->created_at);
         $this->assertNotNull($project->updated_at);
+    }
+
+    public function test_preview_denial_does_not_persist_an_audit_event(): void
+    {
+        config(['app.env' => 'local']);
+        $association = $this->existingAssociation(1);
+        $this->actingAs($this->admin)->withSession(['development_preview' => true])
+            ->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->patch('http://localhost/admin/associations/'.$association->id.'/description', ['description' => 'Preview'])
+            ->assertForbidden();
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_audit_storage_failure_preserves_the_validation_response(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('This simulated missing table uses the isolated SQLite transaction.');
+        }
+        $association = $this->existingAssociation(1);
+        Log::spy();
+        // Simulate missing storage only on the guarded disposable test database.
+        DB::statement('DROP TABLE audit_logs');
+        $this->actingAs($this->admin)->patchJson('/admin/associations/'.$association->id.'/description', ['description' => str_repeat('a', 2001)])
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        Log::shouldHaveReceived('warning')->with('Workflow audit failure could not be stored.', ['event' => 'association.description_changed', 'outcome' => 'failed'])->once();
+        $this->actingAs($this->officer)->patchJson('/admin/associations/'.$association->id.'/description', ['description' => 'Denied'])
+            ->assertForbidden();
+        $this->assertGuest();
+        Log::shouldHaveReceived('warning')->with('Administrator access denial could not be stored in the audit log.')->once();
     }
 
     public function test_only_an_admin_can_update_contact_values_within_the_member_association(): void

@@ -9,6 +9,8 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use PDOException;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSystemAdministrator
@@ -24,7 +26,15 @@ class EnsureSystemAdministrator
         $currentUser = $user?->newQuery()->useWritePdo()->find($user->getAuthIdentifier());
 
         if (! $this->isActiveSystemAdministrator($currentUser)) {
-            app(AuditRecorder::class)->record('access.admin_denied', 'denied');
+            $request->attributes->set('admin_audit_denied', true);
+            try {
+                // Classify audit read denials specifically, once, before invalidating the session.
+                $event = $request->routeIs('admin.audit-logs.index', 'admin.audit-logs.show') ? 'audit.viewed' : 'access.admin_denied';
+                app(AuditRecorder::class)->record($event, 'denied');
+            } catch (PDOException) {
+                // An audit outage must not prevent the unauthorized session from ending.
+                Log::warning('Administrator access denial could not be stored in the audit log.');
+            }
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

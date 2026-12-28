@@ -33,8 +33,16 @@ class ProjectSchedule
             $this->access->requireOpenProject($project);
             $this->preserveCompletion($previous, $change);
             $id = $this->persist($project, $recorder, $previous, $change);
+            $current = $rows->where('id', $id)->firstOrFail();
             if ($change->type === ProjectActivityType::Delivery && $change->status() === 'completed') {
-                $this->cycles->startForDelivery($project, $rows->where('id', $id)->firstOrFail());
+                $this->cycles->startForDelivery($project, $current, $recorder);
+            }
+            // Receipt replays return above; identical updates also avoid a second success event.
+            if ($previous === null || Arr::except((array) $previous, ['updated_at']) !== Arr::except((array) $current, ['updated_at'])) {
+                $delivery = $change->type === ProjectActivityType::Delivery;
+                $fields = $delivery ? ['status', 'quantity'] : ['status'];
+                app(AuditRecorder::class)->record($delivery ? 'operation.delivery_saved' : 'operation.training_saved', 'success', $delivery ? 'project_delivery' : 'project_training', (string) $id,
+                    $previous === null ? [] : Arr::only((array) $previous, $fields), Arr::only((array) $current, $fields), $recorder);
             }
 
             return $id;
@@ -128,9 +136,12 @@ class ProjectSchedule
                 throw ValidationException::withMessages(['membership_ids' => 'All attendees must belong to this association on the training date.']);
             }
 
-            DB::table('training_attendance')->insertOrIgnore($members->map(fn ($id) => [
+            $inserted = DB::table('training_attendance')->insertOrIgnore($members->map(fn ($id) => [
                 'training_id' => $training->id, 'membership_id' => $id, 'recorded_by' => $recorder->id,
             ])->all());
+            if ($inserted > 0) {
+                app(AuditRecorder::class)->record('operation.training_attendance_recorded', 'success', 'project_training', (string) $training->id, authenticatedActor: $recorder);
+            }
         }, 3);
     }
 

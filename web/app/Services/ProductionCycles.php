@@ -13,7 +13,7 @@ class ProductionCycles
 {
     public function __construct(private AssociationWorkflowAccess $access) {}
 
-    public function startForDelivery(Project $project, stdClass $delivery): void
+    public function startForDelivery(Project $project, stdClass $delivery, User $recorder): void
     {
         if ($delivery->stock_type === null) {
             return;
@@ -30,24 +30,36 @@ class ProductionCycles
         }
 
         $started = CarbonImmutable::parse($delivery->delivered_on, 'Asia/Manila');
-        DB::table('project_production_cycles')->insertOrIgnore([
+        $inserted = DB::table('project_production_cycles')->insertOrIgnore([
             'project_id' => $project->id,
             'delivery_id' => $delivery->id,
             'started_on' => $delivery->delivered_on,
             'window_starts_on' => $commodity?->harvest_start_days === null ? null : $started->addDays($commodity->harvest_start_days)->toDateString(),
             'window_ends_on' => $commodity?->harvest_end_days === null ? null : $started->addDays($commodity->harvest_end_days)->toDateString(),
         ]);
+        if ($inserted > 0) {
+            // The existing delivery uniqueness constraint also makes the cycle audit safe on retries.
+            $id = DB::table('project_production_cycles')->where('delivery_id', $delivery->id)->value('id');
+            app(AuditRecorder::class)->record('operation.cycle_started', 'success', 'production_cycle', (string) $id, authenticatedActor: $recorder);
+        }
     }
 
     public function configureDefault(User $actor, int $commodity, array $data): void
     {
         DB::transaction(function () use ($actor, $commodity, $data): void {
-            $this->access->lockActor($actor, 'system_admin');
-            DB::table('commodities')->where('id', $commodity)->lockForUpdate()->firstOrFail();
-            DB::table('commodities')->where('id', $commodity)->update([
+            $admin = $this->access->lockActor($actor, 'system_admin');
+            $previous = DB::table('commodities')->where('id', $commodity)->lockForUpdate()->firstOrFail();
+            $values = [
                 'harvest_start_days' => $data['harvest_start_days'] ?? null,
                 'harvest_end_days' => $data['harvest_end_days'] ?? null,
-            ]);
+            ];
+            DB::table('commodities')->where('id', $commodity)->update($values);
+            $current = DB::table('commodities')->where('id', $commodity)->firstOrFail();
+            if ($previous->harvest_start_days !== $current->harvest_start_days || $previous->harvest_end_days !== $current->harvest_end_days) {
+                app(AuditRecorder::class)->record('operation.harvest_window_changed', 'success', 'commodity', (string) $commodity,
+                    ['harvest_start_days' => $previous->harvest_start_days, 'harvest_end_days' => $previous->harvest_end_days],
+                    ['harvest_start_days' => $current->harvest_start_days, 'harvest_end_days' => $current->harvest_end_days], $admin);
+            }
         }, 3);
     }
 
@@ -67,6 +79,11 @@ class ProductionCycles
                 'target_recorded_by' => $recorder->id,
                 'target_recorded_at' => now(),
             ]);
+            $current = $this->find($project, $cycleId);
+            if ($cycle->target_kg !== $current->target_kg || $cycle->window_starts_on !== $current->window_starts_on || $cycle->window_ends_on !== $current->window_ends_on) {
+                app(AuditRecorder::class)->record('operation.production_target_changed', 'success', 'production_cycle', (string) $cycle->id,
+                    ['target_kg' => $cycle->target_kg], ['target_kg' => $current->target_kg], $recorder);
+            }
         }, 3);
     }
 

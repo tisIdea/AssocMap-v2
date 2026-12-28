@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
+// Verifies audit constraints and immutability on guarded disposable databases.
 class AuditLogMigrationTest extends TestCase
 {
     protected function setUp(): void

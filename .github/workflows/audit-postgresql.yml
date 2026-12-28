@@ -10,6 +10,18 @@ on:
       - 'web/tests/Feature/AuditLogBackendTest.php'
       - 'web/tests/Feature/AccountSecurityTest.php'
       - 'web/tests/Feature/FieldOfficerAccountTest.php'
+      - 'web/tests/Feature/AssociationRecordsTest.php'
+      - 'web/tests/Feature/EstablishAssociationTest.php'
+      - 'web/tests/Feature/MembershipApplicationSubmissionTest.php'
+      - 'web/tests/Feature/MembershipAccountTest.php'
+      - 'web/tests/Feature/AssociationOperationsTest.php'
+      - 'web/tests/Feature/AdminRecordsTest.php'
+      - 'web/tests/Feature/AssociationDiscoveryTest.php'
+      - 'web/tests/Feature/ProjectSiteAuditTest.php'
+      - 'web/tests/Feature/CoreBackendSmokeTest.php'
+      - 'web/tests/Feature/ProjectMonitoringTest.php'
+      - 'web/bootstrap/app.php'
+      - 'web/app/Exceptions/**'
       - 'web/app/Services/**'
       - 'web/app/Http/**'
       - 'web/tests/Support/**'
@@ -28,7 +40,8 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        # PostGIS provides the same geometry functions used by the project site migration.
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_DB: assocmap_roster_test
           POSTGRES_USER: assocmap_roster_test
@@ -56,5 +69,19 @@ jobs:
       # The existing PHPUnit guard accepts only the disposable loopback database.
       - name: Verify audit migration and PostgreSQL protections
         run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/AuditLogMigrationTest.php
+      - name: Verify GIS audit on isolated PostGIS
+        run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/ProjectSiteAuditTest.php
       - name: Verify audit backend and account workflows with isolated SQLite
         run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AuditLogBackendTest.php tests/Feature/AccountSecurityTest.php tests/Feature/FieldOfficerAccountTest.php
+      - name: Verify association and membership workflows with isolated SQLite
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AssociationRecordsTest.php tests/Feature/EstablishAssociationTest.php tests/Feature/MembershipApplicationSubmissionTest.php tests/Feature/MembershipAccountTest.php tests/Feature/AssociationOperationsTest.php
+      - name: Verify project registration and photo workflows with isolated SQLite
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AdminRecordsTest.php tests/Feature/AssociationDiscoveryTest.php
+      - name: Verify blocked project closure is audited
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/CoreBackendSmokeTest.php --filter test_pending_reports_and_official_issues_are_independent_closure_blockers
+      # Exercise the actual assigned-officer authorization on the private download route.
+      - name: Verify private applicant document access is audited
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/CoreBackendSmokeTest.php --filter test_public_submission_enters_the_existing_officer_review_workflow
+      # Exercise monitoring routes without using a hosted project or live accounts.
+      - name: Verify monitoring and operations on isolated SQLite
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/ProjectMonitoringTest.php tests/Feature/CoreBackendSmokeTest.php --filter 'ProjectMonitoringTest|test_staff_record_delivery_training_attendance_and_monitoring_against_targets'
