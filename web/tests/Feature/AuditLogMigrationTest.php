@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Services\AuditLogQuery;
+use App\Services\AuditRecorder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,6 +78,20 @@ class AuditLogMigrationTest extends TestCase
         DB::table('audit_logs')->insert($this->entry());
         $this->expectException(QueryException::class);
         DB::statement('TRUNCATE assocmap.audit_logs');
+    }
+
+    public function test_postgresql_audit_instants_ignore_session_timezone(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Requires the isolated PostgreSQL runner.');
+        }
+        // Simulate a non-UTC server session without changing the database configuration.
+        DB::statement("SET LOCAL TIME ZONE 'America/New_York'");
+        app(AuditRecorder::class)->record('auth.login', 'success');
+        $instant = DB::scalar('SELECT extract(epoch from occurred_at) FROM assocmap.audit_logs LIMIT 1');
+        $this->assertEqualsWithDelta(now('UTC')->timestamp, (float) $instant, 3);
+        $filters = ['anchor_at' => now('UTC')->addSecond()->format('Y-m-d H:i:s.u'), 'anchor_id' => 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'from' => now('Asia/Manila')->toDateString(), 'to' => now('Asia/Manila')->toDateString()];
+        $this->assertSame(1, app(AuditLogQuery::class)->filtered($filters)->count());
     }
 
     private function entry(): array

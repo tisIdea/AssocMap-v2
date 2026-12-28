@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Record bounded workflow failures before the existing response renderers handle them.
         $exceptions->render(WorkflowAuditFailure::render(...));
+        $exceptions->report(WorkflowAuditFailure::report(...));
         $exceptions->report(AssociationQueryFailure::report(...));
         $exceptions->render(AssociationQueryFailure::render(...));
         $exceptions->render(ServiceFailureResponse::render(...));

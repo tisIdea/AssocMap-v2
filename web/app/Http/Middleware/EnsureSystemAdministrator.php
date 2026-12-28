@@ -29,7 +29,11 @@ class EnsureSystemAdministrator
             $request->attributes->set('admin_audit_denied', true);
             try {
                 // Classify audit read denials specifically, once, before invalidating the session.
-                $event = $request->routeIs('admin.audit-logs.index', 'admin.audit-logs.show') ? 'audit.viewed' : 'access.admin_denied';
+                $event = match (true) {
+                    $request->routeIs('admin.audit-logs.export') => 'audit.exported',
+                    $request->routeIs('admin.audit-logs.index', 'admin.audit-logs.show') => 'audit.viewed',
+                    default => 'access.admin_denied',
+                };
                 app(AuditRecorder::class)->record($event, 'denied');
             } catch (PDOException) {
                 // An audit outage must not prevent the unauthorized session from ending.

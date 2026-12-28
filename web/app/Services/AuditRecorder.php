@@ -26,6 +26,7 @@ final class AuditRecorder
         'access.admin_denied' => ['accounts_access', []],
         'account.status_changed' => ['accounts_access', ['is_active' => 'boolean']],
         'audit.viewed' => ['accounts_access', []],
+        'audit.exported' => ['accounts_access', []],
         'membership.document_accessed' => ['associations', []],
         'association.established' => ['associations', []],
         'association.description_changed' => ['associations', []],
@@ -82,6 +83,9 @@ final class AuditRecorder
 
         DB::table('audit_logs')->insert([
             'id' => (string) Str::uuid7(),
+            // SQLite's CURRENT_TIMESTAMP has only second precision; use UTC microseconds for new events.
+            // PostgreSQL interprets offset-free input in its session timezone.
+            'occurred_at' => now('UTC')->format(DB::getDriverName() === 'pgsql' ? 'Y-m-d H:i:s.uP' : 'Y-m-d H:i:s.u'),
             'category' => $category,
             'event' => $event,
             'outcome' => $outcome,

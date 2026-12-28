@@ -22,6 +22,8 @@ export default defineConfig({
                 'resources/css/public.css',
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/records.css',
+                'resources/css/admin/audit.css',
+                'resources/js/audit-panel.js',
                 'resources/css/workspace.css',
                 'resources/css/reporting-preview.css',
                 'resources/js/reporting-preview.js',

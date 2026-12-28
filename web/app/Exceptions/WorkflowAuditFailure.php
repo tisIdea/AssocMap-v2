@@ -7,6 +7,7 @@ use App\Services\AuditRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 use PDOException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -16,6 +17,9 @@ final class WorkflowAuditFailure
 {
     private const EVENTS = [
         'admin.audit-logs.index' => 'audit.viewed',
+        'login.store' => 'auth.login',
+        'account.login.store' => 'auth.login',
+        'admin.audit-logs.export' => 'audit.exported',
         'membership-applications.document' => 'membership.document_accessed',
         'admin.audit-logs.show' => 'audit.viewed',
         'admin.associations.store' => 'association.established',
@@ -67,6 +71,29 @@ final class WorkflowAuditFailure
         'projects.production.uses' => 'operation.harvest_use_saved',
         'projects.production.uses.update' => 'operation.harvest_use_saved',
     ];
+
+    public static function report(Throwable $exception): ?bool
+    {
+        $event = self::EVENTS[request()->route()?->getName()] ?? null;
+        if ($event === null) {
+            return null;
+        }
+        for ($failure = $exception; $failure !== null; $failure = $failure->getPrevious()) {
+            $category = match (true) {
+                $failure instanceof PDOException => 'database',
+                $failure instanceof FilesystemException => 'storage',
+                default => null,
+            };
+            if ($category !== null) {
+                // Do not retry a failing database or pass exception text and request data to logs.
+                Log::warning('Audit workflow encountered an infrastructure failure.', ['event' => $event, 'category' => $category]);
+
+                return false;
+            }
+        }
+
+        return null;
+    }
 
     public static function render(Throwable $exception, Request $request): void
     {

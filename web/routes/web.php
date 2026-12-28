@@ -106,10 +106,13 @@ Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::
 // Global audit data requires a real authenticated administrator, including during local previews.
 Route::middleware(['auth:web', 'system-admin'])->prefix('admin/audit-logs')->name('admin.audit-logs.')->group(function () {
     Route::get('/', [AdminAuditLogController::class, 'index'])->name('index');
+    Route::get('/export', \App\Http\Controllers\AdminAuditExportController::class)->middleware('throttle:10,1')->name('export');
     Route::get('/{id}', [AdminAuditLogController::class, 'show'])->whereUuid('id')->name('show');
 });
 
 Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(function () {
+    // Record history follows the same administrator authorization as project details.
+    Route::get('/admin/projects/{project}/history', \App\Http\Controllers\AdminProjectHistoryController::class)->whereNumber('project')->name('admin.projects.history');
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
     Route::post('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'store'])->middleware('throttle:10,1')->name('admin.invitations.store');
@@ -204,6 +207,8 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
     });
 
 Route::middleware('auth:web')->group(function () {
+    // Login history is always scoped to the signed-in account.
+    Route::get('/account/login-history', \App\Http\Controllers\AccountLoginHistoryController::class)->name('account.login-history');
     Route::get('/gis', [GisWorkspaceController::class, 'show'])->name('gis.index');
     Route::get('/gis/locations/{site}', [GisWorkspaceController::class, 'show'])->whereNumber('site')->name('gis.locations.show');
     Route::get('/account/security', [AccountSecurityController::class, 'edit'])->name('account.security');

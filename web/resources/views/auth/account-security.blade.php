@@ -6,6 +6,7 @@
 @section('title', 'Account security')
 @section('content')
     <h1>Account security</h1>
+    <p><a href="{{ route('account.login-history') }}">My login history</a></p>
     @if (session('status')) <p role="status">{{ session('status') }}</p> @endif
     @foreach ($errors->all() as $error) <p class="error" role="alert">{{ $error }}</p> @endforeach
 

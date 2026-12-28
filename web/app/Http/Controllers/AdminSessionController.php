@@ -46,6 +46,7 @@ class AdminSessionController extends Controller
         if (! $signedIn) {
             // An unsuccessful attempt cannot establish the identity of its actor.
             $audit->record('auth.login', 'failed');
+
             return redirect()->route($loginRoute)->withErrors([
                 'email' => self::FAILURE_MESSAGE,
             ])->onlyInput('email');
@@ -53,7 +54,15 @@ class AdminSessionController extends Controller
 
         $request->session()->regenerate();
         $user = $guard->user();
-        $audit->record('auth.login', 'success', 'user', (string) $user->getAuthIdentifier());
+        try {
+            $audit->record('auth.login', 'success', 'user', (string) $user->getAuthIdentifier());
+        } catch (\Throwable $failure) {
+            // A successful session must not survive if its mandatory audit entry failed.
+            $guard->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            throw $failure;
+        }
         $time = now('Asia/Manila')->format('M j, Y g:i a T');
         SendAccountMail::deliver($user->email, 'New sign-in to your AssocMap account',
             "Your account signed in on {$time}. If you do not recognize this sign-in, reset your password and contact your AssocMap administrator.");

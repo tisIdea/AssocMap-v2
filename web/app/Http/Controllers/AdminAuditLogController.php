@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AuditLogFilterRequest;
+use App\Services\AuditLogQuery;
 use App\Services\AuditRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 // Serves the private administrator audit list and individual entries.
 class AdminAuditLogController extends Controller
@@ -16,24 +16,14 @@ class AdminAuditLogController extends Controller
     public function index(AuditLogFilterRequest $request): JsonResponse|Response
     {
         $filters = $request->validated();
-        $query = DB::table('audit_logs')->select(['id', 'occurred_at', 'category', 'event', 'outcome', 'actor_id', 'actor_name', 'actor_role', 'subject_type', 'subject_id', 'subject_label']);
-        // Limit newer UUIDv7 entries during navigation; concurrent commits may still shift pages.
-        $filters['before_id'] ??= (string) Str::uuid7();
-        $query->where('id', '<', $filters['before_id']);
-        foreach (['category', 'outcome', 'event', 'actor_id'] as $field) {
-            if (isset($filters[$field])) {
-                $query->where($field, $filters[$field]);
-            }
+        // A server-issued upper time bound exists even when the current filter returns no rows.
+        if (! isset($filters['anchor_at'])) {
+            $filters['anchor_at'] = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
+            $filters['anchor_id'] = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
         }
-        if (isset($filters['from'])) {
-            // Date filters follow Philippine calendar days while stored timestamps use UTC.
-            $query->where('occurred_at', '>=', Carbon::parse($filters['from'], 'Asia/Manila')->startOfDay()->utc());
-        }
-        if (isset($filters['to'])) {
-            $query->where('occurred_at', '<', Carbon::parse($filters['to'], 'Asia/Manila')->addDay()->startOfDay()->utc());
-        }
-
-        $entries = $query->orderByDesc('occurred_at')->orderByDesc('id')->paginate(25)->appends($filters);
+        // Keyset navigation uses both time and ID so inserts cannot shift later pages.
+        $entries = app(AuditLogQuery::class)->filtered($filters)->cursorPaginate(25);
+        $entries->appends($filters);
         // Record access after reading so this request cannot appear in its own results.
         app(AuditRecorder::class)->record('audit.viewed', 'success');
 
@@ -53,6 +43,7 @@ class AdminAuditLogController extends Controller
 
         if (! $request->expectsJson()) {
             $filters = $request->validated();
+
             return response()->view('admin.audit.show', compact('entry', 'filters'))->header('Cache-Control', 'no-store, private');
         }
 

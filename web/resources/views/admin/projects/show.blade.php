@@ -3,6 +3,7 @@
 @section('title', $project->project_name)
 
 @section('content')
+    <nav aria-label="Project pages"><span aria-current="page">Details</span> <a href="{{ route('admin.projects.history', $project) }}">History</a></nav>
     <p class="admin-record-back"><a href="{{ route('admin.projects.index') }}">Back to Projects</a></p>
     <x-admin.feedback heading="The change could not be saved." />
     <header class="dashboard-heading">

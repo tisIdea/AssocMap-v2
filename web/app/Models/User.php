@@ -14,6 +14,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    // Supabase uses UUID account IDs; preserving them as strings also supports older numeric IDs.
+    protected $keyType = 'string';
+
     /**
      * The attributes that are mass assignable.
      *
