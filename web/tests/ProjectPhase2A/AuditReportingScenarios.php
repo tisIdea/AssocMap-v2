@@ -77,6 +77,28 @@ trait AuditReportingScenarios
         $this->actingAs($this->admin)->getJson('/admin/reports')->assertForbidden();
     }
 
+    public function test_phase7g_audit_log_keeps_filters_and_shows_only_safe_changes(): void
+    {
+        $this->admin->first_name = '<em>Synthetic</em>';
+        app(AuditRecorder::class)->record('membership.intake_changed', 'success', 'association', $this->association->id,
+            ['open' => false], ['open' => true, 'password' => 'private-value'], $this->admin);
+        $id = DB::table('audit_logs')->where('actor_id', $this->admin->id)->where('event', 'membership.intake_changed')->sole()->id;
+        $filters = ['category' => 'associations', 'actor_id' => $this->admin->id, 'outcome' => 'success', 'q' => 'intake'];
+        $page = $this->actingAs($this->admin)->get(route('admin.workspace.audit-log', $filters))->assertOk()
+            ->assertSee('<h1>Audit Log</h1>', false)->assertSee('Membership Intake Changed')
+            ->assertSee('<em>Synthetic</em>')->assertDontSee('<em>Synthetic</em>', false)
+            ->assertSee('Remove actor filter')->assertSee('data-audit-detail', false);
+        $snapshot = $page->viewData('filters');
+        $page->assertSee(route('admin.workspace.audit-log', array_diff_key($snapshot, ['anchor_at' => true])))
+            ->assertSee(route('admin.audit-logs.export', $snapshot))
+            ->assertSee(route('admin.audit-logs.show', ['id' => $id] + $snapshot));
+        $this->get(route('admin.audit-logs.show', ['id' => $id] + $snapshot))->assertOk()
+            ->assertSee(route('admin.workspace.audit-log', $snapshot))->assertSee('data-audit-entry', false)
+            ->assertSeeInOrder(['Before', 'After', 'Open', 'No', 'Yes'])->assertDontSee('private-value');
+        $this->get(route('admin.workspace.audit-log', ['outcome' => 'denied'] + $snapshot))->assertOk()
+            ->assertSee('No activity matches these filters.')->assertDontSee('Export CSV');
+    }
+
     public function test_phase7g_audit_anchor_csv_and_transaction_integrity(): void
     {
         $audit = app(AuditRecorder::class);
@@ -129,6 +151,54 @@ trait AuditReportingScenarios
             $this->assertGuest();
         } finally {
             DB::rollBack();
+        }
+    }
+
+    public function test_phase7g_report_ui_respects_workspace_and_officer_visibility(): void
+    {
+        $project = $this->approve();
+        $filters = ['tab' => 'reports', 'project' => $project->id, 'period' => 'quarterly'];
+        foreach ([
+            [$this->admin, 'admin', true, true],
+            [$this->fo, 'field-officer', true, true],
+            [$this->dashboardOfficer('president', 'Marina'), 'member', false, false],
+            [$this->dashboardOfficer('vice_president', 'Carla'), 'member', false, false],
+            [$this->secretary, 'member', false, true],
+            [$this->dashboardOfficer('treasurer', 'Lina'), 'member', true, false],
+            [$this->formerSecretary, 'member', false, false],
+        ] as [$actor, $workspace, $finance, $inventory]) {
+            $route = $workspace.'.workspace.reports';
+            $page = $this->actingAs($actor)->get(route($route, $filters))->assertOk()
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertSee('<h1>Reports and Analytics</h1>', false)
+                ->assertSee('Jump to a section')->assertSee('Quarterly')
+                ->assertSee('Comprehensive SAAD Report')->assertSee($project->project_code);
+            $base = $page->viewData('filters');
+            $page->assertSee(route($route, ['tab' => 'timeline'] + $base));
+            if ($workspace === 'member') {
+                $page->assertDontSee('Export PDF')->assertDontSee('Export XLSX')->assertDontSee('Status history');
+            } else {
+                foreach (['pdf', 'xlsx'] as $format) {
+                    $page->assertSee(route($workspace.'.reports.export', ['format' => $format] + $base));
+                }
+            }
+            if ($finance) {
+                $page->assertSee('Sales and Revenue')->assertSee('Verified revenue (PHP)');
+            } else {
+                $page->assertDontSee('Sales and Revenue')->assertDontSee('Verified revenue (PHP)');
+            }
+            if ($inventory) {
+                $page->assertSee('Delivery Accomplishment');
+            } else {
+                $page->assertDontSee('Delivery Accomplishment');
+            }
+            $diagnostics = $this->get(route($route, ['tab' => 'diagnostics'] + $filters))->assertOk()
+                ->assertSee('Current project status')->assertSee('Activity by period');
+            if ($finance) {
+                $diagnostics->assertSee('Verified amounts by period (PHP)');
+            } else {
+                $diagnostics->assertDontSee('Verified amounts by period (PHP)');
+            }
         }
     }
 

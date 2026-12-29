@@ -1,5 +1,5 @@
 const tones = {
-    actual: '#416c90', target: '#48837c', forecast: '#7562ad', dry: '#428267', expense: '#a66d24',
+    actual: '#145a7d', target: '#48837c', forecast: '#7562ad', dry: '#428267', expense: '#ab621a',
 };
 
 function sizeCanvas(canvas) {
@@ -12,7 +12,7 @@ function sizeCanvas(canvas) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.scale(ratio, ratio);
-    ctx.font = '11px Segoe UI, Arial, sans-serif';
+    ctx.font = '12px Segoe UI, Arial, sans-serif';
     return { ctx, width, height };
 }
 
@@ -31,30 +31,31 @@ function chartModel(chart) {
 }
 
 function plotVertical(ctx, width, height, rows, series, line) {
-    const left = 38;
+    const left = 44;
     const right = 12;
-    const top = 12;
+    const top = 18;
     const bottom = height - 25;
     const usableWidth = width - left - right;
     const usableHeight = bottom - top;
     const maximum = Math.max(1, ...rows.flatMap(row => row.values.filter(value => value !== null)));
-    const maximumRounded = Math.ceil(maximum / Math.pow(10, Math.floor(Math.log10(maximum)))) * Math.pow(10, Math.floor(Math.log10(maximum)));
+    const intervals = series.length === 1 ? Math.min(4, maximum) : 4;
+    const maximumRounded = Math.ceil(maximum / intervals) * intervals;
     const step = usableWidth / Math.max(rows.length, 1);
     const x = index => left + step * (index + 0.5);
     const y = number => bottom - number / maximumRounded * usableHeight;
     ctx.fillStyle = '#53677a';
     ctx.textAlign = 'right';
-    for (let index = 0; index <= 4; index++) {
-        const value = maximumRounded * index / 4;
+    for (let index = 0; index <= intervals; index++) {
+        const value = maximumRounded * index / intervals;
         const position = y(value);
         ctx.beginPath(); ctx.moveTo(left, position); ctx.lineTo(width - right, position);
         ctx.strokeStyle = '#dce5ec'; ctx.lineWidth = 1; ctx.stroke();
         ctx.fillText(shortNumber(value), left - 5, position + 3);
     }
     ctx.textAlign = 'center';
-    const labelInterval = Math.max(1, Math.ceil(54 / step));
+    const labelInterval = Math.max(1, Math.ceil(64 / step));
     rows.forEach((row, index) => {
-        if (index % labelInterval === 0) ctx.fillText(row.label, x(index), bottom + 15, Math.max(step * labelInterval - 4, 18));
+        if (index % labelInterval === 0) ctx.fillText(row.label, Math.min(x(index), width - 32), bottom + 18, 60);
     });
     series.forEach((tone, seriesIndex) => {
         const color = tones[tone] || tones.actual;
@@ -74,16 +75,19 @@ function plotVertical(ctx, width, height, rows, series, line) {
             });
             ctx.setLineDash([]);
         } else {
-            const barWidth = Math.max(1, Math.min(22, step * 0.7 / series.length));
+            const barWidth = Math.max(1, Math.min(36, step * 0.7 / series.length));
             rows.forEach((row, index) => {
                 const value = row.values[seriesIndex];
                 if (value === null || !Number.isFinite(value)) return;
                 const start = x(index) + (seriesIndex - series.length / 2) * barWidth;
-                const barHeight = Math.max(value === 0 ? 1 : 0, bottom - y(value));
+                const barHeight = Math.max(0, bottom - y(value));
                 if (dashed) {
                     ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([4, 2]);
                     ctx.strokeRect(start + 1, bottom - barHeight, Math.max(1, barWidth - 2), barHeight); ctx.setLineDash([]);
                 } else { ctx.fillStyle = color; ctx.fillRect(start + 1, bottom - barHeight, Math.max(1, barWidth - 2), barHeight); }
+                if (series.length === 1 && step >= 42) {
+                    ctx.fillText(String(value), x(index), y(value) - 6);
+                }
             });
         }
     });
@@ -127,8 +131,16 @@ function renderChart(chart) {
 }
 
 
-const observer = new ResizeObserver(entries => entries.forEach(({target}) => renderChart(target)));
-document.querySelectorAll('[data-chart]').forEach(chart => observer.observe(chart));
+if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(entries => entries.forEach(({target}) => renderChart(target)));
+    document.querySelectorAll('[data-chart]').forEach(chart => {
+        const canvas = chart.querySelector('canvas');
+        if (!canvas.getContext('2d')) return;
+        canvas.hidden = false;
+        chart.querySelector('details').open = false;
+        observer.observe(chart);
+    });
+}
 window.addEventListener('pageshow', () => {
     const form = document.querySelector('[data-report-filters]');
     if (form) {

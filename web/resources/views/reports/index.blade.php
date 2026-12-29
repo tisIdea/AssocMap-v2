@@ -1,5 +1,7 @@
 @extends('layouts.'.$workspace)
-@section('title','Reports and Analytics')
+
+@section('title', 'Reports and Analytics')
+
 @push('styles')
     @vite('resources/css/reports.css')
 @endpush
@@ -8,102 +10,143 @@
 @endpush
 
 @section('content')
-@php
-    $tabs=['overview'=>'Overview','reports'=>'Reports','diagnostics'=>'Diagnostics','actions'=>'Follow-up actions','timeline'=>'Timeline'];
-    $tab=$filters['tab'];
-    $base=collect($filters)->except('page')->all();
-    $url=fn($params=[])=>route($workspace.'.workspace.reports',$params+$base);
-    $format=fn($value)=>$value??'Unavailable';
-    $display=isset($limitMessage)?[]:match($tab){
-        'reports'=>[$report,...$report['sections']],
-        'actions'=>[$sections['followup']],
-        'timeline'=>[$events],
-        'diagnostics'=>[$sections['commodity'],$sections['coverage'],$sections['cycles']],
-        default=>[$sections['portfolio']],
-    };
-@endphp
-<header class="dashboard-heading">
-    <div><h1>Reports and Analytics</h1><p>{{ $scope }} &middot; Dates follow Asia/Manila</p></div>
-</header>
-<div class="rp-body">
-    <nav class="rp-tabs" aria-label="Reports and analytics">
-        @foreach($tabs as $key=>$label)
-            <a class="rp-tab" href="{{ $url(['tab'=>$key]) }}" @if($tab===$key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-    </nav>
-    @if($errors->any())
-        <div role="alert">{{ $errors->first() }} <a href="{{ route($workspace.'.workspace.reports') }}">Reset filters</a></div>
-    @endif
-    <form data-report-filters class="rp-filterbar" action="{{ route($workspace.'.workspace.reports') }}" method="get">
-        <input type="hidden" name="tab" value="{{ $tab }}">
-        @if($tab==='reports')
-            <label>Report<select name="report">@foreach($types as $value=>$label)
-                <option value="{{ $value }}" @selected($filters['report']===$value)>{{ $label }}</option>
-            @endforeach</select></label>
+    @php
+        $tabs = ['overview' => 'Overview', 'reports' => 'Reports', 'diagnostics' => 'Diagnostics', 'actions' => 'Follow-up actions', 'timeline' => 'Timeline'];
+        $tab = $filters['tab'];
+        $base = Arr::except($filters, 'page');
+        $index = route($workspace.'.workspace.reports');
+        $reset = route($workspace.'.workspace.reports', Arr::only($base, ['tab', 'report']));
+        $url = fn ($params = []) => route($workspace.'.workspace.reports', $params + $base);
+        $display = isset($limitMessage) ? [] : match ($tab) {
+            'reports' => [$report, ...$report['sections']],
+            'actions' => [$sections['followup']],
+            'timeline' => [$events],
+            'diagnostics' => [$sections['commodity'], $sections['coverage'], $sections['cycles']],
+            default => [$sections['portfolio']],
+        };
+    @endphp
+
+    <div class="rp-body">
+        <header class="rp-heading">
+            <div>
+                <h1>Reports and Analytics</h1>
+                <p>{{ $scope }} &middot; Dates in Manila time</p>
+            </div>
+            @if ($tab === 'reports' && $staff && !isset($limitMessage))
+                <div class="rp-actions" role="group" aria-label="Export {{ $types[$filters['report']] }}">
+                    @foreach (config('reports.formats') as $format)
+                        <a class="workspace-button workspace-button-secondary" href="{{ route($workspace.'.reports.export', ['format' => $format] + $base) }}">
+                            <x-icon name="download" width="17" height="17" /> Export {{ strtoupper($format) }}
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </header>
+
+        <div class="workspace-card rp-controls">
+            <nav class="rp-tabs" aria-label="Reports and analytics">
+                @foreach ($tabs as $key => $label)
+                    <a href="{{ $url(['tab' => $key]) }}" @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+            @include('reports.filters')
+        </div>
+
+        @if ($errors->any() || isset($limitMessage))
+            <div class="rp-alert" role="alert">
+                {{ $limitMessage ?? $errors->first() }}
+                <a href="{{ $index }}">Reset filters</a>
+            </div>
         @endif
-        @foreach($options as $field=>$items)
-            <label>{{ ucfirst($field) }}<select name="{{ $field }}"><option value="">All</option>
-                @foreach($items as $value=>$label)<option value="{{ $value }}" @selected((string)($filters[$field]??'')===(string)$value)>{{ $label }}</option>@endforeach
-            </select></label>
-        @endforeach
-        <label>Current status<select name="status"><option value="">All</option>
-            @foreach(\App\Models\ProjectStatus::cases() as $state)<option @selected(($filters['status']??null)===$state->value)>{{ $state->value }}</option>@endforeach
-        </select></label>
-        @foreach(['from','to'] as $date)
-            <label>{{ ucfirst($date) }}<input type="date" name="{{ $date }}" value="{{ $filters[$date]??'' }}"></label>
-        @endforeach
-        <label>Group by<select name="period">@foreach(['monthly','quarterly','yearly'] as $period)
-            <option value="{{ $period }}" @selected($filters['period']===$period)>{{ ucfirst($period) }}</option>
-        @endforeach</select></label>
-        <button type="submit" class="workspace-button">Apply filters</button>
-        <a href="{{ route($workspace.'.workspace.reports',['tab'=>$tab]) }}">Reset filters</a>
-    </form>
-    @isset($limitMessage)
-        <p role="alert">{{ $limitMessage }}</p>
-    @else
-    <dl class="rp-summary">
-        @foreach($report['summary'] as [$label,$value])
-            <div><dt>{{ $label }}</dt><dd>{{ $value??'Unavailable' }}</dd></div>
-        @endforeach
-    </dl>
-    @if($projects->isEmpty())<p class="rp-empty">No approved projects match this scope.</p>@endif
-    @if($tab==='reports' && $staff)
-        <div class="rp-exports">
-            <strong>Export {{ $types[$filters['report']] }}</strong>
-            @foreach(config('reports.formats') as $formatKey)
-                <a class="workspace-button" href="{{ route($workspace.'.reports.export',['format'=>$formatKey]+$base) }}">{{ strtoupper($formatKey) }}</a>
-            @endforeach
-        </div>
-    @endif
-    @if(in_array($tab,['overview','diagnostics','timeline'],true))
-        <div class="rp-panels">
-            <section>
-                <h2>Activity by period</h2>
-                @include('reports.chart',['rows'=>$series,'series'=>['actual'=>['Recorded events','actual']]])
-                @if($series->count()<2)<p>At least two periods with activity are needed for comparison.</p>@endif
-            </section>
-            <section>
-                <h2>Current project status</h2>
-                @include('reports.chart',['rows'=>$status,'axisLabel'=>'Status','series'=>['actual'=>['Projects','actual']]])
-            </section>
-        </div>
-    @endif
-    @if($tab==='diagnostics' && $canFinance)
-        <section class="rp-section">
-            <h2>Verified amounts by period (PHP)</h2>
-            @include('reports.chart',['rows'=>$sections['amounts']['rows'],'series'=>['revenue'=>['Revenue','actual'],'expense'=>['Expenses','expense']]])
-        </section>
-    @endif
-    @if($tab==='diagnostics')
-        <p>Compare harvests within the same commodity, system, unit and weight basis. Density uses measurements saved with each cycle.</p>
-    @endif
-    @foreach($display as $table)
-        @include('reports.table')
-    @endforeach
-    <details class="rp-notes"><summary>How to read these results</summary>
-        @foreach($report['notes'] as $note)<p>{{ $note }}</p>@endforeach
-        <p>Unavailable means no recorded value. A dash indicates a field that does not apply. Monetary amounts are in Philippine pesos.</p>
-    </details>
-    @endisset
-</div>
+
+        @unless (isset($limitMessage))
+            @if ($projects->isEmpty())
+                <section class="workspace-card rp-no-projects">
+                    <x-icon name="chart" width="32" height="32" />
+                    <h2>No approved projects match this scope.</h2>
+                    @if ($options['project']->isNotEmpty())
+                        <p>Try another project or <a href="{{ $reset }}">reset the filters</a>.</p>
+                    @else
+                        <p>Reports will appear when an approved project is available to your account.</p>
+                    @endif
+                </section>
+            @else
+                <dl class="workspace-card rp-summary" aria-label="Summary for the selected scope">
+                    @foreach ($report['summary'] as [$label, $value])
+                        <div>
+                            <dt>{{ $label }}</dt>
+                            <dd @class(['rp-unavailable' => $value === null])>{{ $value ?? 'Unavailable' }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+
+                @if (in_array($tab, ['overview', 'diagnostics', 'timeline'], true))
+                    <div class="rp-panels">
+                        <section class="workspace-card rp-panel">
+                            <h2>Activity by period</h2>
+                            @include('reports.chart', [
+                                'rows' => $series, 'title' => 'Activity by period',
+                                'columns' => ['actual' => ['Recorded events', 'actual']],
+                            ])
+                            @if ($series->count() === 1)
+                                <p class="rp-hint">At least two periods with activity are needed for comparison.</p>
+                            @endif
+                        </section>
+                        <section class="workspace-card rp-panel">
+                            <h2>Current project status</h2>
+                            <p class="rp-hint">{{ number_format($projects->count()) }} {{ Str::plural('approved project', $projects->count()) }}</p>
+                            @php($counts = $status->pluck('actual', 'period'))
+                            <dl class="rp-status">
+                                @foreach (\App\Models\ProjectStatus::cases() as $state)
+                                    @php($total = $counts->get($state->value, 0))
+                                    <div>
+                                        <dt>{{ $state->value }}</dt>
+                                        <dd>
+                                            <span aria-hidden="true"><i data-state="{{ $state->value }}" style="width: {{ 100 * $total / $projects->count() }}%"></i></span>
+                                            <strong>{{ number_format($total) }}</strong>
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        </section>
+                    </div>
+                @endif
+
+                @if ($tab === 'diagnostics')
+                    @if ($canFinance)
+                        <section class="workspace-card rp-panel">
+                            <h2>Verified amounts by period (PHP)</h2>
+                            @include('reports.chart', [
+                                'rows' => $sections['amounts']['rows'], 'title' => 'Verified amounts by period (PHP)',
+                                'columns' => ['revenue' => ['Revenue', 'actual'], 'expense' => ['Expenses', 'expense']],
+                            ])
+                        </section>
+                    @endif
+                    <p class="rp-hint">Compare harvests within the same commodity, system, unit and weight basis. Density uses measurements saved with each cycle.</p>
+                @endif
+
+                @if (count($display) > 1)
+                    <details class="workspace-card rp-jump">
+                        <summary>Jump to a section ({{ count($display) }})</summary>
+                        <nav aria-label="Report sections">
+                            @foreach ($display as $table)
+                                <a href="#report-section-{{ $loop->iteration }}">{{ $table['title'] }}</a>
+                            @endforeach
+                        </nav>
+                    </details>
+                @endif
+                @foreach ($display as $table)
+                    @include('reports.table', ['sectionId' => 'report-section-'.$loop->iteration])
+                @endforeach
+            @endif
+
+            <details class="workspace-card rp-notes">
+                <summary>How to read these results</summary>
+                @foreach ($report['notes'] as $note)
+                    <p>{{ $note }}</p>
+                @endforeach
+                <p>Unavailable means no recorded value. A dash indicates a field that does not apply. Monetary amounts are in Philippine pesos.</p>
+            </details>
+        @endunless
+    </div>
 @endsection
