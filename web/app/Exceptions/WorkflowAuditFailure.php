@@ -4,6 +4,7 @@ namespace App\Exceptions;
 
 use App\Http\Middleware\DevelopmentPreview;
 use App\Services\AuditRecorder;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,8 @@ final class WorkflowAuditFailure
         'login.store' => 'auth.login',
         'account.login.store' => 'auth.login',
         'admin.audit-logs.export' => 'audit.exported',
+        // Validation and throttle rejections count for both report formats.
+        'admin.audit-logs.export.print' => 'audit.exported',
         'membership-applications.document' => 'membership.document_accessed',
         'admin.audit-logs.show' => 'audit.viewed',
         'admin.associations.store' => 'association.established',
@@ -113,8 +116,12 @@ final class WorkflowAuditFailure
 
         $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : null;
         $outcome = match (true) {
+            $event === 'audit.exported' && $exception instanceof AuthenticationException => 'denied',
             in_array($status, [403, 404], true) => 'denied',
             $exception instanceof ValidationException, in_array($status, [422, 429, 503], true) => 'failed',
+            // Track report generation failures, but do not attempt another write after a database error.
+            $event === 'audit.exported' && ($status === null || $status >= 500)
+                && ! self::hasDatabaseCause($exception) => 'failed',
             default => null,
         };
         if ($outcome !== null) {
@@ -126,5 +133,16 @@ final class WorkflowAuditFailure
                 Log::warning('Workflow audit failure could not be stored.', ['event' => $event, 'outcome' => $outcome]);
             }
         }
+    }
+
+    private static function hasDatabaseCause(Throwable $exception): bool
+    {
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof PDOException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

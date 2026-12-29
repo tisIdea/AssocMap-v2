@@ -30,7 +30,8 @@ class EnsureSystemAdministrator
             try {
                 // Classify audit read denials specifically, once, before invalidating the session.
                 $event = match (true) {
-                    $request->routeIs('admin.audit-logs.export') => 'audit.exported',
+                    // The print route is an export, including when permission is denied.
+                    $request->routeIs('admin.audit-logs.export', 'admin.audit-logs.export.print') => 'audit.exported',
                     $request->routeIs('admin.audit-logs.index', 'admin.audit-logs.show') => 'audit.viewed',
                     default => 'access.admin_denied',
                 };

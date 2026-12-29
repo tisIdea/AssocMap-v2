@@ -1,13 +1,175 @@
-/* Match the Reports navigation while keeping the detail panel readable on small screens. */
-.audit-tabs { display: flex; overflow-x: auto; gap: 2px; background: #203449; padding: 6px 10px 0; }
-.audit-tab { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%); flex: 0 0 auto; padding: 8px 25px 8px 12px; color: #fff; background: #304960; font-weight: 600; }
-.audit-tab[aria-current] { color: #1e293b; background: #edf1f5; }
-.audit-dialog { margin: 0 0 0 auto; width: min(32rem, 100%); height: 100%; max-height: 100%; border: 0; padding: 1.25rem; overflow-y: auto; }
-.audit-dialog::backdrop { background: rgb(0 0 0 / 50%); }
-.audit-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.audit-dialog dt { font-weight: 700; margin-top: .75rem; }
-.audit-dialog dd { overflow-wrap: anywhere; }
-.audit-dialog table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
-.audit-dialog th, .audit-dialog td { border-bottom: 1px solid #cbd5df; padding: .5rem; text-align: left; overflow-wrap: anywhere; }
-.audit-dialog button:focus-visible, .audit-tab:focus-visible { outline: 3px solid #2878b5; outline-offset: 2px; }
+/* Desktop audit workspace: folder tabs attach to the filter and results surface. */
+.audit-page { --audit-border: #d5e0e7; --audit-muted: #486176; --audit-navy: #203449; --audit-light: #f6f9fb; width: 100%; color: #153047; font-size: .875rem; }
+.audit-page .audit-page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.audit-page h1 { margin: 0; font-size: 1.85rem; line-height: 1.2; }
+.audit-page p { margin: .3rem 0 0; }
+.audit-page-heading p, .audit-page .audit-note { color: var(--audit-muted); }
+.audit-page .audit-note { margin: .45rem 0 .95rem; font-size: .78rem; }
+.audit-page .audit-export { flex: 0 0 auto; text-decoration: none; }
+.audit-export-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+.audit-page .audit-tabs { display: flex; overflow-x: auto; gap: 4px; background: var(--audit-navy); padding: 7px 9px 0; border-radius: 6px 6px 0 0; }
+.audit-page .audit-tab { border-radius: 5px 8px 0 0; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%); flex: 0 0 auto; padding: 7px 21px 7px 12px; color: #edf6fc; background: #304960; font-weight: 600; text-decoration: none; }
+.audit-page .audit-tab:hover { background: #3f5e78; color: white; }
+.audit-page .audit-tab[aria-current] { color: #153047; background: var(--audit-light); box-shadow: inset 0 2px #3282a4; }
+.audit-page .audit-tab:focus-visible { outline-offset: -4px; outline-color: #76c4f4; }
+.audit-workspace { padding: .8rem; border: 1px solid var(--audit-border); border-top: 0; border-radius: 0 0 6px 6px; background: var(--audit-light); }
+.audit-filters, .audit-results { background: #fff; border: 1px solid var(--audit-border); border-radius: 5px; }
+.audit-filters { padding: .65rem .75rem; margin-bottom: .8rem; }
+.audit-filter-fields { display: grid; grid-template-columns: minmax(9rem, 1.35fr) repeat(2, minmax(7rem, .85fr)) repeat(3, minmax(6rem, 1fr)) auto auto; align-items: end; gap: .45rem; }
+.audit-filter-fields label { min-width: 0; display: grid; gap: .18rem; color: var(--audit-muted); font-size: .75rem; font-weight: 650; }
+.audit-page .audit-filter-fields :is(input, select) { width: 100%; min-width: 0; height: 2.15rem; padding: 0 .42rem; color: #153047; background: #fff; border: 1px solid #9bafbd; border-radius: 4px; font: inherit; font-weight: 400; }
+.audit-page .audit-control { display: inline-flex; align-items: center; justify-content: center; padding: .25rem .55rem; min-height: 1.8rem; border: 1px solid #b5c8d6; border-radius: 4px; background: #fff; color: #175674; font: inherit; font-size: .75rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.audit-page .audit-filter-fields .audit-control { min-height: 2.15rem; }
+.audit-page .audit-apply { background: #155777; color: white; border-color: #155777; }
+.audit-page a.audit-control:hover { background: #e7f2f8; }
+.audit-page .audit-control:disabled { color: #536a7a; background: #edf2f6; }
+.audit-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .55rem; padding-top: .45rem; border-top: 1px solid var(--audit-border); color: var(--audit-muted); font-size: .75rem; }
+.audit-page .audit-chip { max-width: 100%; overflow-wrap: anywhere; padding: .13rem .48rem; background: #e7f1f7; color: #184963; border-radius: 4px; }
+.audit-table-scroll { overflow-x: auto; }
+.audit-table { width: 100%; min-width: 48rem; border-collapse: collapse; text-align: left; }
+.audit-table th { background: #edf3f7; color: #38556a; text-transform: uppercase; letter-spacing: .03em; font-size: .72rem; font-weight: 700; }
+.audit-table :is(th, td) { padding: .48rem .65rem; border-bottom: 1px solid var(--audit-border); vertical-align: middle; overflow-wrap: anywhere; }
+.audit-table :is(th, td):last-child { text-align: right; }
+.audit-table td:nth-child(1) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.audit-table td small { display: block; color: var(--audit-muted); }
+.audit-table tr:hover td { background: #f4f9fc; }
+.audit-badge { display: inline-block; padding: .14rem .45rem; border-radius: 4px; font-size: .75rem; font-weight: 650; color: #254661; background: #edf2f7; }
+.audit-action.is-projects { color: #154d69; background: #deeff8; }
+.audit-action.is-associations { color: #563b74; background: #eee7f7; }
+.audit-action.is-operations { color: #61440f; background: #f8eed8; }
+.audit-badge.is-success { background: #dff1e7; color: #185a39; }
+.audit-badge.is-failed { background: #fde8e8; color: #892a2a; }
+.audit-badge.is-denied { background: #f9eed9; color: #684709; }
+.audit-footer, .audit-footer nav { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+/* Keep disabled buttons and links on the same baseline. */
+.audit-page .audit-footer nav > .audit-control { margin: 0; }
+.audit-footer { justify-content: space-between; padding: .53rem .65rem; background: #edf3f7; color: var(--audit-muted); font-size: .78rem; }
+.audit-empty { text-align: center; padding: 2rem .75rem; }
+.audit-empty h2 { font-size: 1.15rem; }
+.audit-empty a { margin-top: .7rem; }
+.audit-errors { color: #892a2a; }
+@media (max-width: 72rem) { .audit-filter-fields { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); } }
+
+/* Reserve a full word for the outcome even when a long record competes for space. */
+.audit-table :is(th, td):nth-child(5), .audit-table td:nth-child(5) .audit-badge {
+    white-space: nowrap; overflow-wrap: normal; min-width: 5.8rem;
+}
+.audit-table td:nth-child(5) .audit-badge { min-width: auto; }
+
+/* Keep navigation reachable above long changes on narrow screens. */
+.audit-dialog {
+    margin: 0 0 0 auto; width: min(26rem, 100%); max-width: 100%; height: 100%; max-height: 100%;
+    padding: 0; border: 0; background: white; color: #18364e; overflow-y: auto; overscroll-behavior: contain;
+}
+.audit-dialog::backdrop { background: rgb(13 34 54 / 38%); }
+.audit-dialog header {
+    position: sticky; top: 0; display: flex; align-items: center; gap: .35rem;
+    padding: .7rem 1rem; background: #edf4f9; border-bottom: 1px solid #d1dfea;
+}
+.audit-dialog header button {
+    padding: 0 .55rem; min-height: 2.15rem; border-radius: .35rem; background: transparent;
+    border: 1px solid transparent; color: #135477; font-size: .875rem; font-weight: 600; cursor: pointer;
+}
+.audit-dialog header button:hover:enabled { background: white; border-color: #bfd3e1; }
+.audit-dialog header button:disabled { color: #687d8d; cursor: default; }
+.audit-dialog header [data-audit-close] { margin-left: auto; font-size: 1.4rem; line-height: 1; }
+.audit-dialog :is(button, summary):focus-visible, .audit-tab:focus-visible { outline: 3px solid #2878b5; outline-offset: 2px; }
+.audit-dialog [data-audit-content] { padding: 1.3rem; }
+.audit-entry { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.audit-entry h2 { margin: 0; font-size: 1.3rem; line-height: 1.25; font-weight: 700; }
+.audit-when { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; color: #496278; font-size: .8rem; }
+.audit-entry dl { display: grid; grid-template-columns: 5rem 1fr; gap: .6rem .5rem; margin: 1rem 0; }
+.audit-entry .audit-summary { padding: 1rem; border: 1px solid #d4e1eb; border-radius: .55rem; background: #f7fafc; margin: 1.25rem 0; }
+.audit-entry dt { color: #476076; font-weight: 600; }
+.audit-entry dd { margin: 0; }
+.audit-entry h3, .audit-entry summary { font-size: .95rem; font-weight: 650; }
+.audit-entry table { width: 100%; border-collapse: collapse; margin: .5rem 0 1.25rem; table-layout: fixed; }
+.audit-entry :is(th, td) { border-bottom: 1px solid #d4e1eb; padding: .5rem; text-align: left; vertical-align: top; }
+.audit-entry thead { background: #edf4f9; }
+.audit-entry details { border-top: 1px solid #d4e1eb; padding-top: .85rem; }
+.audit-entry summary { cursor: pointer; color: #155777; }
 @media (max-width: 40rem) { .audit-dialog { width: 100%; } }
+
+
+/* Print styles live on the standalone report so the audit workspace is unaffected. */
+.audit-print { margin: 0; background: #eef2f5; color: #20262b; font: 14px/1.4 system-ui, sans-serif; }
+.audit-print-sheet { box-sizing: border-box; max-width: 1100px; margin: 1.4rem auto; padding: 1.4rem 1.6rem; background: white; }
+.audit-print-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; border-bottom: 2px solid #333; padding-bottom: .55rem; }
+.audit-print-header h1 { margin: .12rem 0; font-size: 1.6em; }
+.audit-print-header p { margin: 0; }
+.audit-print-brand { display: flex; align-items: center; gap: .35rem; font-weight: 700; }
+.audit-print-brand img { flex: none; width: 20px; height: 20px; object-fit: contain; }
+.audit-pdf-dialog[data-format="csv"] .audit-print-header { margin-bottom: .65rem; }
+.audit-print-header button { background: #155777; color: white; border: 1px solid #155777; padding: .5rem .75rem; border-radius: 4px; font: inherit; cursor: pointer; }
+.audit-print-context, .audit-print-summary dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem .8rem; margin: .6rem 0; }
+.audit-print dt { font-weight: 650; }
+.audit-print dd { margin: 0; overflow-wrap: anywhere; }
+.audit-print-note { margin: .55rem 0; }
+.audit-print-summary { border-block: 1px solid #777; margin: .65rem 0; }
+.audit-print-summary h2 { margin: .4rem 0 0; font-size: 1.1em; }
+.audit-print-summary dd { font-size: 1.15em; font-variant-numeric: tabular-nums; }
+.audit-print-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.audit-print-table th, .audit-print-table td { padding: .35em .45em; border: 1px solid #777; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.audit-print-table th { background: #ededed; }
+.audit-print-table th:first-child { width: 15%; }
+.audit-print-table th:nth-child(5) { width: 25%; }
+.audit-print-table th:last-child { width: 9%; }
+.audit-print-empty { padding: .8rem; border: 1px solid #777; }
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+        /* Supported engines render page counters in this margin box. */
+        @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt system-ui, sans-serif; }
+    }
+    .audit-print { color: #111; background: white; font-size: 10pt; }
+    .audit-print-sheet { max-width: none; margin: 0; padding: 0; }
+    .audit-print-header button { display: none; }
+    .audit-print-header, .audit-print-context, .audit-print-summary { break-inside: avoid; }
+    .audit-print-summary { break-after: avoid; }
+    .audit-print-table thead { display: table-header-group; }
+    .audit-print-table tr { break-inside: avoid; }
+}
+
+
+/* Keep the settings visible beside the preview on desktop, with a single column on phones. */
+.audit-pdf-dialog { width: min(65rem, calc(100% - 2rem)); max-height: 90dvh; margin: auto; padding: 0; border: 1px solid #cbdce9; border-radius: .75rem; background: #fff; color: #18364e; }
+.audit-pdf-dialog::backdrop { background: rgb(13 34 54 / 48%); }
+.audit-pdf-header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid #d4e1eb; }
+.audit-pdf-header [data-pdf-close] { margin: 0; min-width: 2.25rem; min-height: 2.25rem; padding: .2rem; color: #18364e; background: #fff; border: 1px solid #cbdce9; font-size: 1.2rem; }
+.audit-pdf-header h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.audit-pdf-header p { margin: .25rem 0 0; color: #496278; }
+.audit-pdf-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); }
+.audit-pdf-options { display: grid; align-content: start; gap: .55rem; padding: 1rem 1.25rem; }
+.audit-pdf-options label { font-size: .875rem; font-weight: 600; }
+.audit-pdf-options select { width: 100%; margin-bottom: .35rem; border: 1px solid #a9c1d3; border-radius: .35rem; padding: .4rem; background: white; }
+.audit-pdf-checkbox { display: flex; align-items: center; gap: .5rem; }
+.audit-pdf-checkbox input { width: 1rem; height: 1rem; margin: 0; }
+.audit-pdf-status { margin: .25rem 0; color: #38556a; font-size: .85rem; }
+.audit-pdf-status:empty { display: none; }
+.audit-pdf-options button:disabled { opacity: .65; }
+.audit-pdf-stage { padding: 1rem; background: #edf3f7; min-width: 0; }
+.audit-pdf-stage > p { margin: 0 0 .65rem; font-size: .875rem; font-weight: 600; }
+.audit-pdf-preview { container-type: inline-size; background: transparent; font-size: clamp(8px, 1.15vw, 12px); }
+.audit-pdf-preview .audit-print-sheet { width: 100%; min-height: 70.7cqw; margin: auto; padding: 4%; border: 1px solid #d4e1eb; }
+.audit-pdf-preview h1 { font-size: clamp(1.05rem, 2vw, 1.5rem); }
+.audit-pdf-preview .audit-print-table :is(th, td):last-child { width: 11%; white-space: nowrap; }
+.audit-pdf-preview[data-paper="letter"] .audit-print-sheet { min-height: 77.3cqw; }
+.audit-pdf-preview[data-orientation="portrait"] .audit-print-sheet { max-width: 28rem; min-height: min(141.4cqw, 39.6rem); }
+.audit-pdf-preview[data-orientation="portrait"][data-paper="letter"] .audit-print-sheet { min-height: min(129.4cqw, 36.2rem); }
+.audit-pdf-preview[data-margin="narrow"] .audit-print-sheet { padding: 2%; }
+.audit-pdf-preview[data-page-numbers="false"] .audit-pdf-page-number { display: none; }
+.audit-pdf-page-number { text-align: right; }
+@media (max-width: 40rem) {
+    .audit-pdf-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* CSV reuses the export dialog and shows only the flat spreadsheet columns. */
+.audit-pdf-options fieldset legend { margin-bottom: .45rem; font-weight: 700; }
+.audit-pdf-options fieldset[data-export-filters] label { display: grid; gap: .2rem; }
+.audit-pdf-options fieldset[data-export-filters] input { width: 100%; min-width: 0; }
+.audit-pdf-options fieldset { display: grid; gap: .55rem; margin: 0; padding: 0; border: 0; }
+.audit-pdf-options fieldset[hidden] { display: none; }
+.audit-pdf-dialog[data-format="csv"] .audit-pdf-preview .audit-print-sheet { min-height: 0; max-width: none; padding: .75rem; overflow-x: auto; }
+.audit-pdf-dialog[data-format="csv"] .audit-print-table { min-width: 33rem; }

@@ -22,8 +22,19 @@ class AuditLogFilterRequest extends FormRequest
             'outcome' => ['sometimes', 'nullable', 'in:success,failed,denied'],
             'event' => ['sometimes', 'nullable', 'string', 'max:100'],
             'actor_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            // Search is shared by the list and CSV export.
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'nullable', 'date_format:Y-m-d', ...($this->filled('from') ? ['after_or_equal:from'] : [])],
+            ...($this->routeIs('admin.audit-logs.export') ? ['preview' => ['sometimes', 'boolean']] : []),
+            // PDF options apply only to the PDF route.
+            ...($this->routeIs('admin.audit-logs.export.print') ? [
+                'download' => ['sometimes', 'boolean'],
+                'orientation' => ['sometimes', 'in:portrait,landscape'],
+                'paper' => ['sometimes', 'in:a4,letter'],
+                'margin' => ['sometimes', 'in:standard,narrow'],
+                'page_numbers' => ['sometimes', 'boolean'],
+            ] : []),
             // These values are link cursors, not SQL fragments.
             'anchor_at' => ['required_with:anchor_id', 'date_format:Y-m-d H:i:s.u', 'before_or_equal:now'],
             'anchor_id' => ['required_with:anchor_at', 'uuid'],

@@ -67,6 +67,15 @@ final class AuditRecorder
         'operation.issue_resolved' => ['operations', ['resolved' => 'boolean']],
     ];
 
+    // The action filter uses the same event vocabulary as the recorder.
+    public static function eventKeys(?string $category = null): array
+    {
+        return array_keys($category === null || $category === '' ? self::EVENTS : array_filter(
+            self::EVENTS,
+            static fn (array $event): bool => $event[0] === $category,
+        ));
+    }
+
     public function record(string $event, string $outcome, ?string $subjectType = null, ?string $subjectId = null, array $before = [], array $after = [], ?User $authenticatedActor = null): void
     {
         if (! isset(self::EVENTS[$event]) || ! in_array($outcome, ['success', 'failed', 'denied'], true)) {

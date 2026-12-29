@@ -107,6 +107,8 @@ Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::
 Route::middleware(['auth:web', 'system-admin'])->prefix('admin/audit-logs')->name('admin.audit-logs.')->group(function () {
     Route::get('/', [AdminAuditLogController::class, 'index'])->name('index');
     Route::get('/export', \App\Http\Controllers\AdminAuditExportController::class)->middleware('throttle:10,1')->name('export');
+    // The printable report shares the CSV controller and administrator checks.
+    Route::get('/export/print', \App\Http\Controllers\AdminAuditExportController::class)->middleware('throttle:10,1')->name('export.print');
     Route::get('/{id}', [AdminAuditLogController::class, 'show'])->whereUuid('id')->name('show');
 });
 
