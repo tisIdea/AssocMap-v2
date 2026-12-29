@@ -1,7 +1,7 @@
 {
     "$schema": "https://schema.railpack.com",
     "provider": "php",
-    "packages": { "php": "8.4", "node": "22" },
+    "packages": { "node": "22" },
     "buildAptPackages": ["curl", "default-jre-headless", "poppler-utils", "supervisor", "python3", "python3-venv"],
     "deploy": { "aptPackages": ["...", "python3", "default-jre-headless", "poppler-utils", "supervisor"] },
     "steps": {
