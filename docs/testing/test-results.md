@@ -2236,3 +2236,9 @@ web/tests/Unit/DevelopmentEnvironmentTest.php
 - The owner selected `pleasing-essence / staging / grand-gratitude`. Railway reported 26 pending non-secret variables, five staged service settings and zero deployments for this service. The same pending change set also contained the earlier `AssocMap-v2` draft. Neither was applied.
 - The offline launcher test passed the staging defaults, explicit switches, isolated rehearsal and 17 refusal cases including production and the former service ID. The PowerShell policy test passed four selections, eight denials and SQL source checks for the target and template. Strict OpenSpec validation passed.
 - The owner previously reported successful restricted web and worker logins with TLS and row security. This service change ran no SQL. Deployed access, credentials and hosted workflows remain unverified.
+
+### Railway Laravel entry point, 29 December 2026
+
+- The staging server responded to the static `/up` check, but the owner saw the FrankenPHP welcome page at `/`, `/login` and `/account/sign-in`. The earlier launcher accepted a missing Laravel entry file in an offline regression test.
+- The updated launcher rejected missing and placeholder copies. With the repository file supplied using the Railpack copy mapping, it replaced a simulated welcome page byte for byte. The launcher suite passed all 19 refusal cases, the normal staging settings, explicit switches and isolated rehearsal. Shell syntax, PHP entry file lint and strict OpenSpec validation passed.
+- The test used a temporary directory and synthetic inputs. It did not start services or connect to a database. Docker Desktop was unavailable. Confirm the landing page and both sign-in routes behind the gate after deployment.

@@ -10,7 +10,14 @@
         },
         "build": {
             "secrets": [],
-            "commands": ["npm run build", "sh deploy/railway/install-pdf.sh", "python3 -m venv /app/.reporting-venv", "/app/.reporting-venv/bin/python -m pip install --only-binary=:all: -r reporting/requirements.txt", "/app/.reporting-venv/bin/python -I -B -c \"import reportlab, openpyxl\""]
+            "commands": [
+                { "src": "public/index.php", "dest": "laravel-index.php" },
+                "npm run build",
+                "sh deploy/railway/install-pdf.sh",
+                "python3 -m venv /app/.reporting-venv",
+                "/app/.reporting-venv/bin/python -m pip install --only-binary=:all: -r reporting/requirements.txt",
+                "/app/.reporting-venv/bin/python -I -B -c \"import reportlab, openpyxl\""
+            ]
         }
     }
 }

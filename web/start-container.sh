@@ -54,6 +54,14 @@ export CACHE_STORE=database QUEUE_CONNECTION=database DB_QUEUE_RETRY_AFTER=90
 export LOG_CHANNEL=stderr LOG_LEVEL=warning
 export APPROVAL_PDF_OPENDATALOADER_JAR=/app/deploy/railway/opendataloader.jar APPROVAL_PDF_TIMEOUT=30
 
+# The FrankenPHP image ships its own public/index.php. Use the repository copy from Railpack.
+if ! grep -Fq 'bootstrap/app.php' laravel-index.php || ! grep -Fq 'vendor/autoload.php' laravel-index.php; then
+    echo 'Missing or invalid Laravel entry point in the Railway build.' >&2
+    exit 1
+fi
+install -m 0644 laravel-index.php public/index.php
+echo 'Installed Laravel entry point at /app/public/index.php.'
+
 php artisan config:clear --no-ansi
 test -r "$APPROVAL_PDF_OPENDATALOADER_JAR"
 php -r '

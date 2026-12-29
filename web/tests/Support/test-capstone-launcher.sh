@@ -3,7 +3,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
-trap 'rm -f "$work/fixture.pem" "$work/launcher" "$work/profile"; rmdir "$work"' EXIT
+trap 'rm -f "$work/fixture.pem" "$work/launcher" "$work/profile" "$work/laravel-index.php" "$work/public/index.php"; rmdir "$work/public" "$work"' EXIT
+mkdir "$work/public"
 export SUPABASE_PROJECT_REF=aaaaaaaaaaaaaaaaaaaa
 pin=$(php -r 'echo hash("sha256",getenv("SUPABASE_PROJECT_REF"));')
 expected=$(grep -Eo '[0-9a-f]{64}' database/runtime/assert-runtime-boundary.sql | head -1)
@@ -22,12 +23,30 @@ export R2_ENDPOINT=https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage
 case "$(uname -s)" in MINGW*|MSYS*) subject=//CN=fixture ;; *) subject=/CN=fixture ;; esac
 export SUPABASE_CA_BASE64=$(openssl req -x509 -newkey rsa:2048 -nodes -subj "$subject" -keyout /dev/null 2>/dev/null | openssl base64 -A)
 export SUPABASE_CA_SHA256=$(php -r 'echo hash("sha256",base64_decode(getenv("SUPABASE_CA_BASE64")));')
+echo '<?php echo "Welcome to FrankenPHP";' > "$work/public/index.php"
+if (cd "$work" && sh ./launcher) >/dev/null 2>&1; then
+    echo 'Accepted missing Laravel entry point'; exit 1
+fi
+cp "$work/public/index.php" "$work/laravel-index.php"
+if (cd "$work" && sh ./launcher) >/dev/null 2>&1; then
+    echo 'Accepted placeholder as the Laravel entry point'; exit 1
+fi
+php -r '
+    $commands = json_decode(file_get_contents("railpack.json"), true, 512, JSON_THROW_ON_ERROR)["steps"]["build"]["commands"];
+    foreach ($commands as $command) {
+        if (is_array($command) && $command === ["src" => "public/index.php", "dest" => "laravel-index.php"]) {
+            exit(copy($command["src"], $argv[1]."/".$command["dest"]) ? 0 : 1);
+        }
+    }
+    exit(1);
+' "$work"
 (
     cd "$work"
     . ./launcher
     [ "$STAGING_WORKER_ENABLED:$STAGING_SCHEDULER_ENABLED:$PRIVATE_UPLOADS_DISK:$MAIL_MAILER:$APP_DEBUG" = false:false:r2:array:false ]
     [ -z "${STAGING_WORKER_DB_PASSWORD:-}${TEXTBEE_API_KEY:-}${RESEND_API_KEY:-}" ]
 )
+cmp public/index.php "$work/public/index.php"
 for invalid in RAILWAY_ENVIRONMENT_NAME=production RAILWAY_ENVIRONMENT_ID=other RAILWAY_PROJECT_ID=other RAILWAY_SERVICE_ID=other \
     RAILWAY_SERVICE_ID=d7db0e02-79ae-46ac-a8ad-a7cdaee2c543 \
     SUPABASE_CA_SHA256=invalid DB_QUEUE=default CACHE_PREFIX=other DB_USERNAME=postgres DB_SSLMODE=require \
@@ -50,4 +69,4 @@ done
     . ./launcher
     [ "$PRIVATE_UPLOADS_DISK:$STAGING_WORKER_ENABLED:$MAIL_MAILER" = local:true:array ]
 )
-echo 'Passed staging defaults, explicit switches, isolated rehearsal and 17 refusals. No processes launched.'
+echo 'Passed Laravel entry point, staging defaults, explicit switches, isolated rehearsal and 19 refusals. No services launched.'
