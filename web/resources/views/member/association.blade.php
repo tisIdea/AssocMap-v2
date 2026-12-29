@@ -25,15 +25,15 @@
     <x-admin.feedback />
     <section class="field-dashboard-metrics" aria-label="Association overview">
         @foreach ([
-            [$memberCount, 'Total Current Members', 'users'],
-            [$projectCounts->get(ProjectStatus::Ongoing->value, 0), 'Ongoing Projects', 'folder-kanban'],
-            [$upcomingCount, 'Upcoming Activities', 'calendar'],
-            [$projectCounts->get(ProjectStatus::Completed->value, 0), 'Completed Projects', 'clipboard-check'],
-        ] as [$value, $label, $icon])
-            <div class="workspace-card field-dashboard-metric">
+            [$memberCount, 'Total Current Members', 'users', $roster],
+            [$projectCounts->get(ProjectStatus::Ongoing->value, 0), 'Ongoing Projects', 'folder-kanban', url()->query($projectsUrl, ['status' => ProjectStatus::Ongoing->value])],
+            [$upcomingCount, 'Upcoming Activities', 'calendar', route('member.activities', $association)],
+            [$projectCounts->get(ProjectStatus::Completed->value, 0), 'Completed Projects', 'clipboard-check', url()->query($projectsUrl, ['status' => ProjectStatus::Completed->value])],
+        ] as [$value, $label, $icon, $url])
+            <a class="workspace-card field-dashboard-metric dashboard-metric-link" href="{{ $url }}" aria-label="{{ $label }}: {{ number_format($value) }}">
                 <div><strong>{{ number_format($value) }}</strong><span>{{ $label }}</span></div>
                 <span class="workspace-icon-tile"><x-icon :name="$icon" width="21" height="21" /></span>
-            </div>
+            </a>
         @endforeach
     </section>
 

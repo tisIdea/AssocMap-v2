@@ -6,16 +6,120 @@ use App\Mail\AccountMessage;
 use App\Models\User;
 use App\Services\AccountPasswords;
 use App\Services\AssociationMeetings;
+use App\Services\MembershipClaims;
 use App\Support\UuidRecord;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 trait CriticalAccountScenarios
 {
+    public function test_activation_ui_keeps_identity_verification_and_pending_requests_separate(): void
+    {
+        $signup = route('account.signup');
+        $pending = route('recovery.show', ['activation' => 'pending']);
+        $this->get(route('account.login'))->assertOk()->assertSee('Activate Association Account')->assertSee($signup);
+        $start = $this->get($signup)->assertOk()->assertSee('Check membership')->assertSee($pending)
+            ->assertDontSee('data-password-fields', false);
+        self::assertSame(1, substr_count($start->getContent(), 'href="'.route('account.login').'"'));
+        self::assertSame(1, substr_count($start->getContent(), 'href="'.$pending.'"'));
+        $this->get($pending)->assertOk()->assertSee(route('recovery.cancelActivation'))->assertSee('Cancel request only')
+            ->assertSee('Cancel and restart sign-up')->assertDontSee('Send recovery code by SMS');
+        $member = $this->membershipRecord($this->association, ['contact_email' => 'member@example.test', 'contact_number' => '09171234567']);
+        $identity = $member->only(['association_id', 'first_name', 'last_name']) + ['birth_date' => '1985-01-01'];
+        $this->from($signup)->post(route('account.signup.store'), $identity)->assertRedirect($signup)->assertSessionHasNoErrors();
+        $verify = $this->get($signup)->assertOk()->assertSee('Verify your association identity using the email on file.')
+            ->assertSee('me***@example.test')->assertDontSee('+63917***4567')->assertDontSee('member@example.test')->assertDontSee('09171234567')
+            ->assertSee('Send email code')->assertDontSee('SMS')->assertSee('Submit for admin review')
+            ->assertSee(route('account.signup.code.send'))->assertSee(route('account.signup.manual'))
+            ->assertDontSee('Check membership')->assertDontSee('Start sign-up again');
+        self::assertSame(2, substr_count($verify->getContent(), 'data-password-fields'));
+        self::assertSame(1, substr_count($verify->getContent(), 'Back to sign in'));
+        $this->get(route('account.signup', ['step' => 'identity']))->assertOk()->assertSee('Check membership')->assertDontSee('Send email code');
+        $this->from($signup)->post(route('account.signup.manual'), [
+            'activation_path' => 'manual', 'email' => 'verify@example.test', 'contacts_unavailable' => '1',
+            'password' => 'too-short', 'password_confirmation' => 'too-short',
+        ])->assertSessionHasErrors('password');
+        $this->get($signup)->assertOk()->assertSee('verify@example.test')->assertDontSee('too-short');
+        $this->actingAs($this->secretary)->get($signup)->assertOk()->assertSee('Submit claim')
+            ->assertSee(route('member.index'))->assertDontSee('Back to sign in')->assertDontSee($pending);
+    }
+
+    public function test_activation_rejects_sms_and_old_sessions_and_allows_review_with_a_phone_only(): void
+    {
+        Http::fake();
+        Mail::fake();
+        $member = $this->membershipRecord($this->association, ['contact_email' => null, 'contact_number' => '09171234567']);
+        $signup = route('account.signup');
+        $identity = $member->only(['association_id', 'first_name', 'last_name']) + ['birth_date' => '1985-01-01'];
+        $credentials = ['password' => 'synthetic password', 'password_confirmation' => 'synthetic password'];
+        $this->post(route('account.signup.store'), $identity)->assertSessionHasNoErrors();
+        $this->get($signup)->assertOk()->assertDontSee('SMS')->assertDontSee('Send email code')
+            ->assertDontSee('contacts_unavailable')->assertSee('Submit for admin review');
+        $this->postJson(route('account.signup.code.send'), ['channel' => 'sms'] + $credentials)
+            ->assertUnprocessable()->assertJsonValidationErrors('channel');
+        $this->postJson(route('account.signup.code.send'), ['channel' => 'email'] + $credentials)
+            ->assertUnprocessable()->assertJsonValidationErrors('activation');
+        $legacy = $this->activationFixture($member, 'sms', 'legacy@example.test');
+        $this->withSession(['membership_activation' => $legacy])->postJson(route('account.signup.code.verify'), ['code' => '123456'])
+            ->assertUnprocessable()->assertSessionMissing('membership_activation');
+        $this->assertGuest();
+        $this->assertNull($member->fresh()->user_id);
+        $this->post(route('account.signup.store'), $identity)->assertSessionHasNoErrors();
+        $this->post(route('account.signup.manual'), ['email' => 'pending@example.test'] + $credentials)
+            ->assertRedirect(route('account.login'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member->id, 'stage' => 'manual', 'pending_approval' => true]);
+        Http::assertNothingSent();
+        Mail::assertNothingSent();
+    }
+
+    public function test_activation_ui_email_code_verifies_the_matched_member(): void
+    {
+        Mail::fake();
+        $member = $this->membershipRecord($this->association, ['contact_email' => 'activation@example.test']);
+        $signup = route('account.signup');
+        $this->from($signup)->post(route('account.signup.store'), $member->only(['association_id', 'first_name', 'last_name'])
+            + ['birth_date' => '1985-01-01'])->assertRedirect($signup)->assertSessionHasNoErrors();
+        $this->post(route('account.signup.code.send'), [
+            'activation_path' => 'email', 'channel' => 'email',
+            'password' => 'long enough phrase', 'password_confirmation' => 'long enough phrase',
+        ])->assertRedirect($signup)->assertSessionHasNoErrors();
+        $this->get($signup)->assertOk()->assertSee('Verify code and sign in')->assertSee('Resend email code')
+            ->assertSee(route('account.signup.code.verify'))->assertDontSee('long enough phrase');
+        $message = Mail::sent(AccountMessage::class, fn ($mail) => $mail->hasTo('activation@example.test'))->sole();
+        self::assertSame(1, preg_match('/\b\d{6}\b/', $message->messageText, $match));
+        $this->post(route('account.signup.code.verify'), ['code' => $match[0]])->assertRedirect(route('member.index'))
+            ->assertSessionMissing('membership_activation');
+        $this->assertAuthenticatedAs(User::findOrFail($member->fresh()->user_id));
+    }
+
+    public function test_activation_ui_cancel_only_returns_to_login_and_clears_the_pending_request(): void
+    {
+        $member = $this->membershipRecord($this->association);
+        $pending = $this->activationFixture($member, 'manual', 'cancel-only@example.test');
+        app(MembershipClaims::class)->requestManualActivation($pending, true);
+        $this->withSession(['membership_activation' => $pending])->post(route('recovery.cancelActivation'), [
+            'email' => $pending['email'], 'password' => 'synthetic password', 'birth_date' => '1985-01-01',
+            'reason' => 'No longer needed', 'action' => 'cancel',
+        ])->assertRedirect(route('account.login'))->assertSessionMissing('membership_activation');
+        self::assertNull($member->fresh()->user_id);
+    }
+
+    public function test_activation_ui_shares_password_guidance_with_reset_recovery_and_profile(): void
+    {
+        $token = str_repeat('a', 64);
+        foreach (['account.password.reset', 'recovery.finish'] as $route) {
+            $this->get(route($route, $token))->assertOk()->assertSee('At least 12 characters')
+                ->assertSee('Confirm new password')->assertSee('data-password-fields', false);
+        }
+        $this->actingAs($this->admin)->get(route('account.security'))->assertOk()
+            ->assertSee('data-password-fields', false)->assertSee('Current password');
+    }
+
     public function test_critical_account_recovery_requires_current_verified_mailbox_at_both_steps(): void
     {
         Mail::fake();

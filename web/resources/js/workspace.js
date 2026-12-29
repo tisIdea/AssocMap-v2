@@ -180,7 +180,20 @@ function initNavigationBadges() {
         updateDashboard(counts.claims);
     }
 
+    const interval = 45_000;
+    let timer;
+    let pending = false;
+    let nextRefresh = 0;
+
+    function schedule() {
+        window.clearTimeout(timer);
+        if (document.hidden || pending) return;
+        timer = window.setTimeout(refresh, Math.max(0, nextRefresh - Date.now()));
+    }
+
     async function refresh() {
+        if (document.hidden || pending) return;
+        pending = true;
         try {
             const response = await fetch(navigation.dataset.navBadgeUrl, {
                 headers: { Accept: 'application/json' },
@@ -189,16 +202,24 @@ function initNavigationBadges() {
             });
             if (response.status === 401 || response.status === 403) {
                 showCounts({});
+                document.removeEventListener('visibilitychange', schedule);
                 return;
             }
             if (response.ok) showCounts(await response.json());
         } catch {
             // Keep the last successful count if the network is temporarily unavailable.
         }
-        window.setTimeout(refresh, 45_000);
+        pending = false;
+        nextRefresh = Date.now() + interval;
+        schedule();
     }
 
-    refresh();
+    if (attention?.hasAttribute('data-initial-claims')) {
+        showCounts({ claims: Number(attention.dataset.initialClaims) });
+        nextRefresh = Date.now() + interval;
+    }
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
 }
 
 initNavigationBadges();

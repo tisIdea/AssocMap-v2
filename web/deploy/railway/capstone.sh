@@ -29,13 +29,13 @@ if [ "$STAGING_WORKER_ENABLED" = true ]; then
 else
     unset STAGING_WORKER_DB_PASSWORD
 fi
+unset TEXTBEE_API_KEY TEXTBEE_DEVICE_ID TEXTBEE_BASE_URL
 if [ "${CAPSTONE_DELIVERY_ENABLED:-false}" = true ]; then
-    : "${RESEND_API_KEY:?Missing Resend key}" "${TEXTBEE_API_KEY:?Missing TextBee key}" "${TEXTBEE_DEVICE_ID:?Missing TextBee device}"
+    : "${RESEND_API_KEY:?Missing Resend key}"
     export MAIL_MAILER=resend MAIL_FROM_ADDRESS=info@assocmap.app MAIL_FROM_NAME=AssocMap
-    export TEXTBEE_BASE_URL=https://api.textbee.dev/api/v1
 else
     export MAIL_MAILER=array
-    unset RESEND_API_KEY TEXTBEE_API_KEY TEXTBEE_DEVICE_ID
+    unset RESEND_API_KEY
 fi
 
 export PGSSLROOTCERT=/app/storage/railway-ca.pem

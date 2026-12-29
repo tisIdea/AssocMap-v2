@@ -27,8 +27,8 @@ class MembershipActivationRequest extends FormRequest
             && ! $this->filled('password') && ! $this->filled('email');
 
         return [
-            'channel' => ['required', Rule::in(['email', 'sms'])],
-            'email' => [Rule::excludeIf($resending || $this->input('channel') !== 'sms'), 'required', 'string', 'email:rfc', 'max:254'],
+            'channel' => ['required', 'in:email'],
+            'email' => ['prohibited'],
             'password' => [Rule::excludeIf($resending), ...AccountPasswords::rules()],
         ];
     }

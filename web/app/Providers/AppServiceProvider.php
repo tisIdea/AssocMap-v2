@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\AccountAudit;
 use App\Services\AssociationAccountAccess;
 use App\Support\RosterIdentity;
-use App\Support\TestDatabaseTarget;
 use Aws\CommandInterface;
 use Aws\Middleware;
 use Illuminate\Auth\Events\Failed;
@@ -17,7 +16,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Http\Request;
@@ -44,17 +42,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
-            if (! in_array($event->command, ['migrate:fresh', 'migrate:refresh', 'migrate:reset', 'db:wipe'], true)) {
-                return;
-            }
-            if (! $this->app->environment('testing')) {
-                throw new InvalidArgumentException('Database resets require the testing environment.');
-            }
-            $connection = $event->input->getParameterOption('--database', config('database.default'));
-            TestDatabaseTarget::assertDisposable(config("database.connections.{$connection}") ?? []);
-        });
-
         $limiterStore = config('cache.limiter') ?? config('cache.default');
         if (! $this->app->environment('testing')
             && (config("cache.stores.{$limiterStore}.driver") === 'array'

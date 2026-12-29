@@ -628,23 +628,26 @@ trait RemainingLifecycleScenarios
         }
     }
 
-    public function test_remaining_sms_proof_is_distinct_from_replacement_mailbox(): void
+    public function test_remaining_sms_recovery_endpoints_and_unassisted_legacy_tokens_are_disabled(): void
     {
         Mail::fake();
-        Http::preventStrayRequests();
-        Http::fake(['*' => Http::response([], 201)]);
-        config(['services.textbee.key' => 'synthetic', 'services.textbee.base_url' => 'https://gateway.example.test']);
+        Http::fake();
+        $token = bin2hex(random_bytes(32));
         $owner = User::factory()->create(['verified_recovery_phone' => Crypt::encryptString('+639123456789')]);
-        $this->post(route('recovery.send'), ['email' => $owner->email])->assertRedirect();
-        $sms = Http::recorded()->sole()[0];
-        preg_match('/\d{8}/', $sms['message'], $code);
-        $this->post(route('recovery.verify'), ['code' => $code[0], 'replacement' => 'second@example.test'])->assertSessionHasNoErrors();
+        $owner->forceFill([
+            'recovery_hash' => hash('sha256', $token),
+            'recovery_request' => Crypt::encryptString(json_encode([
+                'actor' => null, 'actor_version' => null, 'version' => $owner->access_version,
+                'email' => 'replacement@example.test', 'expires' => now()->addMinutes(10)->timestamp, 'role' => $owner->role->value,
+            ], JSON_THROW_ON_ERROR)),
+        ])->save();
+        $this->withSession(['recovery_sms' => ['id' => $owner->id]])->get(route('recovery.show'))->assertOk()
+            ->assertDontSee('SMS')->assertSee('Contact a system administrator')->assertSee(route('account.password.forgot'));
+        $this->post('/account/recovery/send', ['email' => $owner->email])->assertNotFound();
+        $this->post('/account/recovery/verify', ['code' => '12345678', 'replacement' => 'second@example.test'])->assertNotFound();
+        $this->post(route('recovery.apply', $token), ['password' => 'synthetic replacement', 'password_confirmation' => 'synthetic replacement'])->assertNotFound();
         $this->assertSame($owner->email, $owner->fresh()->email);
-        $this->assertNotNull($owner->fresh()->recovery_hash);
-        $this->postJson(route('recovery.verify'), ['code' => $code[0], 'replacement' => 'third@example.test'])->assertUnprocessable();
-        $link = Mail::sent(AccountMessage::class, fn ($mail) => $mail->heading === 'Verify your replacement mailbox')->sole()->link;
-        $owner->forceFill(['access_version' => (string) Str::uuid()])->save();
-        $this->post($link, ['password' => 'synthetic replacement', 'password_confirmation' => 'synthetic replacement'])->assertNotFound();
-        $this->assertSame($owner->email, $owner->fresh()->email);
+        Http::assertNothingSent();
+        Mail::assertNothingSent();
     }
 }

@@ -1,41 +1,16 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AssocMap web reference
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
-
-# AssocMap installation
-
-Start with the [PostgreSQL installation and upgrade guide](../docs/restricted-database-runtime.md). It covers prerequisites, PowerShell commands, owner credentials, first admin, reference data, grants and read-only hosted preflight. Use PHP 8.4 and PostgreSQL 17 with PostGIS. Composer setup installs dependencies and builds assets. It does not migrate, seed, rotate a key or start a worker.
+See the [quick start](../README.md) for local setup, testing, migrations and Railway. See [database maintenance](../docs/restricted-database-runtime.md) for owner operations.
 
 ## Local development on Windows
 
-Use a clean PowerShell window in `C:\AssocMap v2\web`. Keep the ignored profiles in place. Do not swap files into `.env`. Use the existing production asset build or run `npm run build` after changing frontend sources. Stop Vite dev mode first. Shared workflow testing belongs on [Railway staging](../docs/railway-capstone-database.md) with Supabase Development. Local records stay on this computer.
-
-**Disposable** uses the retained loopback PostgreSQL database. Verify the host, port 55433, database and username `assocmap_phase1_test`, and schema `assocmap`. Use disabled TLS only for that loopback connection.
+Use a clean PowerShell window in `web/`. Keep the ignored `.env.disposable` in place. The local profile uses port 8001, encrypted file sessions, file cache, private local uploads and synchronous jobs. Keep Vite dev mode stopped and rebuild changed assets with `npm.cmd run build`. Never copy a hosted profile into `.env`.
 
 ```powershell
-php artisan db:show --env=disposable
-php artisan migrate:status --env=disposable
 php artisan serve --env=disposable --port=8001
 ```
 
-Open [local login](http://127.0.0.1:8001/login). Use Ctrl+C to stop a foreground server. Leave the independent demo on 8017 alone. The personal Supabase profile on 8000 is retained for reference only. Keep it stopped under the Railway policy because the restricted roles support a single queue.
-
-| Setting | Disposable | Supabase |
-| --- | --- | --- |
-| APP_ENV and APP_URL | `disposable`, `http://127.0.0.1:8001` | `supabase`, `http://127.0.0.1:8000` |
-| Database | PostgreSQL on 127.0.0.1 | Session pooler on 5432, `assocmap_web.<project-ref>`, verify-full |
-| SESSION_COOKIE | `assocmap_disposable_session` | `assocmap_supabase_session` |
-| Storage root | Existing `storage` | `storage/development/supabase` |
-| Queue | Synchronous | Dedicated `assocmap_supabase_dev`, paused |
-
-Use distinct, stable application keys. Keep DB_URL empty. The hosted file supplies the independently checked SUPABASE_PROJECT_REF, SUPABASE_POOLER_HOST, PGSSLROOTCERT path and SUPABASE_CA_SHA256. Both profiles use encrypted file sessions, file cache, local private uploads, single-file logs and no SMS credentials. The hosted profile requires log mail. The disposable profile accepts log mail or the local Mailpit inbox. Sensitive verification mail cannot be delivered through log mail. Existing remote objects are unavailable through local storage. Keep workers stopped. Never run `composer run dev` for these profiles.
-
-Cookies share a host across ports. Each server uses its own session name and the forms send their own CSRF token. The optional shared XSRF cookie is omitted. Browser storage and service workers remain scoped to each origin. Keep private files and logs out of Git.
+Open [local login](http://127.0.0.1:8001/login). Keep a stable, unique local application key. Sensitive verification mail cannot be delivered through log mail. Use Mailpit for a local inbox. Local storage cannot retrieve hosted objects.
 
 ### Local verification email on Windows
 
@@ -139,9 +114,9 @@ Schedules opens to the current month in Asia/Manila and offers Month and Week vi
 
 ## Association account activation
 
-Guest sign-up matches a current roster entry before showing masked contact options. Email codes use the existing account mail worker. For SMS, configure `TEXTBEE_API_KEY`, leave `TEXTBEE_BASE_URL` at `https://api.textbee.dev/api/v1` unless you use another TextBee instance, and set `TEXTBEE_DEVICE_ID` only to select a specific registered sending device. Store credentials in the deployment environment. The system administrator reviews manual requests under **Membership claims** after confirming the member and requested login address with the association.
+Guest sign-up matches a current roster entry before showing the masked email on file. Verification codes go only to that address. If the email is missing, invalid or inaccessible, the member can submit a new email for administrator review under **Association Account Requests**. The administrator checks the member and requested address with the association.
 
-Deploy the forward Laravel migration before enabling the updated code. Manual sign-up approval queues a sign-in notification to the approved login email after the account is activated. Run the account mail worker to send it when using the database queue. A successful TextBee API response means the gateway accepted the request. Confirm actual delivery using an approved test device and synthetic roster entry.
+Manual sign-up approval queues a sign-in notification to the approved login email after the account is activated. Run the account mail worker when using the database queue. Password resets use the verified email. Members who lose access to that mailbox can ask a system administrator to verify their identity and initiate replacement email confirmation.
 
 ## Core backend smoke tests
 
@@ -435,27 +410,15 @@ Verification, finalization and cancellation recheck eligibility under the associ
 
 From private tracking, choose **Claim your membership account** for a new account or **Link an existing account** for a returning member. The latter uses the existing sign-in page and returns association accounts to the claim form. Only the fixed form destination is accepted. The tracking credential stays on the tracking page. Use the latest confirmation email within 24 hours while signed into the requesting account. If signed out, sign in and reopen the email. The server checks eligibility again at confirmation.
 
-For a new account, use the latest email or SMS code within ten minutes. Five failed attempts exhaust the challenge. Wait one minute between sends unless delivery failed. A manual request remains pending until a System Administrator verifies the member and requested address. See [account activation](#association-account-activation) and [the business rules](../docs/project-workflow.md).
+For a new account, use the latest email code within ten minutes. Five failed attempts exhaust the challenge. Wait one minute between sends unless delivery failed. A manual request remains pending until a System Administrator verifies the member and requested address. See [account activation](#association-account-activation) and [the business rules](../docs/project-workflow.md).
 
-### Windows disposable worker
+### Local jobs
 
-The optional launcher is for uncached local development only. It uses the disposable PostgreSQL database on 127.0.0.1 port 55433, local private storage, file cache and simulated array mail. Array mail discards messages. Use the automated tests with fake transports to exercise verification. The launcher never runs migrations or starts the web server. Keep SMS credentials unset for local simulations.
-
-Run the web process with the same disposable application key, database, file cache, local disk, `QUEUE_CONNECTION=database`, `DB_QUEUE=assocmap-local` and `MAIL_MAILER=array`. The default disposable sync queue will bypass this worker. Check the chosen queue before starting because the worker processes jobs already on that queue. Use a fresh `assocmap-local-<suffix>` in both processes to isolate a run.
-
-Double-click `scripts\Start-LocalWorker.cmd` for the default local queue, or run these commands separately from `web/`. Use the same queue argument for every action. Start and Restart run in the foreground. Send Stop from a second terminal so an in-flight job can finish.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\LocalWorker.ps1 -Action Start -Queue assocmap-local-demo
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\LocalWorker.ps1 -Action Stop -Queue assocmap-local-demo
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\LocalWorker.ps1 -Action Restart -Queue assocmap-local-demo
-```
-
-The launcher runs one Laravel job per PHP process. A Windows session mutex prevents duplicate launchers for that queue. Stop and Restart signal the local launcher without broadcasting a cache restart. Optional actions `Register` and `Unregister` manage an interactive, limited-privilege logon task for that queue. Registration is manual. Stop the worker separately before unregistering.
+The disposable web profile runs jobs synchronously. Leave the legacy Windows worker launcher stopped. It expects a separate queue configuration incompatible with the ordinary disposable profile.
 
 ### Hosted web and worker prerequisites
 
-Phase 6 assessed repository source only. A separate owner-approved assessment must compare the PostgreSQL 17 target ledger and schema with the local 18.1 installation. Verify PostGIS, `btree_gist` operator visibility, date-range exclusions, canonical keys, role grants and RLS. Check for conflicting existing periods before any identity rollout. Confirm meeting and applicant attendance tables separately. The local identity migration is installed. Administrative suspension (`admin_suspended_by` and `access_version`) is still pending locally. The target state is unknown.
+For the capstone deployment follow the [Railway settings](../docs/railway-capstone-database.md#railway-configuration-after-approval). Confirm the actual ledger and runtime permissions with the owner before deployment.
 
 The default isolated rehearsal in `start-container.sh` requires a Railway-private database and volume, forces local uploads and array mail, disables SMS and selects the staging queue. `Caddyfile` gates access and blocks the service worker. Review a separate web and worker launch configuration before release. Check the actual ingress and PHP upload limits against the [application requirements](#public-membership-application-deployment-checks) and the 10 MiB approval PDF limit. The checked-in `php.ini` sets 12 MiB per file and 32 MiB per request. Verify at least five files per request.
 
@@ -463,7 +426,7 @@ Limit trusted proxy addresses to the actual ingress. Test HTTPS redirects, clien
 
 Keep both services on the same release, application key, canonical HTTPS URL, database and schema, queue name, persistent cache and cache prefix. Use separate restricted web and worker credentials, TLS, RLS and the existing restricted search path. Verify queue reservation, retry, failed-job recording, cache locks and the worker's limited activation delivery checks. Keep session cookies secure. Rebuild each service's configuration cache from its own environment and restart workers after changes. The existing Railway launcher still requires separate production configuration.
 
-Use a supervised Laravel database worker for the configured queue. Encrypted `SendAccountMail` jobs carry invitations, email codes, confirmation links and approval notices. Set `MAIL_MAILER=resend`, a verified sender and `RESEND_API_KEY` in the service environment. Never log payloads or confirmation URLs. SMS uses TextBee directly from the web process. Monitor queue age and failed counts so delayed messages can be addressed before expiry.
+Use a supervised Laravel database worker for the configured queue. Encrypted `SendAccountMail` jobs carry invitations, email codes, confirmation links and approval notices. Set `MAIL_MAILER=resend`, a verified sender and `RESEND_API_KEY` in the service environment. Never log payloads or confirmation URLs. Monitor queue age and failed counts so delayed messages can be addressed before expiry.
 
 Keep private R2 disk access and the same review cache available to both services. PDF jobs carry review and attempt identifiers. The worker needs Java 11+, the OpenDataLoader 2.6.0 CLI JAR, `APPROVAL_PDF_JAVA`, `APPROVAL_PDF_OPENDATALOADER_JAR`, PHP Fileinfo, process execution and writable private scratch space. Keep the extraction timeout below the worker timeout and the worker timeout below `DB_QUEUE_RETRY_AFTER` (defaults of 30, 60 and 90 seconds respectively for this setup). Windows PHP may lack PCNTL timeout enforcement. Keep the converter's own timeout enabled. Verify actual runtime access, private storage recovery and provider delivery separately before release.
 

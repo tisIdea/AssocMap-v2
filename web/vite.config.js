@@ -31,6 +31,8 @@ export default defineConfig({
                 'resources/css/layout.css',
                 'resources/css/staff-login.css',
                 'resources/css/password-recovery.css',
+                'resources/css/auth/password-fields.css',
+                'resources/js/password-fields.js',
                 'resources/css/public.css',
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/records.css',

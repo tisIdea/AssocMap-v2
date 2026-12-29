@@ -32,9 +32,8 @@ Route::prefix('/account/recovery')->controller(AccountRecoveryController::class)
     Route::get('/', 'show')->name('recovery.show');
     Route::get('/confirm/{token}', 'show')->where('token', '[a-f0-9]{64}')->name('recovery.finish');
     Route::post('/confirm/{token}', 'finish')->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1,recovery-finish')->name('recovery.apply');
-    foreach (['send', 'verify', 'cancelActivation'] as $method) {
-        Route::post('/'.$method, $method)->block()->middleware('throttle:5,1,recovery-'.$method)->name('recovery.'.$method);
-    }
+    Route::post('/cancelActivation', 'cancelActivation')->block()
+        ->middleware('throttle:5,1,recovery-cancelActivation')->name('recovery.cancelActivation');
 });
 Route::get('/account/signup', [MembershipClaimController::class, 'create'])->block()->middleware('throttle:30,1')->name('account.signup');
 Route::post('/account/signup', [MembershipClaimController::class, 'store'])->block()->middleware('throttle:member-activation')->name('account.signup.store');

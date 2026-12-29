@@ -1,4 +1,4 @@
-.workspace-page.field-dashboard-shell {
+.workspace-page .workspace-main.field-dashboard {
     --workspace-background: #f9f8f5;
     --workspace-ink: #192628;
     --workspace-muted: #505d61;
@@ -6,24 +6,8 @@
     --workspace-primary: #104b6c;
     --workspace-radius: .8rem;
     --workspace-gutter: clamp(1rem, 1.9vw, 1.5rem);
-}
-
-.field-dashboard-shell.workspace-compact .workspace-topbar {
-    min-height: 2.75rem;
-}
-
-.field-dashboard-shell .workspace-notification-bell {
-    height: 2rem;
-}
-
-.field-dashboard-shell .workspace-context-role {
-    padding-right: 0;
-    border: 0;
-}
-
-.field-dashboard-shell .workspace-context-role::after {
-    content: "/";
-    margin-left: .65rem;
+    background: var(--workspace-background);
+    color: var(--workspace-ink);
 }
 
 .field-dashboard {
@@ -301,7 +285,7 @@
 }
 
 @media (max-width: 56rem) {
-    .workspace-page.field-dashboard-shell {
+    .workspace-page .workspace-main.field-dashboard {
         --workspace-gutter: clamp(.4rem, 2vw, 1rem);
     }
 

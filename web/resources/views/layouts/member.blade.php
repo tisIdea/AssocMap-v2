@@ -19,10 +19,10 @@
         ['member.associations.show', 'membership-applications.index', 'membership-applications.attendance', 'member.meetings'],
         ['association' => $workspaceMembership->association_id],
     ) : [],
-    'showWorkspaceShortcuts' => false,
     'collapsibleNavigation' => false,
 ])
 @section('workspace-label', 'Association workspace')
+@section('workspace-brand-label', 'Association')
 @section('workspace-role', $roleLabel)
 @section('workspace-home', route('member.index'))
 @push('styles')

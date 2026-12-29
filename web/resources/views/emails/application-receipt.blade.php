@@ -16,7 +16,7 @@ Please check your application status regularly for verification updates, require
 <x-mail::button :url="$link">
 {{ $buttonLabel }}
 </x-mail::button>
-Keep your tracking number private. You will need it to check your application status and claim your membership account.
+Keep your tracking number private. You will need it to check your application status and activate your Association Account.
 
 This is an automated message from AssocMap.
 </x-mail::message>

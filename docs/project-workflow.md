@@ -1,14 +1,10 @@
 AssocMap project workflow v5
 Approved BFAR SAAD Phase 2 livelihood projects in Cebu Province, Region VII only. BFAR approves externally.
 
-Read AGENTS.md, §§0–1, 11–12, relevant workflow sections and matching §13 checks. Follow the requested phase only. Phase 2B covers §§5–9, using §§3–4 balances/sites and §10 transitions.
+Use [repository guidance](AGENTS.md) for development and verification. Consult the relevant workflow sections and matching acceptance checks for business rules.
 0. Implementation
 0.1 Database safety
-- Development verification only on disposable PostgreSQL/PostGIS host 127.0.0.1, port 55433, database assocmap_phase1_test. Local verification says nothing about shared migration state.
-- Before connecting, load web/.env.disposable DB_* into the same process, clear DB_URL, set local DB_SSLMODE=disable, check cached config and PHPUnit overrides.
-- From web/, confirm with php artisan db:show --env=disposable. Verify each client's effective connection before writes. Stop on mismatch, uncertainty or Supabase reference.
-- Never access shared DBs, read web/.env.supabase, expose secrets, commit local env files, use SQLite, migrate:fresh or db:wipe. Roll back synthetic test writes.
-- Preserve applied migrations. Explain unavoidable gaps and propose forward migrations. Coordinate shared release separately after compatibility checks, backups and test review.
+Use the [local setup and migration guide](../README.md) for isolated PostgreSQL/PostGIS and the [owner procedure](restricted-database-runtime.md#b-upgrade-a-populated-database) for shared upgrades. Local verification cannot confirm hosted state.
 0.2 Shared rules
 Use actual schema/enums, Laravel policies, project services and Phase 2A helpers. Enforce constraints and atomic writes including audit. For competing writes use lockForUpdate() in applicable order input → unit → cycle → harvest. Recheck eligibility, uniqueness and balances under lock. Roll back on failure.
 
@@ -218,9 +214,9 @@ Lost-number recovery uses the latest matching identity, optionally scoped by ass
 
 Private tracking offers account actions only for an approved application with a current membership in the same unarchived association. The number alone grants read access. A returning member can use the verified session to link an eligible new membership only after proving the previous account email, password and birth date. Under lock, recheck the current receipt, approval, identity, membership history and eligibility. Preserve the UUID and administrative suspension without restoring old privileges. An invited account awaiting review cannot sign in. Active access requires an active association account, verified identity and conflict-free current membership. Existing roster and officer permissions continue to apply.
 
-- New members match their roster name, suffix and birth date before seeing masked contacts. Confirm a password and verify the roster email or mobile. A code is single-use for ten minutes with five attempts and a one-minute resend delay. Replacing the code invalidates the previous one. SMS updates the roster email with an encrypted audit and verifies roster identity without asserting mailbox verification.
+- New members match their roster name, suffix and birth date before seeing the masked email on file. Confirm a password and verify that email. A code is single-use for ten minutes with five attempts and a one-minute resend delay. Replacing the code invalidates the previous one. Phone numbers are never used to deliver activation or recovery codes.
 - Existing members sign in and request a confirmation link using their own roster mailbox. Only the intended active account may complete the latest link within 24 hours. Recheck the locked roster, association, registry ownership and membership periods. Preserve ended memberships. The link grants no staff or additional officer role.
-- If registered contacts are inaccessible, request administrator review. The invited account stays pending. Only a System Administrator can decide the current request. Approval rechecks identity and contacts, activates the account and queues a sign-in notification. Rejection keeps the rejected account suspended and releases the roster and requested address. Both decisions are audited.
+- If the roster email is missing, invalid or inaccessible, request administrator review with a new email. The invited account stays pending. Only a System Administrator can decide the current request. Approval rechecks identity and contacts, activates the account and queues a sign-in notification. Rejection keeps the rejected account suspended and releases the roster and requested address. Both decisions are audited.
 
 14.3 Administrator account linking and application monitoring
 

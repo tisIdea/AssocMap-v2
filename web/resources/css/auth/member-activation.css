@@ -61,7 +61,6 @@
     object-fit: contain;
 }
 
-.activation-header-link,
 .activation-footer a {
     display: inline-flex;
     min-height: 2.75rem;
@@ -73,9 +72,8 @@
     text-decoration: none;
 }
 
-.activation-header-link:hover,
 .activation-footer a:hover,
-.activation-restart summary:hover {
+.activation-method summary:hover {
     text-decoration: underline;
     text-underline-offset: .17em;
 }
@@ -85,7 +83,8 @@
     min-height: calc(100vh - 3.5rem);
     width: auto;
     margin: 0;
-    padding: clamp(2rem, 11vh, 7rem) 1rem 2rem;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 2rem 1rem;
     place-items: center;
     border: 0;
     border-radius: 0;
@@ -94,6 +93,8 @@
 
 .activation-card {
     width: min(100%, 34rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
     overflow: hidden;
     border: 1px solid var(--activation-line);
     border-radius: .9rem;
@@ -144,7 +145,8 @@
 .activation-field,
 .activation-fields {
     display: grid;
-    gap: .85rem;
+    gap: .95rem;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .activation-field {
@@ -200,7 +202,8 @@
 
 .activation-page .activation-button {
     display: flex;
-    min-height: 2.75rem;
+    min-height: 2.875rem;
+    width: 100%;
     align-items: center;
     justify-content: center;
     gap: .45rem;
@@ -254,19 +257,59 @@
     color: #842b31;
 }
 
-.activation-restart {
-    border-top: 1px solid var(--activation-line);
-    padding-top: .65rem;
+.activation-contacts {
+    background: #f3f6f8;
+    padding: .875rem 1rem;
+    margin: 0;
+    border-radius: .5rem;
+    font-size: .875rem;
 }
 
-.activation-restart summary {
+.activation-contacts dt { font-size: .8125rem; color: var(--activation-muted); }
+.activation-contacts dd { margin: .15rem 0 0; font-weight: 600; }
+.activation-method {
+    border: 1px solid #becdd5;
+    border-radius: .6rem;
+}
+
+.activation-method[open] { border-color: #7f9eaf; }
+.activation-method summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    min-height: 3rem;
+    padding: .75rem .95rem;
+    border-radius: .55rem;
     color: var(--activation-blue);
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.activation-method summary::-webkit-details-marker { display: none; }
+.activation-method summary svg { flex: none; }
+.activation-method[open] summary svg { transform: rotate(180deg); }
+.activation-method summary:hover, .activation-method[open] summary { background: #edf4f8; }
+.activation-method[open] summary { border-radius: .55rem .55rem 0 0; }
+.activation-method .activation-form { padding: 1rem; }
+.activation-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
     font-size: .875rem;
+    margin: 0;
     cursor: pointer;
 }
 
-.activation-restart[open] .activation-form {
-    margin-top: .85rem;
+.activation-confirm input {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: .12rem 0 0;
+    padding: 0;
+    accent-color: var(--activation-blue);
 }
 
 .activation-footer {
@@ -275,7 +318,7 @@
     align-items: center;
     justify-content: space-between;
     gap: .25rem 1rem;
-    padding: .15rem clamp(1.1rem, 4vw, 1.65rem);
+    padding: .5rem clamp(1.1rem, 4vw, 1.65rem);
     border-top: 1px solid var(--activation-line);
     background: #f3f2ed;
     color: var(--activation-muted);
@@ -285,7 +328,7 @@
 @media (max-width: 36rem) {
     .activation-page .activation-main {
         min-height: auto;
-        padding: clamp(2.5rem, 10vh, 5.5rem) .85rem 1.5rem;
+        padding: 1rem .75rem 1.5rem;
     }
 
     .activation-given-names {
@@ -300,9 +343,8 @@
         justify-content: center;
     }
 
-    .activation-footer > span {
-        display: none;
-    }
+    .activation-footer a { justify-content: center; text-align: center; }
+    .activation-method .activation-form { padding: .875rem; }
 
     .activation-page .development-test-panel {
         position: static;
@@ -313,4 +355,9 @@
     .activation-page .development-test-panel .development-test-move {
         display: none;
     }
+}
+@media (max-width: 26rem) {
+    .activation-family-name { grid-template-columns: minmax(0, 1fr); }
+    .activation-card-header, .activation-body { padding: 1rem; }
+    .activation-footer { flex-direction: column; gap: 0; }
 }

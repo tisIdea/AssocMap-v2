@@ -132,9 +132,9 @@
 
                 <nav class="staff-login-links" aria-label="Account help">
                     <div class="staff-portal-section">
-                        <p>Other portals</p>
+                        <p>Association members</p>
                         <a class="staff-portal-button" href="{{ route('account.signup') }}">
-                            <x-icon name="users" /> <span>Claim membership</span> <x-icon name="arrow" />
+                            <x-icon name="users" /> <span>Activate Association Account</span> <x-icon name="arrow" />
                         </a>
                     </div>
                     <div class="staff-public-map">

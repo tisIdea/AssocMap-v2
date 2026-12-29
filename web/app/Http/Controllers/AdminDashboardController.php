@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
 {
@@ -56,13 +57,19 @@ class AdminDashboardController extends Controller
 
     private function overviewCounts(): array
     {
-        return [
-            'associations' => Association::query()->whereNull('archived_at')->count(),
-            'users' => User::query()->count(),
-            'field_officers' => User::query()->where('is_active', true)
-                ->where('staff_role', 'field_officer')->count(),
-            'projects' => ProjectSchema::available() ? Project::query()->count() : 0,
-        ];
+        $counts = DB::query()
+            ->selectSub(Association::query()->whereNull('archived_at')->selectRaw('count(*)'), 'associations')
+            ->selectSub(User::query()->selectRaw('count(*)'), 'users')
+            ->selectSub(User::query()->where('is_active', true)->where('staff_role', 'field_officer')
+                ->selectRaw('count(*)'), 'field_officers');
+
+        if (ProjectSchema::available()) {
+            $counts->selectSub(Project::query()->selectRaw('count(*)'), 'projects');
+        } else {
+            $counts->selectRaw('0 as projects');
+        }
+
+        return array_map('intval', (array) $counts->first());
     }
 
     private function recentAssociations(string $today): LengthAwarePaginator

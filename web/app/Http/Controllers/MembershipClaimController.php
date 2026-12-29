@@ -77,11 +77,7 @@ class MembershipClaimController extends Controller
             'latestEligibleBirthDate' => MembershipDemographics::latestAdultBirthDate(now('Asia/Manila')->toDateString()),
             'activation' => $activation ? [
                 'has_email' => $activation['has_roster_email'],
-                'has_phone' => $activation['has_roster_phone'],
                 'email' => $this->maskRosterEmail($activation['roster_email']),
-                'phone' => $activation['roster_phone']
-                    ? substr($activation['roster_phone'], 0, 6).'***'.substr($activation['roster_phone'], -4)
-                    : null,
                 'channel' => $activation['channel'] ?? null,
             ] : null,
             'activationDeliveryFailed' => isset($activation['channel']) && MembershipClaims::deliveryFailed($activation),
@@ -119,7 +115,7 @@ class MembershipClaimController extends Controller
         $activation = $this->requireActivation($request);
         $data = $request->validated();
         if (isset($data['password'])) {
-            $activation = $this->activationCredentials($activation, $data, $data['channel']);
+            $activation = $this->activationCredentials($activation, $data, 'email');
         }
 
         $claims->sendActivationCode($activation, $request->ip() ?? '');
@@ -128,7 +124,7 @@ class MembershipClaimController extends Controller
             throw ValidationException::withMessages(['activation' => 'Could not send the code. Try again.']);
         }
 
-        return redirect()->route('account.signup')->with('status', 'Code requested. Check your '.($data['channel'] === 'email' ? 'email.' : 'text messages.'));
+        return redirect()->route('account.signup')->with('status', 'Code requested. Check your email.');
     }
 
     public function verifyCode(Request $request, MembershipClaims $claims): RedirectResponse
@@ -182,6 +178,7 @@ class MembershipClaimController extends Controller
     {
         $activation = $request->session()->get('membership_activation');
         if ($activation && (($activation['identity_version'] ?? null) !== 2
+            || (isset($activation['channel']) && $activation['channel'] !== 'email')
             || now()->timestamp - $activation['started_at'] >= 3600)) {
             $request->session()->forget('membership_activation');
 
@@ -194,7 +191,7 @@ class MembershipClaimController extends Controller
     private function requireActivation(Request $request): array
     {
         return $this->activation($request) ?? throw ValidationException::withMessages([
-            'activation' => 'Start sign-up again to verify your roster identity.',
+            'activation' => 'Start sign-up again to verify your association identity.',
         ]);
     }
 
