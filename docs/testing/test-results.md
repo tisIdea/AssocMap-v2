@@ -1,5 +1,15 @@
 # Test results
 
+## Phase 7H local and Railway preparation
+
+29 December 2026, `integration/post-migration/additionals`. Development now uses disposable PostgreSQL. Shared acceptance is reserved for Railway staging.
+
+- Started the retained PostgreSQL 18 cluster. Artisan and a direct query confirmed loopback port 55433, role and database `assocmap_phase1_test`, schema `assocmap`. The first comparison stopped before writing because PostgreSQL rendered the address with /32. Using host(inet_server_addr()) confirmed the exact address.
+- With explicit approval applied only `2026_12_29_000001_create_audit_logs_table` to that local database (batch 11). Verified the 63 earlier ledger entries and 58 other table digests in the transaction. Both audit triggers and RLS enabled. No pending migrations observed.
+- Laravel on 8001 returned 200 at /login, 302 to /account/sign-in at /field without a session, 419 for missing CSRF and 404 for an unknown route. No authenticated browser run. DevelopmentEnvironmentTest passed 26 tests and 52 assertions without PHPUnit XML profiles.
+- Offline PowerShell tests passed four policy selections, eight refusals and template source checks. Synthetic session recovery passed with four refusals after correcting the single-line inventory check. The launcher test passed isolated defaults, capstone defaults, explicit switches and 16 refusals after adjusting the synthetic certificate command for Git Bash. The fixtures replace the project pin only in test copies. No real recovery files or hosted endpoints were used.
+- Pending owner review, restricted roles, reviewed release source, Linux build and startup, real Caddy and Supervisor behavior, ingress and provider checks, authenticated workflows and device testing. No deployment or live delivery.
+
 ## Production unit reactivation
 
 28 December 2026 · Local verification on `integration/phase-7d-post-migration`.
@@ -2040,3 +2050,183 @@ All 18 focused Node tests and 24 strict OpenSpec checks passed. PHP lint and Pin
 **Browser.** Headless Edge used the 127.0.0.1:8001 origin and built assets. Playwright routed document and training write requests to the Laravel HTTP kernel inside a single rollback transaction per viewport, using synthetic authenticated actors with the write setting enabled in the test process. Unrelated background requests were excluded. Admin at 1440 px and assigned Field Officer at 390 px exercised search, empty results, create, lead-time rejection, review/back, submit, edit, required reason, cancellation, feedback, preserved filters, refreshed totals, calendar day details and a read-only Secretary view. Each run returned 201, 200 and 200 without additional training rows on edit or cancellation. Checked Escape, focus return, desktop backdrop, row targets and viewport fit. Fixed wrapping date labels, narrow mobile card contents and an oversized confirmation modal. An initial fixture teardown required explicit rollback and an intermediate browser shutdown timed out. The final run confirmed both rollbacks and a clean Edge exit. Regular sign-in, persistent writes, physical devices and hosted behavior remain outside this evidence.
 
 **Quality.** PHP lint on six PHP and five Blade files, Pint on the six PHP files, JavaScript syntax, Vite build, strict project-training-schedule validation and git diff --check passed.
+
+## Phase 7E production and migration readiness
+
+2026-12-28 · integration/post-migration/additionals · reviewed base aad4186
+
+**Database isolation.** The named disposable guard rejected inherited DB variables. A clean Laravel db:show with --env=disposable and a separate read-only identity check agreed on 127.0.0.1:55433/assocmap_phase1_test, schema assocmap, PostgreSQL 18.1 and PostGIS 3.6.2. The source has 62 entries including the SQLite-only migration. No source migrations or synthetic writes. The private schema dump SHA-256 was E3464E1DA18555646EF3F19BFACC65D744BE172CD97CE5898D591D093B25D1E3. The source row fingerprints, catalog and ledger matched again after rehearsal.
+
+**Rehearsal.** Restored to a new SCRAM-protected loopback cluster on port 56487. Checked its data directory, effective Laravel connection, btree_gist 1.8 and original 59 table projections. PostgreSQL reparsed 52 array casts in checks and four partial indexes, plus three equivalent AND groupings. The initial single-file PowerShell ledger check stopped before migration because it expected an array. After explicit array comparison, only 2026_12_28_000001_add_verified_unit_dimensions.php ran, SHA-256 85ae84cef1518262a47a2389bad347268d167dca6945f49f522b309ed96e7fa7. Laravel recorded batch 10. All 63 local filenames match the resulting ledger. The hosted exclusion remains mandatory.
+
+All previous UUIDs, ledger rows, historical values, constraints, indexes, triggers, RLS and table grants matched. All eight units and eight cycles retained null measurements, including three Growing, three Completed, one Lost and one Voided. Two verifier FKs, two combination checks, two indexes and one snapshot trigger were added. PostgreSQL 18 reports 825 schema constraints including NOT NULL, 163 foreign keys, eight exclusions, 308 valid indexes, 18 user triggers and 49 RLS-enabled tables with no policies. The earlier project_new_harvest_positive constraint remains NOT VALID. All 59 table digests and catalog comparisons matched again after tests. Sequence advancement from rolled-back fixtures was confined to the new cluster.
+
+**Regression.** Temporary copies pinned the test target and independent connection assertions to port 56487. No committed fixture switches, migrations in tests, queue workers or provider calls. Initial runs exposed a retained Milkfish forecast, a port assertion, an unmeasured fixture, an error-message mismatch, an approval storage failure, a connection timeout and measurements in an unrelated synthetic gallery fixture. Scoped fixture and message corrections, serialized reruns and a longer test connection timeout resolved them. Targeted reruns passed 22 tests / 741 assertions and six measurement tests / 81 assertions. The combined selection passed 80 tests / 2,053 assertions and then 80 / 2,054 including exact snapshot attribution. These are overlapping runs. Coverage included physical methods, malformed and incompatible inputs, scope and reassignment, reactivation, occupancy, historical confirmation, same-day dates and closure, inventory replacement and excess, purchases, corrected density, Seaweed points and kg, retries, losses, finance and completion. Independent connection lock contention and the unique Growing slot ran. Committed competing winners remain untested.
+
+**UI and tooling.** Headless Edge through Playwright used isolated Vite assets and an authenticated rollback-only Laravel HTTP kernel bridge with external network and service workers blocked. The initial bridge needed unbuffered transport and matching asset origins. At 1366 × 900 and 390 × 844, verified the Treasurer preview and assigned FO circular cage registration with no horizontal dialog overflow. Mobile submission created a cycle. Desktop recovered from an injected 503 and enforced the server's excess limit. This does not establish live CSRF, real-device or hosted acceptance. 18 JavaScript PWA/service-worker tests passed. Node syntax checks, isolated Vite builds, 21 targeted PHP lint and Pint checks, 24 strict OpenSpec items and Git whitespace checks passed.
+
+**Owner handoff.** The separate Phase-7E-aad4186 package under C:\AssocMap-Backups preserves all 62 previous SHA-256 pins. It includes a 16-file candidate order, exact ledger comparison, masked owner credential prompt, guarded Check, Backup, Rehearse, Apply and Verify, and recovery instructions. Offline checks passed 17 ledger prefixes and rejected four invalid cases. The clone's roster safety check stopped on six ambiguous name pairs, zero confirmed overlaps and zero missing canonical keys. This is local evidence only. Inspect current results independently. No hosted operation, deployment, role provisioning or access to the hosted environment file. Restricted web/worker review requires a fresh trigger checksum. Hosted migration and deployment remain NO-GO pending fresh evidence and approval.
+
+## Phase 7E.1 original disposable database
+
+2026-12-28 · integration/post-migration/additionals · base aad4186
+
+The existing local cluster completed automatic recovery after an interrupted shutdown. Laravel db:show with the uncached disposable profile and a direct session check confirmed PostgreSQL 18.1, PostGIS 3.6.2 and btree_gist 1.8 on 127.0.0.1:55433/assocmap_phase1_test, schema assocmap. DB_URL was empty and SSL disabled. All 63 local files and five dependencies matched the owner manifest. All 59 original table digests and the schema and ledger matched the Phase 7E source evidence. Only the dimensions migration was pending.
+
+**Recovery copy.** Use C:\AssocMap-Backups\Phase-7E1-aad4186-20261228-2213\phase7e1-verified.dump (663,798 bytes, SHA-256 6ba5da6f06e44e5fbdb699a819b3ea5d4a4cbc11c31ffd3e552d4c95f956830a). The initial Windows utility environment left a zero-byte assocmap_phase1_test.dump. The retry used a separate filename and explicit runtime paths. The custom archive passed TOC inspection, full offline pg_restore extraction and comparison of all 59 COPY payloads with a second export. Reverified after testing. No restore into another database. The private directory also contains baseline, backup verification, applied and after-tests JSON evidence.
+
+**Application and preservation.** Under an outer transaction with write locks, rechecked the baseline and ran Laravel migrate only with --path=database/migrations/2026_12_28_000001_add_verified_unit_dimensions.php and --env=disposable. SHA-256 85ae84cef1518262a47a2389bad347268d167dca6945f49f522b309ed96e7fa7. Verified the rehearsed delta before commit and after reconnecting through Artisan. Ledger 62 to 63, batch 10, zero pending. Columns 712 to 734, constraints 821 to 825 (two checks and two verifier foreign keys), indexes 306 to 308, user triggers 17 to 18. No invalid indexes. Checked the snapshot function and trigger. RLS on 49 tables, grants, policies and prior routines unchanged. The previously unvalidated project_new_harvest_positive remains unchanged.
+
+All 269 original rows, including 62 ledger entries, matched by SHA-256 over their original columns after migration and after tests. The only additional row is the migration entry. All 10 users, three projects, eight units, ten inspections, eight cycles, eight harvests, expenses, sales, investment and audit history were preserved. All eleven new fields stayed null on every retained unit and cycle. Cycle counts remained three Growing, three Completed, one Lost and one Voided. Rolled-back fixtures advanced the barangay and municipality sequences by 41 each and commodity sequence by 76. No sequence resets or retained synthetic rows.
+
+**Verification.** Guarded ProjectPhase2A selection passed 36 tests and 928 assertions with DatabaseTransactions, including authentication, suspension, scoped access, invalid measurements, snapshot protection, reactivation, dated stock, independent lock contention, finance and completion. Built Vite assets without cleaning existing hashed files. Live port 8001 served the disposable login cookie and all 46 manifest files byte-identically. Observed the map request's project query on the updated database. The guest route for /field redirects to /account/sign-in. Corrected the browser harness expectation and kept the sign-in redirect within the transaction after automatic redirect handling reached the separate guest server. Headless Edge at 1366 × 900 and 390 × 844 passed synthetic Field Officer sign-in and circular cage registration, then Treasurer excess validation, density preview and cycle submission with snapshot attribution. Both Laravel kernel sessions rolled back. External browser traffic and service workers were blocked. No real-account sign-in, live authenticated CSRF submission, hardware, committed races or hosted checks. Owner package checksums still match. Personal disposable testing may proceed. Hosted migration and deployment remain gated.
+
+## Investment status in Financial Records
+
+2026-12-29 · integration/post-migration/additionals
+
+The new regression failed before the change because the linked investment still displayed Planned (1 test, 7 assertions, 1 failure). The project list, transaction drawer and cycle list now derive Planned or Utilized from the existing cycle link. No schema, API, permission or income calculation changes.
+
+After verifying the uncached disposable profile, db:show, PostgreSQL identity and 63 ledger entries, the focused finance workspace, income, purchase and restocking selection passed 6 tests and 182 assertions. Coverage included rejected SAAD linking, successful association-funded stocking, badge text and status attributes, cross-association denial and investment reuse rejection. All 309 retained rows across 59 tables matched the initial fingerprints after rollback. Headless Edge at 1366 × 900 and 390 × 844 displayed both statuses in a mixed list and each detail drawer using HTML from the rollback-only Laravel test kernel and built assets on port 8001. Vite build, PHP lint and targeted Pint passed. No live authenticated writes, hosted or physical-device tests, or new concurrency runs.
+
+
+## Phase 7F portable installation
+
+2026-12-29. Local acceptance only. See the [fresh installation and populated upgrade instructions](../restricted-database-runtime.md).
+
+- Created a new loopback SCRAM cluster with PostgreSQL 17.11, PostGIS 3.6.2 and btree_gist 1.7. Checked address, port, cluster name, system identifier, data directory, database and login before migration. Used template0 and a clean source copy of the intended web files, with locked Composer and npm dependencies installed offline. No historical backup, private migration runner, hosted connection, real data or provider delivery. The existing tracked synthetic approval PDF outside web was also needed for workflow tests.
+- Bootstrap twice started with zero application tables. Standard owner Artisan migrate ran 63 files. Status showed all ran and the next migrate found nothing pending. The alternate history applied the 62 PostgreSQL files via Artisan paths, then regular status showed only the SQLite migration. Laravel recorded the no-op in the next batch without changing the catalog. The same application catalog resulted with both extensions already in public. No migration file or ledger entry was edited.
+- Measured 59 tables, 734 live table columns, 9 sequences, 308 indexes, 430 constraints including 163 foreign keys and 8 exclusions, 10 invoker trigger functions, 18 non-internal triggers and no application views. The generated site point uses SRID 4326. RLS covered 49 tables initially and 57 after provisioning with 164 default policies. The main target had zero public relations. The normalized catalog SHA-256 was `f36ce4cbc4648636dfff776f1f0ae984207362e7292d9e1a68bea0fd0a2cf15f`. The local owner-specific trigger SHA-256 was `391468b622df845b5193aff68d9e228ac3515533841bf4e2a398494fb9917c47`. Never reuse it as approval for another database. See `database/runtime/assert-catalog.sql` and `assert-permissions.sql` for both migration-name and policy variants.
+- Reference data comprised 1 region, 1 province, 44 municipalities, 66 barangays, 3 commodities and 5 association roles. Row snapshots after a synthetic name change matched after reseeding. The real first-admin command with simulated console answers created one administrator, rejected a different second email and passed the password hash check. Noninteractive input failed. Windows hidden terminal entry was not manually tested. The restricted web login signed in through the loopback Artisan server, posted a CSRF token and reached /admin with HTTP 200. Encrypted synthetic SendAccountMail jobs ran via the worker and array transport. Zero jobs and zero failures remained locally.
+- Real web and worker logins passed verification and the SQL denial rehearsal. Tested queue and cache separation, schema and ledger denials, audit protection, inherited TEMP shadowing, another database rejected by HBA, incorrect queue and identity, and rejection of partial/existing roles. Stock PUBLIC large-object grants blocked provisioning atomically. Only the dedicated local database was hardened. Controlled withdrawal kept RLS enabled. A second install in the same cluster exposed conditional grants in six frozen migrations. Dependencies blocked dropping the roles. Cleared the synthetic secondary grants and policies only, added a bootstrap conflict guard and verified refusal.
+- HTTP and service regressions ran in rollback transactions. The temporary test copy pinned the new port and database in the existing guards and independent peer, created fixtures as owner, used SET LOCAL ROLE assocmap_web for application actions and restored the owner only for privileged audit assertions. No permanent test guard changes. Initial runs caught a cache left by concurrent verification, a missing synthetic fixture, a port assertion and audit reads beyond web scope. Fixed the harness without broadening grants. The 19-test selection passed 385 assertions including membership, cross-association denial, inventory contention, finance, production and dimension snapshot protection. The explicit training opt-in passed 3 tests and 267 assertions before restoring default read-only access. A repeat attendance decision returned 404 instead of 409 because UPDATE policy visibility also affects row locks. After fixing the policy and recalculating both permission digests, the affected 4-test selection passed 81 assertions including final review, application and status paths.
+- Standard db:show, db:table, route:list, config:cache, config:clear, optimize, optimize:clear, serve and queue:work exercised locally. Checked queue:listen registration and its real one-shot child process after fixing inherited environment rejection. Tested synthetic named configuration caches, changed-file refusal, separate Railway role caches, conflicting worker overrides and insecure hosted TLS rejection without any hosted connection. No persistent listener, real hosted certificate, hosted authentication, external delivery, full suite, device or deployment acceptance.
+- Environment tests passed 18 tests and 36 assertions. Seven PHP files passed lint and targeted Pint. Composer validation, offline dependency install, npm ci, Vite production build, JavaScript syntax checks, shell and PowerShell parsing, strict OpenSpec validation and git diff --check passed. Corrected the initial OpenSpec length warning. No staging or publication.
+
+### Release inventory
+
+Review these repository-relative paths together for the combined release. This includes pre-existing Phase 7E and investment work. The migration, dimensions implementation and runtime includes are required in a clone. The Railway upload collects tracked sources and now rejects missing untracked runtime sources. Exclude real environment files, caches, dependencies, test clusters, private verification material and recovery packages.
+
+<details>
+<summary>15 untracked files to include through Phase 7F.2</summary>
+
+```text
+web/app/Services/Project/UnitDimensions.php
+web/database/bootstrap.sql
+web/database/migrations/2026_12_28_000001_add_verified_unit_dimensions.php
+web/database/runtime/activate.sql
+web/database/runtime/assert-catalog.sql
+web/database/runtime/assert-permissions.sql
+web/database/runtime/assert-runtime-boundary.sql
+web/database/runtime/catalog.sql
+web/database/runtime/check-template1.sql
+web/database/runtime/dedicated-local.sql
+web/database/runtime/managed-roles.sql
+web/database/runtime/permissions.sql
+web/resources/js/unit-dimensions.js
+web/resources/views/projects/unit-dimensions.blade.php
+web/tests/ProjectPhase2A/UnitDimensionScenarios.php
+```
+
+</details>
+
+<details>
+<summary>53 modified tracked files to review and include</summary>
+
+```text
+docs/project-workflow.md
+docs/railway-staging.md
+docs/restricted-database-runtime.md
+docs/testing/test-results.md
+openspec/changes/project-management-workflow/design.md
+openspec/changes/project-management-workflow/specs/project-management/spec.md
+openspec/changes/project-management-workflow/tasks.md
+web/.env.example
+web/README.md
+web/app/Http/Controllers/ProjectProductionController.php
+web/app/Http/Controllers/ProjectSiteWorkflowController.php
+web/app/Http/Requests/ProjectProductionRequest.php
+web/app/Http/Requests/ProjectSiteRequest.php
+web/app/Models/ProjectProductionCycle.php
+web/app/Models/ProjectUnit.php
+web/app/Providers/AppServiceProvider.php
+web/app/Services/Project/ProductionCycles.php
+web/app/Services/Project/ProductionWorkspace.php
+web/app/Services/Project/Stocking.php
+web/app/Services/Project/Units.php
+web/app/Support/DevelopmentEnvironment.php
+web/composer.json
+web/config/database.php
+web/config/project-workflow.php
+web/database/runtime/inspect.sql
+web/database/runtime/preflight-hosted.sql
+web/database/runtime/provision.sql
+web/database/runtime/rehearse-denials.sql
+web/database/runtime/rollback.sql
+web/database/runtime/verify-login.sql
+web/database/seeders/CebuBarangaySeeder.php
+web/database/seeders/CebuGeographySeeder.php
+web/database/seeders/DatabaseSeeder.php
+web/deploy/railway/New-Upload.ps1
+web/resources/css/projects/finance.css
+web/resources/js/project-production.js
+web/resources/js/project-sites-units.js
+web/resources/views/projects/finance-entry.blade.php
+web/resources/views/projects/finance.blade.php
+web/resources/views/projects/production-editor.blade.php
+web/resources/views/projects/production-list.blade.php
+web/resources/views/projects/production.blade.php
+web/resources/views/projects/sites-units.blade.php
+web/routes/web/shared.php
+web/start-container.sh
+web/tests/ProjectPhase2A/ProjectAcceptanceHttpScenarios.php
+web/tests/ProjectPhase2A/ProjectFinanceHttpScenarios.php
+web/tests/ProjectPhase2A/ProjectPhase2ATest.php
+web/tests/ProjectPhase2A/ProjectPhase2BScenarios.php
+web/tests/ProjectPhase2A/ProjectProductionHttpScenarios.php
+web/tests/ProjectPhase2A/ProjectSiteHttpScenarios.php
+web/tests/ProjectPhase2A/stocking-race-worker.php
+web/tests/Unit/DevelopmentEnvironmentTest.php
+```
+
+</details>
+
+## Phase 7F.2 Supabase Development runtime
+
+2026-12-29. [Owner runbook](../restricted-database-runtime.md#phase-7f2--supabase-development-only).
+
+- The owner reported a read-only hosted preflight ending in ROLLBACK on PostgreSQL 17.12 with TLS 1.3, 62 migrations through batch 26, 59 tables, 49 with RLS, no runtime role collisions or application ACL drift, PUBLIC TEMP, three PUBLIC constructors and possible access to template1. The owner accepted the three constructors for personal Development only.
+- Isolated PostgreSQL 17.11 checks used a new loopback cluster, SCRAM, a temporary verified TLS certificate, stock catalogs and synthetic roles. The initial pg_ctl start failed with Windows token error 87. Starting the isolated postgres process directly worked. Checked the temporary data directory, address, port, database, login and backend TLS. Simulated pooler client identifiers with psql variables. The non-superuser role creation statements passed. Password and LOGIN statements rolled back to two disabled roles. The interactive password prompts remain owner verification.
+- The shared SQL gate accepted the approved PUBLIC signatures and rejected wrong policy inputs, direct grants, server-file import and export, unexpected database access and constructor access under the default policy. Strict checks passed after synthetic revocation. The separate template check handled denied CONNECT, safe CONNECT followed by reconnection to postgres, and rejected schema CREATE and large-object creation. Both successful test runs shut down and removed their temporary clusters.
+- The configuration-only PHPUnit selection passed 26 tests with 52 assertions using temporary profiles. PHP lint and Pint passed for both changed PHP files. Six PowerShell blocks parsed, SQL includes resolved, strict OpenSpec validation and Git whitespace checks passed.
+- No Supabase contact, private profile reads, migrations, queue processing or deployment. Hosted provisioning, template routing, restricted logins, Artisan and authenticated browser access await owner execution. The 17 jobs were left alone.
+
+## Phase 7G
+
+29 December 2026. [Integration and inventory](../phase-7g.md). Synthetic data only. No hosted connection, real environment file, queue processing, provider changes or deployment. Both clusters used PostgreSQL 17.11, PostGIS 3.6.2 and btree_gist 1.7, distinct SCRAM credentials and loopback bindings. The harness checked database, owner, host, port, data directory and system identifier. A temporary application mirror used installed dependencies, isolated profile variables and test-only substitutions for the hardcoded database port and training test login. No repository safeguard was changed for the harness.
+
+- **Fresh** on 57941, system identifier 7724551533149031628. Bootstrap and dedicated-local hardening, 64 migrations in batch 1, second migrate with nothing pending, reference seeding twice and first admin through the Laravel console test interface. The non-interactive Windows hidden prompt required the console test interface. A synthetic assignment date that violated the deferred constraint was corrected in the fixture.
+- **Upgrade** on 57942, system identifier 7724551462150569484. Reconstructed 62 names through batch 26 with synthetic admin, Field Officer, association, assignment, approval, allocation, project and project history. Historical batch groupings and IDs were not assumed identical to hosted. Standard migration applied only the no-op and audit table in batch 27. All 58 original non-ledger table digests, including UUIDs, matched. Verified 60 tables, 746 columns, 433 constraints including 163 FKs, 314 indexes, nine sequences and 20 triggers. The owner comparison SQL also ran on this disposable database.
+- **Restricted**. Stale permissions failed closed before updating the fingerprints from reviewed inventories. Provisioned, activated and verified both actual logins with training off on fresh and on for upgrade. Rehearsed denials with both fresh logins. Confirmed 58 RLS tables after provisioning. No provider TLS, template routing or PUBLIC exception acceptance was exercised. The owner procedure remains unexecuted.
+- **PHP**. Initial selected 97-test run had eight failures from fixed test connection assumptions. All eight passed on rerun with 136 assertions after temporary harness correction. Expanded overlapping run passed 86 tests and 2,608 assertions covering audit and reports, dimensions, membership, position continuity, users, navigation, sites, visits and schedules. A later missing chart formatter was restored. The new roster setup initially encountered immediate checks imposed by the shared test harness. The test now uses the actual deferred association coverage contract during registration and checks all constraints immediately afterward. Final eight Phase 7G methods passed 123 assertions, including rollback, failed login recording, tamper rejection, cursor cutoff, Manila midnight, assignment and duty restrictions, all ten report selections, 125.125 harvest, PHP 2,500.00 revenue then 1,500.00 after withdrawal, PHP 120.25 expense, held 200 then corrected approved excess 150, loss and historical gaps. Environment isolation passed 26 tests and 52 assertions. Counts overlap. No full suite or new committed concurrency race run.
+- **UI and exports**. Authenticated headless Edge with the restricted web role at 1366 and 390 pixels, no document overflow for administrator list, reports overview and delivery. Opened audit details, searched, downloaded CSV and inspected private headers. Corrected tab contrast. A thirteenth section initially exceeded the renderer cap, producing 503. After fixing the contract and adding a test, the comprehensive PDF returned 200 with four pages, period heading, Manila label and delivery value. XLSX returned 200 with 14 sheets including information, numeric approved and remaining quantities of 5,000, no accepted receipts and no formula cells. Field Officer audit returned 403, assigned delivery and XLSX returned 200. Member authorization was exercised via HTTP tests. No physical device or hosted UAT.
+- **Tooling**. 22 Node checks, eight Python renderer tests, Composer validation, PHP lint and Pint on 31 files, 24 strict OpenSpec checks, Git whitespace validation, Vite production build and Linux CPython 3.12 x86-64 binary wheel resolution. Linux image execution was unavailable. Existing files and generated build outputs were isolated from the disposable runs.
+
+### Phase 7G owner recovery rehearsal
+
+29 December 2026. Tested the [preparation and recovery scripts](../phase-7g-owner.md) on fresh loopback PostgreSQL 17.11 with PostGIS 3.6.2 and btree_gist 1.7. The synthetic source on port 52917 had 62 migrations through batch 26 and 17 unreserved test jobs. The temporary harness checked the source system identifier and directory, used local TLS with verify-full and supplied synthetic inputs in a separate checkout copy. It simulated the provider's 734 column options by substituting equal-length `pg_attver` options for stock `n_distinct` metadata in a test archive before hashing. No hosted archive, credentials or provider connection were used for this rehearsal.
+
+- Recovery passed with the complete inventory. Five negative cases stopped on missing, duplicate or malformed options, changed archive hash or mismatched business digest. The full preparation flow and second source comparison also passed.
+- A first comparison against the source catalog failed. All 1,568 entries were present. PostgreSQL rewrote casts or parentheses in 55 constraints, four indexes and one generated expression during replay. The separate checksum covers the local restore only. Both hosted catalog checks remain unchanged.
+- On the disposable source, Artisan status showed the two expected pending names. Migration applied both in batch 27. Status, audit table inspection and the post-upgrade catalog passed. All 62 original ledger entries, 58 table digests and eight business sequence states matched. The audit table had zero rows. The actual Development backup, restore, migration and postflight remain owner steps.
+
+**Separate Development check, 29 December 2026.** A read-only Supabase connector transaction confirmed all 734 live columns each had exactly one numeric `pg_attver` option and all table and column names matched the helper's identifier rules. The ledger still had 62 rows through batch 26, the audit table was absent and none of the 17 jobs was reserved. No job payloads or archive contents were read. This check does not prove how a new archive will restore.
+
+### Railway capstone database preparation
+
+29 December 2026. [Restricted owner checkpoint](../railway-capstone-database.md). Owner-supplied results supersede the earlier 62-entry snapshot. The recovery check passed, both migrations ran in batch 27 and all 64 names matched the checkout. The postflight showed 60 tables, 50 with RLS, 746 columns, 433 constraints, 163 foreign keys, 314 indexes, nine sequences, 20 triggers, zero audit rows, 17 unreserved jobs and matching catalog and name checksums. The owner reported three PUBLIC constructors and possible template1 access. Trigger fingerprint received. Independent definition review remains open.
+
+- **Offline.** Parsed all three new PowerShell scripts. The sandbox PowerShell 7 alias was inaccessible and Windows PowerShell blocked file execution. The authorized PowerShell 7 rerun of `web/tests/Support/Test-RailwayCapstonePolicy.ps1` passed four selections and eight denial cases with synthetic inputs. The PostgreSQL 17.11 ECPG syntax check initially rejected standalone SHOW without an embedded SQL destination. The adjusted check excluded SHOW, psql commands and procedural blocks and substituted synthetic values. SQL grammar passed across 12 files. Checked include paths, conditional balance, read-only transactions, absence of writes and payload reads on the review path, matching target labels and release digests. Strict OpenSpec validation passed.
+- **Owner preflight.** The owner reported a passing postgres baseline with no runtime roles and an empty dedicated namespace. The owner connection reached template1. Identity, TLS and schema checks passed, with zero exposed definers and three PUBLIC large-object or file functions. The guard deliberately stopped after ROLLBACK (psql exit 3). The count did not identify the signatures. Provisioning, activation and deployment remain blocked.
+- **Diagnostic follow-up.** Added a metadata-only PUBLIC function list to the same read-only template snapshot. PostgreSQL 17 ECPG grammar check with the exclusions above, recursive review of includes for writes and payload access, and strict OpenSpec validation passed. No agent database connection, hosted changes or deployment. The new diagnostic output, actual restricted logins and Railway remain unverified.
+- **Restricted template1 preparation, 29 December 2026.** The owner's second result identified only lo_create(oid), lo_creat(integer) and lo_from_bytea(oid,bytea), all provider-owned internal functions without definer rights or grant options. The prior policy stopped as designed. Owner approved local exception preparation only. Both review paths now resolve the signatures afresh on template1 with a separate capstone selector. The project reference pin matched the handoff. PowerShell 7 offline tests passed four policy selections, eight denial cases and SQL source checks. PostgreSQL 17 ECPG grammar checks passed on 11 files with psql syntax removed and synthetic variables substituted. Both include trees were checked for balanced branches, read-only transactions, no writes and no payload reads. Strict OpenSpec passed. No SQL was executed by the agent. Revised owner preflight, effective disabled-role checks, runtime logins and hosted acceptance remain unverified.

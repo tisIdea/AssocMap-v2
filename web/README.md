@@ -7,9 +7,13 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
-## Dual development on Windows
+# AssocMap installation
 
-Use two clean PowerShell windows in `C:\AssocMap v2\web`. Keep the ignored `.env.disposable` and `.env.supabase` in place. Do not swap files into `.env`. Use the existing production asset build or run `npm run build` once after changing frontend sources. This also copies the local OCR worker, cores and English model. Stop Vite dev mode first. Both servers use the same public build.
+Start with the [PostgreSQL installation and upgrade guide](../docs/restricted-database-runtime.md). It covers prerequisites, PowerShell commands, owner credentials, first admin, reference data, grants and read-only hosted preflight. Use PHP 8.4 and PostgreSQL 17 with PostGIS. Composer setup installs dependencies and builds assets. It does not migrate, seed, rotate a key or start a worker.
+
+## Local development on Windows
+
+Use a clean PowerShell window in `C:\AssocMap v2\web`. Keep the ignored profiles in place. Do not swap files into `.env`. Use the existing production asset build or run `npm run build` after changing frontend sources. Stop Vite dev mode first. Shared workflow testing belongs on [Railway staging](../docs/railway-capstone-database.md) with Supabase Development. Local records stay on this computer.
 
 **Disposable** uses the retained loopback PostgreSQL database. Verify the host, port 55433, database and username `assocmap_phase1_test`, and schema `assocmap`. Use disabled TLS only for that loopback connection.
 
@@ -19,13 +23,7 @@ php artisan migrate:status --env=disposable
 php artisan serve --env=disposable --port=8001
 ```
 
-**Supabase** requires the owner to provision and verify the restricted web login first. The login page can load without a working database login. Keep migration credentials outside the web profile. Stop if the private owner preflight fails. The Phase 7D.3 operator procedure is in the ignored `.private/phase7d3/README.md` at the repository root. Do not use the historic role scripts against this migrated target.
-
-```powershell
-php artisan serve --env=supabase --port=8000
-```
-
-Open [disposable](http://127.0.0.1:8001/login) and [Supabase](http://127.0.0.1:8000/login) in separate tabs. Switch tabs to switch targets. Use Ctrl+C in one terminal to stop only that server. Leave the independent personal demo on 8017 under its existing procedure.
+Open [local login](http://127.0.0.1:8001/login). Use Ctrl+C to stop a foreground server. Leave the independent demo on 8017 alone. The personal Supabase profile on 8000 is retained for reference only. Keep it stopped under the Railway policy because the restricted roles support a single queue.
 
 | Setting | Disposable | Supabase |
 | --- | --- | --- |
@@ -53,7 +51,8 @@ Use synthetic data. In [Manage application](http://127.0.0.1:8001/application/ma
 
 Mailpit runs in the background with a temporary inbox accessible to local users. Keep it on loopback with no forwarding or relay. Exit Mailpit when finished. Set `MAIL_MAILER=log` to restore log-only mode.
 
-If startup refuses a profile, check the named file, port, CA, inherited APP/DB/PG variables, `public/hot` and cached configuration. Use a clean shell. Clear a stale shared configuration cache only after stopping the affected applications and confirming the checkout. Do not run `config:cache`, `optimize` or `--no-reload` here. The release, invitation-delivery and migration procedures below are separate workflows.
+Use a clean shell. Each profile has a separate configuration cache. Clear it with the matching environment before editing its file. Stop the affected profile before removing a stale cache. Keep normal environment reload enabled.
+
 
 ## Project approval PDFs
 
@@ -168,15 +167,7 @@ Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted data
 
 ### Upgrade an existing installation
 
-Confirm the configured Supabase target and take a backup before applying the pending Laravel migrations. Use PowerShell from `web`.
-
-```powershell
-Set-Location 'C:\AssocMap v2\web'
-php artisan migrate:status
-php artisan migrate --force
-php artisan db:seed --class=CommoditySeeder --force
-php artisan migrate:status
-```
+Follow [the populated database procedure](../docs/restricted-database-runtime.md#b-upgrade-a-populated-database) before any owner action. Preserve the application key and review actual migration names, triggers and grants.
 
 The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The delivery-to-cycle migration links each existing cycle to its original delivery and records its project commodity where available. Use the pre-upgrade backup for rollback because the earlier schema cannot represent additional batches on a cycle.
 
@@ -210,7 +201,7 @@ DB_CONNECTION=pgsql
 DB_HOST=replace-with-the-production-supabase-host
 DB_PORT=5432
 DB_DATABASE=postgres
-DB_USERNAME=
+DB_USERNAME=assocmap_web
 DB_PASSWORD=
 DB_SSLMODE=verify-full
 PGSSLROOTCERT=
@@ -219,7 +210,8 @@ SESSION_SECURE_COOKIE=true
 SESSION_DOMAIN=null
 CACHE_STORE=database
 QUEUE_CONNECTION=database
-DB_QUEUE=default
+DB_QUEUE=assocmap_production
+CACHE_PREFIX=assocmap_production_
 MAIL_MAILER=resend
 MAIL_FROM_ADDRESS=info@assocmap.app
 MAIL_FROM_NAME=AssocMap
@@ -241,27 +233,7 @@ For local verification, set the same variable in the authorized disposable proce
 
 ### Initialize the production database and start services
 
-1. In the intended Supabase project, have the database owner provision the private `assocmap` schema before the first Laravel migration. Laravel uses it as its PostgreSQL search path. Provision the `extensions` schema and enable `btree_gist` and `postgis` there using a role allowed to manage extensions. The migrations can install them on a sufficiently privileged PostgreSQL instance and resolve an existing supported extension schema. Keep Supabase-managed extension placements intact. Check placement through `pg_extension` joined to `pg_namespace`. [Supabase extension guide](https://supabase.com/docs/guides/database/extensions)
-2. The migration role needs permission to create and alter objects in `assocmap`, including tables, constraints, routines, indexes, policies and triggers. The application role used by Laravel and its worker needs schema and extension usage, the application routines, table access and sequence privileges. Some tables enable RLS without application-role policies. The current deployment can use the schema/table owner on its private server connection. If you use a separate runtime role, provision and verify its RLS access as well as grants before rollout. Keep `assocmap` outside the Data API's exposed schemas and avoid granting app access to `anon` or `authenticated`.
-3. Confirm the production target and backup plan before applying the existing migrations in their recorded order. Create the production key once through the host's secret manager, or run `php artisan key:generate --force` against a new writable private `.env` with a blank key before config caching. Keep that key stable across releases. Run the following from the deployed Laravel directory. The named seeders populate Cebu reference geography and the commodity catalog. The first-admin command prompts interactively and hides password input.
-
-```powershell
-php artisan config:clear
-php artisan migrate:status
-php artisan migrate --force
-php artisan migrate:status
-php artisan db:seed --class=CebuGeographySeeder --force
-php artisan db:seed --class=CebuBarangaySeeder --force
-php artisan db:seed --class=CommoditySeeder --force
-php artisan assocmap:first-admin
-php artisan config:cache
-```
-
-On a new schema the first status check may report that the migration table is missing. On later releases skip key generation and first-admin setup. Start or reload the HTTPS web server and its PHP service. For a PHP-FPM container, run `php-fpm -F` behind the web server. Run the queue worker as a separately supervised, automatically restarted service from the same release directory.
-
-```powershell
-php artisan queue:work database --queue=default --tries=3 --timeout=60
-```
+Use [the installation guide](../docs/restricted-database-runtime.md). Keep owner credentials off application hosts. Use separate web and worker secrets. Verify both logins before starting services. An existing paused queue requires its own release decision.
 
 Restart workers after code or configuration changes. Check HTTPS at `/up`, sign in as the initial admin, verify the migration ledger and Cebu records, and run one invitation with a mailbox you control. Check the queue and Resend delivery as described below. A valid GET displays the form and a valid POST consumes the invitation once. New invitations expire after 48 hours. Use **Resend** to replace any pending links issued before the signing change. Revoked and replaced links cannot be used.
 
@@ -274,7 +246,7 @@ Privately keep the existing **development** Supabase database fields in `.env`. 
 ```powershell
 Set-Location 'C:\AssocMap v2\web'
 php artisan config:clear
-php artisan migrate:status
+php artisan db:show
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -435,7 +407,7 @@ The application uses the configured PostgreSQL connection and private upload dis
 - Verify btree_gist and the existing 2026_12_25_000001_enforce_membership_identity_periods migration after conflict review. Check all four memberships_identity_overlap_* exclusions, memberships_canonical_identity_required and membership_applications.distinct_identity_review. Only the owner applies pending migrations after an approved readiness review. Keep TLS, RLS and restricted web and worker grants. Check web geography row locks, association and daily sequence locks, transaction advisory locking, application reads/inserts/updates and gallery reads under the deployed role.
 - Use HTTPS, trusted ingress only, secure HTTP-only sessions, a persistent session and rate-limit store, and a stable APP_KEY. Set PRIVATE_UPLOADS_DISK=r2 with the private bucket and HTTPS endpoint from config/filesystems.php. Verify encrypted write/read and failed-write prefix cleanup with approved synthetic data before release. Never cache application or tracking responses or queue offline submissions.
 - Allow five files of 5 MiB each plus multipart overhead. Check the serving PHP process for upload_max_filesize >= 5M, post_max_size >= 32M and max_file_uploads >= 5. Allow at least 32 MiB at the proxy. Check fileinfo, GD, pdo_pgsql, OpenSSL, mbstring, the Composer S3 adapter, production Vite manifest and local OCR assets. Run the production build from web with npm run build.
-- The existing Railway staging launcher deliberately requires its Railway database, volume and local disk. It cannot supply a Supabase plus R2 production configuration unchanged. Use separately approved production settings and keep worker credentials separate. Never share one cached database configuration between processes using different roles. Rebuild caches per role after environment changes or use uncached role-specific configuration.
+- The default isolated Railway rehearsal requires its Railway database, volume and local disk. The [capstone staging profile](../docs/railway-capstone-database.md) selects Supabase Development and private R2 explicitly. It cannot supply a Supabase plus R2 production configuration unchanged. Use separately approved production settings and keep worker credentials separate. Never share one cached database configuration between processes using different roles. Rebuild caches per role after environment changes or use uncached role-specific configuration.
 
 ## Private application tracking
 
@@ -485,7 +457,7 @@ The launcher runs one Laravel job per PHP process. A Windows session mutex preve
 
 Phase 6 assessed repository source only. A separate owner-approved assessment must compare the PostgreSQL 17 target ledger and schema with the local 18.1 installation. Verify PostGIS, `btree_gist` operator visibility, date-range exclusions, canonical keys, role grants and RLS. Check for conflicting existing periods before any identity rollout. Confirm meeting and applicant attendance tables separately. The local identity migration is installed. Administrative suspension (`admin_suspended_by` and `access_version`) is still pending locally. The target state is unknown.
 
-The staging entry point in `start-container.sh` requires a Railway-private database and volume, forces local uploads and array mail, disables SMS and selects the staging queue. `Caddyfile` gates access and blocks the service worker. Review a separate web and worker launch configuration before release. Check the actual ingress and PHP upload limits against the [application requirements](#public-membership-application-deployment-checks) and the 10 MiB approval PDF limit. The checked-in `php.ini` sets 12 MiB per file and 32 MiB per request. Verify at least five files per request.
+The default isolated rehearsal in `start-container.sh` requires a Railway-private database and volume, forces local uploads and array mail, disables SMS and selects the staging queue. `Caddyfile` gates access and blocks the service worker. Review a separate web and worker launch configuration before release. Check the actual ingress and PHP upload limits against the [application requirements](#public-membership-application-deployment-checks) and the 10 MiB approval PDF limit. The checked-in `php.ini` sets 12 MiB per file and 32 MiB per request. Verify at least five files per request.
 
 Limit trusted proxy addresses to the actual ingress. Test HTTPS redirects, client IP throttling, signed URLs, secure HTTP-only cookies and session renewal. Use `APP_DEBUG=false` and restricted, redacted logs. Exclude request bodies, receipt numbers, codes, signed link paths and queries, queue payloads and document contents from proxy, application and error reporting logs. Restrict failed-job access and rehearse private storage cleanup after interruption.
 
@@ -494,3 +466,7 @@ Keep both services on the same release, application key, canonical HTTPS URL, da
 Use a supervised Laravel database worker for the configured queue. Encrypted `SendAccountMail` jobs carry invitations, email codes, confirmation links and approval notices. Set `MAIL_MAILER=resend`, a verified sender and `RESEND_API_KEY` in the service environment. Never log payloads or confirmation URLs. SMS uses TextBee directly from the web process. Monitor queue age and failed counts so delayed messages can be addressed before expiry.
 
 Keep private R2 disk access and the same review cache available to both services. PDF jobs carry review and attempt identifiers. The worker needs Java 11+, the OpenDataLoader 2.6.0 CLI JAR, `APPROVAL_PDF_JAVA`, `APPROVAL_PDF_OPENDATALOADER_JAR`, PHP Fileinfo, process execution and writable private scratch space. Keep the extraction timeout below the worker timeout and the worker timeout below `DB_QUEUE_RETRY_AFTER` (defaults of 30, 60 and 90 seconds respectively for this setup). Windows PHP may lack PCNTL timeout enforcement. Keep the converter's own timeout enabled. Verify actual runtime access, private storage recovery and provider delivery separately before release.
+
+## Administrator history and reports
+
+See [Phase 7G](../docs/phase-7g.md) for the Python runtime, access and formulas. Follow the [Development owner procedure](../docs/phase-7g-owner.md) before running this version on the populated database.

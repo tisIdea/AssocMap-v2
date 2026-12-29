@@ -274,6 +274,27 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 
 AssocMap SHALL reserve input balances and start at most one Growing cycle per unit. The cycle SHALL preserve the starting plan and actual stocking date. Existing cycle registrations SHALL be identified without increasing SAAD input accomplishments.
 
+#### Scenario: An assigned officer verifies Unit Dimensions
+
+- **GIVEN** an approved fish cage, pond or seaweed line unit
+- **WHEN** the assigned Field Officer supplies a complete positive measurement set, confirmation and reason during registration, inspection or reactivation
+- **THEN** calculate effective volume, surface area or usable length and audit the previous and new measurements, verifier and time
+- **AND** reject incompatible fields, fractional line counts, stale assignments and other actors.
+
+#### Scenario: Starting production or recording history
+
+- **GIVEN** an eligible Ready unit and a Treasurer or authorized fallback recorder
+- **WHEN** starting a new cycle on or after readiness and previous closure
+- **THEN** require verified dimensions and atomically snapshot them for density, including after quantity corrections
+- **AND** reject a date before an effective receipt or a quantity that would displace a later allocation using the same dated balance calculation as the preview.
+
+#### Scenario: Missing measurements in history
+
+- **GIVEN** a historical cycle without dimensions
+- **WHEN** Admin or assigned staff register earlier production or an authorized user reviews or closes a cycle
+- **THEN** keep unavailable measurements empty without blocking operations, enforcing previous closure and any linked inventory limits
+- **AND** only the assigned Field Officer may supply missing Growing measurements once with explicit confirmation of the actual stocking date.
+
 #### Scenario: Two stocking requests use the same unit
 
 - **WHEN** two requests try to start a Growing cycle on the same unit
@@ -410,6 +431,14 @@ AssocMap SHALL separate independently verified and directly accepted finances fr
 - **THEN** independently verified and directly accepted sales contribute to gross, and recognized association-funded expenses contribute to estimated net.
 - **AND** a SAAD-funded cycle provides no net value, and an investment amount by itself does not reduce net.
 - **AND** row-level details, buyer information and private evidence remain restricted to the current Treasurer, authorized vacancy cover and assigned staff.
+
+#### Scenario: An investment plan is used for association-funded stocking
+
+- **GIVEN** a reader authorized to see investment records for the project
+- **WHEN** the reader opens the investment list or transaction details
+- **THEN** show Planned until the investment is linked to a production cycle and Utilized once linked, including in cycle financial records.
+- **AND** rejected or rolled-back stocking leaves an unlinked plan Planned. Linking a purchase expense alone does not utilize the plan.
+- **AND** the label grants no additional access, verification or expense recognition.
 
 #### Scenario: A financial submission is retried
 
@@ -585,7 +614,7 @@ The system SHALL provide a shared, read-only directory to Administrators and cur
 
 ### Requirement: Restricted project database runtime
 
-The web and worker database logins SHALL use separate least-privilege roles. The logins SHALL lack permanent object creation and ownership, escalation through role memberships, migration ledger access and training writes. A platform's existing session-local temporary privilege MAY be retained when trusted name resolution, privileged trigger review and session isolation are verified. Laravel SHALL continue to enforce association and actor scope.
+Web and worker SHALL use separate least-privilege roles without database or schema CREATE, application ownership, role escalation, ledger access or training attendance writes. Permanent large-object creation SHALL be denied outside the explicitly selected Development cases below. Scheduling writes require database and application opt-in. Inherited TEMP requires verified name resolution, trigger review and session isolation. Laravel SHALL enforce actor and association scope.
 
 #### Scenario: Inherited temporary privilege preserves trusted resolution
 - **WHEN** an authenticated runtime login creates a session-local relation with the name of an application table
@@ -593,8 +622,55 @@ The web and worker database logins SHALL use separate least-privilege roles. The
 - **AND** the second session's temporary schema contains no copy of the first session's relation
 
 #### Scenario: Permanent creation remains available through ambient privileges
-- **WHEN** a candidate runtime login can create a permanent PostgreSQL large object using an inherited routine privilege
+- **WHEN** a candidate runtime login can create a permanent PostgreSQL large object outside a separately approved Development exception
 - **THEN** provisioning fails and rolls back the proposed roles and grants
+
+#### Scenario: Personal Supabase Development uses the reviewed provider grants
+- **GIVEN** the owner has selected the verified Development session pooler, project and dedicated queue
+- **WHEN** provisioning, activating or verifying restricted logins in `postgres`
+- **THEN** allow ordinary PUBLIC execution only for the provider-owned built-ins `pg_catalog.lo_creat(integer)`, `pg_catalog.lo_create(oid)` and `pg_catalog.lo_from_bytea(oid,bytea)` among large-object constructors
+- **AND** reject direct runtime grants on those functions, server-file import or export, grant options and any additional connectable database beyond the separately checked `template1`
+
+#### Scenario: Owner reviews restricted Railway capstone testing
+- **GIVEN** the owner selects only the reviewed Assocmap-Development session endpoint and the designated Railway staging service
+- **WHEN** the owner performs the read-only preflight
+- **THEN** verify the Phase 7G release, exact three provider-owned PUBLIC constructors in postgres, verified TLS, empty dedicated queue and cache namespace, 17 unreserved historical jobs and no existing runtime pair
+- **AND** stop before role creation on unsafe or unverifiable PUBLIC access in template1
+- **AND** the review grants no privileges and cannot authorize provisioning, activation or deployment
+
+#### Scenario: Owner explicitly selects the restricted capstone policy
+- **GIVEN** separate approval for the current operation and a reviewed trigger inventory
+- **WHEN** the owner provisions disabled roles, activates them or verifies the logins
+- **THEN** enforce the same constructor signature and grant restrictions as personal Development, with a separate queue and worker cache prefix and training writes disabled
+- **AND** reject mixed profiles, target or release drift, production, inherited server-file privileges and unsafe database access
+- **AND** keep personal and hosted use of this role pair mutually exclusive
+
+#### Scenario: Developer resumes after losing the migration shell
+- **GIVEN** the owner already verified a restore and applied the 64 migrations
+- **WHEN** the owner resumes the capstone review
+- **THEN** require the retained archive checksum, matching pre-migration inventory, owner confirmation and verified TLS before running the existing read-only release checks
+- **AND** stop on mismatch without repeating backup, migration, restore or role administration
+
+#### Scenario: Local development and hosted workflow testing
+- **GIVEN** a developer uses the disposable profile and testers use the designated Railway staging service
+- **WHEN** each environment starts
+- **THEN** keep local data on loopback and use only the approved Supabase Development connection and dedicated queue for hosted testing
+- **AND** reject unexpected hosted targets, invalid TLS or mixed profiles, keep restricted pages behind the tester gate and launch no capstone worker or scheduler without explicit activation
+- **AND** allow only health and approved static PWA resources through the gate without credentials
+
+#### Scenario: Restricted capstone testing permits the reviewed template functions
+- **GIVEN** the owner selected the pinned Development project, designated Railway staging service and explicit template1 exception
+- **WHEN** preflight or the disabled-role check connects to template1
+- **THEN** verify the database identity and TLS and resolve the same three signatures independently in that database
+- **AND** accept only ordinary PUBLIC execution of the internal, invoker-rights, supabase_admin-owned constructors, with no direct runtime grants or grant options
+- **AND** stop for missing, substituted or additional constructors, server-file privileges, unsafe schemas or exposed privileged routines
+- **AND** keep personal Development, isolated rehearsal and production excluded from this template exception
+
+#### Scenario: The template database may be reachable
+- **GIVEN** both managed roles are disabled and either has effective CONNECT to an open `template1`
+- **WHEN** the owner attempts activation
+- **THEN** inspect both roles in a separate read-only session there before changing passwords or enabling LOGIN
+- **AND** refuse activation if verification fails, permanent creation outside the restricted capstone allowance is available or unreviewed privileged routines are callable
 
 ### Requirement: Independent named development environments
 
@@ -607,7 +683,7 @@ The two named Artisan servers SHALL isolate database targets, application keys, 
 - **AND** a token from one session cannot authorize a write in the other
 
 #### Scenario: Unsafe environment selection
-- **GIVEN** a named file is missing, a shared configuration cache exists or an inherited database setting overrides the target
+- **GIVEN** a named file is missing, its isolated cache is invalid or an inherited database setting overrides the target
 - **WHEN** the developer starts that profile
 - **THEN** startup fails before opening the unintended database
 
@@ -616,3 +692,51 @@ The two named Artisan servers SHALL isolate database targets, application keys, 
 - **WHEN** an applicant requests a verification email
 - **THEN** send synchronously to the local SMTP inbox on 127.0.0.1 port 1025 and ignore unrelated SMTP URLs and credentials
 - **AND** keep log mode available, reject arbitrary outgoing mailers and keep the hosted development profile restricted to log mail
+
+### Requirement: Portable PostgreSQL installation
+
+The owner SHALL initialize PostgreSQL prerequisites explicitly, run standard Artisan migrations with private CLI credentials and seed only missing reference data. Runtime logins SHALL use separate privileges and cache paths.
+
+#### Scenario: Empty or already migrated database
+- **GIVEN** a verified owner and a private schema with PostGIS and btree_gist
+- **WHEN** the owner migrates and seeds twice
+- **THEN** Laravel records each migration once including successful no-ops and preserves existing records and administrative decisions
+
+#### Scenario: Unsafe profile or unexpected role
+- **GIVEN** a conflicting target, unexpected role or unreviewed permission change
+- **WHEN** the operator selects the affected profile or provisions access
+- **THEN** fail before using unintended credentials or committing the grants
+
+#### Scenario: Training is disabled
+- **GIVEN** the default installation
+- **WHEN** a web login tries to schedule training
+- **THEN** application and database both deny the write and attendance remains read-only
+
+### Requirement: Centralized administrator audit history
+The system SHALL restrict the global audit log, details and filtered CSV to active authenticated administrators, preserve existing event sources and protect new UUID history against changes and removal.
+
+#### Scenario: Access and integrity
+- **GIVEN** a stale, preview, guest or non-administrator session
+- **WHEN** the caller requests global history or its files
+- **THEN** deny access without returning private entries
+
+#### Scenario: Recording fails
+- **GIVEN** an action requiring a new audit entry
+- **WHEN** the audit insert fails or the enclosing transaction rolls back
+- **THEN** prevent a misleading success, roll back the business change or invalidate the attempted sign-in, and preserve sign-out
+
+#### Scenario: Review activity
+- **WHEN** an administrator filters by Manila date, category, event, actor, search or outcome
+- **THEN** return a stable ordered page and allow inspection and bounded CSV using only approved fields
+
+### Requirement: Scoped descriptive reports and private exports
+The system SHALL use actual approved projects, current actor permissions and effective dated records to produce ten applicable reports and the same calculations for charts, tables and staff-only files.
+
+#### Scenario: Scope and export
+- **GIVEN** an officer with a current assignment or an association account with limited duties
+- **WHEN** the user changes a project, report or export URL
+- **THEN** reject unauthorized selections before aggregation, keep sensitive data private and audit report generation and export
+
+#### Scenario: Reconcile measures
+- **WHEN** a report includes corrected receipts, held excess, withdrawals, losses or older cycles
+- **THEN** use only effective quantities and verified amounts, separate incompatible units and bases, and show missing snapshots as unavailable

@@ -1,0 +1,44 @@
+{
+	admin off
+	auto_https off
+	frankenphp
+}
+
+:{$PORT:8080} {
+	root * /app/public
+	@health {
+		host healthcheck.railway.app {$STAGING_HOST}
+		method GET HEAD
+		path /up
+	}
+	@otherHost not host {$STAGING_HOST}
+	@offline {
+		method GET HEAD
+		path /sw.js /offline.html /css/pwa-offline.css /css/pwa-ui.css /js/pwa-offline.js /images/offline/admin-fixing.png /images/offline/settings-icon.png /manifest.webmanifest /icons/icon-192.png /icons/icon-512.png
+	}
+
+	route {
+		header {
+			>Cache-Control "private, no-store"
+			X-Robots-Tag "noindex, nofollow"
+			Strict-Transport-Security "max-age=86400"
+		}
+		respond @health "OK" 200
+		respond @otherHost 421
+		file_server @offline
+		basic_auth bcrypt "AssocMap capstone testing" {
+			{$STAGING_GATE_USER} {$STAGING_GATE_HASH}
+		}
+		request_header -Authorization
+		request_header -X-Forwarded-Host
+		request_header -X-Forwarded-For
+		request_header X-Forwarded-Proto https
+		encode zstd gzip
+		php_server {
+			env HTTPS on
+			file_server {
+				hide .git .env* storage
+			}
+		}
+	}
+}

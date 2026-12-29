@@ -1,5 +1,7 @@
 # Developer staging on Railway
 
+> **Isolated rehearsal only.** For the current one-service capstone setup, follow [Railway with Supabase Development](railway-capstone-database.md). Do not create the resources or run the bootstrap procedure below for that deployment.
+
 Use a new Railway project with a `staging` environment. Start with **two services** in the same region. These steps create billable Railway resources when you apply them.
 
 ## 1. Set up the Railway dashboard
@@ -22,62 +24,11 @@ $dbInstance = Read-Host 'assocmap-db service instance ID'
 ssh -N -o ExitOnForwardFailure=yes -L '127.0.0.1:55489:127.0.0.1:5432' "$dbInstance@ssh.railway.com"
 ```
 
-Leave that window open. In a second PowerShell window, use the **database** service's `PGUSER` and owner password from Railway. This tunnel is for the database you just created. Stop if the identity, TLS check or any command fails.
+**Phase 7F gate.** Stop unless the owner has verified the certificate chain and hostname for both the administrative endpoint and the Railway private database hostname. A tunnel addressed as 127.0.0.1 alone cannot authenticate a certificate issued to a different hostname. Do not fall back to encryption-only TLS. Keep owner credentials off Railway application services.
 
-```powershell
-Set-Location 'C:\AssocMap v2\web'
-if (Test-Path bootstrap/cache/config.php) { throw 'Clear the local Laravel config cache first.' }
-Remove-Item Env:PGHOSTADDR,Env:PGSERVICE,Env:PGSERVICEFILE,Env:PGOPTIONS -ErrorAction SilentlyContinue
-$env:PGSSLMODE = 'require'
-$dbOwner = Read-Host 'assocmap-db PGUSER'
-$ownerSecret = Read-Host 'assocmap-db owner password' -AsSecureString
-$env:PGPASSWORD = [pscredential]::new($dbOwner, $ownerSecret).GetNetworkCredential().Password
-$db = 'assocmap_railway_staging'
-$pg = @('-X','-h','127.0.0.1','-p','55489','-U',$dbOwner,'-v','ON_ERROR_STOP=1')
-function Invoke-StagingPsql {
-    & psql @pg @args
-    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL command failed. Stop and review the error.' }
-}
-Invoke-StagingPsql -d postgres -c 'SELECT current_database(), current_user, ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()'
-Invoke-StagingPsql -d postgres -c 'CREATE DATABASE assocmap_railway_staging TEMPLATE template0'
-Invoke-StagingPsql -d $db -f deploy/railway/bootstrap.sql
+Use [the installation guide](restricted-database-runtime.md) on the owner's workstation. For an independently verified dedicated staging database use the reviewed staging-only bootstrap in place of the generic bootstrap and local hardening. Never run that staging bootstrap on Supabase. Use the verified administrative hostname with verify-full and the trusted root for psql and the external owner profile. Set the database to `assocmap_railway_staging`. Run standard owner migrations and initialize reference data and the administrator. The historical demo rehearsal below does not authorize demo seeding.
 
-$env:APP_ENV = 'staging'
-$env:APP_DEBUG = 'false'
-$env:DB_CONNECTION = 'pgsql'
-$env:DB_URL = ''
-$env:DB_HOST = '127.0.0.1'
-$env:DB_PORT = '55489'
-$env:DB_DATABASE = $db
-$env:DB_USERNAME = $dbOwner
-$env:DB_PASSWORD = $env:PGPASSWORD
-$env:DB_SSLMODE = 'require'
-php artisan db:show
-```
-
-Confirm `assocmap_railway_staging`, `127.0.0.1:55489` and the expected owner in `db:show`. On the first run, the application schema should have zero tables.
-
-```powershell
-php artisan migrate --force --no-interaction
-if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
-php artisan db:seed --class=RailwayStagingSeeder --force
-if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed.' }
-Invoke-StagingPsql -d $db -f deploy/railway/review.sql
-```
-
-Enter a new demo login password when prompted. The seed requires empty users and associations and creates 13 synthetic users. The review prints the trigger inventory, trigger checksum and migration ledger checksum. Expect 47 migrations for this release. Review the inventory against the local migration source before provision. The existing privilege script checks both checksums and rejects drift. It creates two logins with distinct grants and denies training writes, migration ledger access and permanent object creation. [Database role design](restricted-database-runtime.md)
-
-```powershell
-$trigger = Read-Host 'Reviewed trigger checksum'
-$ledger = Read-Host 'Migration ledger checksum'
-Invoke-StagingPsql -d $db -v "expected_database=$db" -v "expected_ledger_checksum=$ledger" -v "reviewed_trigger_checksum=$trigger" -v 'runtime_queue=staging' -v 'runtime_cache_prefix=assocmap-staging-' -f database/runtime/provision.sql
-Invoke-StagingPsql -d $db -c '\password assocmap_web' -c '\password assocmap_worker' -c 'ALTER ROLE assocmap_web LOGIN; ALTER ROLE assocmap_worker LOGIN;'
-Remove-Item Env:PGPASSWORD,Env:DB_PASSWORD
-Remove-Variable ownerSecret
-foreach ($role in 'assocmap_web','assocmap_worker') {
-    Invoke-StagingPsql -U $role -W -d $db -v "expected_database=$db" -v "expected_role=$role" -v 'expected_temp=false' -v 'require_backend_tls=true' -f database/runtime/verify-login.sql
-}
-```
+Review all 63 migration names and the current catalog before provisioning. Use the installation guide's permission and activation commands with `runtime_queue=staging`, `runtime_cache_prefix=assocmap-staging-`, `training_writes=false`, `expected_temp=false` and `require_backend_tls=true`. Verify that neither login can access any other database before allowing traffic.
 
 Use a different generated password for each database role and save both in your password manager. Both checks should end in `ROLLBACK` with `ssl = t`. Close the owner PowerShell window and the SSH tunnel after initialization. On later deploys, skip initialization and seeding. The owner runs any newly approved migrations separately before deploying dependent code.
 
@@ -105,12 +56,12 @@ Remove-Variable gateSecret
 | `DB_HOST` / `DB_PORT` | `${{assocmap-db.RAILWAY_PRIVATE_DOMAIN}}` / `5432` |
 | `DB_USERNAME` / `DB_PASSWORD` | `assocmap_web` / restricted web password |
 | `STAGING_WORKER_DB_PASSWORD` | Restricted `assocmap_worker` password |
-| `DB_SSLMODE` | `require` |
+| `DB_SSLMODE` / `PGSSLROOTCERT` | `verify-full` and a readable trusted root certificate path |
 | `DB_QUEUE` / `CACHE_PREFIX` | `staging` / `assocmap-staging-` |
 | `RAILPACK_SKIP_MIGRATIONS` | `true` |
 | `RAILPACK_PHP_EXTENSIONS` | `pdo_pgsql,pcntl,gd,intl,mbstring,bcmath,zip,opcache,curl,dom,xml,fileinfo` |
 
-Startup sets `APP_ENV=staging`, `APP_DEBUG=false`, encrypted secure session cookies, database sessions/cache/queue, array mail, disabled SMS and disabled training writes. Leave database URL and connection overrides, `TRUSTED_PROXIES`, and all live provider credentials unset. The database connection uses TLS on Railway's private network. Its `require` mode checks encryption. [Railway private networking](https://docs.railway.com/networking/private-networking)
+Startup sets `APP_ENV=staging`, `APP_DEBUG=false`, encrypted secure session cookies, database sessions/cache/queue, array mail, disabled SMS and disabled training writes. Leave database URL and connection overrides, `TRUSTED_PROXIES`, and all live provider credentials unset. The database connection uses TLS on Railway's private network. The certificate must validate for the private database hostname. [Railway private networking](https://docs.railway.com/networking/private-networking)
 
 ## 4. Upload the application from PowerShell
 
@@ -143,4 +94,8 @@ The build runs Vite and puts the checksum-pinned OpenDataLoader 2.6.0 JAR in the
 
 ## Local verification
 
-An isolated PostgreSQL/PostGIS rehearsal applied all 47 migrations and seeded 13 demo accounts across two associations. The restricted roles passed privilege checks. Laravel HTTP checks covered sign-in, cross-association denials, the disabled training response, and production assets. The worker processed four array-mail messages and one synthetic PDF, and the web role read the finished review. The Railpack image, Railway HTTPS gate, persistent volume and hosted database TLS still need the hosted checks above.
+An earlier isolated PostgreSQL/PostGIS rehearsal applied the then-current 47 migrations and seeded 13 demo accounts across two associations. The restricted roles passed privilege checks. Laravel HTTP checks covered sign-in, cross-association denials, the disabled training response, and production assets. The worker processed four array-mail messages and one synthetic PDF, and the web role read the finished review. The Railpack image, Railway HTTPS gate, persistent volume and hosted database TLS still need the hosted checks above.
+
+## Phase 7G release gate
+
+Staging remains blocked. Follow the [release review](phase-7g.md#installation-and-release) for reporting dependencies, source inventory, gallery restrictions and unresolved private PostgreSQL, storage and training assumptions. Do not apply the personal Development provider exception.

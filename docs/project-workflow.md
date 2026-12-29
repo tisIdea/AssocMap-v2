@@ -58,6 +58,10 @@ FO creates Planned units with project-unique label and compatible type. Keep ins
 Only the currently assigned FO may reverse retirement. In Sites & Units, choose Reactivate Unit from the table or unit details, review the last inspection and retirement findings, then confirm a new inspection with findings and the reason for reactivation. The date must be on or after every previous inspection, retirement and applicable damage clearance, and no later than today in Manila. The site must be undamaged. Ordinary inspection cannot reactivate an Inactive unit.
 
 Append a Ready inspection on the original unit and audit the transition, actor, time and clearance evidence. Reject stale forms. A matching retry returns the original inspection. Reactivation leaves production and financial history intact. A Growing cycle still occupies its unit. Suspension still blocks stocking and cycle registration. Completed projects remain read-only.
+4.2A Unit Dimensions
+Only the currently assigned Field Officer can verify measurements during unit registration, inspection or reactivation. Require positive measurements in meters or square meters with at most three decimal places, the verification reason and confirmation. An omitted measurement set leaves existing values unchanged. Audit each verification with the previous and new values, actor and timestamp. Preserve the original production system and unit type. Unsupported combinations require review.
+
+For Milkfish and Tilapia use length × width × effective depth for rectangular cages and π × (diameter / 2)² × effective depth for circular cages. For ponds use length × width or measured area. Depth is optional and does not change surface area. For Seaweed use a whole number of lines × usable length per line or a measured total for unequal lines.
 4.3 Repair
 Clearing damage neither restores unit readiness nor resumes a suspended project.
 4.4 Project Site Status
@@ -73,12 +77,14 @@ Directory access includes only deadline indicators for Growing cycles (§6). Use
 5. Stocking
 5.1 Save
 One stocking per unit per cycle. Inherit input funding. Require §8.3 for association-funded restock. Record actual date, positive whole count and notes. Warn date is permanent. Weight-based seaweed requires kg and planting points. Deduct kg for weight-based inputs, points for count-based.
+Use + Start New Cycle for a new allocation. Copy verified measurements into the cycle under the unit lock. Calculate informational density from the cycle snapshot and current corrected count or weight. Show fish/m³ for cages, fish/m² for ponds and points/m plus kg/m where recorded for seaweed. Show Unavailable if measurements are missing. No stocking thresholds apply.
 5.2 Checks
-Require undamaged site, free Ready unit, same-project compatible stockable input and sufficient locked balance. Date cannot precede receipt, readiness or previous final harvest. Atomically allocate balance, save stocking, create Growing cycle and apply §10. One Growing cycle per unit, independent across units. Preserve earlier installation start, otherwise use first stocking date.
+Require undamaged site, free Ready unit, same-project compatible stockable input and sufficient locked balance. Allow same-day receipt, readiness and previous closure. A new cycle cannot precede any of these or start in the future. Include confirmed loss closures. Preview and submission use effective daily receipts less active allocations. Limit a backdated allocation to the lowest running balance from the requested date onward. Recheck under lock. Atomically allocate balance, save stocking, create Growing cycle and apply §10. One Growing cycle per unit, independent across units. Preserve earlier installation start, otherwise use first stocking date.
 5.3 Corrections
 Before any harvest, Admin may correct mistaken count with reason, fresh balance check and synchronized cycle quantity. No top-ups. Wrong date requires §11.3 void.
 5.4 Existing cycles
 Admin/FO records actual permanent stocking date, count, funding and note on free Ready unit at undamaged site. Audit Growing cycle marked Registered existing. Apply normal harvest and status rules. Exclude from SAAD input accomplishment. Deduct only for linked input after normal compatibility, locking and balance checks.
+Register Existing Cycle can precede the current Ready inspection but must respect previous closures and linked receipt chronology. Never copy current measurements into historical registrations. Only the assigned Field Officer can fill an empty Growing snapshot, with a reason and explicit confirmation that it reflects the actual stocking date. Never overwrite a snapshot or backfill closed history. Missing measurements do not block harvest, loss, finance or closure.
 6. Forecasts
 6.1 Baseline
 Number cycles per unit. Snapshot commodity, system, unit, funding, stocking date/count and available plan values. Admin sets defaults per commodity/system. FO may adjust a cycle with reason. Retain originals despite adjustments or default changes. Treasurer and FO monitor.
@@ -231,3 +237,7 @@ Membership Applications is a separate read-only Admin directory across visible u
 The receipt is a private lookup credential. Enter it only on Track Application or in the authorized Admin-assisted online linking form. The self-service returning-member form reuses session proof. Do not put it in links, logs or demonstration material. Account mail jobs are encrypted. The web process and worker must agree on the key, database, queue and cache. A failed OTP delivery invalidates that challenge and permits a fresh request. Staff invitations use a separate 48-hour signed link. The database, dashboard and invitation filters must use the same expiry instant, including across database time zones.
 
 Use the [membership defense checklist](testing/membership-defense.md) on an isolated synthetic dataset. See [release prerequisites](../web/README.md#public-membership-application-deployment-checks) before any hosted work.
+
+## 15. Administrator history and reports
+
+Use the [Phase 7G access and calculation rules](phase-7g.md) for the existing Audit Log and Reports workspaces. The approved reports describe effective records. They never decide project status. Original project and account histories remain authoritative. Reuse those entries before adding a global audit writer.

@@ -124,3 +124,47 @@ The legacy service files below are under web/app/Services. Switch their callers 
 The targeted scan also found legacy delivery or project acronym references in AssociationActivities.php, FieldOfficerDashboard.php, ProductionCycleSummary.php, ProjectActivityType.php, ProjectApprovalExtraction.php, ProjectStocking.php, and WorkspaceProjectEvents.php.
 
 Phase 2B writes must share the association and project locks before taking input, unit, cycle, and harvest locks in that order when those rows are involved. Use the status guard for growing-cycle harvests and preparation expenses. Read open site damage when authorizing stocking.
+
+## Phase 7E
+- [x] Add assigned officer measurement verification, immutable cycle snapshots, density and date-aware inventory to the existing workflows.
+- [x] Rehearse the forward migration on a new isolated populated copy and verify preservation and rollback-only regressions.
+- [x] Verify the desktop and mobile workflows and prepare a separate owner package. Keep hosted execution and deployment gated.
+
+See the [Phase 7E evidence](../../../docs/testing/test-results.md#phase-7e-production-and-migration-readiness). Hosted execution, deployment and committed races remain separate gates.
+
+## Phase 7E.1
+- [x] Apply only the verified dimensions migration to the original disposable database after backup and baseline checks. Verify preservation, rollback-only regressions and the local application on port 8001. See the [Phase 7E.1 evidence](../../../docs/testing/test-results.md#phase-7e1-original-disposable-database).
+
+## Investment status in Financial Records
+- [x] Show Planned for unlinked investments and Utilized for cycle-linked investments across financial lists and details. Verify rejected stocking, successful linkage and access boundaries. See the [investment status evidence](../../../docs/testing/test-results.md#investment-status-in-financial-records).
+
+## Phase 7F
+
+- [x] Implement portable bootstrap, explicit owner selection, standard Artisan commands and repeatable reference initialization.
+- [x] Rehearse both ledger histories, runtime permissions, authentication, isolated queue work and denial paths on a new local cluster.
+- [ ] Verify hosted provider boundaries and restricted logins separately with the owner before deployment.
+
+[Phase 7F local evidence and release inventory](../../../docs/testing/test-results.md#phase-7f-portable-installation)
+
+## Phase 7F.2
+
+- [x] Restrict the approved PUBLIC large-object exception to personal Supabase Development. Add pre-activation template checks, transactional password prompts and [owner instructions](../../../docs/restricted-database-runtime.md#phase-7f2--supabase-development-only). Verify [isolated permission and configuration paths](../../../docs/testing/test-results.md#phase-7f2-supabase-development-runtime).
+- [ ] Owner verifies the hosted boundary, both restricted logins, named Artisan commands and authenticated access with all workers paused.
+
+## Phase 7G
+
+- [x] Integrate administrator history, scope and scrub historical reads, protect the forward migration and verify denial and failure paths.
+- [x] Integrate ten real-data reports, scoped queries, cycle snapshots, charts and private PDF and XLSX.
+- [x] Rehearse fresh installation, upgrade, restricted access and browser checks. Record [verification](../../../docs/testing/test-results.md#phase-7g) and the [owner procedure](../../../docs/phase-7g-owner.md).
+- [x] Correct the [owner recovery procedure](../../../docs/phase-7g-owner.md) for provider column options and [rehearse recovery and upgrade](../../../docs/testing/test-results.md#phase-7g-owner-recovery-rehearsal) with synthetic data.
+- [x] Owner revalidated Development, verified recovery and migrated. Owner output confirmed batch 27 and the reviewed post-migration inventory.
+- [ ] Verify both restricted logins under the selected policy before use. Staging requires separate approval.
+- [x] Prepare the restricted Railway capstone database exception and check its [offline safeguards](../../../docs/testing/test-results.md#railway-capstone-database-preparation).
+- [x] Extend the local capstone review to the three confirmed template1 functions and verify the profile restrictions offline. [Evidence](../../../docs/testing/test-results.md#railway-capstone-database-preparation)
+- [ ] Owner reviews provider and template boundaries, approves any role changes separately, then verifies actual restricted access, denied operations and queue isolation before staging.
+
+## Phase 7H
+
+- [x] Verify the [disposable development database and local Laravel entry point](../../../docs/testing/test-results.md#phase-7h-local-and-railway-preparation).
+- [x] Prepare and [test the owner-only post-migration session recovery and restricted Railway launcher offline](../../../docs/testing/test-results.md#phase-7h-local-and-railway-preparation).
+- [ ] After separate authorization, verify deployed access, provider delivery, storage, queue boundaries, scheduled cleanup and physical-device workflows.

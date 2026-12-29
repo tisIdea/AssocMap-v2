@@ -8,10 +8,16 @@ $upload = Join-Path ([System.IO.Path]::GetTempPath()) ('assocmap-railway-upload-
 $sourceDirectories = @('web/app','web/bootstrap','web/config','web/database/migrations','web/public','web/resources','web/routes')
 $sourceFiles = @(
     'web/artisan', 'web/composer.json', 'web/composer.lock', 'web/package.json', 'web/package-lock.json',
-    'web/vite.config.js', 'web/database/ProjectWorkflowConstraints.php', 'web/scripts/copy-id-assets.cjs',
+    'web/reporting/export.py', 'web/reporting/requirements.txt', 'web/vite.config.js', 'web/database/ProjectWorkflowConstraints.php', 'web/scripts/copy-id-assets.cjs',
     'web/railpack.json', 'web/Caddyfile', 'web/php.ini', 'web/start-container.sh',
+    'web/deploy/railway/capstone.sh', 'web/deploy/railway/Caddyfile.capstone',
     'web/deploy/railway/install-pdf.sh', 'web/deploy/railway/process.sh', 'web/deploy/railway/supervisord.conf'
 )
+
+$missing = @(git -C $repo ls-files --others --exclude-standard -- $sourceDirectories $sourceFiles)
+if ($LASTEXITCODE -ne 0 -or $missing.Count -gt 0) {
+    throw 'Review untracked application files before preparing a release. The upload includes tracked sources only.'
+}
 
 $runtimeFiles = @(git -C $repo ls-files -- $sourceDirectories)
 if ($LASTEXITCODE -ne 0 -or $runtimeFiles.Count -eq 0) {
