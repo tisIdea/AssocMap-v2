@@ -47,7 +47,7 @@
                     'program_year' => ['Program year', $years->mapWithKeys(fn ($year) => [$year => $year])],
                     'attention' => ['Monitoring', collect(['active' => 'Active projects', 'open-issues' => 'With open issues'])],
                 ] as $key => [$label, $options])
-                    @continue($options->isEmpty() || ($key === 'attention' && ($memberDirectory || $assignedDirectory)) || ($key === 'association_id' && $memberDirectory))
+                    @continue($options->isEmpty() || ($memberDirectory && in_array($key, ['attention', 'association_id'], true)))
                     <div class="admin-field min-w-0">
                         <label for="project-{{ $key }}">{{ $label }}</label>
                         <select id="project-{{ $key }}" name="{{ $key }}" class="w-full">

@@ -844,13 +844,18 @@
     line-height: 1.3;
 }
 
-.dashboard-metric-label a {
+.workspace-page .dashboard-metric-link {
     color: inherit;
     text-decoration: none;
 }
 
-.dashboard-metric-label a:hover {
-    text-decoration: underline;
+.workspace-page .dashboard-metric-link:is(:hover, :focus-visible) {
+    border-color: var(--workspace-primary);
+    box-shadow: 0 3px 8px rgb(16 58 86 / 10%);
+}
+
+.workspace-page .dashboard-metric-link:active {
+    background: #edf4f8;
 }
 
 .dashboard-metric-label span + span {

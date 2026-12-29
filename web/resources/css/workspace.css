@@ -4,6 +4,7 @@
 @import './timeline.css';
 @import './field-officer-dashboard.css';
 @import './member-dashboard.css';
+@import './account-profile.css';
 
 .workspace-page {
     --workspace-background: #f4f6f5;
@@ -278,14 +279,6 @@
 
 .workspace-profile-link:hover .workspace-account-name {
     text-decoration: underline;
-}
-
-.workspace-notification-bell {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 2.75rem;
-    color: var(--workspace-primary);
 }
 
 .workspace-avatar {
@@ -731,17 +724,9 @@ body.workspace-compact {
     color: #28513e;
 }
 
-.workspace-compact .workspace-notification-bell {
-    width: 2.1rem;
-    height: 2.1rem;
-    border: 1px solid #e5e3dc;
-    border-radius: .45rem;
-    color: var(--workspace-ink);
-}
-
-.workspace-compact .workspace-notification-bell .workspace-icon {
-    width: .95rem;
-    height: .95rem;
+.workspace-profile-link[aria-current="page"] .workspace-avatar {
+    outline: 2px solid var(--workspace-primary);
+    outline-offset: 2px;
 }
 
 .workspace-compact .workspace-sign-out {

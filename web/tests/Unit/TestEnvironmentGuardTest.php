@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Support\TestDatabaseTarget;
 use Illuminate\Config\Repository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +42,7 @@ class TestEnvironmentGuardTest extends TestCase
         ];
     }
 
-    public function test_postgres_target_requires_an_explicit_test_name_and_direct_host(): void
+    public function test_postgres_requires_an_explicit_test_name_and_loopback_connection(): void
     {
         $environment = [
             'DB_TEST_DATABASE_NAME' => 'assocmap_activation_test',
@@ -50,20 +51,27 @@ class TestEnvironmentGuardTest extends TestCase
         $original = array_intersect_key($_ENV, $environment);
         $_ENV = $environment + $_ENV;
         $connection = [
-            'driver' => 'pgsql', 'host' => 'db.synthetic.supabase.co', 'port' => '5432',
-            'database' => 'assocmap_activation_test', 'search_path' => 'assocmap', 'sslmode' => 'require',
+            'driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => '55435',
+            'database' => 'assocmap_activation_test', 'search_path' => 'assocmap', 'sslmode' => 'disable',
         ];
 
         try {
-            \App\Support\TestDatabaseTarget::assertDisposable($connection);
+            TestDatabaseTarget::assertDisposable($connection);
             foreach ([
                 ['database' => 'postgres'],
                 ['host' => 'aws.synthetic.pooler.supabase.com'],
-                ['port' => '6543'],
+                ['host' => 'db.synthetic.supabase.co', 'port' => '5432', 'sslmode' => 'require'],
+                ['host' => '192.168.1.2'],
+                ['database' => 'other_test'],
+                ['port' => '0'],
+                ['port' => '65536'],
+                ['port' => '5432;host=remote'],
+                ['read' => ['host' => 'remote']],
+                ['connect_via_database' => 'postgres'],
                 ['url' => 'pgsql://synthetic.invalid/postgres'],
             ] as $override) {
                 try {
-                    \App\Support\TestDatabaseTarget::assertDisposable($override + $connection);
+                    TestDatabaseTarget::assertDisposable($override + $connection);
                     $this->fail('The guard accepted an unsafe connection.');
                 } catch (\RuntimeException $error) {
                     $this->assertStringContainsString('database', $error->getMessage());

@@ -1,5 +1,7 @@
 @extends('layouts.admin')
 
+@use('App\Models\AccountRole')
+@use('App\Models\AccountStatus')
 @use('App\Models\Municipality')
 
 @section('title', 'Admin overview')
@@ -21,14 +23,19 @@
                 @foreach ([
                     ['Registered associations', 'Associations', 'associations', 'association', route('admin.associations.index')],
                     ['Total System Users', 'Total System Users', 'users', 'members', route('admin.workspace.users')],
-                    ['Active Field Officers', 'Field Officers', 'field_officers', 'officer', route('admin.workspace.users')],
+                    ['Active Field Officers', 'Field Officers', 'field_officers', 'officer', route('admin.workspace.users', [
+                        'role' => AccountRole::FieldOfficer->value, 'status' => AccountStatus::Active->value,
+                    ])],
                     ['Number of Projects', 'Number of Projects', 'projects', 'project', route('admin.projects.index')],
                 ] as [$label, $shortLabel, $metric, $icon, $url])
-                    <article class="workspace-card dashboard-metric">
-                        <p class="dashboard-metric-value">{{ number_format($counts[$metric] ?? 0) }}</p>
-                        <h3 class="dashboard-metric-label"><a href="{{ $url }}" aria-label="{{ $label }}"><span>{{ $label }}</span><span>{{ $shortLabel }}</span></a></h3>
+                    @php
+                        $value = number_format($counts[$metric] ?? 0);
+                    @endphp
+                    <a class="workspace-card dashboard-metric dashboard-metric-link" href="{{ $url }}" aria-label="{{ $label }}: {{ $value }}">
+                        <p class="dashboard-metric-value">{{ $value }}</p>
+                        <h3 class="dashboard-metric-label"><span>{{ $label }}</span><span>{{ $shortLabel }}</span></h3>
                         <span class="workspace-icon-tile"><x-workspace-icon :name="$icon" /></span>
-                    </article>
+                    </a>
                 @endforeach
             </div>
         </section>
@@ -39,7 +46,7 @@
                 $reviewNeeded = ($attention['claims'] ?? 0) + $otherAttentionCount > 0;
             @endphp
             <section class="workspace-card admin-record-panel dashboard-attention" aria-labelledby="attention-heading"
-                data-other-attention-count="{{ $otherAttentionCount }}">
+                data-other-attention-count="{{ $otherAttentionCount }}" data-initial-claims="{{ $attention['claims'] ?? 0 }}">
                 <div class="admin-record-panel-heading">
                     <h2 id="attention-heading">Needs attention</h2>
                     <span class="{{ $reviewNeeded ? 'dashboard-review-state' : 'dashboard-clear-state' }}" data-attention-status>{{ $reviewNeeded ? 'Review needed' : 'All clear' }}</span>

@@ -19,7 +19,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -362,8 +361,7 @@ class MembershipClaims
             'membership_id' => $member->id,
             'roster_email' => $this->rosterEmail($member),
             'has_roster_email' => filled($member->contact_email),
-            'roster_phone' => TextBeeSms::normalizeMobile($member->contact_number),
-            'has_roster_phone' => filled($member->contact_number),
+            'roster_phone' => $this->rosterPhone($member),
             'request_id' => (string) Str::uuid7(),
             'started_at' => now()->timestamp,
         ];
@@ -371,19 +369,13 @@ class MembershipClaims
 
     public function sendActivationCode(array $activation, string $ip): void
     {
-        $recipient = match ($activation['channel']) {
-            'email' => $activation['roster_email'],
-            'sms' => $activation['roster_phone'],
-        };
-        if ($recipient === null) {
-            throw $this->activationUnavailable();
-        }
+        $recipient = $this->activationEmail($activation);
         $memberKey = 'membership-activation:member:'.$activation['membership_id'];
         $ipKey = 'membership-activation:ip:'.hash('sha256', $ip);
         $recipientKey = 'membership-activation:destination:'.hash('sha256', $recipient);
 
         try {
-            $delivery = Cache::lock($ipKey.':lock', 30)->block(3, fn () => Cache::lock($recipientKey.':lock', 30)->block(3, fn () => $this->issueActivationCode($activation, $recipient, [
+            Cache::lock($ipKey.':lock', 30)->block(3, fn () => Cache::lock($recipientKey.':lock', 30)->block(3, fn () => $this->issueActivationCode($activation, $recipient, [
                 $memberKey => self::MEMBER_SEND_LIMIT, $ipKey => self::IP_SEND_LIMIT,
                 $recipientKey => self::MEMBER_SEND_LIMIT,
             ])
@@ -393,21 +385,21 @@ class MembershipClaims
             $this->auditActivation('throttled', $activation);
             throw $exception instanceof LockTimeoutException ? new TooManyRequestsHttpException(3) : $exception;
         }
-
-        if ($activation['channel'] === 'sms') {
-            if (app(TextBeeSms::class)->send($recipient, $delivery['message'])) {
-                $this->auditActivation('code_requested', $activation);
-            } else {
-                self::challenge($activation)->where('code_hash', $delivery['code_hash'])
-                    ->update(['delivery_failed_at' => now()]);
-                $this->auditActivation('delivery_failed', $activation);
-            }
-        }
     }
 
-    private function issueActivationCode(array $activation, string $recipient, array $limits): array
+    private function activationEmail(array $activation): string
     {
-        return DB::transaction(function () use ($activation, $recipient, $limits): array {
+        if (($activation['channel'] ?? null) !== 'email' || ! $activation['roster_email']
+            || $activation['email'] !== $activation['roster_email']) {
+            throw $this->activationUnavailable();
+        }
+
+        return $activation['roster_email'];
+    }
+
+    private function issueActivationCode(array $activation, string $recipient, array $limits): void
+    {
+        DB::transaction(function () use ($activation, $recipient, $limits): void {
             $member = $this->lockActivationMember($activation);
             $challenge = DB::table('membership_activations')->where('membership_id', $member->id)->first();
             $retryAfter = $challenge && $challenge->delivery_failed_at === null
@@ -443,19 +435,16 @@ class MembershipClaims
                 'delivery_failed_at' => null,
             ]);
             $message = "Your AssocMap verification code is {$code}. It expires in 10 minutes. If you did not request it, ignore this message.";
-            if ($activation['channel'] === 'email') {
-                DB::afterCommit(fn () => $this->auditActivation('code_requested', $activation));
-                SendAccountMail::deliver($recipient, 'Your AssocMap verification code', $message, sensitive: true, activation: [
-                    'membership_id' => $member->id, 'request_id' => $activation['request_id'], 'code_hash' => $codeHash,
-                ]);
-            }
-
-            return ['message' => $message, 'code_hash' => $codeHash];
+            DB::afterCommit(fn () => $this->auditActivation('code_requested', $activation));
+            SendAccountMail::deliver($recipient, 'Your AssocMap verification code', $message, sensitive: true, activation: [
+                'membership_id' => $member->id, 'request_id' => $activation['request_id'], 'code_hash' => $codeHash,
+            ]);
         });
     }
 
     public function verifyActivationCode(array $activation, mixed $code): User
     {
+        $this->activationEmail($activation);
         if (self::deliveryFailed($activation)) {
             throw ValidationException::withMessages(['activation' => 'Could not send the code. Try again.']);
         }
@@ -481,23 +470,9 @@ class MembershipClaims
                 }
 
                 $owner = $this->linkActivationAccount($activation, $member);
-                $audit = null;
-                if ($activation['channel'] === 'sms') {
-                    $owner->forceFill(['verified_recovery_phone' => Crypt::encryptString($activation['roster_phone'])])->save();
-                    $verifiedAt = now()->toIso8601String();
-                    $audit = Crypt::encryptString(json_encode([
-                        'membership_id' => $member->id, 'old_email' => $member->contact_email,
-                        'new_email' => $owner->email, 'verified_at' => $verifiedAt,
-                    ], JSON_THROW_ON_ERROR));
-                    app(AccountAudit::class)->record('roster_email_updated_via_sms', $owner->id, [
-                        'membership_id' => $member->id, 'request_id' => $activation['request_id'],
-                        'old_email' => AccountAudit::maskEmail($activation['roster_email']),
-                        'new_email' => AccountAudit::maskEmail($owner->email), 'verified_at' => $verifiedAt,
-                    ]);
-                }
                 $member->forceFill(['contact_email' => $owner->email])->save();
                 AccountAudit::lifecycle('membership_activated', $owner->id, $owner->id, member: $member->id, changes: ['channel' => $activation['channel'], 'request_id' => $activation['request_id']]);
-                $challenge->update(['code_hash' => null, 'user_id' => $owner->id, 'email_change_audit' => $audit]);
+                $challenge->update(['code_hash' => null, 'user_id' => $owner->id]);
 
                 return $owner;
             }, 3);
@@ -517,11 +492,15 @@ class MembershipClaims
 
     public function requestManualActivation(array $activation, bool $contactsUnavailable): void
     {
+        if (($activation['channel'] ?? null) !== 'manual') {
+            throw $this->activationUnavailable();
+        }
+
         try {
             DB::transaction(function () use ($activation, $contactsUnavailable): void {
                 $member = $this->lockActivationMember($activation);
-                if (($activation['roster_email'] !== null || $activation['roster_phone'] !== null) && ! $contactsUnavailable) {
-                    throw ValidationException::withMessages(['activation' => 'Confirm that you cannot access either available roster contact.']);
+                if ($activation['roster_email'] !== null && ! $contactsUnavailable) {
+                    throw ValidationException::withMessages(['activation' => 'Confirm that you cannot access the email on file.']);
                 }
 
                 $owner = $this->linkActivationAccount($activation, $member);
@@ -574,7 +553,7 @@ class MembershipClaims
         if ($members->count() !== 1 || (int) $member->activation_revision !== ($activation['activation_revision'] ?? 0) || $member->id !== $activation['membership_id'] || $member->user_id !== null
             || RosterIdentity::key($member->getAttributes()) !== $member->identity_key
             || $this->rosterEmail($member) !== $activation['roster_email']
-            || TextBeeSms::normalizeMobile($member->contact_number) !== $activation['roster_phone']
+            || $this->rosterPhone($member) !== $activation['roster_phone']
             || DB::table('membership_activations')->where('membership_id', $member->id)->whereNotNull('user_id')->exists()) {
             throw $this->activationUnavailable();
         }
@@ -593,6 +572,15 @@ class MembershipClaims
     private function rosterIdentitySnapshot(Membership $member): string
     {
         return hash('sha256', RosterIdentity::key($member->getAttributes()).'|'.$member->birth_date?->toDateString());
+    }
+
+    private function rosterPhone(Membership $member): ?string
+    {
+        $number = preg_replace('/[\s().-]+/', '', trim($member->contact_number ?? ''));
+
+        return preg_match('/\A(?:\+?63|0)?(9[0-9]{9})\z/', $number, $matches)
+            ? '+63'.$matches[1]
+            : null;
     }
 
     private function rosterEmail(Membership $member): ?string
@@ -758,7 +746,7 @@ class MembershipClaims
                 }
 
                 abort_unless(($manual ? $old : ($old ?? $new)) === $this->rosterEmail($member)
-                    && (! $manual || $activation->roster_phone_at_review === TextBeeSms::normalizeMobile($member->contact_number))
+                    && (! $manual || $activation->roster_phone_at_review === $this->rosterPhone($member))
                     && ($activation->roster_identity_at_verification === null
                         || $activation->roster_identity_at_verification === $this->rosterIdentitySnapshot($member)), 409);
                 $member->forceFill(['contact_email' => $new])->save();
@@ -975,7 +963,6 @@ class MembershipClaims
             'first_name' => $member->first_name, 'middle_name' => $member->middle_name, 'last_name' => $member->last_name,
             'email' => $email, 'password' => $password,
             'email_verified_at' => $channel === 'email' ? now() : null,
-            'roster_identity_verified_at' => $channel === 'sms' ? now() : null,
             'role' => AccountRole::AssociationMember, 'status' => $channel === 'manual' ? AccountStatus::Invited : AccountStatus::Active,
         ])->save();
 

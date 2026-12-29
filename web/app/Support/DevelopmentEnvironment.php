@@ -19,6 +19,23 @@ final class DevelopmentEnvironment
 
     public static function configure(Application $app): void
     {
+        $app['events']->listen(CommandStarting::class, static function (CommandStarting $event) use ($app): void {
+            if (! in_array($event->command, ['migrate:fresh', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'db:wipe'], true)) {
+                return;
+            }
+
+            if (! $app->environment('testing') || $app->configurationIsCached()) {
+                throw new RuntimeException('Database resets require an uncached, isolated test environment.');
+            }
+
+            $config = $app['config'];
+            $name = $event->input->getParameterOption('--database') ?: $config->get('database.default');
+            if (! in_array($name, ['sqlite', 'pgsql'], true) || $name !== $config->get('database.default')) {
+                throw new RuntimeException('Database resets cannot switch connections.');
+            }
+            TestDatabaseTarget::assertDisposable($config->get("database.connections.{$name}", []));
+        });
+
         $profile = self::profile($app);
         if ($profile === null) {
             $app->afterBootstrapping(LoadConfiguration::class, static function (Application $app): void {
@@ -230,12 +247,17 @@ final class DevelopmentEnvironment
     {
         $hosted = $profile === 'supabase';
         $db = config('database.connections.pgsql');
-        $target = $hosted ? self::supabaseTarget($db) : [
-            '127.0.0.1', '55433', 'assocmap_phase1_test', 'assocmap_phase1_test', 'disable', 'assocmap',
-        ];
-        if (blank(config('app.key')) || config('database.default') !== 'pgsql' || filled($db['url']) || blank($db['password'])
-            || [$db['host'], $db['port'], $db['database'], $db['username'], $db['sslmode'], $db['search_path']] !== $target) {
+        $generatingKey = ! $hosted && PHP_SAPI === 'cli' && (new ArgvInput)->getFirstArgument() === 'key:generate';
+        $validTarget = $hosted
+            ? [$db['host'], $db['port'], $db['database'], $db['username'], $db['sslmode'], $db['search_path']] === self::supabaseTarget($db)
+            : TestDatabaseTarget::isLocalPostgres($db) && filled($db['username']);
+        if (! $validTarget || (! $generatingKey && blank(config('app.key')))
+            || config('database.default') !== 'pgsql' || filled($db['url']) || blank($db['password'])) {
             throw new RuntimeException('Unexpected development database target or credentials.');
+        }
+
+        if (! $hosted) {
+            config(['database.connections' => ['pgsql' => $db]]);
         }
 
         $mailpit = ! $hosted && config('mail.default') === 'mailpit';

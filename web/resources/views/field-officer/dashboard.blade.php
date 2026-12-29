@@ -1,7 +1,6 @@
 @extends('layouts.field-officer')
 
 @section('title', 'Dashboard')
-@section('body-class', 'workspace-page workspace-compact field-dashboard-shell')
 @section('workspace-current-route', 'field-officer.index')
 @section('main-class', 'field-dashboard')
 
@@ -20,25 +19,25 @@
             </div>
             <div class="field-dashboard-metrics">
                 @foreach ([
-                    [$assignedCount, 'Assigned associations', 'Associations', 'building'],
-                    [$activeCount, 'Active projects', 'Active projects', 'folder-kanban'],
-                    [$rosterCount, 'Roster memberships', 'Memberships', 'users'],
-                    [$pendingCount, 'Pending field reviews', 'Reviews', 'clipboard-check'],
-                ] as [$value, $label, $shortLabel, $icon])
-                    <div class="workspace-card field-dashboard-metric">
+                    [$assignedCount, 'Assigned associations', 'Associations', 'building', route('field-officer.associations.index')],
+                    [$activeCount, 'Active projects', 'Active projects', 'folder-kanban', route('field-officer.workspace.projects', ['attention' => 'active'])],
+                    [$rosterCount, 'Roster memberships', 'Memberships', 'users', route('field-officer.workspace.members')],
+                    [$pendingCount, 'Pending field reviews', 'Reviews', 'clipboard-check', route('field-officer.index', ['attention' => 'all']).'#needs-attention'],
+                ] as [$value, $label, $shortLabel, $icon, $url])
+                    <a class="workspace-card field-dashboard-metric dashboard-metric-link" href="{{ $url }}" aria-label="{{ $label }}: {{ number_format($value) }}">
                         <div>
                             <strong>{{ number_format($value) }}</strong>
                             <span class="field-dashboard-metric-label">{{ $label }}</span>
-                            <span class="field-dashboard-metric-short"><span aria-hidden="true">{{ $shortLabel }}</span><span class="workspace-sr-only">{{ $label }}</span></span>
+                            <span class="field-dashboard-metric-short">{{ $shortLabel }}</span>
                         </div>
                         <span class="workspace-icon-tile"><x-icon :name="$icon" width="21" height="21" /></span>
-                    </div>
+                    </a>
                 @endforeach
             </div>
         </section>
 
         <div class="field-dashboard-priority">
-            <section class="workspace-card" aria-labelledby="field-attention" id="needs-attention">
+            <section class="workspace-card" aria-labelledby="field-attention" id="needs-attention" tabindex="-1">
                 <header class="field-dashboard-panel-heading">
                     <h2 id="field-attention">Needs Attention</h2>
                     <x-admin.status class="field-dashboard-amber">{{ $pendingCount }} {{ Str::plural('item', $pendingCount) }}</x-admin.status>

@@ -91,14 +91,23 @@ class AccountSecurityTest extends TestCase
         ]);
         $this->post(route($login), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route($workspace));
         $this->get(route($workspace))->assertOk()->assertSee('aria-label="My Profile"', false)
-            ->assertSee('<span class="workspace-notification-bell" aria-hidden="true">', false)
-            ->assertSee('data-icon="bell"', false)->assertDontSee(route('account.signup'))
+            ->assertDontSee('workspace-notification-bell')->assertDontSee(route('account.signup'))
             ->assertDontSee('/account/notifications')->assertDontSee('workspace-unread-count');
         $this->get(route('account.security'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('My Profile')->assertSee('Rosa Reyes Santos')->assertSee('Sign-in email')->assertSee($user->email)
+            ->assertDontSee('workspace-notification-bell')->assertSee('Email verified')->assertDontSee('Send verification link')
             ->assertSee('href="#change-email"', false)->assertSee('href="#change-password"', false)
+            ->assertSee('id="change-email"', false)->assertSee('id="change-password"', false)
             ->assertSee(route('account.email.request'))->assertSee(route('account.password.change'));
         $this->get('/account/notifications')->assertNotFound();
+    }
+
+    public function test_profile_offers_verification_for_an_unverified_sign_in_email(): void
+    {
+        $user = User::factory()->unverified()->create(['staff_role' => 'field_officer']);
+        $this->actingAs($user)->get(route('account.security'))->assertOk()
+            ->assertSee('Email not verified')->assertSee('Send verification link')
+            ->assertSee(route('account.mailbox.send'))->assertDontSee('Email verified');
     }
 
     #[DataProvider('workspaceRoles')]

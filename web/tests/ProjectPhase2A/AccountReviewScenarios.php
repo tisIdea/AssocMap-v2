@@ -119,11 +119,12 @@ trait AccountReviewScenarios
 
     public function test_account_review_legacy_masking_automatic_exclusion_and_admin_scope(): void
     {
-        [$member,$data] = $this->reviewSignup('Mira');
+        $first = 'Mira'.Str::random(8);
+        [$member,$data] = $this->reviewSignup($first);
         $owner = User::findOrFail($member->user_id);
         $owner->forceFill(['email_verified_at' => now()])->save();
         DB::table('membership_activations')->where('membership_id', $member->id)->update(['stage' => 'roster']);
-        $url = route('admin.claims.index', ['q' => 'Mira Dela Cruz']);
+        $url = route('admin.claims.index', ['q' => $first.' Dela Cruz']);
         $post = route('admin.claims.activations.reject', $member->id);
         $this->getJson($url)->assertUnauthorized();
         $this->postJson($post, $data)->assertUnauthorized();

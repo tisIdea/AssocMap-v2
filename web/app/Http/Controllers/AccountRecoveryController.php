@@ -15,25 +15,6 @@ class AccountRecoveryController extends Controller
         return response()->view('auth.assisted-recovery', compact('token'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function send(AccountRecoveryRequest $request, AssistedRecovery $service): RedirectResponse
-    {
-        $request->session()->put('recovery_sms', $service->sendSms($request->validated('email')));
-
-        return back(303)->with('status', 'If a verified recovery phone is available, check it for a code. Otherwise contact an administrator.');
-    }
-
-    public function verify(AccountRecoveryRequest $request, AssistedRecovery $service): RedirectResponse
-    {
-        $proof = $request->session()->get('recovery_sms');
-        if ($proof) {
-            $request->session()->increment('recovery_sms.attempts');
-        }
-        $service->begin($request->validated(), proof: $proof);
-        $request->session()->forget('recovery_sms');
-
-        return back(303)->with('status', 'Check your new mailbox to set a password.');
-    }
-
     public function assist(AccountRecoveryRequest $request, AssistedRecovery $service): RedirectResponse
     {
         $service->begin($request->validated(), $request->user('web'));
@@ -53,7 +34,11 @@ class AccountRecoveryController extends Controller
         $claims->cancelPending($request->validated());
         $request->session()->forget('membership_activation');
 
-        return redirect()->route('account.signup')->with('status', $request->validated('action') === 'restart' ? 'Previous request cancelled. Verify your roster details to start again.' : 'Activation request cancelled.');
+        if ($request->validated('action') === 'restart') {
+            return redirect()->route('account.signup')->with('status', 'Previous request cancelled. Verify your association details to start again.');
+        }
+
+        return redirect()->route('account.login')->with('status', 'Activation request cancelled.');
     }
 
     public function resolve(AccountRecoveryRequest $request, string $membership, MembershipClaims $claims): RedirectResponse

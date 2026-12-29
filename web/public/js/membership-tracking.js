@@ -10,7 +10,7 @@
     const accessLabels = {
         awaiting_approval: 'Awaiting application approval',
         pending_review: 'Pending administrative review',
-        claimable: 'Approved and eligible to claim',
+        claimable: 'Approved and eligible for activation',
         linkable: 'Eligible to link your account',
         active: 'Active account access',
         unavailable: 'Account access unavailable',

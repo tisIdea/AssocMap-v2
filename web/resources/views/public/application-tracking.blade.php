@@ -79,7 +79,7 @@
                         <button class="public-button {{ $action === 'withdraw' ? 'action-danger-outline' : 'public-button-primary' }}" type="submit">{{ $label }}</button>
                     </form>
                 @endforeach
-                <a hidden data-tracking-claim-link href="{{ route('account.signup') }}" class="public-button public-button-primary">Claim Membership Account</a>
+                <a hidden data-tracking-claim-link href="{{ route('account.signup') }}" class="public-button public-button-primary">Activate Association Account</a>
                 <a hidden data-tracking-existing href="{{ auth('web')->check() ? route('account.signup') : route('account.login', ['link_membership' => 1]) }}" class="self-link">Link an existing account</a>
                 @include('auth.returning-member')
             </section>

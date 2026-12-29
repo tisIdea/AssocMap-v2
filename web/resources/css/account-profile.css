@@ -1,0 +1,138 @@
+.account-profile {
+    --profile-space: clamp(1rem, 2vw, 1.625rem);
+    max-width: 64rem;
+    margin-inline: auto;
+    font-size: .875rem;
+}
+
+.account-profile h1 {
+    margin-bottom: 1.25rem;
+}
+
+.profile-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.profile-summary,
+.profile-settings form {
+    padding: var(--profile-space);
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: .875rem;
+}
+
+.account-profile .profile-identity .workspace-avatar {
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 0;
+    font-size: 1.25rem;
+}
+
+.profile-summary dl {
+    margin: 1.25rem 0 .375rem;
+}
+
+.profile-summary dt,
+.profile-settings form > label {
+    margin-bottom: .35rem;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.profile-summary dt,
+.profile-layout p {
+    color: var(--workspace-muted);
+}
+
+.profile-summary dd {
+    margin: 0;
+    font-size: .9375rem;
+}
+
+.profile-verified {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: #196341;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.profile-verification strong {
+    color: #844909;
+}
+
+.profile-verification p,
+.profile-settings p {
+    margin: .375rem 0 0;
+}
+
+.profile-summary nav {
+    margin-top: 1.25rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--workspace-line);
+}
+
+.profile-summary a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.profile-summary a:hover {
+    text-decoration: underline;
+}
+
+.profile-settings form + form {
+    border-top: 1px solid var(--workspace-line);
+}
+
+.profile-settings form > input {
+    min-width: 0;
+    min-height: 2.875rem;
+    padding: .625rem .75rem;
+    border-radius: .45rem;
+    background: #f3f6fa;
+    color: #172331;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.profile-settings input {
+    border-color: #788b9c;
+}
+
+.profile-layout form > .workspace-button {
+    margin-top: 1.25rem;
+}
+
+.profile-settings .password-fields ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+@media (max-width: 62rem) {
+    .profile-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .account-profile {
+        max-width: 40rem;
+    }
+}
+
+@media (max-width: 35rem) {
+    .profile-layout form > .workspace-button {
+        width: 100%;
+    }
+}

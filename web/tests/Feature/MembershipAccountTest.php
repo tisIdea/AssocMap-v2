@@ -10,10 +10,8 @@ use App\Models\Membership;
 use App\Models\User;
 use App\Support\RosterIdentity;
 use App\Support\UuidRecord;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -43,11 +41,6 @@ class MembershipAccountTest extends TestCase
         $this->withoutVite();
         Mail::fake();
         Http::preventStrayRequests();
-        config([
-            'services.textbee.base_url' => 'https://textbee.example.test/api/v1',
-            'services.textbee.key' => 'synthetic-key',
-            'services.textbee.device_id' => 'synthetic-device',
-        ]);
         $region = DB::table('regions')->insertGetId(['name' => 'Activation Region', 'psgc_code' => '9900000000']);
         $province = DB::table('provinces')->insertGetId([
             'region_id' => $region, 'name' => 'Activation Province', 'psgc_code' => '9901000000',
@@ -93,60 +86,38 @@ class MembershipAccountTest extends TestCase
             ->assertRedirect(route('member.index'));
     }
 
-    public function test_sms_updates_the_roster_and_signs_in_without_marking_the_mailbox_verified(): void
+    public function test_sms_is_rejected_and_email_activation_preserves_the_officer_role(): void
     {
-        [$association, $member] = $this->roster('SMS activation', 1, self::OLD, '0917 123 4567');
+        [$association, $member] = $this->roster('Email activation', 1, self::OLD, '0917 123 4567');
         DB::table('memberships')->where('id', $member)->update(['association_role_id' => AssociationPosition::Treasurer->id()]);
-        Http::fake(['*' => Http::response(['data' => ['smsBatchId' => 'synthetic-batch']], 201)]);
+        Http::fake();
         $this->lookup($association);
-        $this->get(route('account.signup'))->assertOk()->assertSee('+63917***4567')
+        $this->get(route('account.signup'))->assertOk()->assertDontSee('SMS')->assertDontSee('+63917***4567')
             ->assertDontSee('0917 123 4567')->assertDontSee(self::OLD);
-        $this->sendCode('sms')->assertRedirect(route('account.signup'));
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
-            && $request->url() === 'https://textbee.example.test/api/v1/gateway/send-sms'
-            && $request->hasHeader('x-api-key', 'synthetic-key')
-            && $request['recipients'] === ['+639171234567']
-            && $request['deviceId'] === 'synthetic-device'
-            && preg_match('/\b[0-9]{6}\b/', $request['message']) === 1);
-        Mail::assertNothingSent();
-        $code = $this->smsCode();
-        $challenge = DB::table('membership_activations')->where('membership_id', $member)->first();
-        $this->assertSame('sms', $challenge->stage);
-        $this->assertNotSame($code, $challenge->code_hash);
-        $this->verify($code)->assertRedirect(route('member.index'));
-
-        $owner = User::query()->where('email', self::EMAIL)->sole();
-        $this->assertAuthenticatedAs($owner);
-        $this->assertSame(AccountStatus::Active, $owner->status);
-        $this->assertNull($owner->email_verified_at);
-        $this->assertNotNull($owner->roster_identity_verified_at);
-        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL, 'user_id' => $owner->id]);
+        $this->sendCode('sms')->assertSessionHasErrors('channel');
+        $this->sendCode('sms', resend: true)->assertSessionHasErrors('channel');
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('membership_activations', ['membership_id' => $member]);
+        $this->sendCode()->assertSessionHasNoErrors();
+        $this->verify($this->code(self::OLD))->assertRedirect(route('member.index'));
+        $owner = User::where('email', self::OLD)->sole();
+        $this->assertNotNull($owner->email_verified_at);
+        $this->assertNull($owner->verified_recovery_phone);
         $this->assertTrue(Gate::forUser($owner)->allows('act-as-association-officer', [$association, AssociationPosition::Treasurer->value]));
         $this->assertFalse(Gate::forUser($owner)->allows('act-as-association-officer', [$association, AssociationPosition::President->value]));
-        $this->get(route('member.index'))->assertOk()->assertSee('SMS activation');
-        $audit = DB::table('membership_activations')->where('membership_id', $member)->value('email_change_audit');
-        $this->assertStringNotContainsString(self::OLD, $audit);
-        $evidence = json_decode(Crypt::decryptString($audit), true, flags: JSON_THROW_ON_ERROR);
-        $this->assertSame($member, $evidence['membership_id']);
-        $this->assertSame(self::OLD, $evidence['old_email']);
-        $this->assertSame(self::EMAIL, $evidence['new_email']);
-        $this->assertNotEmpty($evidence['verified_at']);
-        $this->post('/logout');
-        $this->post(route('account.login.store'), ['email' => self::EMAIL, 'password' => self::PASSWORD])
-            ->assertRedirect(route('member.index'));
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD, 'user_id' => $owner->id]);
     }
 
-    public function test_missing_roster_email_can_use_sms_and_omit_the_optional_device(): void
+    public function test_phone_only_members_can_request_review_but_cannot_request_a_code(): void
     {
-        [$association, $member] = $this->roster('SMS only', 1, null, '+63 (917) 123-4567');
-        config(['services.textbee.device_id' => null]);
-        Http::fake(['*' => Http::response([], 201)]);
+        [$association, $member] = $this->roster('Phone only', 1, null, '+63 (917) 123-4567');
+        Http::fake();
         $this->lookup($association);
+        $this->get(route('account.signup'))->assertOk()->assertDontSee('SMS')->assertDontSee('Send email code');
         $this->sendCode()->assertSessionHasErrors('activation');
-        $this->sendCode('sms')->assertSessionHasNoErrors();
-        Http::assertSent(fn (Request $request) => $request['recipients'] === ['+639171234567'] && ! isset($request['deviceId']));
-        $this->verify($this->smsCode())->assertRedirect(route('member.index'));
-        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::EMAIL]);
+        $this->manual()->assertRedirect(route('account.login'));
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'stage' => 'manual', 'pending_approval' => true]);
+        Http::assertNothingSent();
     }
 
     public function test_manual_approval_when_neither_roster_channel_is_available(): void
@@ -156,7 +127,7 @@ class MembershipAccountTest extends TestCase
         [$association, $member] = $this->roster('Approval', 1, null, '032 123 4567');
         $this->lookup($association);
         $this->get(route('account.signup'))->assertOk()->assertSee('None on file')->assertDontSee('032 123 4567');
-        $this->sendCode('sms')->assertSessionHasErrors('activation');
+        $this->sendCode('sms')->assertSessionHasErrors('channel');
         $this->manual()->assertRedirect(route('account.login'));
         $this->get(route('account.login'))->assertOk()
             ->assertSee('Check the email address you entered for a notification when your account is approved.');
@@ -204,17 +175,18 @@ class MembershipAccountTest extends TestCase
             ->assertRedirect(route('member.index'));
     }
 
-    public function test_a_code_from_a_different_channel_cannot_activate_the_account(): void
+    public function test_rejected_sms_request_cannot_replace_a_valid_email_challenge(): void
     {
-        [$association] = $this->roster('Cross-channel replay', 1, self::OLD, '09171234567');
-        Http::fake(['*' => Http::response([], 201)]);
+        [$association] = $this->roster('Email challenge', 1, self::OLD, '09171234567');
+        Http::fake();
         $this->lookup($association);
         $this->sendCode();
         $emailCode = $this->code(self::OLD);
         $this->travel(61)->seconds();
-        $this->sendCode('sms')->assertSessionHasNoErrors();
-        $this->verify($emailCode)->assertSessionHasErrors('activation');
+        $this->sendCode('sms')->assertSessionHasErrors('channel');
+        $this->verify($emailCode)->assertRedirect(route('member.index'));
         $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+        Http::assertNothingSent();
     }
 
     public function test_existing_dual_mailbox_pending_activation_can_still_be_approved(): void
@@ -335,63 +307,27 @@ class MembershipAccountTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
     }
 
-    public function test_sms_expiry_attempt_limit_and_send_throttling(): void
+    public function test_email_codes_are_limited_even_when_the_resend_cooldown_has_passed(): void
     {
-        [$association, $member] = $this->roster('SMS limits', 1, null, '639171234567');
-        Http::fake(['*' => Http::response([], 201)]);
+        [$association] = $this->roster('Email limits', 1, self::EMAIL);
         $this->lookup($association);
-        $this->sendCode('sms')->assertSessionHasNoErrors();
-        $code = $this->smsCode();
-        $this->sendCode('sms', resend: true)->assertStatus(429)->assertHeader('Retry-After');
-        $wrong = $code === '000000' ? '000001' : '000000';
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->verify($wrong)->assertSessionHasErrors('activation');
-        }
-        $this->verify($code)->assertSessionHasErrors('activation');
-        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'attempts' => 5]);
-        $this->travel(61)->seconds();
-        $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
-        $newCode = $this->smsCode();
-        $this->travel(10)->minutes();
-        $this->verify($newCode)->assertSessionHasErrors('activation');
-        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
-
-        for ($send = 0; $send < 3; $send++) {
+        $this->sendCode()->assertSessionHasNoErrors();
+        for ($index = 0; $index < 4; $index++) {
             $this->travel(61)->seconds();
-            $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
+            $this->sendCode(resend: true)->assertSessionHasNoErrors();
         }
         $this->travel(61)->seconds();
-        $this->sendCode('sms', resend: true)->assertStatus(429);
-        Http::assertSentCount(5);
+        $this->sendCode(resend: true)->assertStatus(429);
+        Mail::assertSentCount(5);
     }
 
-    public function test_textbee_device_error_invalidates_the_code_and_allows_retry(): void
-    {
-        [$association, $member] = $this->roster('Gateway failure', 1, null, '09171234567');
-        Http::fake(['*' => Http::sequence()
-            ->push(['message' => 'Device not found', 'debug' => 'synthetic-key'], 404)
-            ->push([], 201)]);
-        $this->lookup($association);
-        $this->sendCode('sms')->assertSessionHasErrors(['activation' => 'Could not send the code. Try again.']);
-        $this->get(route('account.signup'))->assertOk()->assertSee('Could not send the code. Try again.')
-            ->assertDontSee('Device not found')->assertDontSee('synthetic-key');
-        $failedCode = $this->smsCode();
-        $this->assertNotNull(DB::table('membership_activations')->where('membership_id', $member)->value('delivery_failed_at'));
-        $this->verify($failedCode)->assertSessionHasErrors('activation');
-        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
-        $this->sendCode('sms', resend: true)->assertSessionHasNoErrors();
-        $this->verify($failedCode)->assertSessionHasErrors('activation');
-        $this->verify($this->smsCode())->assertRedirect(route('member.index'));
-    }
-
-    public function test_roster_phone_change_after_send_prevents_sms_activation(): void
+    public function test_roster_phone_change_after_send_still_prevents_activation(): void
     {
         [$association, $member] = $this->roster('Phone changed', 1, self::OLD, '09171234567');
-        Http::fake(['*' => Http::response([], 201)]);
         $this->lookup($association);
-        $this->sendCode('sms')->assertSessionHasNoErrors();
+        $this->sendCode()->assertSessionHasNoErrors();
         DB::table('memberships')->where('id', $member)->update(['contact_number' => '09171234568']);
-        $this->verify($this->smsCode())->assertSessionHasErrors('activation');
+        $this->verify($this->code(self::OLD))->assertSessionHasErrors('activation');
         $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD, 'user_id' => null]);
     }
 
@@ -647,14 +583,6 @@ class MembershipAccountTest extends TestCase
         return $this->from(route('account.signup'))->post(route('account.signup.manual'), [
             'email' => self::EMAIL, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
         ] + ($unavailable ? ['contacts_unavailable' => '1'] : []));
-    }
-
-    private function smsCode(): string
-    {
-        [$request] = Http::recorded()->last();
-        $this->assertSame(1, preg_match('/\b[0-9]{6}\b/', $request['message'], $match));
-
-        return $match[0];
     }
 
     private function lookup(string $association, array $details = [])

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\DevelopmentEnvironment;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
@@ -12,6 +13,8 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -175,35 +178,95 @@ final class DevelopmentEnvironmentTest extends TestCase
         $this->bootWithMailer('smtp');
     }
 
-    private function bootWithMailer(string $mailer): void
+    public function test_sample_supports_one_local_login_and_key_generation(): void
     {
-        file_put_contents($this->root.'/.env.disposable', implode("\n", [
-            'APP_ENV=disposable', 'APP_KEY=synthetic', 'APP_URL=http://127.0.0.1:8001', 'APP_DEBUG=false',
-            'DB_CONNECTION=pgsql', 'DB_HOST=127.0.0.1', 'DB_PORT=55433', 'DB_DATABASE=assocmap_phase1_test',
-            'DB_USERNAME=assocmap_phase1_test', 'DB_PASSWORD=synthetic', 'DB_SSLMODE=disable',
-            'SESSION_DRIVER=file', 'SESSION_COOKIE=assocmap_disposable_session', 'LOG_CHANNEL=single',
-            'CACHE_STORE=file', 'QUEUE_CONNECTION=sync', 'DB_QUEUE=assocmap_disposable_dev',
-            "MAIL_MAILER={$mailer}", 'MAIL_HOST=external.invalid', 'MAIL_URL=smtp://external.invalid:2525',
-        ]));
-        $app = new Application($this->root);
-        $app->useConfigPath(dirname(__DIR__, 2).'/config');
-        DevelopmentEnvironment::configure($app);
-        $app->bootstrapWith([LoadEnvironmentVariables::class, LoadConfiguration::class]);
+        $_SERVER['argv'] = ['artisan', 'key:generate', '--env=disposable'];
+        $sample = file_get_contents(dirname(__DIR__, 2).'/.env.disposable.example');
+        file_put_contents($this->root.'/.env.disposable', str_replace('DB_PASSWORD=', 'DB_PASSWORD=synthetic', $sample));
+        $this->bootProfile();
+
+        self::assertSame(['pgsql'], array_keys(config('database.connections')));
+        self::assertSame('postgres', config('database.connections.pgsql.username'));
+        self::assertSame('sync', config('queue.default'));
+        self::assertSame('local', config('filesystems.private_uploads'));
     }
 
-    public function test_a_wrong_database_in_the_file_is_refused_before_providers_boot(): void
+    #[DataProvider('localSettings')]
+    public function test_disposable_database_boundaries(array $settings, bool $allowed): void
     {
-        file_put_contents($this->root.'/.env.disposable', implode("\n", [
-            'APP_ENV=disposable', 'APP_KEY=synthetic', 'DB_CONNECTION=pgsql', 'DB_HOST=127.0.0.1',
-            'DB_PORT=55433', 'DB_DATABASE=other', 'DB_USERNAME=assocmap_phase1_test',
-            'DB_PASSWORD=synthetic', 'DB_SSLMODE=disable',
-        ]));
+        if (! $allowed) {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('database target');
+        }
+        $this->bootWithMailer('log', $settings);
+        self::assertSame($settings['DB_HOST'], config('database.connections.pgsql.host'));
+    }
+
+    public static function localSettings(): array
+    {
+        return [
+            'custom local owner' => [['DB_HOST' => '::1', 'DB_PORT' => '5433', 'DB_USERNAME' => 'student', 'DB_DATABASE' => 'capstone_disposable'], true],
+            'hosted' => [['DB_HOST' => 'db.synthetic.supabase.co'], false],
+            'proxy URL' => [['DB_URL' => 'pgsql://remote/db'], false],
+            'invalid port' => [['DB_PORT' => '65536'], false],
+            'shared name' => [['DB_DATABASE' => 'postgres'], false],
+            'empty key for ordinary command' => [['APP_KEY' => ''], false],
+            'restricted worker' => [['DB_USERNAME' => 'assocmap_worker'], false],
+        ];
+    }
+
+    #[DataProvider('resetCommands')]
+    public function test_disposable_rejects_reset_commands_even_with_force(string $command): void
+    {
+        $app = $this->bootWithMailer('log');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Database resets require');
+        $app['events']->dispatch(new CommandStarting($command, new ArrayInput(['--force' => true]), new NullOutput));
+    }
+
+    public function test_testing_environment_cannot_reset_a_hosted_connection(): void
+    {
+        $app = $this->bootWithMailer('log');
+        $app->instance('env', 'testing');
+        config(['database.connections.pgsql.host' => 'db.synthetic.supabase.co']);
+        $_ENV['DB_TEST_DATABASE_NAME'] = 'assocmap_phase1_test';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unsafe test database');
+        $app['events']->dispatch(new CommandStarting('db:wipe', new ArrayInput([]), new NullOutput));
+    }
+
+    public static function resetCommands(): array
+    {
+        return [['db:wipe'], ['migrate:fresh'], ['migrate:reset'], ['migrate:refresh'], ['migrate:rollback']];
+    }
+
+    private function bootWithMailer(string $mailer, array $settings = []): Application
+    {
+        $settings += [
+            'APP_ENV' => 'disposable', 'APP_KEY' => 'synthetic', 'APP_URL' => 'http://127.0.0.1:8001', 'APP_DEBUG' => 'false',
+            'DB_CONNECTION' => 'pgsql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '55433', 'DB_DATABASE' => 'assocmap_phase1_test',
+            'DB_USERNAME' => 'assocmap_phase1_test', 'DB_PASSWORD' => 'synthetic', 'DB_SSLMODE' => 'disable',
+            'SESSION_DRIVER' => 'file', 'SESSION_COOKIE' => 'assocmap_disposable_session', 'LOG_CHANNEL' => 'single',
+            'CACHE_STORE' => 'file', 'QUEUE_CONNECTION' => 'sync', 'DB_QUEUE' => 'assocmap_disposable_dev',
+            'MAIL_MAILER' => $mailer, 'MAIL_HOST' => 'external.invalid', 'MAIL_URL' => 'smtp://external.invalid:2525',
+        ];
+        $contents = '';
+        foreach ($settings as $key => $value) {
+            $contents .= "{$key}={$value}\n";
+        }
+        file_put_contents($this->root.'/.env.disposable', $contents);
+
+        return $this->bootProfile();
+    }
+
+    private function bootProfile(): Application
+    {
         $app = new Application($this->root);
         $app->useConfigPath(dirname(__DIR__, 2).'/config');
         DevelopmentEnvironment::configure($app);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('database target');
         $app->bootstrapWith([LoadEnvironmentVariables::class, LoadConfiguration::class]);
+
+        return $app;
     }
 }

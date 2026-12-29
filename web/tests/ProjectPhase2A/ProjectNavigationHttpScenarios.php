@@ -12,6 +12,60 @@ use Illuminate\Support\Str;
 
 trait ProjectNavigationHttpScenarios
 {
+    public function test_dashboard_metric_links_open_the_matching_role_scoped_directories(): void
+    {
+        $association = $this->association;
+        $memberLinks = [
+            'Total Current Members' => route('member.associations.roster', $association),
+            'Ongoing Projects' => route('member.workspace.projects', ['association_id' => $association->id, 'status' => 'Ongoing']),
+            'Upcoming Activities' => route('member.activities', $association),
+            'Completed Projects' => route('member.workspace.projects', ['association_id' => $association->id, 'status' => 'Completed']),
+        ];
+        foreach ([
+            [$this->admin, 'admin', [
+                'Registered associations' => route('admin.associations.index'),
+                'Total System Users' => route('admin.workspace.users'),
+                'Active Field Officers' => route('admin.workspace.users', ['role' => 'field_officer', 'status' => 'active']),
+                'Number of Projects' => route('admin.projects.index'),
+            ]],
+            [$this->fo, 'field-officer.index', [
+                'Assigned associations' => route('field-officer.associations.index'),
+                'Active projects' => route('field-officer.workspace.projects', ['attention' => 'active']),
+                'Roster memberships' => route('field-officer.workspace.members'),
+                'Pending field reviews' => route('field-officer.index', ['attention' => 'all']).'#needs-attention',
+            ]],
+            [$this->secretary, 'member.index', $memberLinks],
+            [$this->formerSecretary, 'member.index', $memberLinks],
+        ] as [$actor, $home, $links]) {
+            $dashboard = $this->actingAs($actor)->get(route($home))->assertOk();
+            foreach ($links as $label => $url) {
+                $dashboard->assertSee('dashboard-metric-link" href="'.e($url).'" aria-label="'.$label.': ', false);
+                $this->get(Str::before($url, '#'))->assertOk();
+            }
+        }
+    }
+
+    public function test_workspace_header_and_sidebar_controls_follow_the_signed_in_role(): void
+    {
+        foreach ([
+            [$this->admin, 'admin', 'System Administrator'],
+            [$this->fo, 'field-officer.index', 'Field Officer'],
+            [$this->secretary, 'member.index', 'Association Secretary'],
+            [$this->formerSecretary, 'member.index', 'Association Member'],
+        ] as [$actor, $home, $role]) {
+            $response = $this->actingAs($actor)->get(route($home))->assertOk();
+            $response->assertSee('workspace-compact')
+                ->assertSee('class="workspace-mobile-brand" href="'.route($home).'"', false)
+                ->assertSee('class="workspace-profile-link" href="'.route('account.security').'"', false)
+                ->assertSee(e(trim($actor->first_name.' '.$actor->last_name)).'<small>'.$role.'</small>', false);
+            $html = $response->getContent();
+            $heading = Str::between($html, '<div class="workspace-sidebar-heading">', '</div>');
+            self::assertSame(1, substr_count($html, 'class="workspace-rail-toggle"'));
+            self::assertStringContainsString('class="workspace-rail-toggle"', $heading);
+            self::assertSame($actor->is($this->admin), str_contains($html, 'data-nav-badge-url='));
+        }
+    }
+
     public function test_field_officer_navigation_and_status_map_follow_current_assignment(): void
     {
         config(['project-workflow.training_writes_enabled' => true]);

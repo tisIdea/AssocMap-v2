@@ -29,12 +29,6 @@ return [
         'directions_token' => env('MAPBOX_DIRECTIONS_TOKEN'),
     ],
 
-    'textbee' => [
-        'base_url' => env('TEXTBEE_BASE_URL', 'https://api.textbee.dev/api/v1'),
-        'key' => env('TEXTBEE_API_KEY'),
-        'device_id' => env('TEXTBEE_DEVICE_ID'),
-    ],
-
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+use Pdo\Pgsql;
 
 $postgresUsername = env('DB_USERNAME', 'assocmap_web');
 
@@ -106,7 +107,11 @@ return [
                 ? 'assocmap, pg_temp'
                 : 'assocmap',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
-            'options' => extension_loaded('pdo_pgsql') ? [PDO::ATTR_TIMEOUT => max(2, (int) env('DB_CONNECT_TIMEOUT', 3))] : [],
+            'options' => extension_loaded('pdo_pgsql') ? [
+                PDO::ATTR_TIMEOUT => max(2, (int) env('DB_CONNECT_TIMEOUT', 3)),
+                // Send SQL and bound parameters together on the remote connection.
+                Pgsql::ATTR_DISABLE_PREPARES => filled(env('RAILWAY_ENVIRONMENT_ID')),
+            ] : [],
             'sslrootcert' => env('PGSSLROOTCERT'),
         ],
 
