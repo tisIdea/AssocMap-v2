@@ -16,7 +16,7 @@
         AND encode(sha256(convert_to(:'railway_capstone_ref', 'UTF8')), 'hex') =
             'a427c5b345f274b276c171397ae49f46390926930c5629e3e49ba7cacb0cd7f5'
         AND :'HOST' = :'railway_capstone_host'
-        AND :'railway_capstone_target' = 'e66c5fa9-8573-4633-844a-d418a6ab71e9/bd425ecc-d05e-43cc-96d1-682141116d6c/d7db0e02-79ae-46ac-a8ad-a7cdaee2c543'
+        AND :'railway_capstone_target' = 'e66c5fa9-8573-4633-844a-d418a6ab71e9/bd425ecc-d05e-43cc-96d1-682141116d6c/a32073d6-7438-4ae7-8176-91a196bb8120'
         AND :'runtime_queue' = 'assocmap_capstone_staging'
         AND :'runtime_cache_prefix' = 'assocmap_capstone_staging_' AS profile_ok \gset
 \elif :{?supabase_development_ref}

@@ -28,7 +28,7 @@ if (Get-ChildItem Env: | Where-Object { $_.Name -match '^PG|^RAILWAY_|^DB_|^APP_
     '-v', "railway_capstone_ref=$ref",
     '-v', "railway_capstone_host=$endpoint",
     '-v', 'railway_capstone_template1=reviewed_public_v1',
-    '-v', 'railway_capstone_target=e66c5fa9-8573-4633-844a-d418a6ab71e9/bd425ecc-d05e-43cc-96d1-682141116d6c/d7db0e02-79ae-46ac-a8ad-a7cdaee2c543',
+    '-v', 'railway_capstone_target=e66c5fa9-8573-4633-844a-d418a6ab71e9/bd425ecc-d05e-43cc-96d1-682141116d6c/a32073d6-7438-4ae7-8176-91a196bb8120',
     '-v', 'runtime_queue=assocmap_capstone_staging',
     '-v', 'runtime_cache_prefix=assocmap_capstone_staging_',
     '-v', 'training_writes=false',

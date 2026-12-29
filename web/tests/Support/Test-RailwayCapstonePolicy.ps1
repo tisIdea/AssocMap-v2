@@ -28,6 +28,12 @@ try {
     $env:PGSSLMODE = 'verify-full'
     $env:PGSSLROOTCERT = $ca
     $review = @(& $helper)
+    $target = 'e66c5fa9-8573-4633-844a-d418a6ab71e9/bd425ecc-d05e-43cc-96d1-682141116d6c/a32073d6-7438-4ae7-8176-91a196bb8120'
+    $boundary = Get-Content -Raw -LiteralPath "$runtime\assert-runtime-boundary.sql"
+    if ($review -cnotcontains "railway_capstone_target=$target" -or
+        !$boundary.Contains("AND :'railway_capstone_target' = '$target'")) {
+        throw 'Railway policy and SQL must select grand-gratitude in staging'
+    }
     if ($review.Count -ne 16 -or $review -cnotcontains 'capstone_operation=review' -or
         $review -cnotcontains 'railway_capstone_template1=reviewed_public_v1' -or
         $review -cnotcontains 'runtime_queue=assocmap_capstone_staging' -or
@@ -38,6 +44,7 @@ try {
     foreach ($operationName in 'provision','activate','verify') {
         $selected = @(& $helper -Operation $operationName)
         if ($selected -cnotcontains "capstone_operation=$operationName" -or
+            $selected -cnotcontains "railway_capstone_target=$target" -or
             $selected -cnotcontains 'railway_capstone_template1=reviewed_public_v1') {
             throw 'Wrong operation'
         }
@@ -76,7 +83,7 @@ try {
             throw "Missing independent template review in $file"
         }
     }
-    Write-Output 'Passed 4 policy selections, 8 denial cases and template SQL source checks. No database connection.'
+    Write-Output 'Passed 4 policy selections, 8 denial cases and target and template SQL source checks. No database connection.'
 } finally {
     $env:PGSSLMODE = $env:PGSSLROOTCERT = $env:PGSERVICE = $env:RAILWAY_ENVIRONMENT_NAME = $null
 }

@@ -1,10 +1,12 @@
 # Restricted Railway capstone database review
 
-**Local candidate only.** The owner authorized preparation on 29 December 2026. Provisioning, activation, credential installation, deployment and delivery still require separate decisions. Keep all application writers, workers and schedulers stopped and leave the 17 historical jobs untouched.
+**Staging draft only.** The owner reported successful provisioning, activation and login verification for both restricted roles on 29 December 2026. Changing the Railway service does not require repeating those steps. Keep application writers, workers and schedulers stopped until separately authorized. Leave historical jobs untouched.
 
 Local development uses [disposable PostgreSQL and Laravel on 8001](../web/README.md#local-development-on-windows). Railway staging is the shared testing target. Use synthetic data. Keep the personal Supabase profile and laptop workers stopped. The separate rehearsal guide creates different infrastructure and does not apply here.
 
-## Next checkpoint for the owner
+## Original pre-provisioning review
+
+The following baseline expects no runtime roles. Skip it when recovering Railway variables for the existing roles.
 
 Open a fresh PowerShell 7.4+ window. Confirm the session pooler and reference privately against Koinonia / Assocmap-Development in Seoul. Have the retained external `7g-...` folder path, trusted CA path and independently verified CA SHA256 ready. Run the first command with the leading dot and space. It checks the retained archive against its checksum, the old inventory against the release files and the stopped restore directory. Confirm the previous successful restore only for that same archive. This does not repeat or independently prove the earlier restore. Never rerun the old 62-entry preparation script. On any failure, stop and close the window.
 
@@ -24,7 +26,7 @@ Enter the existing owner password only at PostgreSQL prompts. The script recheck
 
 | Boundary | Required selection |
 | --- | --- |
-| Railway | Krys L's Projects / pleasing-essence / staging / AssocMap-v2 only. The helper and SQL compare the target ID tuple. This is an owner declaration. Revalidate the live service and enforce its actual Railway IDs in the future launcher before supplying secrets. |
+| Railway | Krys L's Projects / pleasing-essence / staging / grand-gratitude only. The helper and SQL compare the declared project, environment and service IDs. The launcher checks the actual Railway IDs at startup. |
 | Database | The profile checks the SHA256 of the Development project reference from the owner handoff, the original session endpoint and the Phase 7G batch 27 ledger and trigger fingerprints. Laravel uses only the postgres database and private assocmap schema. A new project, release or trigger change requires review. |
 | Exception | In postgres and separately in reachable template1, accept only ordinary PUBLIC execution of the provider-owned internal functions `pg_catalog.lo_creat(integer)`, `lo_create(oid)` and `lo_from_bytea(oid,bytea)`. Reject direct runtime grants, grant options, import/export and other constructors. Only the capstone helper selects `railway_capstone_template1=reviewed_public_v1`. Personal Development, production and isolated rehearsal retain strict template checks. |
 | Accounts | `assocmap_web` and `assocmap_worker` only. Keep the owner credentials on the workstation. Existing app grants, RLS, permission fingerprints and role checks apply. Training writes stay off. |
@@ -50,8 +52,8 @@ Confirm the [Railway identifiers](https://docs.railway.com/variables/reference) 
 
 | Setting | Proposed value or source |
 | --- | --- |
-| Target from handoff | Krys L's Projects / pleasing-essence / staging / AssocMap-v2. The launcher checks the project, service and environment IDs and environment name. |
-| Source | Reviewed release of tisIdea/AssocMap-v2, root `/web` for the repo or `/` for a web-only snapshot. Review unpublished runtime files first. Do not deploy the old main snapshot. |
+| Target | Krys L's Projects / pleasing-essence / staging / grand-gratitude (`a32073d6-7438-4ae7-8176-91a196bb8120`). Check the pending changes for other services before applying anything. |
+| Source | `tisIdea/AssocMap-v2`, branch `staging`, root `/web`. Verify the published launcher expects the selected service ID before deployment. |
 | Build | Railpack with `railpack.json`, no custom build or pre-deploy command. Set `RAILPACK_SKIP_MIGRATIONS=true` before building and `RAILPACK_PHP_EXTENSIONS=pdo_pgsql,pcntl,gd,intl,mbstring,bcmath,zip,opcache,curl,dom,xml,fileinfo`. |
 | Start | `sh /app/start-container.sh`, one replica, sleeping off while testing, Railway-assigned PORT. No Railway database or volume required. [Health path](https://docs.railway.com/deployments/healthchecks) `/up` only checks the HTTP listener. Verify Laravel login separately. |
 | Web | `ASSOCMAP_RAILWAY_PROFILE=capstone`, generated public hostname as `STAGING_HOST`, matching `APP_URL=https://<host>`. Private `STAGING_GATE_USER` and bcrypt `STAGING_GATE_HASH`. Set `TRUSTED_PROXIES` only for verified ingress peers. Check [client IP](https://docs.railway.com/networking/public-networking/specs-and-limits) and rate limiting before tester access. |

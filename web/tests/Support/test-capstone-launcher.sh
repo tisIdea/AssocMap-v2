@@ -12,7 +12,7 @@ sed -e "s/$expected/$pin/" -e 's|/app/storage/railway-ca.pem|fixture.pem|' deplo
 sed -e '/^cd \/app/d' -e '/^mkdir -p/d' -e 's|/app/deploy/railway/capstone.sh|./profile|' -e '/^php artisan/,$d' start-container.sh > "$work/launcher"
 if grep -Eq 'artisan|supervisord|frankenphp' "$work/launcher"; then exit 1; fi
 export STAGING_HOST=example.up.railway.app STAGING_GATE_USER=fixture STAGING_GATE_HASH=synthetic APP_KEY=synthetic
-export RAILWAY_PROJECT_ID=e66c5fa9-8573-4633-844a-d418a6ab71e9 RAILWAY_SERVICE_ID=d7db0e02-79ae-46ac-a8ad-a7cdaee2c543
+export RAILWAY_PROJECT_ID=e66c5fa9-8573-4633-844a-d418a6ab71e9 RAILWAY_SERVICE_ID=a32073d6-7438-4ae7-8176-91a196bb8120
 export RAILWAY_ENVIRONMENT_NAME=staging RAILWAY_ENVIRONMENT_ID=bd425ecc-d05e-43cc-96d1-682141116d6c
 export RAILWAY_PUBLIC_DOMAIN=$STAGING_HOST APP_URL=https://$STAGING_HOST RAILPACK_SKIP_MIGRATIONS=true
 export DB_CONNECTION=pgsql DB_SSLMODE=verify-full DB_DATABASE=postgres DB_USERNAME=assocmap_web.$SUPABASE_PROJECT_REF DB_PASSWORD=fixture
@@ -29,6 +29,7 @@ export SUPABASE_CA_SHA256=$(php -r 'echo hash("sha256",base64_decode(getenv("SUP
     [ -z "${STAGING_WORKER_DB_PASSWORD:-}${TEXTBEE_API_KEY:-}${RESEND_API_KEY:-}" ]
 )
 for invalid in RAILWAY_ENVIRONMENT_NAME=production RAILWAY_ENVIRONMENT_ID=other RAILWAY_PROJECT_ID=other RAILWAY_SERVICE_ID=other \
+    RAILWAY_SERVICE_ID=d7db0e02-79ae-46ac-a8ad-a7cdaee2c543 \
     SUPABASE_CA_SHA256=invalid DB_QUEUE=default CACHE_PREFIX=other DB_USERNAME=postgres DB_SSLMODE=require \
     DB_URL=invalid DB_HOST=wrong CAPSTONE_WORKER_ENABLED=true CAPSTONE_SCHEDULER_ENABLED=yes ASSOCMAP_RAILWAY_PROFILE=unknown \
     RAILPACK_SKIP_MIGRATIONS=false ASSOCMAP_OWNER_DIR=invalid; do
@@ -49,4 +50,4 @@ done
     . ./launcher
     [ "$PRIVATE_UPLOADS_DISK:$STAGING_WORKER_ENABLED:$MAIL_MAILER" = local:true:array ]
 )
-echo 'Passed staging defaults, explicit switches, isolated rehearsal and 16 refusals. No processes launched.'
+echo 'Passed staging defaults, explicit switches, isolated rehearsal and 17 refusals. No processes launched.'
