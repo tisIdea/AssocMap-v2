@@ -119,11 +119,7 @@ class CebuBarangaySeeder extends Seeder
                 }
             }
 
-            DB::table('barangays')->upsert(
-                $rows,
-                ['psgc_code'],
-                ['municipality_id', 'name', 'updated_at'],
-            );
+            DB::table('barangays')->insertOrIgnore($rows);
         });
     }
 }

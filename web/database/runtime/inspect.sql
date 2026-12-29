@@ -74,4 +74,5 @@ FROM pg_roles r CROSS JOIN pg_namespace n
 WHERE r.rolname IN ('assocmap_web','assocmap_worker') AND n.nspname NOT IN ('assocmap','pg_catalog','information_schema')
 AND n.nspname !~ '^pg_(toast|temp)' AND has_schema_privilege(r.oid,n.oid,'USAGE')
 ORDER BY 1, 2;
+\ir catalog.sql
 ROLLBACK;

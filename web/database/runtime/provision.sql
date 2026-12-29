@@ -1,10 +1,17 @@
 \set ON_ERROR_STOP on
+\if :{?railway_capstone_ref}
+    \set required_operation provision
+    \ir preflight-capstone.sql
+\endif
 BEGIN;
 SET LOCAL search_path = pg_catalog, pg_temp;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
+\ir assert-catalog.sql
 \ir trigger-surface.sql
-\ir large-object-creators.sql
+\if :{?railway_capstone_ref}
+    \ir assert-capstone-owner.sql
+\endif
 \ir app-acl-baseline.sql
 SELECT :'relation_acl_drift' = '0' AND :'column_acl_drift' = '0'
        AND NOT :'schema_acl_drift'::boolean AS acl_baseline_ok \gset
@@ -13,19 +20,15 @@ SELECT :'relation_acl_drift' = '0' AND :'column_acl_drift' = '0'
     \warn AssocMap privileges differ from the owner-only baseline.
     SELECT 1 / 0;
 \endif
-SELECT set_config('assocmap_provision.queue', :'runtime_queue', true),
+SELECT set_config('assocmap_provision.training', :'training_writes'::boolean::text, true),
+       set_config('assocmap_provision.queue', :'runtime_queue', true),
        set_config('assocmap_provision.cache_prefix', :'runtime_cache_prefix', true),
        set_config('assocmap_provision.database', :'expected_database', true),
        set_config('assocmap_provision.ledger_checksum', :'expected_ledger_checksum', true),
        set_config('assocmap_provision.triggers_reviewed',
-                  (:'reviewed_trigger_checksum' = :'trigger_checksum' AND :'reviewed_trigger_checksum' ~ '^[a-f0-9]{64}$')::text, true),
-       set_config('assocmap_provision.large_object_creators', :'large_object_creators', true);
+                  (:'reviewed_trigger_checksum' = :'trigger_checksum' AND :'reviewed_trigger_checksum' ~ '^[a-f0-9]{64}$')::text, true);
 
 DO $$
-DECLARE
-    new_workflow_tables integer := (to_regclass('assocmap.field_officer_transfers') IS NOT NULL)::integer
-        + (to_regclass('assocmap.membership_lifecycle_events') IS NOT NULL)::integer
-        + (to_regclass('assocmap.project_finance_changes') IS NOT NULL)::integer;
 BEGIN
     IF current_database() <> current_setting('assocmap_provision.database')
         OR (SELECT md5(string_agg(row_to_json(m)::text, chr(10) ORDER BY id))
@@ -46,8 +49,8 @@ BEGIN
         RAISE EXCEPTION 'Runtime role already exists, inspect the previous provisioning run';
     END IF;
 
-    IF (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relkind = 'r') <> 53 + new_workflow_tables
-        OR (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relrowsecurity) <> 43 + new_workflow_tables
+    IF (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relkind = 'r') <> 60
+        OR (SELECT count(*) FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace AND relrowsecurity) NOT IN (50, 58)
         OR EXISTS (
             SELECT FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
             WHERE c.relnamespace = 'assocmap'::regnamespace
@@ -68,7 +71,8 @@ BEGIN
         )
         OR EXISTS (
             SELECT FROM pg_class WHERE relnamespace = 'assocmap'::regnamespace
-            AND relkind = 'r' AND relrowsecurity = (relname IN (
+            AND relkind = 'r' AND (relname IN ('migrations','job_batches') AND relrowsecurity
+                OR NOT relrowsecurity AND relname NOT IN (
                 'cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'membership_application_daily_sequences',
                 'migrations', 'password_reset_tokens', 'sessions', 'users'
             ))
@@ -86,6 +90,9 @@ $$;
 
 CREATE ROLE assocmap_web NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
 CREATE ROLE assocmap_worker NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
+COMMENT ON ROLE assocmap_web IS 'AssocMap managed web 7F';
+COMMENT ON ROLE assocmap_worker IS 'AssocMap managed worker 7F';
+\ir assert-runtime-boundary.sql
 
 DO $$
 DECLARE
@@ -116,12 +123,6 @@ BEGIN
         END IF;
 
         IF EXISTS (
-            SELECT FROM unnest(current_setting('assocmap_provision.large_object_creators')::oid[]) f(oid)
-            WHERE has_function_privilege(login_name, f.oid, 'EXECUTE')
-        ) THEN
-            RAISE EXCEPTION 'Permanent large-object creation is available to %', login_name;
-        END IF;
-        IF EXISTS (
             SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
             AND p.prorettype NOT IN ('pg_catalog.trigger'::regtype, 'pg_catalog.event_trigger'::regtype)
@@ -138,6 +139,7 @@ BEGIN
 
     -- Web table privileges by command. Add a table here only after tracing an active caller.
     FOR rule IN SELECT * FROM (VALUES
+        ('audit_logs', 'SI'),
         ('account_email_changes', 'SIU'),
         ('association_meetings', 'SIU'),
         ('association_position_audits', 'I'),
@@ -182,7 +184,8 @@ BEGIN
         ('project_site_damage', 'SIU'),
         ('project_sites', 'SIU'),
         ('project_stockings', 'SIU'),
-        ('project_trainings', 'S'),
+        ('project_status_requests', 'SI'),
+        ('project_trainings', CASE WHEN current_setting('assocmap_provision.training')::boolean THEN 'SIU' ELSE 'S' END),
         ('project_unit_inspections', 'SI'),
         ('project_units', 'SIU'),
         ('project_visits', 'SIU'),
@@ -193,8 +196,6 @@ BEGIN
         ('training_attendance', 'S'),
         ('users', 'SIU')
     ) AS acl(relation, commands)
-        WHERE relation NOT IN ('account_lifecycle_events','attendance_corrections','field_officer_transfers', 'membership_lifecycle_events', 'project_finance_changes')
-            OR to_regclass(format('assocmap.%I', relation)) IS NOT NULL
     LOOP
         EXECUTE format('ALTER TABLE assocmap.%I ENABLE ROW LEVEL SECURITY', rule.relation);
         FOREACH permission_code IN ARRAY string_to_array(rule.commands, NULL) LOOP
@@ -207,8 +208,10 @@ BEGIN
                 EXECUTE format('GRANT %s ON assocmap.%I TO assocmap_web', command, rule.relation);
                 EXECUTE format('CREATE POLICY am_web_%s ON assocmap.%I FOR %s TO assocmap_web %s',
                     lower(command), rule.relation, command,
-                    CASE command WHEN 'INSERT' THEN CASE WHEN rule.relation = 'project_finance_changes'
-                            THEN 'WITH CHECK (status = ''pending'')' ELSE 'WITH CHECK (true)' END
+                    CASE command WHEN 'INSERT' THEN CASE WHEN rule.relation IN ('project_finance_changes', 'project_status_requests')
+                            THEN 'WITH CHECK (status = ''pending'')'
+                            WHEN rule.relation = 'attendance_corrections' THEN 'WITH CHECK (decision IS NULL AND reviewed_at IS NULL)'
+                            ELSE 'WITH CHECK (true)' END
                         WHEN 'DELETE' THEN CASE WHEN rule.relation = 'meeting_attendance'
                             THEN 'USING (application_id IS NOT NULL)' ELSE 'USING (true)' END
                         WHEN 'UPDATE' THEN 'USING (true) WITH CHECK (true)' ELSE 'USING (true)' END);
@@ -216,17 +219,36 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    IF to_regclass('assocmap.attendance_corrections') IS NOT NULL THEN
-        GRANT UPDATE(decision,decided_by,decided_at,decision_reason,review_membership_id,reviewed_by,reviewed_at,review_note)
-            ON assocmap.attendance_corrections TO assocmap_web;
-        CREATE POLICY am_web_update ON assocmap.attendance_corrections FOR UPDATE TO assocmap_web
-            USING (decision IS NULL OR (review_membership_id IS NOT NULL AND reviewed_at IS NULL));
-    END IF;
-    IF to_regclass('assocmap.project_finance_changes') IS NOT NULL THEN
-        GRANT UPDATE (status, decided_by, decided_at, decision_reason) ON assocmap.project_finance_changes TO assocmap_web;
-        CREATE POLICY am_web_update ON assocmap.project_finance_changes FOR UPDATE TO assocmap_web
-            USING (status = 'pending') WITH CHECK (status IN ('approved', 'declined'));
-    END IF;
+    -- Only identity, timing and state for the global history. Never grant notes or contact changes.
+    GRANT SELECT (id, actor_id, user_id, membership_id, application_id, action, outcome, created_at)
+        ON assocmap.account_lifecycle_events TO assocmap_web;
+    GRANT SELECT (id, actor_id, membership_id, action, submitted_at)
+        ON assocmap.membership_lifecycle_events TO assocmap_web;
+    GRANT SELECT (id, admin_id, association_id, submitted_at, outgoing_officer_id, incoming_officer_id)
+        ON assocmap.field_officer_transfers TO assocmap_web;
+    GRANT SELECT (id, actor_id, membership_id, previous_position, position, created_at)
+        ON assocmap.association_position_audits TO assocmap_web;
+    CREATE POLICY am_web_select ON assocmap.account_lifecycle_events FOR SELECT TO assocmap_web USING (true);
+    CREATE POLICY am_web_select ON assocmap.membership_lifecycle_events FOR SELECT TO assocmap_web USING (true);
+    CREATE POLICY am_web_select ON assocmap.field_officer_transfers FOR SELECT TO assocmap_web USING (true);
+    CREATE POLICY am_web_select ON assocmap.association_position_audits FOR SELECT TO assocmap_web USING (true);
+
+    GRANT UPDATE (status, decided_by, decided_at, decision_reason, effective_on)
+        ON assocmap.project_status_requests TO assocmap_web;
+    CREATE POLICY am_web_update ON assocmap.project_status_requests FOR UPDATE TO assocmap_web
+        USING (status = 'pending') WITH CHECK (status IN ('approved', 'declined', 'withdrawn', 'direct'));
+
+    GRANT UPDATE (decision,decided_by,decided_at,decision_reason,review_membership_id,reviewed_by,reviewed_at,review_note)
+        ON assocmap.attendance_corrections TO assocmap_web;
+    CREATE POLICY am_web_update ON assocmap.attendance_corrections FOR UPDATE TO assocmap_web
+        -- SELECT FOR UPDATE must see resolved requests to return 409 on replay.
+        -- The history trigger rejects changes outside the decision and review transitions.
+        USING (true)
+        WITH CHECK (decision IS NOT NULL);
+
+    GRANT UPDATE (status, decided_by, decided_at, decision_reason) ON assocmap.project_finance_changes TO assocmap_web;
+    CREATE POLICY am_web_update ON assocmap.project_finance_changes FOR UPDATE TO assocmap_web
+        USING (status = 'pending') WITH CHECK (status IN ('approved', 'declined'));
 
     GRANT USAGE ON SEQUENCE assocmap.association_position_audits_id_seq TO assocmap_web;
     GRANT USAGE ON SEQUENCE assocmap.barangays_id_seq TO assocmap_web;
@@ -272,4 +294,6 @@ BEGIN
 END
 $$;
 
+\ir permissions.sql
+\ir assert-permissions.sql
 COMMIT;

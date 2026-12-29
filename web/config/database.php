@@ -3,9 +3,14 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
-$postgresUsername = env('DB_USERNAME', 'root');
+$postgresUsername = env('DB_USERNAME', 'assocmap_web');
 
 return [
+    'supabase' => [
+        'host' => env('SUPABASE_POOLER_HOST'),
+        'project' => env('SUPABASE_PROJECT_REF'),
+        'ca_sha256' => env('SUPABASE_CA_SHA256'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -19,7 +24,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'pgsql'),
 
     /*
     |--------------------------------------------------------------------------

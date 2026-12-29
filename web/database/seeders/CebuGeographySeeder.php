@@ -72,21 +72,21 @@ class CebuGeographySeeder extends Seeder
 
     private function seedRegion(CarbonInterface $now): int|string
     {
-        DB::table('regions')->upsert([
+        DB::table('regions')->insertOrIgnore([
             [
                 'psgc_code' => '0700000000',
                 'name' => 'Region VII (Central Visayas)',
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
-        ], ['psgc_code'], ['name', 'updated_at']);
+        ]);
 
         return DB::table('regions')->where('psgc_code', '0700000000')->value('id');
     }
 
     private function seedProvince(int|string $regionId, CarbonInterface $now): int|string
     {
-        DB::table('provinces')->upsert([
+        DB::table('provinces')->insertOrIgnore([
             [
                 'psgc_code' => '0702200000',
                 'region_id' => $regionId,
@@ -94,7 +94,7 @@ class CebuGeographySeeder extends Seeder
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
-        ], ['psgc_code'], ['region_id', 'name', 'updated_at']);
+        ]);
 
         return DB::table('provinces')->where('psgc_code', '0702200000')->value('id');
     }
@@ -114,10 +114,6 @@ class CebuGeographySeeder extends Seeder
         }
 
         // New rows use the inactive default; reruns never update is_active.
-        DB::table('municipalities')->upsert(
-            $rows,
-            ['psgc_code'],
-            ['province_id', 'name', 'updated_at'],
-        );
+        DB::table('municipalities')->insertOrIgnore($rows);
     }
 }

@@ -17,8 +17,17 @@ SELECT current_database(), session_user, current_user, row_security_active('asso
        ssl.ssl, ssl.version AS tls_protocol
 FROM pg_stat_ssl ssl WHERE ssl.pid = pg_backend_pid();
 SET LOCAL search_path = pg_catalog, pg_temp;
-\ir large-object-creators.sql
-SELECT set_config('assocmap_provision.large_object_creators', :'large_object_creators', true);
+\ir assert-runtime-boundary.sql
+\if :{?railway_capstone_ref}
+    SELECT :'capstone_operation' = 'verify' AND :'require_backend_tls'::boolean
+        AND :'expected_temp'::boolean AS capstone_login_ok \gset
+    \if :capstone_login_ok
+    \else
+        \warn Capstone login verification requires the approved TEMP and backend TLS checks.
+        SELECT 1 / 0;
+    \endif
+\endif
+SELECT set_config('assocmap_provision.training', :'training_writes'::boolean::text, true);
 
 DO $$
 DECLARE
@@ -34,10 +43,6 @@ BEGIN
         OR has_database_privilege(current_database(), 'TEMPORARY WITH GRANT OPTION')
         OR EXISTS (SELECT FROM pg_namespace WHERE has_schema_privilege(oid, 'CREATE'))
         OR EXISTS (
-            SELECT FROM unnest(current_setting('assocmap_provision.large_object_creators')::oid[]) f(oid)
-            WHERE has_function_privilege(f.oid, 'EXECUTE')
-        )
-        OR EXISTS (
             SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
             AND p.prorettype NOT IN ('pg_catalog.trigger'::regtype, 'pg_catalog.event_trigger'::regtype)
@@ -45,6 +50,11 @@ BEGIN
         )
         OR NOT has_schema_privilege('assocmap', 'USAGE')
         OR has_schema_privilege('assocmap', 'USAGE WITH GRANT OPTION')
+        OR (NOT worker AND EXISTS (
+            SELECT FROM pg_attrdef ad JOIN pg_depend dep ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = ad.oid
+            WHERE ad.adrelid = 'assocmap.project_sites'::regclass AND dep.refclassid = 'pg_proc'::regclass
+            AND NOT has_function_privilege(dep.refobjid, 'EXECUTE')
+        ))
         OR NOT row_security_active('assocmap.jobs') OR NOT row_security_active('assocmap.cache')
         OR EXISTS (
             SELECT FROM pg_class
@@ -61,11 +71,24 @@ BEGIN
             AND (has_table_privilege(oid, 'SELECT,INSERT,UPDATE,DELETE')
                  OR has_any_column_privilege(oid, 'SELECT,INSERT,UPDATE'))
         )
+        OR has_column_privilege('assocmap.account_lifecycle_events','action','SELECT') = worker
+        OR has_any_column_privilege('assocmap.account_lifecycle_events','UPDATE')
+        OR has_column_privilege('assocmap.project_status_requests','status','UPDATE') = worker
+        OR has_column_privilege('assocmap.project_status_requests','reason','UPDATE')
+        OR has_column_privilege('assocmap.attendance_corrections','decision','UPDATE') = worker
+        OR has_column_privilege('assocmap.attendance_corrections','proposed_present','UPDATE')
         OR has_sequence_privilege('assocmap.migrations_id_seq', 'USAGE,SELECT,UPDATE')
-        OR has_any_column_privilege('assocmap.project_trainings', 'INSERT,UPDATE')
+        OR has_table_privilege('assocmap.project_trainings', 'INSERT') <> (NOT worker AND current_setting('assocmap_provision.training')::boolean)
+        OR has_table_privilege('assocmap.project_trainings', 'UPDATE') <> (NOT worker AND current_setting('assocmap_provision.training')::boolean)
         OR has_any_column_privilege('assocmap.training_attendance', 'INSERT,UPDATE')
         OR has_table_privilege('assocmap.project_trainings', 'DELETE')
         OR has_table_privilege('assocmap.training_attendance', 'DELETE')
+        OR has_table_privilege('assocmap.audit_logs', 'SELECT') = worker
+        OR has_table_privilege('assocmap.audit_logs', 'INSERT') = worker
+        OR has_any_column_privilege('assocmap.audit_logs', 'UPDATE')
+        OR has_table_privilege('assocmap.audit_logs', 'DELETE,TRUNCATE')
+        OR has_column_privilege('assocmap.account_lifecycle_events','changes','SELECT')
+        OR has_column_privilege('assocmap.account_lifecycle_events','reason','SELECT')
         OR has_any_column_privilege('assocmap.project_audit_logs', 'UPDATE')
         OR has_table_privilege('assocmap.project_audit_logs', 'DELETE')
         OR NOT has_column_privilege('assocmap.jobs', 'id', 'SELECT')
@@ -89,7 +112,9 @@ BEGIN
         )
         OR EXISTS (
             SELECT FROM pg_class WHERE oid IN (to_regclass('assocmap.field_officer_transfers'), to_regclass('assocmap.membership_lifecycle_events'))
-            AND (NOT relrowsecurity OR has_any_column_privilege(oid, 'SELECT,UPDATE')
+            AND (NOT relrowsecurity OR has_any_column_privilege(oid, 'UPDATE')
+                OR has_any_column_privilege(oid, 'SELECT') = worker
+                OR has_column_privilege(oid, 'reason', 'SELECT')
                 OR has_table_privilege(oid, 'DELETE,TRUNCATE')
                 OR has_table_privilege(oid, 'INSERT') = worker)
         )
@@ -98,4 +123,6 @@ BEGIN
     END IF;
 END
 $$;
+\ir permissions.sql
+\ir assert-permissions.sql
 ROLLBACK;

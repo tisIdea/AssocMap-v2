@@ -93,6 +93,13 @@ SELECT 'provision_acl_gate',
        )
 FROM pg_database d WHERE d.datname = current_database();
 
+-- Database ACLs describe a candidate boundary. Authentication rules and provider routing need independent review.
+SELECT 'other_connectable_database', datname
+FROM pg_database d WHERE datallowconn AND datname <> current_database() AND EXISTS (
+    SELECT FROM aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+    WHERE a.grantee = 0 AND a.privilege_type = 'CONNECT'
+) ORDER BY datname;
+
 SELECT 'public_temp', EXISTS (
     SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) acl
     WHERE d.datname = current_database() AND acl.grantee = 0 AND acl.privilege_type = 'TEMPORARY'
@@ -213,4 +220,5 @@ SELECT 'routine_verification_prereq', c.relname,
 FROM pg_class c WHERE c.oid IN ('pg_catalog.pg_shdepend'::regclass, 'pg_catalog.pg_auth_members'::regclass)
 ORDER BY c.relname;
 
+\ir catalog.sql
 ROLLBACK;
