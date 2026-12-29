@@ -8,14 +8,47 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    // Supabase uses UUID account IDs; preserving them as strings also supports older numeric IDs.
-    protected $keyType = 'string';
+    // Empty models also need the schema type: eager loads build their key query before hydration.
+    public function getKeyType()
+    {
+        $key = $this->attributes[$this->getKeyName()] ?? null;
+
+        if (is_string($key) && Str::isUuid($key)) {
+            return 'string';
+        }
+
+        if ($key === null && $this->usesUuidKey()) {
+            return 'string';
+        }
+
+        return parent::getKeyType();
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            // The final database requires UUIDs, while legacy installations use numeric IDs.
+            if ($user->usesUuidKey()) {
+                $user->setIncrementing(false);
+                $user->{$user->getKeyName()} ??= (string) Str::uuid7();
+            }
+        });
+    }
+
+    private function usesUuidKey(): bool
+    {
+        $connection = $this->getConnection();
+
+        return $connection->getDriverName() === 'pgsql'
+            && $connection->getSchemaBuilder()->getColumnType($this->getTable(), $this->getKeyName()) === 'uuid';
+    }
 
     /**
      * The attributes that are mass assignable.

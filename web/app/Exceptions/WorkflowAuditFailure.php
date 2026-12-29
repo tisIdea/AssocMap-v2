@@ -86,7 +86,11 @@ final class WorkflowAuditFailure
             };
             if ($category !== null) {
                 // Do not retry a failing database or pass exception text and request data to logs.
-                Log::warning('Audit workflow encountered an infrastructure failure.', ['event' => $event, 'category' => $category]);
+                Log::warning('Audit workflow encountered an infrastructure failure.', [
+                    'event' => $event,
+                    'category' => $category,
+                    'reference_id' => AssociationQueryFailure::requestId(request()),
+                ]);
 
                 return false;
             }

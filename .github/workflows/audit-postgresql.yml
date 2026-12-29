@@ -8,6 +8,8 @@ on:
       - 'web/database/migrations/**'
       - 'web/tests/Feature/AuditLogMigrationTest.php'
       - 'web/tests/Feature/AuditLogBackendTest.php'
+      - 'web/tests/Feature/ScopedAuditHistoryTest.php'
+      - 'web/tests/Feature/UserIdentifierTest.php'
       - 'web/tests/Feature/AccountSecurityTest.php'
       - 'web/tests/Feature/FieldOfficerAccountTest.php'
       - 'web/tests/Feature/AssociationRecordsTest.php'
@@ -22,6 +24,7 @@ on:
       - 'web/tests/Feature/ProjectMonitoringTest.php'
       - 'web/bootstrap/app.php'
       - 'web/app/Exceptions/**'
+      - 'web/app/Models/**'
       - 'web/app/Services/**'
       - 'web/app/Http/**'
       - 'web/tests/Support/**'
@@ -29,6 +32,10 @@ on:
       - 'web/config/database.php'
       - 'web/phpunit.pgsql.xml'
       - 'web/composer.lock'
+      - 'web/package.json'
+      - 'web/package-lock.json'
+      - 'web/resources/**'
+      - 'web/vite.config.js'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +44,7 @@ permissions:
 jobs:
   audit-migration:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         # PostGIS provides the same geometry functions used by the project site migration.
@@ -66,13 +73,21 @@ jobs:
           extensions: pdo_pgsql, pdo_sqlite, mbstring
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
+      # View tests render real templates, so build the same Vite manifest as a clean checkout.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
       # The existing PHPUnit guard accepts only the disposable loopback database.
       - name: Verify audit migration and PostgreSQL protections
         run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/AuditLogMigrationTest.php
+      - name: Verify UUID and legacy user identifiers on isolated PostgreSQL
+        run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/UserIdentifierTest.php
       - name: Verify GIS audit on isolated PostGIS
         run: php vendor/bin/phpunit -c phpunit.pgsql.xml --do-not-cache-result --fail-on-skipped tests/Feature/ProjectSiteAuditTest.php
       - name: Verify audit backend and account workflows with isolated SQLite
-        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AuditLogBackendTest.php tests/Feature/AccountSecurityTest.php tests/Feature/FieldOfficerAccountTest.php
+        run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AuditLogBackendTest.php tests/Feature/ScopedAuditHistoryTest.php tests/Feature/AccountSecurityTest.php tests/Feature/FieldOfficerAccountTest.php
       - name: Verify association and membership workflows with isolated SQLite
         run: php vendor/bin/phpunit --do-not-cache-result tests/Feature/AssociationRecordsTest.php tests/Feature/EstablishAssociationTest.php tests/Feature/MembershipApplicationSubmissionTest.php tests/Feature/MembershipAccountTest.php tests/Feature/AssociationOperationsTest.php
       - name: Verify project registration and photo workflows with isolated SQLite

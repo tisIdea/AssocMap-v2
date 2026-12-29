@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AssociationQueryFailure;
 use App\Exceptions\WorkflowAuditFailure;
 use App\Models\User;
 use App\Services\AuditRecorder;
@@ -273,7 +274,10 @@ class AuditLogBackendTest extends TestCase
         DB::statement('DROP TABLE audit_logs');
         $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertStatus(500);
         $this->assertGuest();
-        Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', ['event' => 'auth.login', 'category' => 'database'])->once();
+        Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', \Mockery::on(fn ($context) => array_keys($context) === ['event', 'category', 'reference_id']
+            && $context['event'] === 'auth.login' && $context['category'] === 'database'
+            && Str::isUuid($context['reference_id'])
+        ))->once();
     }
 
     public function test_infrastructure_failure_warnings_never_include_exception_details(): void
@@ -289,8 +293,9 @@ class AuditLogBackendTest extends TestCase
             $storage = new class('private input value') extends \RuntimeException implements FilesystemException {};
             $this->assertFalse(WorkflowAuditFailure::report($storage));
             $this->assertFalse(WorkflowAuditFailure::report(new \PDOException('private database value')));
-            Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', ['event' => 'audit.viewed', 'category' => 'storage'])->once();
-            Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', ['event' => 'audit.viewed', 'category' => 'database'])->once();
+            $reference = AssociationQueryFailure::requestId($request);
+            Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', ['event' => 'audit.viewed', 'category' => 'storage', 'reference_id' => $reference])->once();
+            Log::shouldHaveReceived('warning')->with('Audit workflow encountered an infrastructure failure.', ['event' => 'audit.viewed', 'category' => 'database', 'reference_id' => $reference])->once();
         } finally {
             app()->instance('request', $previous);
         }

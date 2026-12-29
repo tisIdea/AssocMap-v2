@@ -66,7 +66,8 @@ final class AssociationQueryFailure
         ]);
     }
 
-    private static function requestId(Request $request): string
+    // Share the reference with the sanitized workflow warning and the response.
+    public static function requestId(Request $request): string
     {
         if (! $request->attributes->has(self::REQUEST_ID)) {
             $request->attributes->set(self::REQUEST_ID, (string) Str::uuid());

@@ -62,9 +62,13 @@ abstract class AssociationTestCase extends TestCase
         $id = $response->headers->get('X-Request-Id');
         $this->assertNotEmpty($id);
         $response->assertSee($id)->assertHeader('Cache-Control', 'no-store, private');
-        Log::shouldHaveReceived('error')->once();
-        Log::shouldHaveReceived('error')->once()->with('Association database request failed.', [
-            'request_id' => $id, 'route' => $route, 'sqlstate' => '23514',
+        // Audited routes emit only the allowed event, failure category and response reference.
+        $event = match ($route) {
+            'admin.associations.members.update' => 'membership.contact_updated',
+            'admin.associations.store' => 'association.established',
+        };
+        Log::shouldHaveReceived('warning')->once()->with('Audit workflow encountered an infrastructure failure.', [
+            'event' => $event, 'category' => 'database', 'reference_id' => $id,
         ]);
     }
 }
