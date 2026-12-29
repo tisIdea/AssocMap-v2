@@ -42,7 +42,11 @@ class MembershipApplications
             $president = $this->access->lockActor($actor, null);
             $association = $this->access->lockAssociation($associationId, exclusive: true);
             $this->access->requirePresident($president, $association->id);
+            $previous = (bool) $association->membership_applications_open;
             $association->forceFill(['membership_applications_open' => $open])->save();
+            if ($previous !== $open) {
+                app(AuditRecorder::class)->record('membership.intake_changed', 'success', 'association', $associationId, ['open' => $previous], ['open' => $open], $president);
+            }
         }, 3);
     }
 

@@ -18,6 +18,7 @@ use App\Services\Project\DomainRuleException;
 use App\Services\Project\FallbackContext;
 use App\Services\Project\ProjectStatusGuard;
 use App\Services\Project\Sites;
+use App\Services\Project\UnitDimensions;
 use App\Services\Project\Units;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -104,7 +105,7 @@ final class ProjectSiteWorkflowController extends Controller
             'unit' => ['nullable', 'uuid'],
         ]);
         $counts = $site->units()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-        $query->select($columns);
+        $query->select('project_units.*');
         if ($request->user('web')->can('inspectUnit', $project)) {
             $query->selectRaw('case when status = ? then inspection_findings end as retirement_findings', [ProjectUnitStatus::Inactive->value])
                 ->withCount('inspections as inspection_count')
@@ -116,6 +117,9 @@ final class ProjectSiteWorkflowController extends Controller
             ->when($filters['status'] ?? null, fn ($units, $status) => $units->where('status', $status))
             ->when($filters['unit'] ?? null, fn ($units, $id) => $units->whereKey($id))
             ->simplePaginate(25);
+
+        $page->through(fn ($unit) => $unit->setVisible([...$columns, 'retirement_findings', 'inspection_count', 'clearance_count', 'growing_cycle', 'dimension_summary', 'dimensions_verified_at'])
+            ->setAttribute('dimension_summary', UnitDimensions::summary($unit)));
 
         return response()->json($page->toArray() + ['unit_counts' => [
             'total' => $counts->sum(),
@@ -162,6 +166,7 @@ final class ProjectSiteWorkflowController extends Controller
             'fallback' => $installationHistory && ($role !== AccountRole::AssociationMember
                 || app(AssociationAccountAccess::class)->coversVacancy($actor, $project->association_id, AssociationPosition::Secretary)),
             'fo_reason' => $role === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
+            'dimension_methods' => $unitActions ? UnitDimensions::methods($project->commodity->name, $project->production_system) : [],
             'unit_types' => $unitActions ? $this->units->compatibleTypes($project) : [],
         ];
     }
@@ -243,7 +248,7 @@ final class ProjectSiteWorkflowController extends Controller
     {
         $data = $request->validated();
         $unit = $this->write(fn () => $this->units->create($request->user('web'), $project, $site,
-            $data['label'], $data['unit_type']));
+            $data['label'], $data['unit_type'], $request->dimensions()));
 
         return response()->json(['id' => $unit->id], 201);
     }
@@ -252,7 +257,7 @@ final class ProjectSiteWorkflowController extends Controller
     {
         $data = $request->validated();
         $inspection = $this->write(fn () => $this->units->inspect($request->user('web'), $project, $site, $unit,
-            $data['inspected_on'], $data['findings'], $data['operation_key']));
+            $data['inspected_on'], $data['findings'], $data['operation_key'], $request->dimensions()));
 
         return response()->json(['id' => $inspection->id], 201);
     }
@@ -261,7 +266,7 @@ final class ProjectSiteWorkflowController extends Controller
     {
         $data = $request->validated();
         $inspection = $this->write(fn () => $this->units->reactivate($request->user('web'), $project, $site, $unit,
-            $data['inspected_on'], $data['findings'], $data['operation_key'], $data['inspection_count'], $data['clearance_count']));
+            $data['inspected_on'], $data['findings'], $data['operation_key'], $data['inspection_count'], $data['clearance_count'], $request->dimensions()));
 
         return response()->json(['id' => $inspection->id], 201);
     }

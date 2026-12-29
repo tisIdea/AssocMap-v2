@@ -20,6 +20,12 @@ return [
         'cage culture' => ['cage'],
         'pond culture' => ['pond'],
     ],
+    // Keep the approved system and its original unit type intact.
+    'measurement_systems' => [
+        'cage culture' => 'cage', 'fish cage' => 'cage', 'floating cage' => 'cage', 'floating cages' => 'cage',
+        'pond culture' => 'pond', 'fishpond' => 'pond',
+        'seaweed line cultivation' => 'lines', 'line culture' => 'lines', 'longline' => 'lines',
+    ],
     'graduation_thresholds' => [
         'self_funded_share_percent' => null,
     ],

@@ -40,6 +40,7 @@
                     <tr>
                         <th scope="row">{{ $item->unit?->label ?? 'Unit unavailable' }}
                             <small>{{ $item->unit?->site?->name ?? 'Site unavailable' }}</small>
+                            <small>{{ $seaweed ? 'Planting Density' : 'Stocking Density' }} · {{ $record['density'] }}</small>
                             <small>{{ $fundingLabels[$item->funding_source?->value] ?? '' }}</small>
                         </th>
                         @foreach ($fields as $label => $value)

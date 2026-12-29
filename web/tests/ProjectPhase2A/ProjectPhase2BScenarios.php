@@ -3,6 +3,7 @@
 namespace Tests\ProjectPhase2A;
 
 use App\Models\AccountRole;
+use App\Models\Commodity;
 use App\Models\FinanceAcceptance;
 use App\Models\FinanceVerificationStatus;
 use App\Models\HarvestUsePurpose;
@@ -69,17 +70,33 @@ trait ProjectPhase2BScenarios
         self::assertSame(ProjectStatus::NotStarted, $p->workflow_status);
     }
 
+    private function cageMeasurements(): array
+    {
+        return ['dimension_kind' => 'rectangle', 'length_m' => '5', 'width_m' => '4', 'depth_m' => '2',
+            'dimension_reason' => 'Verified synthetic cage', 'dimension_confirmed' => '1'];
+    }
+
     private function production(): array
     {
+        $seaweed = $this->commodity->name === 'Seaweed';
+        if (! $seaweed) {
+            $this->commodity = Commodity::query()->firstOrCreate(['name' => 'Tilapia']);
+        }
         $p = $this->approve();
+        if ($seaweed) {
+            $p->forceFill(['production_system' => 'Seaweed line cultivation'])->save();
+        }
         $s = $this->pin($p);
         $i = $this->input($p);
         app(InputReceipts::class)->record($this->secretary, $p, $i, $this->yesterday, 100, 'pieces', 'Receiver');
         $units = app(Units::class);
         $ready = [];
         foreach (['A', 'B'] as $name) {
-            $unit = $units->create($this->fo, $p, $s, $name, 'Cage');
-            $units->inspect($this->fo, $p, $s, $unit, $this->yesterday, 'Ready');
+            $unit = $units->create($this->fo, $p, $s, $name, $seaweed ? 'seaweed line cultivation' : 'Cage');
+            $units->inspect($this->fo, $p, $s, $unit, $this->yesterday, 'Ready', dimensions: $seaweed ? [
+                'dimension_kind' => 'lines', 'line_count' => 2, 'line_length_m' => '10',
+                'dimension_reason' => 'Verified synthetic lines', 'dimension_confirmed' => '1',
+            ] : $this->cageMeasurements());
             $ready[] = $unit;
         }
         $t = User::factory()->create();
@@ -287,8 +304,8 @@ trait ProjectPhase2BScenarios
 
     public function test_seaweed_count_weight_and_linked_existing_registration(): void
     {
+        $this->commodity = Commodity::query()->firstOrCreate(['name' => 'Seaweed']);
         [$p, $i, $u, $t, $v] = $this->production();
-        $this->commodity->forceFill(['name' => 'Seaweed'])->save();
         $receipt = app(InputReceipts::class)->recordAdditional($this->secretary, $p, 'Propagules', ProjectInputCategory::StockingMaterial, 'kg', $this->today, '50.125', 'Receiver');
         $input = ProjectInput::findOrFail($receipt->input_id);
         $stock = app(Stocking::class);

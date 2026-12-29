@@ -14,6 +14,7 @@ use App\Models\ProjectInput;
 use App\Models\ProjectInvestmentPlan;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectStatus;
+use App\Models\ProjectStocking;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,7 +72,7 @@ final class ProductionWorkspace
             return $result + $this->projectHistory($project, $request, $search, $canHistory);
         }
 
-        $query = $project->cycles()->getQuery()->with('unit.site:id,name')
+        $query = $this->withPlantedWeight($project)->with('unit.site:id,name')
             ->when($funding, fn (Builder $cycles) => $cycles->where('funding_source', $funding))
             ->when($search !== '', fn (Builder $cycles) => $cycles->whereHas('unit', fn (Builder $units) => $this->matchUnit($units, $search)))
             ->withExists(['issues as pending_loss' => fn ($issues) => $issues->unresolvedLoss()])
@@ -121,10 +122,19 @@ final class ProductionWorkspace
             && checkdate((int) $date[2], (int) $date[3], (int) $date[1]) ? $value : null;
     }
 
+    private function withPlantedWeight(Project $project): Builder
+    {
+        return $project->cycles()->getQuery()->select('project_production_cycles.*')->addSelect([
+            'planted_kg' => ProjectStocking::query()->select('quantity_used')
+                ->whereColumn('cycle_id', 'project_production_cycles.id')
+                ->whereHas('input', fn ($query) => $query->whereRaw("lower(unit) = 'kg'"))->limit(1),
+        ]);
+    }
+
     private function page(Builder $query, string $page): LengthAwarePaginator
     {
         return $query->paginate(15, pageName: $page)->withQueryString()->through(fn (ProjectProductionCycle $cycle) => [
-            'cycle' => $cycle, 'date' => $this->cycles->forecast($cycle)['expected_harvest_on'],
+            'cycle' => $cycle, 'density' => UnitDimensions::density($cycle, $cycle->stocked_count, $cycle->planted_kg), 'date' => $this->cycles->forecast($cycle)['expected_harvest_on'],
             'performance' => $cycle->status === ProductionCycleStatus::Voided ? null
                 : $this->harvests->comparison($cycle, (string) ($cycle->harvested_kg ?? 0), $cycle->final_on),
         ]);
@@ -134,7 +144,7 @@ final class ProductionWorkspace
     {
         $id = $request->query('cycle');
         abort_unless(is_string($id) && Str::isUuid($id), 404);
-        $cycle = $project->cycles()->with('unit.site:id,name', 'commodity:id,name')->findOrFail($id);
+        $cycle = $this->withPlantedWeight($project)->with('unit.site:id,name', 'commodity:id,name')->findOrFail($id);
         $stocking = $admin ? $cycle->stocking()->whereNull('voided_at')->with('input:id,unit,voided_at')->first() : null;
         $block = $admin ? $this->stocking->correctionBlock($cycle, $stocking) : null;
         if ($stocking?->input && $stocking->input->voided_at !== null) {
@@ -146,6 +156,11 @@ final class ProductionWorkspace
 
         return [
             'cycle' => $cycle,
+            'dimensions' => UnitDimensions::summary($cycle),
+            'density' => UnitDimensions::density($cycle, $cycle->stocked_count, $cycle->planted_kg),
+            'dimensionMethods' => $canWrite && $growing && ! $cycle->dimension_kind && $actor->can('inspectUnit', $project)
+                && $this->status->allowsSiteAction($project, 'unit_or_damage')
+                ? UnitDimensions::methods($cycle->commodity->name, $cycle->production_system) : [],
             'current' => $this->cycles->forecast($cycle),
             'adjust' => $canWrite && $growing && $actor->can('adjustCycle', $project)
                 && in_array($project->workflow_status, [ProjectStatus::Ongoing, ProjectStatus::Suspended], true),

@@ -29,12 +29,27 @@ class AccountAudit
             PasswordReset::class => 'password_reset',
         };
 
+        if ($event instanceof Login && $event->guard === 'web') {
+            try {
+                app(AuditRecorder::class)->record('auth.login', actor: $event->user);
+            } catch (\Throwable) {
+                // SessionGuard writes the identity before dispatching Login.
+                auth('web')->forgetUser();
+                session()->invalidate();
+                session()->regenerateToken();
+                Log::critical('Sign-in refused because access history could not be recorded.');
+                abort(503, 'Sign-in is temporarily unavailable.');
+            }
+        }
+
         $this->record($action, $event->user?->getAuthIdentifier());
     }
 
     public function roleChanged(User $user): void
     {
         if ($user->wasChanged('role')) {
+            app(AuditRecorder::class)->record('account.role_changed', 'success', 'user', $user->id,
+                ['role' => $user->getRawOriginal('role')], ['role' => $user->role->value], auth('web')->user());
             $this->record('role_changed', $user->id, [
                 'previous_role' => $user->getRawOriginal('role'), 'role' => $user->role->value,
             ]);

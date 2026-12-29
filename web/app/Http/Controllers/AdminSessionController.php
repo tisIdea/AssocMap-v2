@@ -7,10 +7,12 @@ use App\Jobs\SendAccountMail;
 use App\Models\AccountRole;
 use App\Models\AccountStatus;
 use App\Models\User;
+use App\Services\AuditRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -49,9 +51,15 @@ class AdminSessionController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        $actor = $request->user('web');
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        try {
+            app(AuditRecorder::class)->record('auth.logout', actor: $actor);
+        } catch (\Throwable) {
+            Log::critical('Sign-out completed but access history could not be recorded.');
+        }
 
         return redirect()->route('login')->with('status', 'You have been signed out.');
     }

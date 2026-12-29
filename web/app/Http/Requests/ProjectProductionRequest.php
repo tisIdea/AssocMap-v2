@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\ProjectFundingSource;
 use App\Services\Project\ProductionOperation;
+use App\Services\Project\UnitDimensions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -17,6 +18,8 @@ final class ProjectProductionRequest extends FormRequest
         abort_if($project->archived_at !== null || $actor->cannot('view', $project), 404);
 
         return $actor->can(match ($this->route()->getActionMethod()) {
+            'dimensions' => 'inspectUnit',
+            'preview' => $this->input('mode') === 'register' ? 'registerExistingCycle' : 'recordStocking',
             'stock' => 'recordStocking',
             'register' => 'registerExistingCycle',
             'adjust' => 'adjustCycle',
@@ -43,6 +46,10 @@ final class ProjectProductionRequest extends FormRequest
             'culture_duration_days' => ['nullable', ...$whole, 'max:2147483647'],
         ];
         $fields = match ($this->route()->getActionMethod()) {
+            'dimensions' => UnitDimensions::rules(true) + ['confirmed_on' => ['required', 'date_format:Y-m-d']],
+            'preview' => ['unit_id' => ['required', 'uuid'], 'mode' => ['required', 'in:stock,register'],
+                'input_id' => ['required_if:mode,stock', 'nullable', 'uuid'], 'stocked_on' => $start['stocked_on'],
+                'stocked_count' => ['nullable', ...$whole], 'kg' => $kg],
             'stock' => $start + [
                 'input_id' => ['required', 'uuid'],
                 'fallback_reason' => ['nullable', ...$text],
@@ -58,7 +65,7 @@ final class ProjectProductionRequest extends FormRequest
             'adjust' => $plan + ['reason' => $reason],
         };
 
-        return $fields + ['operation_key' => ['required', 'uuid']];
+        return $this->route()->getActionMethod() === 'preview' ? $fields : $fields + ['operation_key' => ['required', 'uuid']];
     }
 
     public function after(): array

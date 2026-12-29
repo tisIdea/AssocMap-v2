@@ -2,6 +2,8 @@
     margin-top: .75rem;
 }
 
+.project-finance .inventory-badge[data-status="utilized"],
+[data-finance-drawer] .inventory-badge[data-status="utilized"],
 .project-finance .inventory-badge[data-status="verified"],
 [data-finance-drawer] .inventory-badge[data-status="verified"] {
     color: #23493a;

@@ -42,6 +42,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
         Route::prefix('/production')->name('projects.production.')
             ->middleware('development-preview')->scopeBindings()->controller(ProjectProductionController::class)->group(function () {
                 Route::get('/stockable-inputs', 'inputs')->name('stockable-inputs');
+                Route::get('/preview', 'preview')->middleware('throttle:90,1,production-preview')->name('preview');
                 Route::get('/ready-units', 'units')->name('ready-units');
                 Route::get('/cycles', 'index')->name('cycles');
                 Route::get('/cycles/{cycle}', 'show')->whereUuid('cycle')->name('cycles.show');
@@ -50,6 +51,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
                 Route::middleware('throttle:30,1,project-production-write')->group(function () {
                     Route::post('/units/{unit}/stocking', 'stock')->whereUuid('unit')->name('stock');
                     Route::post('/units/{unit}/registration', 'register')->whereUuid('unit')->name('register');
+                    Route::post('/cycles/{cycle}/dimensions', 'dimensions')->whereUuid('cycle')->name('cycles.dimensions');
                     Route::post('/cycles/{cycle}/stocking/corrections', 'correct')->whereUuid('cycle')->name('stocking.correct');
                     Route::post('/cycles/{cycle}/stocking/void', 'void')->whereUuid('cycle')->name('stocking.void');
                     Route::put('/defaults', 'saveDefaults')->name('defaults.save');

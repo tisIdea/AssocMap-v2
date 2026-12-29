@@ -2,7 +2,9 @@
 
 namespace App\Services\Project;
 
+use App\Models\ProductionCycleStatus;
 use App\Models\Project;
+use App\Models\ProjectProductionCycle;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnit;
@@ -25,9 +27,9 @@ final class Units
         return config('project-workflow.unit_types')[$system] ?? [$system];
     }
 
-    public function create(User $actor, Project $project, ProjectSite $site, string $label, string $type): ProjectUnit
+    public function create(User $actor, Project $project, ProjectSite $site, string $label, string $type, array $dimensions = []): ProjectUnit
     {
-        return DB::transaction(function () use ($actor, $project, $site, $label, $type): ProjectUnit {
+        return DB::transaction(function () use ($actor, $project, $site, $label, $type, $dimensions): ProjectUnit {
             $actor = $this->actor($actor);
             $project = $this->project($project);
             $this->authorize($actor, 'inspectUnit', $project);
@@ -50,22 +52,26 @@ final class Units
             $this->audit->write($actor, $project, 'unit_created', $unit, now('Asia/Manila')->toDateString(),
                 new: ['label' => $label, 'status' => ProjectUnitStatus::Planned->value, 'site_id' => $site->id]);
 
+            if ($dimensions) {
+                $this->verify($actor, $project, $unit, $dimensions);
+            }
+
             return $unit;
         });
     }
 
     public function inspect(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn, string $findings,
-        ?string $operationKey = null): ProjectUnitInspection
+        ?string $operationKey = null, array $dimensions = []): ProjectUnitInspection
     {
         return SiteOperation::write(fn () => $this->recordDecision($actor, $project, $site, $unit, $inspectedOn, $findings,
-            ProjectUnitStatus::Ready, $operationKey), $operationKey === null ? null : 'project_unit_inspections_operation_unique');
+            ProjectUnitStatus::Ready, $operationKey, dimensions: $dimensions), $operationKey === null ? null : 'project_unit_inspections_operation_unique');
     }
 
     public function reactivate(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn,
-        string $findings, string $operationKey, int $inspectionCount, int $clearanceCount): ProjectUnitInspection
+        string $findings, string $operationKey, int $inspectionCount, int $clearanceCount, array $dimensions = []): ProjectUnitInspection
     {
         return SiteOperation::write(fn () => $this->recordDecision($actor, $project, $site, $unit, $inspectedOn, $findings,
-            ProjectUnitStatus::Ready, $operationKey, $inspectionCount, $clearanceCount), 'project_unit_inspections_operation_unique');
+            ProjectUnitStatus::Ready, $operationKey, $inspectionCount, $clearanceCount, $dimensions), 'project_unit_inspections_operation_unique');
     }
 
     public function retire(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $inspectedOn, string $findings): void
@@ -75,7 +81,7 @@ final class Units
 
     private function recordDecision(User $actor, Project $project, ProjectSite $site, ProjectUnit $unit, string $date,
         string $findings, ProjectUnitStatus $decision, ?string $operationKey = null,
-        ?int $inspectionCount = null, ?int $clearanceCount = null): ProjectUnitInspection
+        ?int $inspectionCount = null, ?int $clearanceCount = null, array $dimensions = []): ProjectUnitInspection
     {
         $actor = $this->actor($actor);
         $project = $this->project($project);
@@ -87,6 +93,10 @@ final class Units
         $findings = $this->text($findings, 'inspection findings');
         $reactivating = $inspectionCount !== null;
         $values = $reactivating ? ['reactivate', $date, $findings, $inspectionCount, $clearanceCount] : [$date, $findings];
+        if ($dimensions) {
+            ksort($dimensions);
+            $values[] = $dimensions;
+        }
         $operation = $operationKey === null ? null : new SiteOperation($operationKey, $values);
         if ($operation !== null) {
             $previous = ProjectUnitInspection::query()->where('unit_id', $unit->id)
@@ -120,6 +130,9 @@ final class Units
             }
         }
 
+        if ($dimensions) {
+            $this->verify($actor, $project, $unit, $dimensions);
+        }
         $old = $unit->status;
         if (! $unit->forceFill(['status' => $decision, 'inspected_by' => $actor->id, 'inspected_on' => $date, 'inspection_findings' => $findings])->save()) {
             throw new DomainRuleException('The unit readiness decision could not be saved.');
@@ -143,6 +156,39 @@ final class Units
             $unit, $date, old: ['status' => $old->value], new: $new);
 
         return $inspection;
+    }
+
+    private function verify(User $actor, Project $project, ProjectUnit $unit, array $data): void
+    {
+        $old = UnitDimensions::snapshot($unit);
+        $verified = UnitDimensions::verified($actor, $project, $data);
+        if (! $unit->forceFill($verified)->save()) {
+            throw new DomainRuleException('Unable to save unit dimensions.');
+        }
+        $this->audit->write($actor, $project, 'unit_dimensions_verified', $unit, now('Asia/Manila')->toDateString(),
+            $this->text($data['dimension_reason'], 'verification reason'), $old, $verified);
+    }
+
+    public function historical(User $actor, Project $project, ProjectProductionCycle $cycle, array $data, ProductionOperation $operation): void
+    {
+        DB::transaction(function () use ($actor, $project, $cycle, $data, $operation) {
+            [$actor,$project] = $this->scoped($actor, $project, 'inspectUnit');
+            if ($operation->previous($project, $actor)) {
+                return;
+            }
+            $this->status->ensure($actor, $project, 'unit_or_damage');
+            $cycle = $this->lockedCycle($project, $cycle);
+            if ($cycle->status !== ProductionCycleStatus::Growing || $cycle->dimension_kind !== null
+                || ($data['confirmed_on'] ?? null) !== $cycle->started_on->toDateString()) {
+                throw new DomainRuleException('Confirm the actual start date of a Growing cycle without recorded dimensions.');
+            }
+            $verified = UnitDimensions::verified($actor, $cycle, $data);
+            if (! $cycle->forceFill($verified)->save()) {
+                throw new DomainRuleException('Unable to save historical dimensions.');
+            }
+            $this->audit->write($actor, $project, 'cycle_dimensions_verified', $cycle, $data['confirmed_on'],
+                $this->text($data['dimension_reason'], 'verification reason'), null, $verified + $operation->metadata());
+        });
     }
 
     private function ensureReactivation(ProjectUnit $unit, string $date, int $inspectionCount): void

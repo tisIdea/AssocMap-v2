@@ -2,6 +2,7 @@
     $start = in_array($mode, ['stock', 'register'], true);
     $forecastMode = in_array($mode, ['defaults', 'adjust'], true);
     $path = match ($mode) {
+        'dimensions' => route('projects.production.cycles.dimensions', [$project,$cycle], false),
         'stock' => route('projects.production.stock', [$project, 'UNIT_ID'], false),
         'register' => route('projects.production.register', [$project, 'UNIT_ID'], false),
         'defaults' => route('projects.production.defaults.save', $project, false),
@@ -11,7 +12,7 @@
     };
     $method = match ($mode) { 'defaults' => 'PUT', 'adjust' => 'PATCH', default => 'POST' };
     $submitLabel = match ($mode) {
-        'stock' => 'Confirm Stocking', 'register' => 'Register Cycle', 'defaults' => 'Save Defaults',
+        'dimensions' => 'Verify Dimensions', 'stock' => 'Start New Cycle', 'register' => 'Register Cycle', 'defaults' => 'Save Defaults',
         'adjust' => 'Save Adjustment', 'correct' => 'Confirm Correction', 'void' => 'Void Stocking Record',
     };
 @endphp
@@ -42,6 +43,7 @@
                     @endif
                     <fieldset class="production-form-section">
                         <legend>Production Unit</legend>
+                        <p>{{ $project->commodity?->name }} · {{ $project->production_system }}</p>
                         @if ($startOptions['sites']->isEmpty())
                             <p class="inventory-notice inventory-info">No production sites are available. Ask the assigned Field Officer to check Sites &amp; Units.</p>
                         @endif
@@ -55,9 +57,11 @@
                             <label>Available Ready unit <select data-unit required><option value="">Select a site first</option></select></label>
                         </div>
                         <p role="status" data-unit-state></p>
+                        <strong>Unit Dimensions</strong>
+                        <p data-unit-measurements>Choose a Ready unit.</p>
                     </fieldset>
                     <fieldset class="production-form-section">
-                        <legend>Stocking Material</legend>
+                        <legend>{{ $seaweed ? 'Planting Materials' : 'Stocking Material' }}</legend>
                         @if ($mode === 'register')
                             <label>Funding source <select name="funding_source" required>
                                 <option value="">Select funding</option>
@@ -70,17 +74,20 @@
                         <p role="status" data-input-state></p>
                     </fieldset>
                     <fieldset class="production-form-section">
-                        <legend>Stocking Information</legend>
+                        <legend>{{ $seaweed ? 'Planting Information' : 'Stocking Information' }}</legend>
                         <div class="inventory-form-grid">
-                            <label>Actual stocking date <input name="stocked_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
-                            <label>Stocked quantity ({{ $countUnit }}) <input name="stocked_count" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+                            <label>{{ $seaweed ? 'Actual Planting Date' : 'Actual stocking date' }} <input name="stocked_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
+                            <label>{{ $seaweed ? 'Planting Points' : 'Stocked quantity (fingerlings)' }} <input name="stocked_count" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
                         </div>
                         <label data-kg hidden>Weight allocated (kg) <input name="kg" type="number" min="0.001" max="9999999999999.999" step="0.001" disabled></label>
+                        <div role="status" data-preview-state></div>
+                        <button type="button" class="workspace-button workspace-button-secondary" data-preview-retry hidden>Retry preview</button>
+                        <p>{{ $seaweed ? 'Planting Density' : 'Stocking Density' }} · <span data-density>Unavailable</span></p>
                         <div data-investment hidden>
                             <label>Restocking investment <select name="investment_id" disabled></select></label>
                             <small data-investment-state></small>
                         </div>
-                        <label>{{ $mode === 'register' ? 'Registration notes' : 'Stocking notes' }} <textarea name="notes" rows="3" maxlength="2000" required></textarea></label>
+                        <label>{{ $mode === 'register' ? 'Registration notes' : ($seaweed ? 'Planting notes' : 'Stocking notes') }} <textarea name="notes" rows="3" maxlength="2000" required></textarea></label>
                         @if ($mode === 'stock' && $startOptions['fallback'])
                             <label>Why is the Treasurer unavailable? <textarea name="fallback_reason" rows="2" maxlength="2000" required></textarea></label>
                             @if ($startOptions['foReason'])
@@ -91,9 +98,11 @@
                     <fieldset class="production-form-section">
                         <legend>Confirmation Summary</legend>
                         <p data-production-review></p>
-                        <p class="inventory-notice inventory-warning">The stocking date is permanent. Verify the unit, date and quantity before saving.</p>
+                        <p class="inventory-notice inventory-warning">The {{ $seaweed ? 'planting' : 'stocking' }} date is permanent. Verify the unit, date and quantity before saving.</p>
                         <label class="inventory-confirm"><input type="checkbox" required> I confirm the details above.</label>
                     </fieldset>
+                @elseif ($mode === 'dimensions')
+                    @include('projects.unit-dimensions', ['historical'=>true])
                 @elseif ($forecastMode)
                     @if ($mode === 'adjust')
                         <div class="inventory-notice inventory-info">

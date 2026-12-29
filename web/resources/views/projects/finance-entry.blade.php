@@ -3,6 +3,7 @@
     use App\Models\ProjectFundingSource;
 
     $linkedCycle = $recordCycle($entry);
+    [$status, $statusLabel] = $statusBadge($entry);
     $detailFacts = match($type) {
         FinanceEntryType::Sales => [
             'Quantity sold' => $kg($entry->quantity_sold), 'Unit price per kg' => $money($entry->unit_price),
@@ -16,7 +17,7 @@
 @endphp
 <template data-finance-template="detail" data-title="{{ $pending ? 'Review entry' : 'Transaction details' }}" data-context="{{ $scope($linkedCycle) }}">
     <div class="inventory-dialog-body">
-        <div><span class="inventory-badge" data-status="{{ $entry->status?->value ?? 'planned' }}">{{ $statusLabel($entry) }}</span></div>
+        <div><span class="inventory-badge" data-status="{{ $status }}">{{ $statusLabel }}</span></div>
         <h3>{{ $recordTitle($entry) }}</h3>
         <dl class="admin-record-facts">
             @foreach (['Transaction date' => $date($entry->$dateField), 'Recorded by' => $person($entry->recordedBy), 'Covered role' => $entry->covered_role?->value] + $detailFacts as $label => $value)

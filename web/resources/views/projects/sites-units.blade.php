@@ -116,6 +116,7 @@
                     <label>Unit label<input name="label" maxlength="100" required></label>
                     <label>Unit type<select name="unit_type" required></select></label>
                 </fieldset>
+                @include('projects.unit-dimensions', ['historical'=>false])
                 <fieldset data-editor-inspection hidden disabled>
                     <label><span data-editor-inspection-date>Actual inspection date</span><input name="inspected_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
                     <label><span data-editor-findings>Inspection findings</span><textarea name="findings" maxlength="2000" rows="4" required></textarea></label>

@@ -20,10 +20,12 @@
     $today = now('Asia/Manila')->toDateString();
     $fundingLabels = ['saad' => 'SAAD', 'association' => 'Association-funded'];
     $countUnit = mb_strtolower($project->commodity?->name ?? '') === 'seaweed' ? 'planting points' : 'fingerlings';
+    $seaweed = $countUnit === 'planting points';
     $commands = array_filter([
+        'dimensions' => !empty($records['dimensionMethods']) ? 'Verify Historical Dimensions' : null,
         'defaults' => ! $cycle && $section === 'active' && $records['defaults'] ? 'Production Defaults' : null,
         'register' => ! $cycle && $section === 'active' && $records['register'] ? 'Register Existing Cycle' : null,
-        'stock' => ! $cycle && $section === 'active' && $records['stock'] ? 'Record Stocking' : null,
+        'stock' => ! $cycle && $section === 'active' && $records['stock'] ? '+ Start New Cycle' : null,
         'adjust' => ($records['adjust'] ?? false) ? 'Adjust Forecast' : null,
         'correct' => ($records['correct'] ?? false) ? 'Correct Stocking' : null,
         'void' => ($records['void'] ?? false) ? 'Void Stocking' : null,
@@ -39,6 +41,8 @@
         'today' => $today,
         'funding' => $fundingLabels,
         'stockable' => $startOptions ? route('projects.production.stockable-inputs', $project, false) : null,
+        'preview' => $startOptions ? route('projects.production.preview', $project, false) : null,
+        'seaweed' => $seaweed,
         'ready' => $startOptions ? route('projects.production.ready-units', $project, false) : null,
         'defaults' => isset($commands['defaults']) ? route('projects.production.defaults', $project, false) : null,
         'monitor' => $cycle && $records['monitor'] ? route('projects.production.cycles.monitoring', [$project, $cycle], false) : null,
@@ -78,7 +82,9 @@
             'Production site' => $cycle->unit?->site?->name, 'Production unit' => $cycle->unit?->label,
             'Cycle' => $cycle->cycle_number, 'Commodity' => $cycle->commodity?->name, 'Production system' => $cycle->production_system,
             'Funding source' => $fundingLabels[$cycle->funding_source?->value] ?? null,
-            'Actual stocking date' => $dateLabel($cycle->started_on),
+            'Unit Dimensions' => $records['dimensions'],
+            ($seaweed ? 'Planting Density' : 'Stocking Density') => $records['density'],
+            ($seaweed ? 'Actual Planting Date' : 'Actual stocking date') => $dateLabel($cycle->started_on),
             'Stocked quantity' => $cycle->stocked_count === null ? null : number_format($cycle->stocked_count).' '.$countUnit,
             'Registration' => $cycle->registered_existing ? 'Registered Existing' : 'Stocking allocation',
             'Status' => Str::headline($cycle->status->value),

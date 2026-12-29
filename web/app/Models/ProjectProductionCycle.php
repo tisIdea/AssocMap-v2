@@ -30,6 +30,7 @@ class ProjectProductionCycle extends Model
     protected function casts(): array
     {
         return [
+            'line_count' => 'integer',
             'covered_role' => AssociationPosition::class,
             'submitted_at' => 'datetime',
             'survival_fraction' => 'decimal:6',

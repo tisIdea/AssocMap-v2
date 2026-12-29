@@ -1,8 +1,10 @@
 import '../css/projects/inventory.css';
 import '../css/projects/production.css';
+import { setupDimensions } from './unit-dimensions';
 import { harvestEditor, initializeHarvest } from './project-harvest';
 
 const successMessages = {
+    dimensions: 'Historical dimensions verified for this cycle.',
     stock: 'Stocking recorded. The cycle and available inventory have been updated.',
     register: 'Existing cycle registered. Its linked inventory, if applicable, has been updated.',
     defaults: 'Production defaults saved for new cycles.',
@@ -38,6 +40,10 @@ async function get(path) {
         signal: AbortSignal.timeout(15000),
     });
     if (response.redirected) throw new Error(errorMessage(401));
+    if (response.status === 422) {
+        const { errors } = await response.json();
+        throw new Error(Object.values(errors ?? {}).flat()[0] ?? errorMessage(422));
+    }
     if (!response.ok) throw new Error(errorMessage(response.status));
     if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(errorMessage(500));
     return response.json();
@@ -82,7 +88,12 @@ function setupStart(editor, config, mode) {
         const choices = units.filter(item => item.site_id === site.value);
         replaceChoices(unit, 'Select a Ready unit', choices.map(item => [item.id, item.label]));
         const selected = currentUnit();
-        date.min = !register && selected ? selected.inspected_on : '0001-01-01';
+        date.min = [selected?.closed_on, !register && selected?.inspected_on, '0001-01-01'].filter(Boolean).sort().at(-1);
+        editor.querySelector('[data-unit-measurements]').textContent = selected
+            ? [selected.dimensions, 'Latest Ready inspection ' + selected.inspected_on,
+                selected.closed_on && 'Previous closure ' + selected.closed_on,
+                register && 'Current measurements are not copied to historical cycles.'].filter(Boolean).join(' · ')
+            : 'Choose a Ready unit.';
         editor.querySelector('[data-unit-state]').textContent = damaged ? 'This site is damaged. Select an undamaged site.'
             : site.value && !choices.length ? 'No available Ready units at this site. Check Sites & Units for inspection or occupancy.'
                 : selected ? `${selected.label} · ${selected.unit_type.replaceAll('_', ' ')} · Ready site · Available unit` : '';
@@ -97,13 +108,8 @@ function setupStart(editor, config, mode) {
         kg.closest('[data-kg]').hidden = !weight;
         kg.disabled = !weight;
         kg.required = weight;
-        const measure = weight ? kg : form.elements.stocked_count;
-        if (weight) kg.max = selected.available;
         form.elements.stocked_count.setCustomValidity('');
         kg.setCustomValidity('');
-        if (selected && Number(measure.value) > Number(selected.available)) {
-            measure.setCustomValidity('Enter a quantity within the available stock balance.');
-        }
         editor.querySelector('[data-input-state]').textContent = selected
             ? `${config.funding[selected.funding_source]} · Available balance: ${selected.available} ${selected.unit}`
             : !choices.length && (!register || funding.value) ? 'No compatible received material is available for this selection.' : '';
@@ -126,10 +132,75 @@ function setupStart(editor, config, mode) {
             ? 'No eligible restocking investment is available. Ask the Treasurer to check the investment record and its date before stocking.' : '';
     }
 
+    const preview = editor.querySelector('[data-preview-state]');
+    const density = editor.querySelector('[data-density]');
+    const retry = editor.querySelector('[data-preview-retry]');
+    let revision = 0;
+    let timer;
+    function refreshPreview() {
+        const version = ++revision;
+        clearTimeout(timer);
+        density.textContent = 'Unavailable';
+        retry.hidden = true;
+        preview.replaceChildren();
+        const count = form.elements.stocked_count;
+        count.setCustomValidity('');
+        kg.setCustomValidity('');
+        if (!unit.value || !date.value || (!register && !input.value)) return;
+        if (!date.validity.valid) {
+            preview.textContent = 'Choose a date from ' + date.min + ' through ' + date.max + '.';
+            return;
+        }
+        const url = new URL(config.preview, location.origin);
+        for (const [name, value] of Object.entries({ mode, unit_id: unit.value, input_id: input.value,
+            stocked_on: date.value, stocked_count: count.value, kg: kg.disabled ? '' : kg.value })) {
+            if (value) url.searchParams.set(name, value);
+        }
+        preview.textContent = 'Checking dated inventory…';
+        count.setCustomValidity('Wait for the inventory check.');
+        timer = setTimeout(async () => {
+            try {
+                const result = await get(url);
+                if (revision !== version) return;
+                const inventory = result.inventory;
+                density.textContent = result.density;
+                preview.replaceChildren();
+                if (inventory) {
+                    const rows = [
+                        ['Total effective receipts', inventory.received],
+                        ['Current remaining inventory', inventory.remaining],
+                        ['Available on ' + date.value, inventory.on_date],
+                        ['Maximum allocation on ' + date.value, inventory.maximum],
+                    ];
+                    for (const [label, value] of rows) {
+                        const row = document.createElement('p');
+                        row.textContent = label + ' · ' + value + ' ' + inventory.unit;
+                        preview.append(row);
+                    }
+                    if (inventory.first_receipt && date.value < inventory.first_receipt) {
+                        preview.append('First receipt on ' + inventory.first_receipt + '.');
+                    } else if (inventory.limiting_date !== date.value) {
+                        preview.append('Reserves inventory for allocations on ' + inventory.limiting_date + '.');
+                    }
+                } else preview.textContent = 'Inventory unchanged.';
+                count.setCustomValidity('');
+                if (result.exceeds) {
+                    (kg.disabled ? count : kg).setCustomValidity('Maximum allocation is ' + inventory.maximum + ' ' + inventory.unit + '.');
+                }
+            } catch (error) {
+                if (revision !== version) return;
+                preview.textContent = error instanceof TypeError ? 'Unable to check inventory. Check your connection.' : error.message;
+                count.setCustomValidity('Review the date and retry the inventory check.');
+                retry.hidden = false;
+            }
+        }, 250);
+    }
+    retry.addEventListener('click', refreshPreview);
     function update() {
         updateUnit();
         const material = updateMaterial();
         updateInvestment(material);
+        refreshPreview();
         const quantity = form.elements.stocked_count.value;
         editor.querySelector('[data-production-review]').textContent = [
             currentUnit()?.label, date.value, quantity ? `${quantity} stocked` : '',
@@ -137,7 +208,10 @@ function setupStart(editor, config, mode) {
         ].filter(Boolean).join(' · ');
     }
 
-    form.addEventListener('input', update);
+    form.addEventListener('input', event => {
+        if (event.target.matches('select, input[type="date"], [name="kg"], [name="stocked_count"]')) update();
+    });
+    editor.addEventListener('refresh-preview', update);
     return choices => {
         [units, inputs] = choices;
         update();
@@ -289,8 +363,10 @@ function initialize(root) {
         const harvest = editor.hasAttribute('data-harvest-editor') ? harvestEditor(editor, config.harvest, get) : null;
         const created = start || ['harvest', 'loss'].includes(mode);
         const back = editor.querySelector('[data-review-back]');
+        if (mode === 'dimensions') setupDimensions(editor.querySelector('[data-dimensions]'));
         const setChoices = start ? setupStart(editor, config, mode) : null;
         let optionsReady = !state;
+        let optionsVersion = 0;
 
         function controls() {
             fields.disabled = !optionsReady || Boolean(pending);
@@ -303,6 +379,7 @@ function initialize(root) {
         }
 
         async function loadOptions() {
+            const version = ++optionsVersion;
             optionsReady = false;
             controls();
             state.hidden = false;
@@ -310,7 +387,9 @@ function initialize(root) {
             retry.hidden = true;
             try {
                 if (start) {
-                    setChoices(await Promise.all([getChoices(config.ready), getChoices(config.stockable)]));
+                    const choices = await Promise.all([getChoices(config.ready), getChoices(config.stockable)]);
+                    if (version !== optionsVersion) return;
+                    setChoices(choices);
                 } else if (harvest) {
                     await harvest.load();
                 } else {
@@ -322,6 +401,7 @@ function initialize(root) {
                 optionsReady = true;
                 state.hidden = true;
             } catch (error) {
+                if (version !== optionsVersion) return;
                 state.textContent = error instanceof TypeError || error.name === 'TimeoutError' ? 'Unable to load options. Check your connection.' : error.message;
                 retry.hidden = false;
             } finally {
@@ -336,7 +416,7 @@ function initialize(root) {
             editor.showModal();
             editor.querySelector('h2').focus();
             displayErrors(form, '');
-            if (state && !optionsReady && state.hidden) loadOptions();
+            if (start || (state && !optionsReady && state.hidden)) loadOptions();
         });
         retry?.addEventListener('click', loadOptions);
         close.addEventListener('click', () => editor.close());
@@ -375,6 +455,7 @@ function initialize(root) {
                 if (!pending.uncertain) {
                     pending = null;
                     harvest?.edit();
+                    if (start) editor.dispatchEvent(new Event('refresh-preview'));
                 }
                 displayErrors(form, (pending ? 'Save still unconfirmed. ' : '') + errorMessage(response.status), validation);
             } catch {

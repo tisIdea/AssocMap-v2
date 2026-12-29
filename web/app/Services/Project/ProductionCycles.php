@@ -150,7 +150,12 @@ final class ProductionCycles
             $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
 
-            return $this->monitoring($cycle);
+            $allocation = in_array($cycle->dimension_kind, ['lines', 'measured_lines'], true)
+                ? $cycle->stocking()->with('input:id,unit')->first() : null;
+            $kg = mb_strtolower($allocation?->input?->unit ?? '') === 'kg' ? $allocation->quantity_used : null;
+
+            return $this->monitoring($cycle) + ['dimensions' => UnitDimensions::summary($cycle),
+                'density' => UnitDimensions::density($cycle, $cycle->stocked_count, $kg)];
         });
     }
 

@@ -836,6 +836,7 @@ class MembershipClaims
                 'approved_by' => null, 'review_reason' => 'Automatic roster match',
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addHours(24)->toIso8601String(), 'updated_at' => now(),
             ]);
+            app(AuditRecorder::class)->record('membership.claim_requested', 'success', 'claim', $claim->id, actor: $actor);
             SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
                 SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
         }, 3);
@@ -881,6 +882,7 @@ class MembershipClaims
                 'membership_id' => $member->id, 'approved_by' => $admin->id,
                 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addHours(24)->toIso8601String(), 'updated_at' => now(),
             ]);
+            app(AuditRecorder::class)->record('membership.claim_approved', 'success', 'claim', $id, actor: $admin);
             SendAccountMail::deliver($email, 'Verify your AssocMap membership claim', 'Confirm your membership claim within 24 hours using this link.',
                 SendAccountMail::linkTo('account.claim.confirm', ['token' => $token]));
         }, 3);

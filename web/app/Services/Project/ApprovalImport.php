@@ -16,6 +16,7 @@ use App\Models\ProjectInputReceipt;
 use App\Models\ProjectStatus;
 use App\Models\ProjectStocking;
 use App\Models\User;
+use App\Services\AuditRecorder;
 use App\Services\ProjectApprovalExtraction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -379,6 +380,7 @@ final class ApprovalImport
             if (! $project->save()) {
                 throw new DomainRuleException('The approved project could not be saved.');
             }
+            app(AuditRecorder::class)->record('project.registered', 'success', 'project', $project->id, actor: $actor);
         }
         $today = now('Asia/Manila')->toDateString();
         foreach ($lines as $line) {

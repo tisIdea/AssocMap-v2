@@ -23,7 +23,7 @@ class AssociationMeetings
             $record = $this->access->lockAssociation($association, exclusive: true);
             $this->access->requirePresident($president, $record->id);
 
-            return UuidRecord::insert(DB::table('association_meetings'), [
+            $id = UuidRecord::insert(DB::table('association_meetings'), [
                 'association_id' => $association,
                 'title' => $data['title'],
                 'starts_at' => self::databaseInstant(CarbonImmutable::parse($data['starts_at'], 'Asia/Manila')),
@@ -32,6 +32,9 @@ class AssociationMeetings
                 'recorded_by' => $president->id,
                 'created_at' => self::databaseInstant(now()), 'updated_at' => self::databaseInstant(now()),
             ]);
+            app(AuditRecorder::class)->record('meeting.scheduled', 'success', 'meeting', $id, after: ['qualifies_for_membership' => (bool) $data['qualifies_for_membership']], actor: $president);
+
+            return $id;
         }, 3);
     }
 
@@ -55,12 +58,15 @@ class AssociationMeetings
                 throw ValidationException::withMessages(['application_ids' => 'Select eligible applicants in this association who applied before the meeting started.']);
             }
 
-            DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
+            $removed = DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
                 ->whereIn('application_id', $this->eligibleApplicants($meeting)->select('id'))->whereNotIn('application_id', $applicants)->delete();
             $existing = DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
                 ->whereIn('application_id', $applicants)->pluck('application_id')->all();
             $applicants = array_values(array_diff($applicants, $existing));
             $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $secretary->id, 'substitution_reason' => $reason];
+            if ($removed || $applicants) {
+                app(AuditRecorder::class)->record('meeting.attendance_recorded', 'success', 'meeting', $meeting->id, after: ['added' => count($applicants), 'removed' => $removed, 'substituted' => $reason !== null], actor: $secretary);
+            }
             foreach (array_chunk($applicants, 200) as $batch) {
                 DB::table('meeting_attendance')->insert(array_map(
                     fn ($id) => $defaults + ['id' => (string) Str::uuid7(), 'application_id' => $id],
@@ -129,6 +135,7 @@ class AssociationMeetings
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
             ]);
 
+            app(AuditRecorder::class)->record('meeting.decided', 'success', 'meeting', $meeting->id, ['status' => $meeting->status], ['status' => $status, 'substituted' => $reason !== null], $secretary);
             $this->applications->recheckVerified($association, $secretary);
         }, 3);
     }

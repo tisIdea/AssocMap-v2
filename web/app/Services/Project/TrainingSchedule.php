@@ -56,8 +56,11 @@ final class TrainingSchedule
             } elseif ($action === 'training_cancelled') {
                 $values += ['status' => 'Cancelled', 'cancelled_by' => $actor->id, 'cancelled_at' => $now->toIso8601String()];
             }
+            $fields = ['scheduled_on', 'scheduled_time', 'status'];
+            $before = $training->exists ? $training->only($fields) : null;
             $project->trainings()->save($training->forceFill($values));
-            $this->audit->write($actor, $project, $action, $training, $now->toDateString(), new: $operation->metadata());
+            $this->audit->write($actor, $project, $action, $training, $now->toDateString(),
+                old: $before, new: $training->only($fields) + $operation->metadata());
 
             return $training->id;
         }, 3);

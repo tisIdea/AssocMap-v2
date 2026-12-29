@@ -45,7 +45,13 @@
     };
     $recordCycle = static fn ($record) => in_array($type, [FinanceEntryType::Sales, FinanceEntryType::Uses], true) ? $record->harvest?->cycle : $record->cycle;
     $scope = static fn ($cycle) => $cycle ? implode(' · ', array_filter([$cycle->unit?->site?->name, $cycle->unit?->label, 'Cycle '.$cycle->cycle_number])) : 'Project-wide';
-    $statusLabel = static fn ($record) => $type === FinanceEntryType::Investments ? 'Planned' : ($record->acceptance_method?->label() ?? Str::headline($record->status->value));
+    $statusBadge = static function ($record) use ($type) {
+        if ($type === FinanceEntryType::Investments) {
+            return $record->cycle_id === null ? ['planned', 'Planned'] : ['utilized', 'Utilized'];
+        }
+
+        return [$record->status->value, $record->acceptance_method?->label() ?? Str::headline($record->status->value)];
+    };
     $change = $finance['change'];
     $person = static fn ($user) => $user ? trim($user->first_name.' '.$user->last_name) : '—';
 @endphp
@@ -108,6 +114,7 @@
                     @foreach ($rows as $record)
                         @php
                             $scopeCycle = $recordCycle($record);
+                            [$status, $statusLabel] = $statusBadge($record);
                             $visibleGross = $scopeCycle?->funding_source === ProjectFundingSource::Association;
                             $value = match($type) {
                                 FinanceEntryType::Sales => $kg($record->quantity_sold).($visibleGross ? ' · '.$money($record->gross_revenue) : ''),
@@ -123,7 +130,7 @@
                                 @if ($pending)<small>Submitted by {{ $person($record->recordedBy) }}</small>@endif
                             </th>
                             <td><span class="inventory-mobile-label">Quantity or amount</span><strong>{{ $value }}</strong></td>
-                            <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-status="{{ $record->status?->value ?? 'planned' }}">{{ $statusLabel($record) }}</span></td>
+                            <td><span class="inventory-mobile-label">Status</span><span class="inventory-badge" data-status="{{ $status }}">{{ $statusLabel }}</span></td>
                             <td><div class="inventory-actions"><a class="workspace-button workspace-button-secondary" data-finance-entry="{{ $record->id }}" href="{{ route($showRoute, $currentList + ['finance_entry' => $record->id]) }}">{{ $pending ? 'Review entry' : 'View details' }}</a></div></td>
                         </tr>
                     @endforeach

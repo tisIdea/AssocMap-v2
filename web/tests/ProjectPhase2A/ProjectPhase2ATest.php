@@ -51,6 +51,7 @@ final class ProjectPhase2ATest extends TestCase
 {
     use AccountReviewScenarios;
     use AdminMembershipScenarios;
+    use AuditReportingScenarios;
     use CriticalAccountScenarios;
     use DatabaseTransactions;
     use FinanceLifecycleScenarios;
@@ -82,6 +83,7 @@ final class ProjectPhase2ATest extends TestCase
     use RemainingLifecycleScenarios;
     use SingleActiveMembershipScenarios;
     use SystemUsersScenarios;
+    use UnitDimensionScenarios;
 
     private User $admin;
 

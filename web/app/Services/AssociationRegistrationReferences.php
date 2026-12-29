@@ -29,6 +29,7 @@ class AssociationRegistrationReferences
                 $current = $this->access->lockAssociation($association->id, exclusive: true);
                 $this->access->lockStaffAssignment($staff, $current->id);
                 $this->save($current, $data, $path);
+                app(AuditRecorder::class)->record('association.reference_updated', 'success', 'association', $current->id, actor: $staff);
             }, 3);
         });
     }

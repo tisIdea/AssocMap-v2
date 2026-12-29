@@ -97,6 +97,7 @@ class AssociationRegistrationService
         $association = $this->createAssociation($data, $currentActor, $today, $approval === null);
         $this->references->save($association, $data, $attachmentPath);
         $this->createFirstAssignment($association, $officer, $slot, $today);
+        app(AuditRecorder::class)->record('association.established', 'success', 'association', $association->id, after: ['field_officer_id' => $officer->id], actor: $currentActor);
 
         if ($approval !== null) {
             $this->saveApprovedRoster($association, $currentActor, $members, count($approval->previewRows), $today);
@@ -218,6 +219,7 @@ class AssociationRegistrationService
         }
 
         $terms = $this->recordOfficerTerms($rows, $actor, $today);
+        app(AuditRecorder::class)->record('association.roster_imported', 'success', 'association', $association->id, after: ['rows_created' => count($rows), 'rows_skipped' => $rowCount - count($rows)], actor: $actor);
         $this->audit->record('roster_imported', $actor->id, [
             'actor_id' => $actor->id,
             'association_id' => $association->id,
@@ -264,6 +266,10 @@ class AssociationRegistrationService
 
         if ($terms !== []) {
             DB::table('officer_terms')->insert($terms);
+            foreach ($terms as $term) {
+                app(AuditRecorder::class)->record('association.officer_appointed', 'success', 'membership', $term['membership_id'],
+                    after: ['position' => $term['position']], actor: $actor);
+            }
         }
 
         return $terms;

@@ -12,6 +12,7 @@ use App\Models\ProjectUnit;
 use App\Services\Project\DomainRuleException;
 use App\Services\Project\ProductionCycles;
 use App\Services\Project\Stocking;
+use App\Services\Project\Units;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,11 @@ final class ProjectProductionController extends Controller
     private const SUMMARY = ['id', 'unit_id', 'cycle_number', 'status', 'funding_source', 'registered_existing', 'started_on', 'stocked_count'];
 
     public function __construct(private Stocking $stocking, private ProductionCycles $cycles) {}
+
+    public function preview(ProjectProductionRequest $request, Project $project): JsonResponse
+    {
+        return response()->json($this->run(fn () => $this->stocking->preview($request->user('web'), $project, $request->validated())));
+    }
 
     public function inputs(Request $request, Project $project): JsonResponse
     {
@@ -86,6 +92,13 @@ final class ProjectProductionController extends Controller
         ));
 
         return response()->json(['id' => $cycle->id], 201);
+    }
+
+    public function dimensions(ProjectProductionRequest $request, Project $project, ProjectProductionCycle $cycle, Units $units): Response
+    {
+        $this->run(fn () => $units->historical($request->user('web'), $project, $cycle, $request->validated(), $request->operation()));
+
+        return response()->noContent();
     }
 
     public function correct(ProjectProductionRequest $request, Project $project, ProjectProductionCycle $cycle): Response

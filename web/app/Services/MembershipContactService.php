@@ -46,6 +46,9 @@ class MembershipContactService
             abort_if($currentMembership->archived_on !== null, 403);
             $oldEmail = $currentMembership->contact_email;
             $currentMembership->forceFill($contact)->save();
+            if ($currentMembership->wasChanged(array_keys($contact))) {
+                app(AuditRecorder::class)->record('membership.contact_updated', 'success', 'membership', $membershipId, actor: $currentActor);
+            }
             if ($oldEmail !== $currentMembership->contact_email) {
                 app(AccountAudit::class)->record('roster_email_corrected', $currentMembership->user_id, [
                     'actor_id' => $currentActor->id, 'membership_id' => $currentMembership->id,

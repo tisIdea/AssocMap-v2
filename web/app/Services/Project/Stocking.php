@@ -23,6 +23,7 @@ use App\Models\ProjectUnitInspection;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -106,7 +107,7 @@ final class Stocking
                 'funding_source' => $input?->funding_source ?? $registration, 'started_on' => $date, 'stocked_count' => $count, 'registered_existing' => $existing, 'registration_note' => $existing ? $notes : null,
                 'cycle_number' => 1 + $project->cycles()
                     ->where('unit_id', $unit->id)->max('cycle_number'), 'status' => ProductionCycleStatus::Growing,
-            ] + $this->cycles->baseline($this->plan($project)->sharedLock()->first(), $date, $count))->save();
+            ] + ($existing ? [] : UnitDimensions::snapshot($unit)) + $this->cycles->baseline($this->plan($project)->sharedLock()->first(), $date, $count))->save();
             $this->linkInvestment($cycle, $investment, $input);
             if ($input) {
                 $stock = new ProjectStocking;
@@ -157,9 +158,12 @@ final class Stocking
             [$actor, $project] = $this->scoped($actor, $project, 'recordStocking');
             $this->status->ensure($actor, $project, 'stocking');
 
-            return $this->availableUnits($project)
+            return $this->availableUnits($project)->select('project_units.*')
                 ->withCasts(['inspected_on' => 'date:Y-m-d'])->orderBy('label')->orderBy('id')
-                ->simplePaginate(25, ['id', 'site_id', 'label', 'unit_type', 'inspected_on']);
+                ->addSelect(['closed_on' => $this->closures($project)->whereColumn('unit_id', 'project_units.id')->selectRaw('max(closed_on)')])
+                ->simplePaginate(25)->through(fn ($unit) => $unit->only(['id', 'site_id', 'label', 'unit_type', 'closed_on']) + [
+                    'inspected_on' => $unit->inspected_on->toDateString(), 'dimensions' => UnitDimensions::summary($unit),
+                ]);
         });
     }
 
@@ -210,12 +214,27 @@ final class Stocking
             ->lockForUpdate()->find($id) ?? throw new DomainRuleException('Stocking input unavailable.');
     }
 
+    private function closures(Project $project): Builder
+    {
+        $final = ProjectHarvest::query()->whereColumn('cycle_id', 'project_production_cycles.id')
+            ->whereNull('voided_at')->where('kind', ProjectHarvestKind::Final)->selectRaw('max(harvest_date)');
+        $cycles = $project->cycles()->where('status', '<>', ProductionCycleStatus::Voided)
+            ->select('unit_id')->selectRaw('greatest(loss_closed_on, ('.$final->toSql().')) as closed_on', $final->getBindings());
+
+        return ProjectProductionCycle::query()->fromSub($cycles->getQuery(), 'closures');
+    }
+
     private function ready(Project $project, ProjectUnit $unit, string $date, bool $existing): ProjectUnit
     {
         $unit = $project->units()->lockForUpdate()->find($this->recordId($unit));
-        if (! $unit || $unit->status !== ProjectUnitStatus::Ready || ! $unit->inspected_on
-            || (! $existing && $unit->inspected_on->toDateString() > $date)) {
-            throw new DomainRuleException('Select a Ready unit. New stocking requires an inspection by the stocking date.');
+        if (! $unit || $unit->status !== ProjectUnitStatus::Ready || ! $unit->inspected_on || $unit->inspected_on->toDateString() > now('Asia/Manila')->toDateString()) {
+            throw new DomainRuleException('Select a currently Ready unit with a completed inspection.');
+        }
+        if (! $existing && $unit->inspected_on->toDateString() > $date) {
+            throw new DomainRuleException("Start on or after the Ready inspection on {$unit->inspected_on->toDateString()}.");
+        }
+        if (! $existing && (! $unit->dimensions_verified_at || ! in_array($unit->dimension_kind, UnitDimensions::methods($project->commodity->name, $project->production_system), true))) {
+            throw new DomainRuleException('Ask the assigned Field Officer to verify Unit Dimensions at inspection before starting a new cycle.');
         }
         $site = $project->sites()->whereNull('archived_at')->find($unit->site_id);
         if (! $site || $this->openDamage($site)->exists()) {
@@ -228,10 +247,12 @@ final class Stocking
             ->where('unit_id', $unit->id)
             ->where('status', '<>', ProductionCycleStatus::Voided->value)
             ->lockForUpdate()->get();
-        if ($cycles->contains('status', ProductionCycleStatus::Growing)
-            || $cycles->contains(fn ($cycle) => $cycle->loss_closed_on?->toDateString() > $date)
-            || ProjectHarvest::query()->whereIn('cycle_id', $cycles->modelKeys())->whereNull('voided_at')->where('kind', ProjectHarvestKind::Final->value)->where('harvest_date', '>', $date)->exists()) {
-            throw new DomainRuleException('The unit is busy or the date precedes cycle closure.');
+        if ($cycles->contains('status', ProductionCycleStatus::Growing)) {
+            throw new DomainRuleException('This unit already has a Growing cycle. Select a free unit.');
+        }
+        $closed = $this->closures($project)->where('unit_id', $unit->id)->max('closed_on');
+        if ($closed && $date < $closed) {
+            throw new DomainRuleException("Start on or after the previous cycle closure on {$closed}.");
         }
 
         return $unit;
@@ -281,28 +302,75 @@ final class Stocking
     // A backdated allocation or purchase correction must leave every later stocking covered.
     public function ensureCoverage(ProjectInput $input, string $date, BigDecimal $change, ?string $exclude = null): void
     {
-        $receipts = ProjectInputReceipt::query()->where('input_id', $input->id)->effective()->get();
-        $stock = ProjectStocking::query()
-            ->where('input_id', $input->id)
-            ->whereNull('voided_at')->when($exclude, fn ($q) => $q
-            ->whereKeyNot($exclude))->get();
-        $changes = [$date => $change];
+        $inventory = $this->inventory($input, $date, $exclude);
+        if (BigDecimal::of($inventory['maximum'])->plus($change)->isNegative()) {
+            $receipt = $inventory['first_receipt'];
+            $hint = $receipt && $date < $receipt ? " First receipt: {$receipt}." : '';
+            throw new DomainRuleException("Insufficient stock. Available on {$date}: {$inventory['on_date']} {$input->unit}. Maximum allocation: {$inventory['maximum']} {$input->unit} to cover transactions through {$inventory['limiting_date']}.{$hint}");
+        }
+    }
+
+    private function inventory(ProjectInput $input, string $date, ?string $exclude = null): array
+    {
+        $receipts = ProjectInputReceipt::query()->where('input_id', $input->id)->effective()
+            ->groupBy('received_on')->selectRaw('received_on, sum(quantity) as total')->get();
+        $allocations = ProjectStocking::query()->where('input_id', $input->id)->whereNull('voided_at')
+            ->when($exclude, fn ($query) => $query->whereKeyNot($exclude))
+            ->groupBy('stocked_on')->selectRaw('stocked_on, sum(quantity_used) as total')->get();
+        $changes = [$date => BigDecimal::zero()];
+        $total = BigDecimal::zero();
+        $first = null;
         foreach ($receipts as $receipt) {
             $key = $receipt->received_on->toDateString();
-            $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->plus($receipt->quantity);
+            $first = min($first ?? $key, $key);
+            $total = $total->plus($receipt->total);
+            $changes[$key] = BigDecimal::of($receipt->total);
         }
-        foreach ($stock as $entry) {
+        foreach ($allocations as $entry) {
             $key = $entry->stocked_on->toDateString();
-            $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->minus($entry->quantity_used);
+            $changes[$key] = ($changes[$key] ?? BigDecimal::zero())->minus($entry->total);
         }
         ksort($changes);
         $balance = BigDecimal::zero();
-        foreach ($changes as $change) {
-            $balance = $balance->plus($change);
-            if ($balance->isNegative()) {
-                throw new DomainRuleException('Insufficient received stock on the allocation date.');
+        foreach ($changes as $day => $delta) {
+            $balance = $balance->plus($delta);
+            if ($day < $date && $balance->isNegative()) {
+                throw new DomainRuleException("Resolve the inventory deficit on {$day} before changing this allocation.");
+            }
+            if ($day === $date) {
+                $maximum = $available = $balance;
+                $limit = $day;
+            } elseif ($day > $date && $balance->isLessThan($maximum)) {
+                $maximum = $balance;
+                $limit = $day;
             }
         }
+
+        return ['received' => (string) $total->toScale(3), 'remaining' => (string) $balance->toScale(3),
+            'on_date' => (string) $available->toScale(3), 'maximum' => (string) $maximum->toScale(3),
+            'limiting_date' => $limit, 'first_receipt' => $first, 'unit' => $input->unit];
+    }
+
+    public function preview(User $actor, Project $project, array $data): array
+    {
+        return DB::transaction(function () use ($actor, $project, $data) {
+            $existing = $data['mode'] === 'register';
+            [$actor,$project] = $this->scoped($actor, $project, $existing ? 'registerExistingCycle' : 'recordStocking');
+            $this->status->ensure($actor, $project, $existing ? 'register_cycle' : 'stocking');
+            $date = $this->date($data['stocked_on']);
+            $input = isset($data['input_id']) ? $this->compatibleInputs($project)->whereNull('voided_at')->findOrFail($data['input_id']) : null;
+            $unit = $this->ready($project, $project->units()->findOrFail($data['unit_id']), $date, $existing);
+            $count = isset($data['stocked_count']) ? $this->count($data['stocked_count']) : null;
+            $kg = $input && mb_strtolower($input->unit) === 'kg' && isset($data['kg']) ? $this->quantity($data['kg']) : null;
+            $inventory = $input ? $this->inventory($input, $date) : null;
+            if ($input && mb_strtolower($input->unit) !== 'kg') {
+                $inventory['maximum'] = (string) BigDecimal::of($inventory['maximum'])->toScale(0, RoundingMode::Floor)->toScale(3);
+            }
+            $amount = $input && mb_strtolower($input->unit) === 'kg' ? $kg : $count;
+
+            return ['inventory' => $inventory, 'density' => $existing ? 'Unavailable' : UnitDimensions::density($unit, $count, $kg),
+                'exceeds' => $inventory && $amount !== null && BigDecimal::of($amount)->isGreaterThan($inventory['maximum'])];
+        });
     }
 
     private function linkInvestment(ProjectProductionCycle $cycle, ?ProjectInvestmentPlan $investment, ?ProjectInput $input): void

@@ -1,4 +1,5 @@
 import '../css/projects/inventory.css';
+import { setupDimensions } from './unit-dimensions';
 import '../css/projects/sites-units.css';
 
 const actions = {
@@ -136,6 +137,7 @@ function initialize(root) {
     const editor = get('site-editor');
     const details = get('unit-detail');
     const form = get('site-form');
+    const dimensions = setupDimensions(get('editor-dimensions'));
     const errors = form.querySelector('[role="alert"]');
     const tabs = [...root.querySelectorAll('[data-site-view]')];
     let access;
@@ -323,6 +325,7 @@ function initialize(root) {
         details.querySelector('h2').textContent = detail.label;
         get('detail-site').textContent = root.dataset.projectName + ' · ' + site.name;
         facts(get('detail-facts'), [
+            ['Unit Dimensions', detail.dimension_summary ?? 'Unavailable'],
             ['Unit type', title(detail.unit_type)], ['Site condition', badge(condition(site))],
             ['Current unit status', badge(detail.status)], ['Latest inspection', detail.inspected_on ? date(detail.inspected_on) : 'No inspection yet'],
             ...(detail.growing_cycle ? [['Production cycle', 'Growing']] : []),
@@ -380,10 +383,12 @@ function initialize(root) {
             fallback: installation && access.fallback,
             fo: installation && access.fo_reason,
             registration: registering,
+            dimensions: !installation && !retiring,
             inspection: !installation && !registering,
         };
         Object.entries(fieldsets).forEach(([key, visible]) => { get('editor-' + key).hidden = !visible; });
-        editor.classList.toggle('inventory-drawer', registering);
+        dimensions(access.dimension_methods ?? [], unit);
+        editor.classList.toggle('inventory-drawer', registering || reactivating || mode === 'inspect');
         editor.querySelector('h2').textContent = actions[mode].title;
         get('editor-inspection-date').textContent = reactivating ? 'New inspection date'
             : retiring ? 'Effective inspection date' : 'Actual inspection date';
@@ -472,6 +477,8 @@ function initialize(root) {
         clearError();
         if (!pending) {
             const data = Object.fromEntries(new FormData(form));
+            if (!data.dimension_kind) delete data.dimension_kind;
+            if (data.depth_m === '') delete data.depth_m;
             delete data._token;
             if (mode === 'reactivate') {
                 data.inspection_count = unit.inspection_count;

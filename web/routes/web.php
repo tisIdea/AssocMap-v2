@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AdminAuditExportController;
+use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProjectApprovalReviewController;
 use App\Http\Controllers\ProjectDirectionsController;
@@ -8,6 +10,7 @@ use App\Http\Controllers\ProjectSiteStatusController;
 use App\Http\Controllers\ProjectSiteWorkflowController;
 use App\Http\Controllers\ProjectTrainingScheduleController;
 use App\Http\Controllers\ProjectWorkspaceController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\WorkspaceDirectoryController;
 use App\Models\AccountRole;
 use Illuminate\Support\Facades\Route;
@@ -76,6 +79,11 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
             ->middleware('throttle:10,1,approval-review-write')->name('projects.approval-allocations.void');
     });
 
+Route::middleware(['auth:web', 'role:'.AccountRole::Admin->value])->prefix('admin/audit-log')->name('admin.audit-logs.')->group(function (): void {
+    Route::get('export', AdminAuditExportController::class)->middleware('throttle:5,1,audit-export')->name('export');
+    Route::get('{id}', [AdminAuditLogController::class, 'show'])->where('id', '[a-z0-9-]{1,60}')->middleware('throttle:90,1,audit-read')->name('show');
+});
+
 // Register the role-specific directories declared in config/workspaces.php.
 $contextPages = [
     'admin' => ['members' => 'Registered Members', 'issues' => 'Issues'],
@@ -100,16 +108,26 @@ foreach (array_keys($contextPages) as $workspace) {
             }
         }
 
+        if ($workspace !== 'member') {
+            Route::get('reports/export/{format}', [ReportsController::class, 'export'])
+                ->whereIn('format', config('reports.formats'))->defaults('workspace', $workspace)
+                ->middleware('throttle:5,1,reports-export')->name($workspace.'.reports.export');
+        }
         foreach ($pages as $page => $title) {
             $action = match (true) {
+                $workspace === 'admin' && $page === 'audit-log' => [AdminAuditLogController::class, 'index'],
                 $workspace === 'admin' && $page === 'monitoring' => ProjectSiteStatusController::class,
                 $workspace === 'admin' && $page === 'member-applications' => [MembershipApplicationController::class, 'monitor'],
                 $workspace === 'field-officer' && $page === 'member-applications' => [MembershipApplicationController::class, 'workspace'],
+                $page === 'reports' => [ReportsController::class, 'index'],
                 $page === 'projects' => [ProjectWorkspaceController::class, 'index'],
                 default => WorkspaceDirectoryController::class,
             };
-            Route::get($page, $action)->name($namePrefix.$page)
+            $directory = Route::get($page, $action)->name($namePrefix.$page)
                 ->defaults('workspace', $workspace)->defaults('page', $page)->defaults('title', $title);
+            if (in_array($page, ['reports', 'audit-log'], true)) {
+                $directory->middleware('throttle:60,1,workspace-history');
+            }
         }
     });
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Project\UnitDimensions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,6 +20,11 @@ final class ProjectSiteRequest extends FormRequest
             'createUnit', 'inspectUnit', 'retireUnit', 'reactivateUnit' => 'inspectUnit',
             default => 'manageSite',
         }, $this->route('project'));
+    }
+
+    public function dimensions(): array
+    {
+        return array_intersect_key($this->validated(), UnitDimensions::rules());
     }
 
     public function rules(): array
@@ -63,12 +69,12 @@ final class ProjectSiteRequest extends FormRequest
                 'damage_id' => ['required', 'uuid'],
                 'satisfactory' => ['required', 'accepted'],
             ],
-            'createUnit' => [
+            'createUnit' => UnitDimensions::rules() + [
                 'label' => [...$text, 'max:100'],
                 'unit_type' => [...$text, 'max:50'],
             ],
-            'inspectUnit' => $inspection + $operation,
-            'reactivateUnit' => $inspection + $operation + [
+            'inspectUnit' => UnitDimensions::rules() + $inspection + $operation,
+            'reactivateUnit' => UnitDimensions::rules() + $inspection + $operation + [
                 'inspection_count' => ['required', 'integer', 'min:0'],
                 'clearance_count' => ['required', 'integer', 'min:0'],
             ],

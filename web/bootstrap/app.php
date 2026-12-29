@@ -10,6 +10,7 @@ use App\Http\Middleware\PreventPrivateResponseCaching;
 use App\Http\Middleware\RequireAccountRole;
 use App\Http\Middleware\RequireProjectSchema;
 use App\Http\Middleware\UseRailwayClientIp;
+use App\Http\Middleware\WorkflowAudit;
 use App\Support\DevelopmentEnvironment;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -39,14 +40,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->append(UseRailwayClientIp::class);
         $middleware->web(prepend: [PreventPrivateResponseCaching::class]);
-        // TEMP: remove after the projects migrations are applied
-        $middleware->web(append: [EnsureActiveAccount::class, RequireProjectSchema::class]);
+        // TEMP: remove RequireProjectSchema after the projects migrations are applied
+        $middleware->web(append: [WorkflowAudit::class, EnsureActiveAccount::class, RequireProjectSchema::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => route(
             $request->is('field', 'association', 'field-officer', 'field-officer/*', 'member', 'member/*') ? 'account.login' : 'login'
         ));
         $middleware->redirectUsersTo(fn (Request $request) => $request->user('web')->role->home());
         $middleware->alias(['role' => RequireAccountRole::class, 'development-preview' => DevelopmentPreview::class]);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EnsureActiveAccount::class);
+        $middleware->prependToPriorityList(EnsureActiveAccount::class, WorkflowAudit::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, DevelopmentPreview::class);
         // TEMP: remove after the projects migrations are applied
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireProjectSchema::class);

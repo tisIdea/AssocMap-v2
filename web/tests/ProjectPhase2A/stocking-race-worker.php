@@ -28,7 +28,7 @@ try {
     fwrite(STDOUT, "allocated\n");
     exit(1);
 } catch (DomainRuleException $exception) {
-    if ($exception->getMessage() === 'Insufficient received stock on the allocation date.') {
+    if (str_contains($exception->getMessage(), 'Maximum allocation:')) {
         fwrite(STDOUT, "insufficient balance\n");
         exit(0);
     }

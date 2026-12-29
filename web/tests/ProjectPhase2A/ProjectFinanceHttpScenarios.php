@@ -27,6 +27,31 @@ use Mockery;
 
 trait ProjectFinanceHttpScenarios
 {
+    public function test_finance_workspace_shows_investment_as_utilized_only_after_successful_stocking(): void
+    {
+        [$project, $saad, $unit, $treasurer] = $this->production();
+        $purchase = $this->extraStockInput($project, 'Purchased fingerlings', 'pieces');
+        $plan = $this->actingAs($treasurer)->postJson($this->financeUrl($project).'/investments', [
+            'operation_key' => (string) Str::uuid(), 'planned_on' => $this->today, 'source' => 'Savings', 'amount' => '10000',
+        ])->assertCreated()->json('id');
+        $details = route('member.projects.show', [
+            'project' => $project, 'tab' => 'finance', 'finance_type' => 'investments', 'finance_entry' => $plan,
+        ]);
+        $stock = $this->productionUrl($project)."/units/{$unit->id}/stocking";
+        $this->postJson($stock, $this->stockPayload($saad) + ['investment_id' => $plan])->assertUnprocessable();
+        $planned = $this->get($details)->assertOk();
+        self::assertSame(2, substr_count($planned->getContent(), 'data-status="planned">Planned</span>'));
+
+        $cycle = $this->postJson($stock, $this->stockPayload($purchase) + ['investment_id' => $plan])
+            ->assertCreated()->json('id');
+        $utilized = $this->get($details)->assertOk()->assertDontSee('data-status="planned"', false);
+        self::assertSame(2, substr_count($utilized->getContent(), 'data-status="utilized">Utilized</span>'));
+        $this->get(route('member.projects.show', [
+            'project' => $project, 'tab' => 'production', 'cycle' => $cycle, 'cycle_finance' => 1, 'finance_type' => 'investments',
+        ]))->assertOk()->assertSee('data-status="utilized">Utilized</span>', false);
+        $this->actingAs($this->otherSecretary)->get($details)->assertNotFound();
+    }
+
     public function test_finance_http_verified_gross_and_net_respect_pending_reservations(): void
     {
         [$project, , $unit, $treasurer] = $this->production();

@@ -1,0 +1,29 @@
+/* Match the Reports navigation while keeping the detail panel readable on small screens. */
+.audit-tabs { display: flex; overflow-x: auto; gap: 2px; background: #203449; padding: 6px 10px 0; }
+.workspace-page .audit-tabs a.audit-tab { text-decoration:none; flex: 0 0 auto; padding: 8px 25px 8px 12px; color: #fff; background: #304960; font-weight: 600; }
+.workspace-page .audit-tabs a.audit-tab[aria-current] { color: #1e293b; background: #edf1f5; }
+.audit-dialog { margin: 0 0 0 auto; width: min(32rem, 100%); height: 100%; max-height: 100%; border: 0; padding: 1.25rem; overflow-y: auto; }
+.audit-dialog::backdrop { background: rgb(0 0 0 / 50%); }
+.audit-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.audit-dialog dt { font-weight: 700; margin-top: .75rem; }
+.audit-dialog dd { overflow-wrap: anywhere; }
+.audit-dialog table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+.audit-dialog th, .audit-dialog td { border-bottom: 1px solid #cbd5df; padding: .5rem; text-align: left; overflow-wrap: anywhere; }
+.audit-dialog button:focus-visible, .audit-tab:focus-visible { outline: 3px solid #2878b5; outline-offset: 2px; }
+@media (max-width: 40rem) { .audit-dialog { width: 100%; } }
+
+.audit-panel { min-width: 0; padding: 1rem; }
+.audit-panel label { display: grid; gap: .3rem; max-width: 100%; font-size: .875rem; font-weight: 600; }
+.audit-panel :is(input,select) { padding: .55rem; max-width: 100%; min-width: 0; font-weight: 400; border: 1px solid #99aabb; border-radius: .4rem; }
+.audit-panel .audit-tabs .audit-tab:hover { background:#405c76; color:white; }
+.audit-list { padding:0; list-style:none; }
+.audit-row { display: grid; grid-template-columns: 1.1fr 1fr 1.25fr 1.55fr .65fr .75fr; gap: 1rem; align-items: center; padding: 1rem 0; border-block-end: 1px solid #dbe4ec; font-size: .875rem; overflow-wrap: anywhere; }
+.audit-row small { display: block; text-transform: capitalize; }
+.audit-panel a:not(.audit-tab,.workspace-button) { color: #145483; text-decoration: underline; text-underline-offset: .2em; }
+.audit-panel nav[aria-label$="pages"] { display: flex; gap: 1rem; padding: .75rem 0; }
+.audit-row [data-outcome] { font-weight: 600; color: #98351d; }
+.audit-row [data-outcome="success"] { color: #136349; }
+@media (max-width: 65rem) {
+    .audit-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .5rem; }
+    .audit-panel form label { flex: 1 1 12rem; min-width: 0; }
+}

@@ -26,6 +26,7 @@ class AccountPasswords
     {
         DB::transaction(function () use ($email): void {
             $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
+            app(AuditRecorder::class)->record('account.password_reset_requested');
             $this->audit->record('password_reset_requested', $user?->id);
             Broker::sendResetLink($this->recoveryCredentials($user, $email), function (User $owner, string $token): void {
                 SendAccountMail::deliver($owner->email, 'Reset your AssocMap password',

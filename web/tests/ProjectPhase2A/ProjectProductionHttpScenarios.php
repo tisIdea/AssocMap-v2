@@ -65,7 +65,7 @@ trait ProjectProductionHttpScenarios
         self::assertSame($this->fo->id, DB::table('field_assignments')->where('association_id', $project->association_id)->whereNull('ends_on')->value('field_officer_id'));
 
         $extraUnit = app(Units::class)->create($this->fo, $project, $first->site, 'Coverage gap cage', 'Cage');
-        app(Units::class)->inspect($this->fo, $project, $first->site, $extraUnit, $this->today, 'Ready');
+        app(Units::class)->inspect($this->fo, $project, $first->site, $extraUnit, $this->today, 'Ready', dimensions: $this->cageMeasurements());
         $assignment = DB::table('field_assignments')->where('association_id', $project->association_id)->whereNull('ends_on');
         $coverage = (array) $assignment->sole();
         DB::statement('SET CONSTRAINTS ALL DEFERRED');
@@ -238,6 +238,7 @@ trait ProjectProductionHttpScenarios
         self::assertSame('89.875', $this->availableStock($project, $kg));
         self::assertSame($cycle, $plan->refresh()->cycle_id);
         self::assertSame(35, ProjectProductionCycle::findOrFail($cycle)->stocked_count);
+        $this->getJson("$base/cycles/$cycle/monitoring")->assertOk()->assertJsonPath('density', '1.75 points/m · 0.50625 kg/m');
         $other = "$base/units/{$second->id}/stocking";
         $pointData = $this->stockPayload($points, 20);
         $this->postJson($other, $pointData + ['investment_id' => $plan->id])->assertUnprocessable();
@@ -376,7 +377,7 @@ trait ProjectProductionHttpScenarios
         $field = $urls('field-officer.projects.show');
 
         $this->actingAs($treasurer)->get($base)->assertRedirect($member);
-        $this->get($member)->assertOk()->assertSee('Record Stocking')->assertSee('Available Ready units')
+        $this->get($member)->assertOk()->assertSee('+ Start New Cycle')->assertSee('Available Ready units')
             ->assertDontSee('Register Existing Cycle')->assertDontSee('Production Defaults');
         $active = $this->postJson("$base/units/{$first->id}/stocking", $this->stockPayload($input, 30))->assertCreated()->json('id');
         $history = $this->postJson("$base/units/{$second->id}/stocking", $this->stockPayload($input, 20))->assertCreated()->json('id');
@@ -403,9 +404,9 @@ trait ProjectProductionHttpScenarios
         $this->actingAs($this->otherSecretary)->get($member.'&cycle='.$active)->assertNotFound();
         $this->actingAs($this->formerFo)->get($field)->assertNotFound();
         $this->actingAs($this->fo)->get($field.'&cycle='.$active)->assertOk()->assertSee('Adjust Forecast')->assertSee('View Monitoring');
-        $this->get($field)->assertOk()->assertSee('Register Existing Cycle')->assertDontSee('Record Stocking')->assertDontSee('Production Defaults');
+        $this->get($field)->assertOk()->assertSee('Register Existing Cycle')->assertDontSee('+ Start New Cycle')->assertDontSee('Production Defaults');
         $restore = $this->vacateTestOffice('treasurer');
-        $this->get($field)->assertOk()->assertSee('Record Stocking');
+        $this->get($field)->assertOk()->assertSee('+ Start New Cycle');
         $restore();
         $this->actingAs($this->admin)->get($admin.'&cycle='.$active)->assertOk()
             ->assertSee('Correct Stocking')->assertSee('Void Stocking')->assertDontSee('View Monitoring');
@@ -415,7 +416,7 @@ trait ProjectProductionHttpScenarios
         app(Harvests::class)->record($treasurer, $project, ProjectProductionCycle::findOrFail($active), ProjectHarvestKind::Partial, $this->today, 5);
         $this->get($admin.'&cycle='.$active)->assertOk()->assertSee('this cycle has a harvest record')->assertDontSee('Correct Stocking')->assertDontSee('Void Stocking');
         app(ProjectStatusTransitions::class)->suspend($this->admin, $project, 'Synthetic review', $this->today);
-        $this->get($admin)->assertOk()->assertDontSee('Record Stocking')->assertDontSee('Register Existing Cycle')->assertDontSee('Production Defaults');
+        $this->get($admin)->assertOk()->assertDontSee('+ Start New Cycle')->assertDontSee('Register Existing Cycle')->assertDontSee('Production Defaults');
         $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
         $this->actingAs($this->fo)->get($field.'&cycle='.$active)->assertOk()->assertDontSee('Adjust Forecast');
     }

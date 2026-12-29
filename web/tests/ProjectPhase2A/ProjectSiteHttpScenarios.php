@@ -539,7 +539,7 @@ trait ProjectSiteHttpScenarios
             ['site_id' => $otherSite]);
         $units = app(Units::class);
         $unaffected = $units->create($this->fo, $project, $otherSite, 'Undamaged cage', 'Cage');
-        $units->inspect($this->fo, $project, $otherSite, $unaffected, $this->today, 'Ready');
+        $units->inspect($this->fo, $project, $otherSite, $unaffected, $this->today, 'Ready', dimensions: $this->cageMeasurements());
         $damageData = ['issue_id' => $issue->id, 'incident_on' => $this->today, 'findings' => 'Storm damage'];
         $this->actingAs($this->secretary)->postJson("$base/damage", $damageData)->assertForbidden();
         $this->actingAs($this->fo)->postJson("$base/damage", ['issue_id' => $other->id] + $damageData)->assertNotFound();

@@ -29,6 +29,7 @@ class ProjectUnit extends Model
     protected function casts(): array
     {
         return [
+            'line_count' => 'integer',
             'status' => ProjectUnitStatus::class,
             'inspected_on' => 'date',
         ];
