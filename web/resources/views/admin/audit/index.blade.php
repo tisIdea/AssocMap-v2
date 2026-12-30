@@ -35,7 +35,7 @@
 
     <div class="audit-log">
         <div class="workspace-card">
-            <nav aria-label="Audit categories" class="audit-tabs">
+            <nav aria-label="Audit categories" class="workspace-tabs">
                 @foreach ($categories as $value => $label)
                     <a href="{{ route('admin.workspace.audit-log', $value === '' ? $tabFilters : ['category' => $value] + $tabFilters) }}"
                         @if (($filters['category'] ?? '') === $value) aria-current="page" @endif>{{ $label }}</a>

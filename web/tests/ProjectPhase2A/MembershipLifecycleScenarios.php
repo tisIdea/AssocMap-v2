@@ -43,7 +43,9 @@ trait MembershipLifecycleScenarios
         $positions->changePosition($this->admin, $this->association, $member->id, AssociationPosition::Treasurer, app(AssociationOfficerService::class)->rosterRevision($this->association));
         $login = ['email' => $formerAccount->email, 'password' => 'password'];
         $this->post('/login', $login)->assertRedirect('/association');
-        $this->get(route('member.associations.roster', $this->association))->assertOk()->assertDontSee('Confirm archive');
+        $archiveUrl = route('member.associations.roster', ['association' => $this->association, 'status' => 'archived']);
+        $this->get(route('member.associations.roster', $this->association))->assertOk()->assertDontSee('Confirm archive')->assertDontSee($archiveUrl);
+        $this->get($archiveUrl)->assertForbidden();
         $this->patchJson($this->lifecycleUrl($member), ['action' => 'archive', 'reason' => 'Synthetic'])->assertForbidden();
 
         $service = app(MembershipLifecycle::class);
@@ -58,14 +60,24 @@ trait MembershipLifecycleScenarios
         self::assertSame($this->today, $member->officerTerms()->sole()->ends_on->toDateString());
         self::assertSame('member', $member->position);
         $this->travel(3)->days();
-        $service->change($president, $this->association->id, $member->id, true, null);
+        $this->actingAs($president)->get(route('member.associations.roster', $this->association))->assertOk()->assertSee($archiveUrl);
+        $this->get($archiveUrl)->assertOk()->assertSee($this->lifecycleUrl($member))
+            ->assertSee('>Inactive</span>', false)->assertDontSee('1985-01-01')
+            ->assertSee('Restore member '.$member->full_name)->assertSee('Previously active accounts regain access automatically.');
+        $this->patch($this->lifecycleUrl($member), ['action' => 'restore'])->assertSessionHas('status');
+        $this->get($archiveUrl)->assertOk()->assertDontSee($this->lifecycleUrl($member));
+        $this->get(route('member.associations.roster', ['association' => $this->association, 'q' => $member->first_name]))
+            ->assertOk()->assertSee($member->full_name)->assertSee('>Active</span>', false)->assertDontSee('>Inactive</span>', false);
+        auth('web')->logout();
         $restored = $member->restoredMembership()->sole();
         self::assertNotSame($member->id, $restored->id);
         self::assertSame($this->today, $member->refresh()->ended_on->toDateString());
         self::assertSame(now('Asia/Manila')->toDateString(), $restored->joined_on->toDateString());
         self::assertSame('member', $restored->position);
         self::assertFalse($restored->officerTerms()->exists());
-        self::assertNotSame($archived->access_version, $formerAccount->fresh()->access_version);
+        self::assertSame($formerAccount->id, $restored->user_id);
+        self::assertFalse($formerAccount->refresh()->membershipAccessIsRevoked());
+        self::assertNotSame($archived->access_version, $formerAccount->access_version);
         $this->post('/login', $login)->assertRedirect('/association');
         $this->get('/association')->assertOk();
         self::assertSame(2, DB::table('membership_lifecycle_events')->where('membership_id', $member->id)->count());
@@ -91,9 +103,10 @@ trait MembershipLifecycleScenarios
         self::assertFalse(Membership::whereKey($member->id)->currentOn($this->today)->exists());
         $this->patchJson($this->lifecycleUrl($member), $payload)->assertJsonValidationErrors('membership');
         $this->patchJson($this->lifecycleUrl($member), ['action' => 'restore'])->assertJsonValidationErrors('membership');
+        $archiveUrl = route('member.associations.roster', ['association' => $this->association, 'status' => 'archived']);
+        $this->get($archiveUrl)->assertOk()->assertSee('Available '.$this->future().' (Manila)')->assertDontSee('Restore member');
         $this->travel(1)->day();
-        $this->get(route('member.associations.roster', ['association' => $this->association, 'status' => 'archived']))
-            ->assertOk()->assertSee('Restore as Member');
+        $this->get($archiveUrl)->assertOk()->assertSee('Restore member')->assertSee('value="restore"', false);
         $this->patch($this->lifecycleUrl($member), ['action' => 'restore'])->assertSessionHas('status');
         $this->patchJson($this->lifecycleUrl($member), ['action' => 'restore'])->assertJsonValidationErrors('membership');
         self::assertSame(2, DB::table('membership_lifecycle_events')->where('membership_id', $member->id)->count());

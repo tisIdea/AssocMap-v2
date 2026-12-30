@@ -2,7 +2,7 @@
     <div class="admin-record-panel-heading"><h2 id="project-records-{{ $type }}">{{ $heading }}</h2></div>
     <ul class="admin-record-list" role="list">
         @forelse ($items as $item)
-            <li class="border-b border-slate-200 py-3 last:border-b-0">
+            <li @class(['border-b border-slate-200 py-3 last:border-b-0', 'workspace-linked-record' => $type === 'issues'])>
                 @switch($type)
                     @case('inputs')
                         <h3>{{ $item['item'] }}</h3>

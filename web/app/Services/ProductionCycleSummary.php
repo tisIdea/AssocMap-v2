@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\AssociationPosition;
+use App\Models\FinanceEntryType;
 use App\Models\FinanceVerificationStatus;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
@@ -15,6 +15,7 @@ use App\Services\Project\ProductionCycles as CycleForecasts;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -22,8 +23,6 @@ class ProductionCycleSummary
 {
     public function __construct(
         private AssociationWorkflowAccess $access,
-        private AssociationAccountAccess $accounts,
-        private ProductionCycles $authorization,
         private CycleForecasts $forecasts,
     ) {}
 
@@ -32,47 +31,65 @@ class ProductionCycleSummary
         return DB::transaction(function () use ($user, $project): array {
             $actor = $this->access->lockActor($user, 'system_admin', 'field_officer', null);
             $project = $this->access->lockProject($project);
-            $treasurerCover = $actor->staff_role === null
-                && $this->accounts->coversVacancy($actor, $project->association_id, AssociationPosition::Treasurer);
-            $secretaryOnly = $actor->staff_role === null
-                && ($this->accounts->canActAs($actor, $project->association_id, 'secretary')
-                    || $this->accounts->coversVacancy($actor, $project->association_id, AssociationPosition::Secretary))
-                && ! $actor->can('recordHarvest', $project);
-            if (! $secretaryOnly && ! $treasurerCover) {
-                $this->authorization->requireRecorder($actor, $project);
-            }
+            abort_unless($actor->can('view', $project), 404);
 
             return [
-                'project' => $project, 'role' => $actor->staff_role, 'canReadHarvest' => ! $secretaryOnly, 'canStock' => false,
-                'cycles' => $secretaryOnly ? new LengthAwarePaginator([], 0, 10) : $this->forProject($project),
+                'project' => $project, 'role' => $actor->staff_role, 'canReadHarvest' => true, 'canStock' => false,
+                'cycles' => $this->forProject($project),
             ];
         }, 3);
     }
 
     private function forProject(Project $project): LengthAwarePaginator
     {
-        return $project->cycles()->where('status', '<>', ProductionCycleStatus::Voided)
-            ->with(['harvests' => function ($harvests): void {
-                $verified = fn ($entries) => $entries->where('status', FinanceVerificationStatus::Verified);
-                $reserved = fn ($entries) => $entries->whereIn('status', Finances::RESERVED);
+        $cycles = $project->cycles()->where('status', '<>', ProductionCycleStatus::Voided)
+            ->with(['harvests' => function ($harvests) use ($project): void {
                 $harvests->select(['id', 'cycle_id', 'harvest_date', 'quantity', 'kind', 'weight_basis', 'remarks'])
-                    ->whereNull('voided_at')->orderBy('harvest_date')->orderBy('id')
-                    ->withSum(['sales as sold_kg' => $verified], 'quantity_sold')
-                    ->withSum(['uses as used_kg' => $verified], 'quantity_used')
-                    ->withSum(['sales as gross_sales' => $verified], 'gross_revenue')
-                    ->withSum(['sales as reserved_sales' => fn ($entries) => $entries->whereIn('status', Finances::SALE_RESERVATIONS)], 'quantity_sold')
-                    ->withSum(['uses as reserved_uses' => $reserved], 'quantity_used')
-                    ->with([
-                        'sales' => fn ($sales) => $verified($sales)->orderBy('sale_date')->orderBy('id')
-                            ->select(['id', 'harvest_id', 'sale_date', 'quantity_sold', 'unit_price', 'gross_revenue', 'status']),
-                        'uses' => fn ($uses) => $verified($uses)->orderBy('used_on')->orderBy('id')
-                            ->select(['id', 'harvest_id', 'used_on', 'quantity_used', 'purpose', 'status']),
-                    ]);
+                    ->where('project_id', $project->id)->whereNull('voided_at')->orderBy('harvest_date')->orderBy('id');
             }])->orderByDesc('started_on')->orderByDesc('id')->paginate(10, [
                 'id', 'started_on', 'status', 'loss_closed_on', 'funding_source', 'stocked_count', 'expected_kg', 'expected_harvest_on',
                 'survival_fraction', 'expected_kg_each', 'culture_duration_days', 'adjusted_survival_fraction',
                 'adjusted_expected_kg_each', 'adjusted_culture_duration_days',
-            ], 'cycles_page')->through($this->present(...))->withQueryString();
+            ], 'cycles_page');
+
+        $this->loadAllocations($project, $cycles->getCollection()->flatMap->harvests);
+
+        return $cycles->through($this->present(...))->withQueryString();
+    }
+
+    private function loadAllocations(Project $project, Collection $harvests): void
+    {
+        if ($harvests->isEmpty()) {
+            return;
+        }
+
+        // The normal sales and uses relationships are scoped to recording duties.
+        $ids = $harvests->pluck('id');
+        $sales = FinanceEntryType::Sales->records($project)->whereIn('harvest_id', $ids)
+            ->whereIn('status', Finances::SALE_RESERVATIONS)->orderBy('sale_date')->orderBy('id')
+            ->get(['id', 'harvest_id', 'sale_date', 'quantity_sold', 'unit_price', 'gross_revenue', 'status'])->groupBy('harvest_id');
+        $uses = FinanceEntryType::Uses->records($project)->whereIn('harvest_id', $ids)
+            ->whereIn('status', Finances::RESERVED)->orderBy('used_on')->orderBy('id')
+            ->get(['id', 'harvest_id', 'used_on', 'quantity_used', 'purpose', 'status'])->groupBy('harvest_id');
+
+        foreach ($harvests as $harvest) {
+            $reservedSales = $sales->get($harvest->id, collect());
+            $reservedUses = $uses->get($harvest->id, collect());
+            $verifiedSales = $reservedSales->whereStrict('status', FinanceVerificationStatus::Verified)->values();
+            $verifiedUses = $reservedUses->whereStrict('status', FinanceVerificationStatus::Verified)->values();
+            $harvest->setRelation('sales', $verifiedSales);
+            $harvest->setRelation('uses', $verifiedUses);
+            $harvest->sold_kg = $this->sum($verifiedSales, 'quantity_sold');
+            $harvest->used_kg = $this->sum($verifiedUses, 'quantity_used');
+            $harvest->gross_sales = $this->sum($verifiedSales, 'gross_revenue');
+            $harvest->reserved_sales = $this->sum($reservedSales, 'quantity_sold');
+            $harvest->reserved_uses = $this->sum($reservedUses, 'quantity_used');
+        }
+    }
+
+    private function sum(Collection $entries, string $field): ?string
+    {
+        return $entries->isEmpty() ? null : (string) BigDecimal::sum(...$entries->pluck($field)->all());
     }
 
     private function present(ProjectProductionCycle $cycle): stdClass

@@ -36,8 +36,12 @@
 .member-dashboard .member-details { width: min(100% - 2rem, 36rem); }
 .member-details .member-officers { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
 .member-dashboard dialog { box-sizing: border-box; }
-.member-roster .member-roster-table { background: white; }
-.member-roster .member-roster-table .association-table { min-width: 0; }
+.member-roster-table summary { cursor: pointer; }
+.member-roster-table details[open] summary { margin-bottom: .75rem; }
+.member-roster-table .admin-stacked-form { max-width: 24rem; }
+@media (min-width: 56.01rem) {
+    .member-roster .user-filters:not(:has(select)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
 .member-roster .user-filters { grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) auto auto; }
 .member-roster .user-filters input { grid-column: auto; }
 

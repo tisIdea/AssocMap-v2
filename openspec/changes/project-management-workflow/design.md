@@ -6,6 +6,7 @@ The pending project migrations describe a previous delivery-batch workflow. The 
 
 ## Decisions
 
+- Use the same persisted project scope for association readers in Blade and JSON. Scope installation and receipt history by project and site or input. Scope financial details by project and optional cycle. Keep duty-scoped model relationships for writes and issue linking. Limit private evidence, buyer data, internal review notes and proposed changes to their existing audience.
 - Store approval provisions separately from append-only receipt lines. A receipt correction appends a replacement linked to the original receipt.
 - Use project-scoped foreign keys for sites, units, inputs, cycles and issue links. Partial unique indexes reserve one Growing cycle per unit and one unvoided final harvest per cycle.
 - Store verified finance state separately from sales, harvest use and expense values. A planned investment remains separate from actual expenses.
@@ -33,3 +34,9 @@ Legacy project and meeting handlers still query delivery, date-change and attend
 ## Phase 7G
 
 Read existing project, account, membership, assignment, attendance and position history by namespaced key. Record missing events transactionally in the private append-only UUID store. Scope approved projects before building a read-only report. Share decimal calculations and sections across HTML, charts and bounded Python exports. Use the [integration record](../../../docs/phase-7g.md) for the matrix, safeguards and limits.
+
+## Site readiness
+
+Keep production readiness separate from GIS publication. Default every site to Not Ready. Serialize decisions with stocking under the project lock, compare a per-site version and audit transitions in the same transaction. Damage overrides readiness and invalidates pending decisions. Retain existing installation history and its original project start contribution. No new grants or tables are needed.
+
+For a populated environment, pause site and production writes. Follow the [owner upgrade procedure](../../../docs/restricted-database-runtime.md#b-upgrade-a-populated-database) for the 2026_12_30_000001_add_project_site_production_readiness migration. Verify all sites start with production readiness false and version zero. Deploy the matching backend and built assets together. Check an assigned officer and a read-only account before resuming. A previous application build would bypass the new guard, so keep production writes paused during any rollback.

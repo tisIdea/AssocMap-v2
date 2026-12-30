@@ -21,7 +21,7 @@
         <div class="workspace-card workspace-directory">
             <ul class="admin-record-list" role="list">
                 @foreach ($rows as $row)
-                    <li class="admin-record-row">
+                    <li @class(['admin-record-row', 'workspace-linked-record' => ! empty($row['url'])])>
                         <div>
                             @if ($row['url'] ?? null)
                                 <a class="admin-record-name" href="{{ $row['url'] }}">{{ $row['title'] }}</a>

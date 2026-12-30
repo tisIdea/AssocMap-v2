@@ -13,8 +13,8 @@ Use Asia/Manila calendar dates. Reject future actual events. Store submission an
 Approval → receipts → stocking → Growing cycle → harvest → sales/uses → independent review. Receipts and harvests count immediately. Only verified transactions affect income.
 1. Access
 - System Administrator (Admin) controls status, voids and accounting corrections. Assigned Field Officer (FO) manages units and issues. Both import approvals, place and publish checked pins, register existing cycles and independently review eligible finances.
-- Secretary records inputs, receipts and installation. Treasurer views balances and records stocking, harvests, sales, uses, expenses and investment.
-- President/VP may only view project, production and financial summaries and report issues. All association officers and official members may report concerns and view authorized own-association results.
+- Secretary records inputs and receipts. Treasurer views balances and records stocking, harvests, sales, uses, expenses and investment.
+- Current officers and members can report concerns and view their association's project details, including installation dates, inputs, receipt history, production, harvest allocations, financial entries and summaries. Recording, correction, review, private evidence and internal notes remain restricted by duty.
 - Public applicants/users see published pins and approved public fields only.
 1.1 Fallback
 Unavailable officer → assigned FO → Admin only if no FO is assigned or the assigned FO is unavailable. For an assigned but unavailable FO, Admin explicitly confirms and explains unavailability without removing the assignment. Audit actual recorder ID, covered role, nonblank reason, event date and submission time. Never impersonate.
@@ -42,14 +42,14 @@ No positive receipt → Not Received. Valid receipt → Received. Compare cumula
 3.3 Balances
 Available = received − used. SAAD accomplishment per line = 100 × SAAD received / approved. Exclude additional purchases. Admin may correct only demonstrably unused receipts with reason. Block uncertain attribution under input-level tracking. Link disputes to issues.
 4. Site and units
-4.1 Installation and map
-Usable sites may skip installation. Actual start can precede production. Completion cannot precede start. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admins and currently assigned Field Officers manage sites within scope. Not Started and Ongoing projects with live approval allow private placement, corrections, archive and publication with a fresh location check. Both roles can unpublish, including during suspension. Completed projects remain read-only. A site must be private before correction or archive. Installation, unit, inspection, production, issue or damage history blocks archive. Staff may correct the coordinates or barangay of the same physical site with linked history. Confirm the proposed location against the saved point. The correction updates the existing UUID and PostGIS point, records both positions, actor and submission time, keeps the project and all linked records, and clears verification. A physical move to another site requires a separate site record. Corrections do not transfer operations. Publication grants no stocking rights.
+4.1 Site readiness and map
+New and upgraded sites start Not Ready. Only the assigned Field Officer can mark a site Ready or Not Ready with findings on Not Started or Ongoing projects with live approval. Record actor and timestamp automatically. Reject stale decisions. Preserve prior installation records as read-only history. Verification alone never starts production. Private PostGIS point uses actual longitude/latitude, SRID 4326, Cebu bounds, never barangay coordinates. Admins and currently assigned Field Officers manage sites within scope. Not Started and Ongoing projects with live approval allow private placement, corrections, archive and publication with a fresh location check. Both roles can unpublish, including during suspension. Completed projects remain read-only. A site must be private before correction or archive. Installation, unit, inspection, production, issue or damage history blocks archive. Staff may correct the coordinates or barangay of the same physical site with linked history. Confirm the proposed location against the saved point. The correction updates the existing UUID and PostGIS point, records both positions, actor and submission time, keeps the project and all linked records, and clears location verification. A physical move to another site requires a separate site record. Corrections do not transfer operations. Publication grants no stocking rights.
 
 Each project shares one optional gallery across its sites. The same staff can manage photos while project monitoring is open. Each new photo starts private. Only selected non-issue images can be shown when the project has a verified published site and remains eligible. The limit is ten gallery photos including private ones, each up to 8 MiB and 12 million pixels, JPEG or PNG. A public replacement and any removal require confirmation. Removing a site never removes the gallery.
 4.2 Conditions
-Site Ready by default. FO/Admin flags Site Damaged with incident date, findings and linked issue. Block new stocking and registration there. Existing harvest, loss and finance remain subject to §11.1. FO/Admin clears after satisfactory inspection with findings, actor and time.
+FO/Admin flags Site Damaged with incident date, findings and linked issue. Block new stocking and registration there. Existing harvest, loss and finance remain subject to §11.1. FO/Admin clears after satisfactory inspection with findings, actor and time.
 
-FO creates Planned units with project-unique label and compatible type. Keep inspection history. Mark Ready after inspection at undamaged site with date and verifier. Return damaged units to Planned for repair or retire as Inactive. Preserve history and ongoing cycles.
+FO creates Planned units with project-unique label and compatible type. Keep inspection history. Mark a unit Ready after inspection at an undamaged site with date and verifier. Unit inspection does not verify the site. Return damaged units to Planned for repair or retire as Inactive. Preserve history and ongoing cycles.
 
 Only the currently assigned FO may reverse retirement. In Sites & Units, choose Reactivate Unit from the table or unit details, review the last inspection and retirement findings, then confirm a new inspection with findings and the reason for reactivation. The date must be on or after every previous inspection, retirement and applicable damage clearance, and no later than today in Manila. The site must be undamaged. Ordinary inspection cannot reactivate an Inactive unit.
 
@@ -65,7 +65,7 @@ Admin and currently assigned Field Officers may read the directory for their eli
 
 Map View opens by default and uses authorized coordinates for all matching pins. Keep coordinates out of Table View, URLs and offline caches. Table View shows 25 sites per page and remains available during map failures. Carry filters between views. Pin color follows project display status. Overlay red warnings for damage or critical issues, amber warnings for other open issues or delayed starts, calendars for harvests due today and red clocks for overdue harvests. Selection displays the same monitoring facts as the table.
 
-Display the parent status. Show In Preparation only for Not Started with an actual start. An uncleared damage report makes only its site Damaged. Other sites are Ready. Show installation as Not Started without a start, In Progress after the earliest start, or Completed once completion is recorded. Missing installation is allowed.
+Display the parent status. Show In Preparation only for Not Started with an actual start. An uncleared damage report makes only its site Damaged. Damage revokes site readiness. Clearance requires a fresh readiness decision and unit reinspection before stocking. Show historical installation dates only when recorded.
 
 Delayed Start applies project-wide before an actual start when the planned start has passed in Manila and the project is not Completed. An Open issue follows its site, unit or cycle. Label issues without a site relationship as project-wide. Critical replaces the ordinary Unresolved Issue badge for that issue and requires Admin review. The unresolved filter includes every Open issue. Neither review nor resolution changes site condition or project status.
 
@@ -75,11 +75,11 @@ Directory access includes only deadline indicators for Growing cycles (§6). Use
 One stocking per unit per cycle. Inherit input funding. Require §8.3 for association-funded restock. Record actual date, positive whole count and notes. Warn date is permanent. Weight-based seaweed requires kg and planting points. Deduct kg for weight-based inputs, points for count-based.
 Use + Start New Cycle for a new allocation. Copy verified measurements into the cycle under the unit lock. Calculate informational density from the cycle snapshot and current corrected count or weight. Show fish/m³ for cages, fish/m² for ponds and points/m plus kg/m where recorded for seaweed. Show Unavailable if measurements are missing. No stocking thresholds apply.
 5.2 Checks
-Require undamaged site, free Ready unit, same-project compatible stockable input and sufficient locked balance. Allow same-day receipt, readiness and previous closure. A new cycle cannot precede any of these or start in the future. Include confirmed loss closures. Preview and submission use effective daily receipts less active allocations. Limit a backdated allocation to the lowest running balance from the requested date onward. Recheck under lock. Atomically allocate balance, save stocking, create Growing cycle and apply §10. One Growing cycle per unit, independent across units. Preserve earlier installation start, otherwise use first stocking date.
+Require verified Ready site, free Ready unit, same-project compatible stockable input and sufficient locked balance. Allow same-day receipt, readiness and previous closure. A new cycle cannot precede any of these or start in the future. Include confirmed loss closures. Preview and submission use effective daily receipts less active allocations. Limit a backdated allocation to the lowest running balance from the requested date onward. Recheck under lock. Atomically allocate balance, save stocking, create Growing cycle and apply §10. One Growing cycle per unit, independent across units. Preserve earlier installation start, otherwise use first stocking date.
 5.3 Corrections
 Before any harvest, Admin may correct mistaken count with reason, fresh balance check and synchronized cycle quantity. No top-ups. Wrong date requires §11.3 void.
 5.4 Existing cycles
-Admin/FO records actual permanent stocking date, count, funding and note on free Ready unit at undamaged site. Audit Growing cycle marked Registered existing. Apply normal harvest and status rules. Exclude from SAAD input accomplishment. Deduct only for linked input after normal compatibility, locking and balance checks.
+Admin/FO records actual permanent stocking date, count, funding and note on free Ready unit at a verified Ready site. Audit Growing cycle marked Registered existing. Apply normal harvest and status rules. Exclude from SAAD input accomplishment. Deduct only for linked input after normal compatibility, locking and balance checks.
 Register Existing Cycle can precede the current Ready inspection but must respect previous closures and linked receipt chronology. Never copy current measurements into historical registrations. Only the assigned Field Officer can fill an empty Growing snapshot, with a reason and explicit confirmation that it reflects the actual stocking date. Never overwrite a snapshot or backfill closed history. Missing measurements do not block harvest, loss, finance or closure.
 6. Forecasts
 6.1 Baseline
@@ -123,7 +123,8 @@ Manual transitions require Admin ID, reason, effective date and fresh blocker ch
 Apply alongside role, scope and record checks, including fallback.
 Action	Not Started	Ongoing	Suspended	Completed
 Append an approved provision	Yes	Yes	No	No
-Record input or installation	Yes	Yes	No	No
+Record input	Yes	Yes	No	No
+Verify site readiness	Yes	Yes	No	No
 Inspect units or flag damage	Yes	Yes	Yes	No
 Record new stocking	Yes	Yes	No	No
 Register existing cycle	Yes	Yes	No	No

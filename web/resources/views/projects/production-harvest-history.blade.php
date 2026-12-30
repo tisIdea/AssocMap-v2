@@ -15,8 +15,8 @@
             </select></label>
             <label>From date<input name="harvest_from" type="date" value="{{ $records['harvestFilters']['from'] }}"></label>
             <label>To date<input name="harvest_to" type="date" value="{{ $records['harvestFilters']['to'] }}"></label>
-            <div class="production-actions">
-                <button type="submit" class="workspace-button workspace-button-secondary">Apply filters</button>
+            <div class="admin-record-actions text-sm">
+                <button type="submit" class="workspace-button">Apply filters</button>
                 @if ($records['filters']['search'] || array_filter($records['harvestFilters']))
                     <a class="workspace-button workspace-button-secondary" href="{{ $productionUrl }}">Clear</a>
                 @endif

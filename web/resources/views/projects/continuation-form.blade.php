@@ -22,10 +22,10 @@
                     Reporting a general concern leaves site condition and production loss records unchanged.
                     <div class="continuation-help-links">
                         @if (isset($tabs['production']))
-                            <a href="{{ route($showRoute, ['project' => $project, 'tab' => 'production']) }}">Production loss</a>
+                            <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production']) }}">Production loss</a>
                         @endif
                         @if (isset($tabs['sites']))
-                            <a href="{{ route($showRoute, ['project' => $project, 'tab' => 'sites']) }}">Site condition</a>
+                            <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'sites']) }}">Site condition</a>
                         @endif
                     </div>
                 </div>

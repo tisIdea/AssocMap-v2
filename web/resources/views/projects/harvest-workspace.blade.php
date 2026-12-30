@@ -46,7 +46,7 @@
             <header class="inventory-heading">
                 <h3 id="harvest-records-title">{{ $harvestView === 'history' ? 'Chronological Harvest Records' : 'Recent Harvest Records' }}</h3>
                 @if ($harvestView !== 'history')
-                    <a class="admin-record-name" href="{{ route($showRoute, $cycleParams + ['harvest_view' => 'history']) }}#cycle-harvests">View Harvest History</a>
+                    <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, $cycleParams + ['harvest_view' => 'history']) }}#cycle-harvests">View Harvest History</a>
                 @endif
             </header>
             <div class="inventory-empty" role="status" data-harvest-history-status>Loading harvest records…</div>

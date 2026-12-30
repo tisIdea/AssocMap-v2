@@ -95,7 +95,7 @@
 .inventory-table th { font-weight: 650; }
 .inventory-mobile-label { display: none; }
 .inventory-actions, .inventory-flags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; }
-.inventory-actions .workspace-button { min-height: 2rem; padding: .3rem .55rem; font-size: .78rem; }
+:where(.project-inventory, .project-training) .workspace-button { font-size: .875rem; }
 .inventory-badge {
     display: inline-block;
     border-radius: .35rem;
@@ -211,7 +211,6 @@
     .inventory-table tbody :is(th, td) { display: block; min-width: 0; padding: 0; border: 0; }
     .inventory-table tbody th, .inventory-table td:has(.inventory-actions) { grid-column: 1 / -1; }
     .inventory-mobile-label { display: block; margin-bottom: .12rem; }
-    .inventory-actions .workspace-button { min-height: 2.5rem; }
     .inventory-receipt-audit { max-width: none; }
 }
 

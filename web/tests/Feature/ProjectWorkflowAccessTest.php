@@ -43,7 +43,7 @@ class ProjectWorkflowAccessTest extends TestCase
                         VALUES ('association-a', 'current-fo', '2026-12-20', NULL),
                             ('association-a', 'former-fo', '2026-11-01', '2026-12-20')
                     ),
-                    memberships(id, association_id, user_id, joined_on, ended_on, association_role_id,
+                    roster(id, association_id, user_id, joined_on, ended_on, association_role_id,
                         association_role_set, association_role_starts_on, position) AS (
                         VALUES ('member-a', 'association-a', 'former-secretary', '2026-01-01', NULL, 3, 1, '2026-11-01', 'secretary'),
                             ('member-b', 'association-b', 'other-secretary', '2026-01-01', NULL, 3, 1, '2026-11-01', 'member'),
@@ -53,6 +53,10 @@ class ProjectWorkflowAccessTest extends TestCase
                             ('member-f', 'association-a', 'president', '2026-01-01', NULL, 1, 1, '2026-11-01', 'president'),
                             ('member-g', 'association-a', 'vice-president', '2026-01-01', NULL, 2, 1, '2026-11-01', 'vice_president'),
                             ('member-h', 'association-a', 'legacy-secretary', '2026-01-01', NULL, 5, 0, NULL, 'secretary')
+                    ),
+                    memberships AS (
+                        SELECT roster.*, NULL AS archived_on, NULL AS identity_key, NULL AS birth_date,
+                            NULL AS fishr_number, NULL AS rsbsa_number FROM roster
                     ),
                     association_roles(id, code) AS (
                         VALUES (1, 'president'), (2, 'vice_president'), (3, 'secretary'), (4, 'treasurer'), (5, 'member')
@@ -105,6 +109,7 @@ class ProjectWorkflowAccessTest extends TestCase
 
         $this->assertSame(['project-a'], Project::query()->visibleTo($former)->pluck('id')->all());
         $this->assertSame([], ProjectInputReceipt::query()->visibleTo($former)->pluck('id')->all());
+        $this->assertTrue(Gate::forUser($former)->allows('viewInputInventory', $project));
         $this->assertTrue(Gate::forUser($former)->allows('reportIssue', $project));
         $this->assertTrue(Gate::forUser($former)->denies('recordInput', $project));
         $this->assertTrue(Gate::forUser($current)->allows('recordInput', $project));

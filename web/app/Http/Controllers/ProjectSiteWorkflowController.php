@@ -4,18 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
 use App\Http\Requests\ProjectSiteRequest;
-use App\Models\AccountRole;
-use App\Models\AssociationPosition;
 use App\Models\ProductionCycleStatus;
 use App\Models\Project;
 use App\Models\ProjectAuditLog;
+use App\Models\ProjectInstallation;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnit;
 use App\Models\ProjectUnitStatus;
-use App\Services\AssociationAccountAccess;
 use App\Services\Project\DomainRuleException;
-use App\Services\Project\FallbackContext;
 use App\Services\Project\ProjectStatusGuard;
 use App\Services\Project\Sites;
 use App\Services\Project\UnitDimensions;
@@ -36,7 +33,7 @@ final class ProjectSiteWorkflowController extends Controller
     public function index(Request $request, Project $project): JsonResponse
     {
         Gate::authorize('view', $project);
-        $columns = ['id', 'name'];
+        $columns = ['id', 'name', 'production_ready', 'readiness_version'];
         $workspace = $request->boolean('workspace');
         if (! $workspace && Gate::allows('manageSite', $project)) {
             $columns = [...$columns, 'barangay_id', 'longitude', 'latitude', 'published_at', 'verified_on'];
@@ -55,11 +52,14 @@ final class ProjectSiteWorkflowController extends Controller
 
     public function installations(Request $request, Project $project, ProjectSite $site): JsonResponse
     {
-        $this->authorizeSite($site, $project, 'recordInstallation');
+        $this->authorizeSite($site, $project, 'view');
 
-        $query = $site->installations()->select([
-            'id', 'started_on', 'completed_on', 'event_on', 'recorded_by', 'covered_role', 'fallback_reason', 'submitted_at',
-        ])->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d', 'event_on' => 'date:Y-m-d']);
+        $events = ProjectInstallation::query()->where('project_id', $project->id)->where('site_id', $site->id);
+        $columns = ['id', 'started_on', 'completed_on', 'event_on', 'recorded_by', 'covered_role', 'submitted_at'];
+        if (Gate::allows('viewInstallationReasons', $project)) {
+            $columns[] = 'fallback_reason';
+        }
+        $query = (clone $events)->select($columns)->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d', 'event_on' => 'date:Y-m-d']);
         if (! $request->boolean('workspace')) {
             return response()->json($query->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
         }
@@ -68,7 +68,7 @@ final class ProjectSiteWorkflowController extends Controller
             ->through(fn ($event) => $event->attributesToArray() + [
                 'recorder_name' => $event->recordedBy ? trim($event->recordedBy->first_name.' '.$event->recordedBy->last_name) : null,
             ]);
-        $dates = $site->installations()->selectRaw('min(started_on) as started_on, max(completed_on) as completed_on')
+        $dates = $events->selectRaw('min(started_on) as started_on, max(completed_on) as completed_on')
             ->withCasts(['started_on' => 'date:Y-m-d', 'completed_on' => 'date:Y-m-d'])->first();
 
         return response()->json($page->toArray() + ['installation_dates' => $dates->attributesToArray()]);
@@ -148,24 +148,19 @@ final class ProjectSiteWorkflowController extends Controller
 
     private function workspaceAccess(Request $request, Project $project): array
     {
-        $project->loadMissing('association.currentFieldAssignment');
         $actor = $request->user('web');
-        $role = $actor->recognizedRole();
-        $installationHistory = $actor->can('recordInstallation', $project);
         $unitActions = $actor->can('inspectUnit', $project);
         $writable = $project->archived_at === null && $project->association->archived_at === null && ! DevelopmentPreview::enabled($request);
 
         return [
-            'installation_history' => $installationHistory,
+            'installation_history' => true,
             'inspection_history' => $actor->can('manageSite', $project),
-            'record_installation' => $writable && $installationHistory
-                && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Secretary)
-                && $this->status->allowsSiteAction($project, 'installation'),
+            'record_installation' => false,
+            'verify_readiness' => $writable && $actor->can('verifySiteReadiness', $project)
+                && $this->status->allowsSiteAction($project, 'site_readiness')
+                && Project::query()->withLiveApproval()->whereKey($project->id)->exists(),
             'register_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_create'),
             'inspect_unit' => $writable && $unitActions && $this->status->allowsSiteAction($project, 'unit_or_damage'),
-            'fallback' => $installationHistory && ($role !== AccountRole::AssociationMember
-                || app(AssociationAccountAccess::class)->coversVacancy($actor, $project->association_id, AssociationPosition::Secretary)),
-            'fo_reason' => $role === AccountRole::Admin && $project->association->currentFieldAssignment !== null,
             'dimension_methods' => $unitActions ? UnitDimensions::methods($project->commodity->name, $project->production_system) : [],
             'unit_types' => $unitActions ? $this->units->compatibleTypes($project) : [],
         ];
@@ -215,14 +210,12 @@ final class ProjectSiteWorkflowController extends Controller
         return response()->noContent();
     }
 
-    public function startInstallation(ProjectSiteRequest $request, Project $project, ProjectSite $site): JsonResponse
+    public function setReadiness(ProjectSiteRequest $request, Project $project, ProjectSite $site): Response
     {
-        return $this->installation($request, $project, $site, complete: false);
-    }
+        $this->write(fn () => $this->sites->setReadiness($request->user('web'), $project, $site,
+            $request->boolean('ready'), $request->integer('readiness_version'), $request->validated('findings')));
 
-    public function completeInstallation(ProjectSiteRequest $request, Project $project, ProjectSite $site): JsonResponse
-    {
-        return $this->installation($request, $project, $site, complete: true);
+        return response()->noContent();
     }
 
     public function flagDamage(ProjectSiteRequest $request, Project $project, ProjectSite $site): JsonResponse
@@ -278,15 +271,6 @@ final class ProjectSiteWorkflowController extends Controller
             $data['inspected_on'], $data['findings']));
 
         return response()->noContent();
-    }
-
-    private function installation(ProjectSiteRequest $request, Project $project, ProjectSite $site, bool $complete): JsonResponse
-    {
-        $data = $request->validated();
-        $record = $this->write(fn () => $this->sites->recordInstallation($request->user('web'), $project, $site,
-            $data['event_on'], $complete, $data['fallback_reason'] ?? null, $data['fo_unavailable_reason'] ?? null));
-
-        return response()->json(['id' => $record->id], 201);
     }
 
     private function authorizeSite(ProjectSite $site, Project $project, string $ability): void

@@ -9,7 +9,6 @@
 .site-workspace-bar { justify-content: space-between; }
 .site-picker { flex: 0 1 19rem; min-width: 0; }
 .site-picker label { margin-bottom: .3rem; }
-.site-workspace-bar .admin-record-tabs { display: flex; flex-wrap: wrap; }
 .site-workspace-content { display: grid; gap: 1rem; min-width: 0; }
 .project-sites-units [data-site-state]:empty { display: none; }
 .site-record .site-facts { padding: 0 1rem 1rem; }
@@ -17,7 +16,6 @@
 .site-record .site-facts dd { font-size: .95rem; }
 .site-unit-filters label:first-child { flex: 1 1 12rem; min-width: 0; }
 .site-unit-filters label:nth-child(2) { flex: 0 1 10rem; }
-.site-unit-filters .workspace-button { min-height: 2.6rem; }
 .site-action-dialog:not(.inventory-drawer) { width: 43rem; }
 .site-retirement-findings { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .site-action-dialog .inventory-confirm input[type="checkbox"] { flex: none; width: 1rem; height: 1rem; }
@@ -30,8 +28,7 @@
 .project-sites-units textarea { resize: vertical; }
 
 @media (max-width: 680px) {
-    .site-picker, .site-workspace-bar .admin-record-tabs { flex-basis: 100%; }
-    .site-workspace-bar .admin-record-tabs a { flex: 1; text-align: center; }
+    .site-picker, .site-workspace-bar .workspace-tabs { flex-basis: 100%; }
     .site-action-dialog:not(.inventory-drawer) { width: 100%; }
     .site-unit-filters label:first-child { flex-basis: 100%; }
     .site-unit-filters label:nth-child(2) { flex: 1 1 7rem; }

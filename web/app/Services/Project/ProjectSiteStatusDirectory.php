@@ -43,6 +43,7 @@ final class ProjectSiteStatusDirectory
         $filters = array_filter(Arr::except($filters, ['page', 'view']), fn ($value) => filled($value));
         $query = $this->filtered($this->indicators($scope, $mapView), $filters);
         $stats = (clone $query)->selectRaw('count(*) as total, count(*) filter (where damaged) as damaged,
+            count(*) filter (where production_ready and not damaged) as ready,
             count(*) filter (where damaged or delayed or site_open or project_open or site_critical or project_critical or due_today or overdue) as attention')->first();
         abort_if($siteId !== null && ! $stats->total, 404);
         $query->orderBy('name')->orderBy('id');
@@ -64,7 +65,7 @@ final class ProjectSiteStatusDirectory
         $records = $scope->joinLateral($installation, 'installation')
             ->joinLateral($this->issues(), 'issues')
             ->joinLateral($this->cycles->siteDeadlines($today), 'deadlines')
-            ->select(['project_sites.id', 'project_sites.name', 'barangays.name as barangay', 'municipalities.name as municipality',
+            ->select(['project_sites.id', 'project_sites.name', 'project_sites.production_ready', 'barangays.name as barangay', 'municipalities.name as municipality',
                 'associations.name as association', 'associations.id as association_id', 'municipalities.id as municipality_id',
                 'projects.project_name', 'projects.project_code', 'projects.implementation_status', 'projects.actual_start_date',
                 'projects.start_date', 'issues.*', 'deadlines.*'])
@@ -110,7 +111,11 @@ final class ProjectSiteStatusDirectory
         }
         $query->where(Arr::only($filters, ['municipality_id', 'association_id', 'installation']));
         if (isset($filters['condition'])) {
-            $query->where('damaged', $filters['condition'] === 'Damaged');
+            $damaged = $filters['condition'] === 'Damaged';
+            $query->where('damaged', $damaged);
+            if (! $damaged) {
+                $query->where('production_ready', $filters['condition'] === 'Ready');
+            }
         }
         if (isset($filters['status'])) {
             $status = $filters['status'];
@@ -136,7 +141,7 @@ final class ProjectSiteStatusDirectory
     {
         $project = (new Project)->forceFill(Arr::only((array) $site, ['implementation_status', 'actual_start_date', 'start_date']));
         $site->status = $project->displayStatus();
-        $site->condition = $site->damaged ? 'Damaged' : 'Ready';
+        $site->condition = $site->damaged ? 'Damaged' : ($site->production_ready ? 'Ready' : 'Not Ready');
         $delayed = $project->hasDelayedStart();
         $site->icons = array_keys(array_filter([
             'danger' => $site->damaged || $site->site_critical || $site->project_critical,

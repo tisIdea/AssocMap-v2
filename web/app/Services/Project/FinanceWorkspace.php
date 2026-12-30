@@ -31,7 +31,7 @@ final class FinanceWorkspace
 
     public function data(User $actor, Project $project, Request $request, ?ProjectProductionCycle $cycle = null): array
     {
-        abort_unless($actor->can('recordFinance', $project) && ! $project->archived_at && ! $project->association->archived_at, 404);
+        abort_unless($actor->can('view', $project) && ! $project->archived_at && ! $project->association->archived_at, 404);
         $pending = ! $cycle && $request->query('finance_view') === 'pending';
         $reviewer = $actor->can('reviewFinance', $project);
         abort_if($pending && ! $reviewer, 404);
@@ -46,16 +46,17 @@ final class FinanceWorkspace
         $id = $request->query('finance_entry');
         abort_unless($id === null || (is_string($id) && Str::isUuid($id)), 404);
         $entry = $id === null ? null : $this->finances->workspaceEntry($actor, $project, $type, $id, $cycle);
-        $change = $entry ? $this->finances->pendingChange($project, $entry) : null;
-        $canWrite = ! DevelopmentPreview::enabled($request);
+        $recorder = $actor->can('recordFinance', $project);
+        $change = $entry && $recorder ? $this->finances->pendingChange($project, $entry) : null;
+        $canWrite = $recorder && ! DevelopmentPreview::enabled($request);
         $actions = $entry && $canWrite ? $this->finances->workspaceActions($actor, $project, $type, $entry, $change) : [];
         $choices = $cycle || $pending || ! $canWrite || FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Treasurer)
             ? [] : $this->choices($project);
 
-        return compact('type', 'types', 'pending', 'reviewer', 'entry', 'change', 'actions', 'choices') + [
+        return compact('type', 'types', 'pending', 'reviewer', 'entry', 'change', 'actions', 'choices', 'canWrite') + [
             'rows' => $this->finances->workspaceRecords($actor, $project, $type, $pending, $cycle)->withQueryString(),
             'summary' => $cycle ? $this->finances->summary($actor, $project, $cycle, workspace: true) : null,
-        ] + self::recorder($actor, $project);
+        ] + ($canWrite ? self::recorder($actor, $project) : []);
     }
 
     public static function recorder(User $actor, Project $project): array

@@ -8,7 +8,7 @@
         FinanceEntryType::Sales => [
             'Quantity sold' => $kg($entry->quantity_sold), 'Unit price per kg' => $money($entry->unit_price),
             ...($linkedCycle?->funding_source === ProjectFundingSource::Association ? ['Gross amount' => $money($entry->gross_revenue)] : []),
-            'Buyer' => $entry->buyer ?? '—',
+            'Buyer' => $entry->buyer ?? null,
         ],
         FinanceEntryType::Uses => ['Quantity used' => $kg($entry->quantity_used), 'Use type' => Str::headline($entry->purpose->value)],
         FinanceEntryType::Expenses => ['Category' => Str::headline($entry->category), 'Amount' => $money($entry->amount), 'Purchase reference' => $entry->input_id],

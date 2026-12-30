@@ -117,6 +117,7 @@ trait ProjectPhase2DScenarios
         $statuses->resume($this->admin, $project, 'Resume after storm', $this->today, reviewed: true);
         $this->denies($newStocking);
         $this->denies($registration);
+        $sites->setReadiness($this->fo, $project, $site, true, $site->refresh()->readiness_version, 'Site repaired');
         // Earlier Phase 2 records could retain Ready without a post-clearance inspection.
         $second->forceFill(['status' => ProjectUnitStatus::Ready])->save();
         $this->denies($newStocking, 'fresh unit inspection');

@@ -21,10 +21,10 @@ enum FinanceEntryType: string
         };
     }
 
-    public function fields(bool $detail): array
+    public function fields(bool $detail, bool $includePrivate = false): array
     {
         $fields = match ($this) {
-            self::Sales => ['harvest_id', 'sale_date', 'quantity_sold', 'unit_price', 'gross_revenue', ...($detail ? ['buyer', 'evidence_key'] : [])],
+            self::Sales => ['harvest_id', 'sale_date', 'quantity_sold', 'unit_price', 'gross_revenue', ...($detail && $includePrivate ? ['buyer', 'evidence_key'] : [])],
             self::Uses => ['harvest_id', 'used_on', 'quantity_used', 'purpose'],
             self::Expenses => ['input_id', 'cycle_id', 'incurred_on', 'category', 'amount'],
             self::Investments => ['cycle_id', 'expense_id', 'planned_on', 'source', 'amount'],
@@ -32,10 +32,14 @@ enum FinanceEntryType: string
         if ($this !== self::Investments) {
             $fields = [...$fields, 'status', 'reviewed_at', 'acceptance_method', 'entry_version'];
             if ($detail) {
-                $fields = [...$fields, 'reviewed_by', 'review_reason'];
+                $fields[] = 'reviewed_by';
+                if ($includePrivate) {
+                    $fields[] = 'review_reason';
+                }
             }
         }
 
-        return ['id', 'submitted_at', ...$fields, ...($detail ? ['recorded_by', 'covered_role', 'fallback_reason'] : [])];
+        return ['id', 'submitted_at', ...$fields, ...($detail ? ['recorded_by', 'covered_role'] : []),
+            ...($detail && $includePrivate ? ['fallback_reason'] : [])];
     }
 }

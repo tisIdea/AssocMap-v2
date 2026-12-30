@@ -13,7 +13,7 @@
 @endphp
 
 <div class="admin-field">
-    <label for="{{ $id }}">{{ $label }} @if ($attributes->has('required')) <small>Required</small> @endif</label>
+    <label for="{{ $id }}">{{ $label }} @if ($attributes->has('required')) <span class="project-required" aria-hidden="true">*</span> @endif</label>
     @if ($type === 'select')
         <select {{ $control }}>{{ $slot }}</select>
     @elseif ($type === 'textarea')

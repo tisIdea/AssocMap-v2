@@ -17,12 +17,12 @@ final class ProjectStatusGuard
 {
     private const MATRIX = [
         'Not Started' => [
-            'append_approval' => true, 'void_approval' => true, 'input' => true, 'inventory_change' => true, 'installation' => true,
+            'append_approval' => true, 'void_approval' => true, 'input' => true, 'inventory_change' => true, 'site_readiness' => true,
             'site' => true, 'withdraw_site' => true, 'unit_create' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
             'finance' => 'preparation', 'issue' => true, 'history' => true, 'suspend' => true,
         ],
         'Ongoing' => [
-            'append_approval' => true, 'void_approval' => true, 'input' => true, 'inventory_change' => true, 'installation' => true,
+            'append_approval' => true, 'void_approval' => true, 'input' => true, 'inventory_change' => true, 'site_readiness' => true,
             'site' => true, 'withdraw_site' => true, 'unit_create' => true, 'unit_or_damage' => true, 'stocking' => true, 'register_cycle' => true,
             'harvest_or_loss' => true, 'finance' => true, 'issue' => true, 'history' => true,
             'suspend' => true, 'complete' => true, 'void_stocking' => true,

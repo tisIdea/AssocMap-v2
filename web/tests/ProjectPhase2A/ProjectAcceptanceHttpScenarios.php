@@ -36,7 +36,7 @@ trait ProjectAcceptanceHttpScenarios
             ->assertJsonFragment(['id' => $second, 'received_on' => $this->today]);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
 
-        $unit = $this->installAndInspectCage($project, $this->cageMeasurements());
+        $unit = $this->verifySiteAndInspectCage($project, $this->cageMeasurements());
         $production = $this->productionUrl($project);
         $treasurerFallback = ['fallback_reason' => 'Treasurer unavailable'];
         $this->getJson("$production/stockable-inputs")->assertOk()
@@ -133,16 +133,16 @@ trait ProjectAcceptanceHttpScenarios
         return "/projects/approval-reviews/$id/associations/{$this->association->id}/confirm";
     }
 
-    private function installAndInspectCage(Project $project, array $measurements = []): string
+    private function verifySiteAndInspectCage(Project $project, array $measurements = []): string
     {
         $sites = $this->siteUrl($project);
         $site = $this->actingAs($this->fo)->postJson($sites, [
             'name' => 'Synthetic acceptance site', 'barangay_id' => $this->barangay->id, 'longitude' => 123.95, 'latitude' => 10.3,
             'operation_key' => (string) Str::uuid(),
         ])->assertCreated()->json('id');
-        $this->actingAs($this->secretary);
-        $this->postJson("$sites/$site/installations/start", ['event_on' => $this->yesterday])->assertCreated();
-        $this->postJson("$sites/$site/installations/complete", ['event_on' => $this->today])->assertCreated();
+        $this->postJson("$sites/$site/production-readiness", [
+            'ready' => true, 'readiness_version' => 0, 'findings' => 'Safe for production',
+        ])->assertNoContent();
         $unit = $this->actingAs($this->fo)->postJson("$sites/$site/units", ['label' => 'Acceptance cage', 'unit_type' => 'Cage'])
             ->assertCreated()->json('id');
         $this->postJson("$sites/$site/units/$unit/inspections", [

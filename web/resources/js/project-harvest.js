@@ -43,14 +43,16 @@ function renderPerformance(panel, config, result) {
     const metrics = panel.querySelector('[data-harvest-metrics]');
     const performance = config.showPerformance;
     const totalLoss = result.performance === 'Total Production Loss';
+    const expectedKg = result.status === 'growing' ? config.currentForecastKg : result.baseline_kg;
+    const expectedYield = ['Expected yield', expectedKg == null ? 'No Estimate' : kg(expectedKg)];
     facts(metrics, performance ? [
-        ['Expected yield', result.baseline_kg == null ? 'No Estimate' : kg(result.baseline_kg)],
+        expectedYield,
         ['Actual cumulative yield', kg(result.total_kg)],
         ['Variance', result.variance_kg == null ? 'Unavailable' : kg(result.variance_kg)],
         ['Achievement', result.achievement_percent == null ? 'Unavailable' : `${result.achievement_percent}%`],
     ] : [
         ['Total harvested', kg(result.total_kg)],
-        ['Expected yield', result.baseline_kg == null ? 'No Estimate' : kg(result.baseline_kg)],
+        expectedYield,
         ['Partial harvests', String(result.partial_count)],
         ['Cycle status', label(result.status)],
     ]);

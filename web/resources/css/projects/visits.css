@@ -3,7 +3,7 @@
 }
 
 .project-visits .inventory-filters {
-    grid-template-columns: repeat(2, minmax(0, 12rem)) repeat(2, max-content);
+    grid-template-columns: repeat(2, minmax(0, 12rem)) auto;
     align-items: end;
     padding: 0 .9rem .9rem;
 }
@@ -12,6 +12,7 @@
     .project-visits .inventory-filters {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .project-visits .inventory-filters .admin-record-actions { grid-column: 1 / -1; }
 }
 
 .project-visit-review[open] {

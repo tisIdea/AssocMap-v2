@@ -225,6 +225,18 @@
     overflow-wrap: anywhere;
 }
 
+.dashboard-title-with-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin-bottom: .5rem;
+}
+
+.dashboard-heading .dashboard-title-with-badge h1 {
+    margin: 0;
+}
+
 .admin-form-section {
     min-width: 0;
     border: 0;
@@ -1778,6 +1790,11 @@
         color: var(--workspace-muted);
     }
 
+    .staff-roster-table .staff-roster-age {
+        grid-column: 1 / -1;
+    }
+
+    .staff-roster-table .staff-roster-age,
     .staff-roster-table .staff-roster-role,
     .staff-roster-table .staff-roster-joined {
         color: var(--workspace-muted);

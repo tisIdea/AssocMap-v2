@@ -84,7 +84,7 @@ function setupStart(editor, config, mode) {
     }
 
     function updateUnit() {
-        const damaged = site.selectedOptions[0]?.dataset.damaged === 'yes';
+        const condition = site.selectedOptions[0]?.dataset.condition;
         const choices = units.filter(item => item.site_id === site.value);
         replaceChoices(unit, 'Select a Ready unit', choices.map(item => [item.id, item.label]));
         const selected = currentUnit();
@@ -94,7 +94,8 @@ function setupStart(editor, config, mode) {
                 selected.closed_on && 'Previous closure ' + selected.closed_on,
                 register && 'Current measurements are not copied to historical cycles.'].filter(Boolean).join(' · ')
             : 'Choose a Ready unit.';
-        editor.querySelector('[data-unit-state]').textContent = damaged ? 'This site is damaged. Select an undamaged site.'
+        editor.querySelector('[data-unit-state]').textContent = condition === 'damaged' ? 'This site is damaged. Select a Ready site.'
+            : condition === 'not_ready' ? 'Ask the assigned Field Officer to mark this site Ready in Sites & Units.'
             : site.value && !choices.length ? 'No available Ready units at this site. Check Sites & Units for inspection or occupancy.'
                 : selected ? `${selected.label} · ${selected.unit_type.replaceAll('_', ' ')} · Ready site · Available unit` : '';
     }

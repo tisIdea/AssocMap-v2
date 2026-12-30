@@ -4,7 +4,8 @@
     $productionContext = ['production_view' => $section] + request()->only(['unit_search', 'cycle_status', 'funding', 'growing_page', 'history_page', 'page', 'harvest_kind', 'harvest_from', 'harvest_to']);
     $cycleFinance = $records['finance'] ?? null;
     $canCycleFinance = $cycle && isset($tabs['finance']) && $cycle->status !== \App\Models\ProductionCycleStatus::Voided;
-    $financeWrites = isset($tabs['finance']) && ! \App\Http\Middleware\DevelopmentPreview::enabled(request());
+    $financeWrites = isset($tabs['finance']) && auth('web')->user()->can('recordFinance', $project)
+        && ! \App\Http\Middleware\DevelopmentPreview::enabled(request());
     $productionUrl = route($showRoute, ['project' => $project, 'tab' => 'production'] + ($cycle ? $productionContext : ['production_view' => $section]));
     $cycleParams = ['project' => $project, 'tab' => 'production', 'cycle' => $cycle?->id] + $productionContext;
     $harvest = $records['harvest'] ?? null;
@@ -60,6 +61,7 @@
         if ($showHarvest) {
             $configuration['harvest'] = [
                 'mode' => $harvestView,
+                'currentForecastKg' => $records['current']['expected_kg'],
                 'showPerformance' => $cycle->status !== \App\Models\ProductionCycleStatus::Growing || $harvestView === 'performance',
                 'openRecord' => request()->boolean('record_harvest') && isset($harvestCommands['harvest']),
                 'performance' => route('projects.production.cycles.performance', [$project, $cycle], false).'?workspace=1',
@@ -108,7 +110,7 @@
 
 <section class="project-inventory project-production" data-production="{{ json_encode($configuration, JSON_THROW_ON_ERROR) }}">
     @if ($cycle)
-        <a class="admin-record-name justify-self-start" href="{{ $productionUrl }}">Back to Production</a>
+        <a class="workspace-button workspace-button-secondary justify-self-start" href="{{ $productionUrl }}">Back to Production</a>
     @endif
     <header class="inventory-heading">
         <div>
@@ -118,7 +120,7 @@
                     @if ($cycle->registered_existing)<span class="inventory-badge">Registered Existing</span>@endif
                 </p>
             @else
-                <p>Manage stocking, monitor growing cycles and record harvests across production units.</p>
+                <p>View stocking, growing cycles and harvests across production units.</p>
             @endif
         </div>
         <div class="production-actions">
@@ -175,7 +177,7 @@
                 @endforelse
             </div>
         </dl>
-        <nav class="production-subnav" aria-label="Production views">
+        <nav class="workspace-tabs" aria-label="Production views">
             @foreach (['active' => 'Active Cycles', 'harvests' => 'Harvest History', 'cycles' => 'Cycle History'] as $view => $label)
                 <a href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'production_view' => $view] + $productionContext) }}"
                     @if ($section === $view) aria-current="page" @endif>{{ $label }}</a>
@@ -205,10 +207,10 @@
                     <option value="{{ $funding }}" @selected($records['filters']['funding'] === $funding)>{{ $label }}</option>
                 @endforeach
             </select></label>
-            <div class="production-actions">
-                <button type="submit" class="workspace-button workspace-button-secondary">Apply filters</button>
+            <div class="admin-record-actions text-sm">
+                <button type="submit" class="workspace-button">Apply filters</button>
                 @if (array_filter($records['filters']))
-                    <a href="{{ $productionUrl }}" class="workspace-button workspace-button-secondary">Clear</a>
+                    <a class="workspace-button workspace-button-secondary" href="{{ $productionUrl }}">Clear</a>
                 @endif
             </div>
         </form>

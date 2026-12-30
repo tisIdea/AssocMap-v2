@@ -10,7 +10,7 @@ use App\Support\ProjectSchema;
 
 class AssociationDashboard
 {
-    public function __construct(private AssociationAccountAccess $access, private AssociationActivities $activities) {}
+    public function __construct(private AssociationAccountAccess $access, private AssociationActivities $activities, private DashboardAttention $tasks) {}
 
     public function data(User $user, Membership $membership): array
     {
@@ -30,6 +30,7 @@ class AssociationDashboard
         }
 
         return compact('membership', 'association', 'positions', 'today', 'memberCount', 'officers', 'projects', 'projectCounts')
+            + ['attentionPages' => $this->tasks->forMember($user, $association->id)]
             + ['resolvedMembership' => $membership, 'actions' => $this->actions($user, $positions, $association->id)]
             + $this->activities->upcoming($association->id);
     }

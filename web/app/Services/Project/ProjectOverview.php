@@ -115,8 +115,7 @@ class ProjectOverview
             'inputs' => ! $archived && Schema::hasTable('project_inputs') && $actor->can('viewInputInventory', $project) ? 'Inputs & Receipts' : null,
             'sites' => Schema::hasTable('project_sites') && Schema::hasTable('project_units') ? 'Sites & Units' : null,
             'production' => Schema::hasTable('project_production_cycles') ? 'Production' : null,
-            'finance' => ! $archived && Schema::hasTable('project_expenses') && Schema::hasTable('project_harvest_sales')
-                && ($actor->can('reviewFinance', $project) || $actor->can('recordFinance', $project)) ? 'Financial Records' : null,
+            'finance' => ! $archived && Schema::hasTable('project_expenses') && Schema::hasTable('project_harvest_sales') ? 'Financial Records' : null,
             'trainings' => ! $archived && Schema::hasTable('project_trainings') ? 'Training schedules' : null,
             'issues' => ! $archived && Schema::hasTable('project_issues') ? 'Issues' : null,
             'history' => Schema::hasTable('project_audit_logs') && $actor->can('viewAuditHistory', $project) ? 'History' : null,

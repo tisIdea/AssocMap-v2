@@ -61,13 +61,13 @@
                 <div class="admin-record-actions col-span-2 xl:col-span-1">
                     <button class="workspace-button" type="submit">Search</button>
                     @if ($selectedFilters)
-                        <a href="{{ $action }}">Clear filters</a>
+                        <a class="workspace-button workspace-button-secondary" href="{{ $action }}">Clear filters</a>
                     @endif
                 </div>
             </form>
         </section>
     @elseif (count($selectedFilters) > 1)
-        <a class="admin-record-name" href="{{ route($indexRoute, ['association_id' => $associationFilter->id]) }}">Clear project filters</a>
+        <a class="workspace-button workspace-button-secondary justify-self-start" href="{{ route($indexRoute, ['association_id' => $associationFilter->id]) }}">Clear project filters</a>
     @endif
 
     @if ($projects->isEmpty())
@@ -92,11 +92,11 @@
                         <tbody>
                             @foreach ($projects as $project)
                                 @php($officer = $project->association->currentFieldAssignment?->officer)
-                                <tr class="border-t border-slate-200 align-top">
-                                    <td class="p-3 break-words">
+                                <tr class="workspace-linked-record border-t border-slate-200 align-top">
+                                    <th scope="row" class="p-3 break-words font-normal">
                                         <a class="admin-record-name" href="{{ route($showRoute, $project) }}" @if ($assignedDirectory) data-open-project @endif>{{ $project->project_name }}</a>
                                         <p class="admin-record-note">{{ $project->project_code }} @if ($project->program_year) &middot; FY {{ $project->program_year }} @endif</p>
-                                    </td>
+                                    </th>
                                     <td class="p-3 break-words">{{ $project->association->name }}
                                         <p class="admin-record-note">{{ $project->association->barangay?->municipality?->name }}</p>
                                     </td>
@@ -116,7 +116,7 @@
 
             <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 {{ $memberDirectory ? 'xl:grid-cols-3' : 'xl:hidden' }}" role="list">
                 @foreach ($projects as $project)
-                    <li class="workspace-card admin-record-panel min-w-0 break-words">
+                    <li class="workspace-card workspace-linked-record admin-record-panel min-w-0 break-words">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="admin-record-note">{{ $project->project_code }}</span>
                             <x-project-status :status="$project->workflow_status" />

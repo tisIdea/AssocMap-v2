@@ -28,6 +28,25 @@ use Illuminate\Support\Str;
 
 trait ProjectHarvestHttpScenarios
 {
+    public function test_growing_harvest_workspace_uses_adjusted_forecast_without_replacing_missing_baseline(): void
+    {
+        $this->withoutVite();
+        [$project, , $unit] = $this->production();
+        $cycle = app(Stocking::class)->register($this->fo, $project, $unit, $this->yesterday, 1000, 'Previously stocked', ProjectFundingSource::Saad);
+        $url = $this->harvestCycleUrl($project, $cycle);
+        $page = route('field-officer.projects.show', ['project' => $project, 'tab' => 'production', 'cycle' => $cycle->id]);
+
+        $this->actingAs($this->fo)->get($page)->assertOk()->assertSee('"currentForecastKg":null');
+        $this->patchJson("$url/forecast", [
+            'operation_key' => (string) Str::uuid(), 'reason' => 'Field observation',
+            'survival_fraction' => '0.8', 'expected_kg_each' => '0.4', 'culture_duration_days' => 120,
+        ])->assertNoContent();
+
+        $this->get($page)->assertOk()->assertSee('320 kg')->assertSee('"currentForecastKg":"320.000"');
+        $this->getJson("$url/performance?workspace=1")->assertOk()->assertJsonPath('baseline_kg', null);
+        self::assertNull($cycle->refresh()->expected_kg);
+    }
+
     public function test_harvest_workspace_projects_full_totals_and_keeps_detail_and_audit_scoped(): void
     {
         $this->withoutVite();
@@ -61,11 +80,13 @@ trait ProjectHarvestHttpScenarios
 
         $this->actingAs($this->secretary)->get($member.'&harvest_view=performance')->assertOk()->assertSee('Harvest Schedule and Performance')
             ->assertSee('Report Production Loss')->assertDontSee('Chronological Harvest Records');
-        $this->get($member.'&harvest_view=history')->assertForbidden();
+        $this->get($member.'&harvest_view=history')->assertOk()->assertSee('Chronological Harvest Records')
+            ->assertDontSee('Record Harvest')->assertDontSee('Record sale')->assertDontSee('Record use');
         $this->get($production.'&production_view=harvests')->assertOk()
-            ->assertSee('Individual harvest records require harvest-history access')->assertDontSee('View Harvest Details');
-        $this->getJson("$url/performance?workspace=1")->assertOk()->assertJsonPath('total_kg', '28.125')->assertJsonMissingPath('latest_partial_on');
-        $this->getJson("$url/harvests/$last?workspace=1")->assertForbidden();
+            ->assertSee('View Harvest Details')->assertDontSee('Record Harvest');
+        $this->getJson("$url/performance?workspace=1")->assertOk()->assertJsonPath('total_kg', '28.125')->assertJsonPath('latest_partial_on', $this->today);
+        $this->getJson("$url/harvests/$last?workspace=1")->assertOk()->assertJsonMissingPath('void_reason')
+            ->assertJsonMissingPath('recorded_by')->assertJsonPath('finance', null);
         $this->postJson("$url/production-loss", [
             'operation_key' => (string) Str::uuid(), 'title' => 'Synthetic production loss',
             'incident_on' => $this->today, 'description' => 'Synthetic loss following partial harvest.',
@@ -93,14 +114,14 @@ trait ProjectHarvestHttpScenarios
         $this->postJson("$url/harvests", $payload)->assertUnauthorized();
         $this->actingAs($this->otherSecretary)->getJson("$url/performance")->assertNotFound();
         $this->actingAs($this->formerFo)->getJson("$url/harvests")->assertNotFound();
-        $this->actingAs($this->secretary)->getJson("$url/harvests")->assertForbidden();
+        $this->actingAs($this->secretary)->getJson("$url/harvests")->assertOk()->assertJsonCount(0, 'data');
         $this->getJson("$url/performance")->assertOk()->assertJsonPath('total_kg', '0.000');
         $this->postJson("$url/harvests", $payload)->assertForbidden();
 
         $expired = User::factory()->create();
         $this->assignOfficer($this->association, $expired, $this->yesterday, $this->today, 'treasurer');
         $this->actingAs($expired)->postJson("$url/harvests", $payload)->assertForbidden();
-        $this->getJson("$url/harvests")->assertForbidden();
+        $this->getJson("$url/harvests")->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($treasurer)->postJson("$url/harvests", $payload + ['fallback_reason' => 'Cannot cover own role'])->assertUnprocessable();
         $first = $this->postJson("$url/harvests", $payload)->assertCreated()->json('id');
         $this->postJson("$url/harvests", $payload)->assertCreated()->assertJsonPath('id', $first);
@@ -283,6 +304,7 @@ trait ProjectHarvestHttpScenarios
         $foreign = app(ApprovalImport::class)->import($this->admin, Association::query()->visibleTo($this->otherSecretary)->sole(),
             $this->commodity, $this->pdf('foreign harvest'), $this->review());
         $site = $this->pin($foreign);
+        app(Sites::class)->setReadiness($this->fo, $foreign, $site, true, 0, 'Site verified');
         $foreignUnit = app(Units::class)->create($this->fo, $foreign, $site, 'Foreign cage', 'Cage');
         app(Units::class)->inspect($this->fo, $foreign, $site, $foreignUnit, $this->today, 'Ready');
         $foreignCycle = $stocking->register($this->admin, $foreign, $foreignUnit, $this->today, 20, 'Stocked', ProjectFundingSource::Saad);

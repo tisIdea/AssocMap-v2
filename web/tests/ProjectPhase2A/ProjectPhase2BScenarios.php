@@ -60,7 +60,7 @@ trait ProjectPhase2BScenarios
     {
         [$p, $i, $u, $t, $v, $site] = $this->production();
         $service = app(Stocking::class);
-        app(Sites::class)->recordInstallation($this->secretary, $p, $site, $this->yesterday, false);
+        $this->legacyInstallation($p, $site, $this->yesterday);
         app(InputReceipts::class)->record($this->secretary, $p, $i, $this->today, 50, 'pieces', 'Receiver');
         $this->denies(fn () => $service->record($t, $p, $u, $i, $this->yesterday, 101, 'Too early'));
         $cycle = $service->record($t, $p, $u, $i, $this->today, 90, 'First');
@@ -87,6 +87,7 @@ trait ProjectPhase2BScenarios
             $p->forceFill(['production_system' => 'Seaweed line cultivation'])->save();
         }
         $s = $this->pin($p);
+        app(Sites::class)->setReadiness($this->fo, $p, $s, true, 0, 'Site verified');
         $i = $this->input($p);
         app(InputReceipts::class)->record($this->secretary, $p, $i, $this->yesterday, 100, 'pieces', 'Receiver');
         $units = app(Units::class);

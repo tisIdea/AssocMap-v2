@@ -37,7 +37,11 @@ trait ProjectLegacyHttpScenarios
         $this->getJson("$root/production")->assertOk()->assertJsonPath('data.0.totals.gross_sales', '1000.00')
             ->assertJsonPath('data.0.totals.sold_kg', '10.00')->assertJsonCount(1, 'data.0.harvests.0.sales')
             ->assertJsonMissingPath('data.0.harvests.0.sales.0.buyer')->assertJsonMissingPath('data.0.harvests.0.sales.0.evidence_key');
-        $this->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '1000.00')->assertJsonPath('income_generating', true);
+        $this->actingAs($this->secretary)->getJson("$root/production")->assertOk()
+            ->assertJsonPath('data.0.totals.gross_sales', '1000.00')->assertJsonPath('data.0.remaining_kg', '70.00')
+            ->assertJsonPath('data.0.harvests.0.sales.0.id', $sale)->assertJsonPath('data.0.harvests.0.uses.0.quantity_used', '20.000')
+            ->assertJsonMissingPath('data.0.harvests.0.sales.0.buyer')->assertJsonMissingPath('data.0.harvests.0.sales.0.evidence_key');
+        $this->actingAs($this->fo)->getJson("$root/activity-summary")->assertOk()->assertJsonPath('income.actual', '1000.00')->assertJsonPath('income_generating', true);
         $this->getJson($canonical)->assertOk()->assertJsonPath('gross', '1000.00')->assertJsonPath('income_status', 'Income Generating');
         $changes = "$root/finance/sales/$sale/changes";
         $proposal = $this->financeOperation(['entry_version' => ProjectHarvestSale::findOrFail($sale)->entry_version,

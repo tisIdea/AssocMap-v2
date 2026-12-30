@@ -5,11 +5,11 @@
         @if ($records->onFirstPage())
             <span aria-disabled="true">Previous</span>
         @else
-            <a href="{{ $records->previousPageUrl() }}" rel="prev">Previous</a>
+            <a class="workspace-button workspace-button-secondary" href="{{ $records->previousPageUrl() }}" rel="prev">Previous</a>
         @endif
         <span>Page {{ $records->currentPage() }}@if ($records instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) of {{ $records->lastPage() }}@endif</span>
         @if ($records->hasMorePages())
-            <a href="{{ $records->nextPageUrl() }}" rel="next">Next</a>
+            <a class="workspace-button workspace-button-secondary" href="{{ $records->nextPageUrl() }}" rel="next">Next</a>
         @else
             <span aria-disabled="true">Next</span>
         @endif

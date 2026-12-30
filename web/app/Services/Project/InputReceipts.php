@@ -276,12 +276,9 @@ final class InputReceipts
     public function balance(User $actor, Project $project, ProjectInput $input): array
     {
         return DB::transaction(function () use ($actor, $project, $input): array {
-            $actor = $this->actor($actor);
-            $project = $this->project($project);
-            $this->authorize($actor, 'view', $project);
+            [$actor, $project] = $this->scoped($actor, $project, 'viewInputInventory');
             $this->status->ensure($actor, $project, 'history');
             $input = $this->input($project, $input, includeVoided: true);
-            $this->authorize($actor, 'view', $input);
 
             return $this->balances(collect([$input]))[$input->id];
         });

@@ -1,3 +1,4 @@
+@php($assignmentStart = $project->association->currentFieldAssignment->starts_on)
 <template data-visit-template="record" data-title="Record Project Visit">
     <form class="continuation-form" method="post" action="{{ route('field-officer.projects.visits.store', $project, false) }}" data-visit-form>
         @csrf
@@ -12,8 +13,11 @@
             <div class="inventory-notice inventory-error" role="alert" tabindex="-1" data-visit-validation hidden></div>
             <fieldset class="continuation-fields" data-visit-fields>
                 <legend class="sr-only">Visit report fields</legend>
+                <small class="admin-record-note" data-visit-date-hint>Choose a visit date from the start of your current assignment ({{ $assignmentStart->format('M j, Y') }}) through today.</small>
                 <div class="continuation-columns">
-                    <label>Visit date (Manila)<input name="visit_date" type="date" required min="0001-01-01" max="{{ $today }}"></label>
+                    <label>Visit date (Manila)
+                        <input name="visit_date" type="date" required min="{{ $assignmentStart->toDateString() }}" max="{{ $today }}">
+                    </label>
                     <label>Follow-up date (optional)<input name="follow_up_date" type="date" min="0001-01-01" max="9999-12-31"></label>
                 </div>
                 <label>Observations<textarea name="observations" rows="4" maxlength="4000" required placeholder="Observed minor net damage in Cage 02. The remaining cages are operational."></textarea></label>

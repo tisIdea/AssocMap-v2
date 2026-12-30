@@ -172,7 +172,7 @@ final class Stocking
         return $this->withFreshInspection($project->units()->getQuery())
             ->where('status', ProjectUnitStatus::Ready)
             ->where('inspected_on', '<=', now('Asia/Manila')->toDateString())
-            ->whereHas('site', fn (Builder $site) => $site->whereNull('archived_at'))
+            ->whereHas('site', fn (Builder $site) => $site->whereNull('archived_at')->where('production_ready', true))
             ->whereNotExists(ProjectSiteDamage::query()->whereColumn('site_id', 'project_units.site_id')->whereNull('cleared_at'))
             ->whereDoesntHave('cycles', fn (Builder $cycle) => $cycle->where('status', ProductionCycleStatus::Growing));
     }
@@ -239,6 +239,9 @@ final class Stocking
         $site = $project->sites()->whereNull('archived_at')->find($unit->site_id);
         if (! $site || $this->openDamage($site)->exists()) {
             throw new DomainRuleException('The site is unavailable or damaged.');
+        }
+        if (! $site->production_ready) {
+            throw new DomainRuleException('Ask the assigned Field Officer to mark this site Ready before starting or registering a cycle.');
         }
         if (! $this->withFreshInspection($project->units()->getQuery())->whereKey($unit->id)->exists()) {
             throw new DomainRuleException('A fresh unit inspection is required after site damage clearance.');

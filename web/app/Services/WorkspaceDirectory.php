@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
 use App\Models\AccountStatus;
 use App\Models\Association;
@@ -11,6 +12,7 @@ use App\Models\Membership;
 use App\Models\OfficerTerm;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Project\ProjectStatusGuard;
 use App\Support\ProjectSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +22,11 @@ use Illuminate\Support\Facades\DB;
 
 class WorkspaceDirectory
 {
-    public function __construct(private AssociationAccountAccess $accounts, private WorkspaceProjectEvents $events) {}
+    public function __construct(
+        private AssociationAccountAccess $accounts,
+        private WorkspaceProjectEvents $events,
+        private ProjectStatusGuard $statusGuard,
+    ) {}
 
     public function records(User $actor, string $page, ?string $associationId = null): ?LengthAwarePaginator
     {
@@ -196,17 +202,25 @@ class WorkspaceDirectory
             default => $actor->staff_role === 'field_officer' ? 'field-officer.projects.show' : 'projects.issues.index',
         };
 
-        return Project::query()->whereIn('association_id', $associations)->whereNull('archived_at')
+        $projects = Project::query()->whereIn('association_id', $associations)->whereNull('archived_at')
             ->with('association:id,name')->orderBy('project_name')->orderBy('id')
-            ->paginate(25, ['id', 'association_id', 'project_name', 'implementation_status', 'actual_start_date'])
-            ->through(fn (Project $project) => [
-                'title' => $project->project_name,
-                'detail' => $project->association->name,
-                'status' => $project->workflow_status->value,
-                'url' => route($route, $page === 'visits' || $route === 'member.projects.show'
-                    ? ['project' => $project, 'tab' => $page]
-                    : $project),
+            ->paginate(25, ['id', 'association_id', 'project_name', 'project_code', 'implementation_status', 'actual_start_date']);
+
+        if ($route === 'member.projects.show') {
+            $preview = DevelopmentPreview::enabled(request());
+
+            return $projects->through(fn (Project $project) => [
+                'project' => $project,
+                'canReport' => ! $preview && $this->statusGuard->allows($project, 'issue'),
             ]);
+        }
+
+        return $projects->through(fn (Project $project) => [
+            'title' => $project->project_name,
+            'detail' => $project->association->name,
+            'status' => $project->workflow_status->value,
+            'url' => route($route, $page === 'visits' ? ['project' => $project, 'tab' => $page] : $project),
+        ]);
     }
 
     private function officerAssociations(User $actor, array $positions): Builder

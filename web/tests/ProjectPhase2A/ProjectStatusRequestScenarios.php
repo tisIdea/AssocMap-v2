@@ -204,7 +204,7 @@ trait ProjectStatusRequestScenarios
         $this->denies(fn () => $receipts->recordAdditional($this->secretary, $project, 'Feed', ProjectInputCategory::Feed, 'bags', $this->today, 50, 'Receiver'), 'project status');
         $this->denies(fn () => app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 20, 'Stock'), 'project status');
         $this->denies(fn () => app(Stocking::class)->register($this->fo, $project, $second, $this->today, 20, 'Existing', ProjectFundingSource::Saad), 'project status');
-        $this->denies(fn () => app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->today, false), 'project status');
+        $this->denies(fn () => app(Sites::class)->setReadiness($this->fo, $project, $site, false, 1, 'Check status'), 'project status');
         app(Units::class)->inspect($this->fo, $project, $site, $unit, $this->today, 'Inspected');
         self::assertSame(ProjectStatus::Suspended, $project->refresh()->workflow_status);
         $this->postJson("$url/resume", $this->statusPayload($project, 'Reviewed', true))->assertNoContent();

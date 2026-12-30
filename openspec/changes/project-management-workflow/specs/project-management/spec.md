@@ -92,6 +92,19 @@ Shared project activity views SHALL include authorized project activities when m
 
 AssocMap SHALL derive ownership from the persisted record and actor from the authenticated account. Administrators have system scope, Field Officers have current assignment scope, association accounts have current membership scope, and guests may see approved public output only.
 
+#### Scenario: Members follow the full project record
+
+- **GIVEN** an active, verified account with a current membership in the project association
+- **WHEN** a President, Vice President, Secretary, Treasurer or Member opens a non-archived project or its read endpoints
+- **THEN** show installation history, both sources of inputs, receipt history and balances, harvest details and allocations, sales, uses, expenses, investment plans and cycle summaries, including completed project history.
+- **AND** the system SHALL keep private evidence, buyer details, internal review notes, proposed changes and staff audit history under existing restrictions.
+
+#### Scenario: Reading does not confer project duties
+
+- **WHEN** a reader attempts to record, correct, change, verify or download restricted files without the required authority
+- **THEN** reject the action on the server and omit its controls. Keep existing officer and vacancy coverage rules.
+- **AND** reject ended or suspended accounts, foreign projects and mismatched nested records on both web and JSON requests.
+
 #### Scenario: Assignment or officer term ends
 
 - **GIVEN** an officer's assignment or association office has ended
@@ -217,20 +230,20 @@ AssocMap SHALL scope site and unit actions to the current project and actor, pre
 - **THEN** the public response contains the location and approved display fields
 - **AND** withdrawal by an Administrator or currently assigned Field Officer or voiding the last live approval removes the pin from the public response.
 
-#### Scenario: An installation event is recorded
+#### Scenario: An assigned Field Officer verifies a site
 
-- **GIVEN** a current Secretary, assigned Field Officer covering a documented Secretary vacancy, or Administrator with justified fallback
-- **WHEN** the recorder submits a valid start or a completion on or after the recorded start
-- **THEN** the event and its audit retain the actual recorder, event date and any fallback capacity and reason
-- **AND** authorized staff and the current Secretary can read the installation history
-- **AND** a site with no installation can still be usable.
+- **GIVEN** a new or upgraded site with no production verification
+- **WHEN** an assigned Field Officer records Ready or Not Ready with findings on a Not Started or Ongoing project with live approval
+- **THEN** lock and recheck scope, status and the decision version. Audit actor, timestamp, findings and transition. Reject stale, unchanged, damaged, archived and unauthorized decisions.
+- **AND** block new stocking and existing-cycle registration until Ready. Preserve independent unit inspection, active cycles and harvests. Verification does not start a project.
+- **AND** retire installation writes. Preserve existing installation history, restricted fallback reasons and earlier actual starts. Otherwise the first non-void cycle sets actual start.
 
 #### Scenario: A site is damaged and cleared
 
 - **GIVEN** an unused eligible issue for the same site and incident date
 - **WHEN** an assigned Field Officer or Administrator records damage
-- **THEN** Ready units return to Planned and new stocking and existing-cycle registration are blocked while prior cycles and history are retained
-- **AND** clearance of that damage requires a satisfactory dated inspection with findings, leaves units awaiting reinspection and leaves any suspension in place.
+- **THEN** site verification is revoked, Ready units return to Planned and new stocking and existing-cycle registration are blocked while prior cycles and history are retained
+- **AND** clearance of that damage requires a satisfactory dated inspection with findings, requires fresh site verification and unit reinspection and leaves any suspension in place.
 
 #### Scenario: A Field Officer manages units
 
@@ -302,7 +315,7 @@ AssocMap SHALL reserve input balances and start at most one Growing cycle per un
 
 #### Scenario: A Treasurer or authorized fallback allocates stock
 
-- **GIVEN** a free Ready unit at an undamaged site, compatible received stock and any required association investment
+- **GIVEN** a free Ready unit at a verified Ready site, compatible received stock and any required association investment
 - **WHEN** the current Treasurer or an assigned Field Officer or Administrator with valid Treasurer coverage submits a valid actual stocking date and measures
 - **THEN** the system records the actual actor and any fallback reason, allocates the locked balance, starts one Growing cycle, and saves the project state and audit in one transaction.
 - **AND** stale authority, a missing reinspection, insufficient stock, mismatched records, and a disallowed project status prevent the write.
@@ -384,7 +397,7 @@ AssocMap SHALL separate independently verified and directly accepted finances fr
 - **WHEN** an authorized reader requests cycle performance
 - **THEN** the summary uses active harvests, compares the final outcome with the stored forecast when available, and uses the actual final date for timing.
 - **AND** total production loss has no timing classification and missing estimates leave their comparisons unavailable.
-- **AND** detailed harvest history is limited to the current Treasurer and authorized staff, with fallback reasons and recorder identity restricted to Administrators in harvest details.
+- **AND** current association officers and members and authorized staff can read detailed harvest history. Only Administrators can view fallback reasons and recorder identity in harvest details.
 
 #### Scenario: An Administrator corrects a harvest
 
@@ -430,7 +443,7 @@ AssocMap SHALL separate independently verified and directly accepted finances fr
 - **WHEN** a reader requests a cycle financial summary
 - **THEN** independently verified and directly accepted sales contribute to gross, and recognized association-funded expenses contribute to estimated net.
 - **AND** a SAAD-funded cycle provides no net value, and an investment amount by itself does not reduce net.
-- **AND** row-level details, buyer information and private evidence remain restricted to the current Treasurer, authorized vacancy cover and assigned staff.
+- **AND** current association officers and members can read individual transactions and available harvest quantities. Buyer information, review reasons and private evidence remain restricted to the current Treasurer, authorized vacancy cover and authorized staff.
 
 #### Scenario: An investment plan is used for association-funded stocking
 
@@ -498,7 +511,7 @@ AssocMap SHALL link issues to their relevant project records, preserve severity,
 
 - **GIVEN** a Suspended project
 - **WHEN** a user submits an operational write
-- **THEN** reject new deliveries, purchases, stocking, cycle registration, installation and training schedules.
+- **THEN** reject new deliveries, purchases, stocking, cycle registration, site verification and training schedules.
 - **AND** preserve authorized inventory corrections, review of prior excess, financial recording and verification, eligible harvests, loss reporting and review, issues, inspections, clearance, visits and timely training cancellation. Excess first introduced by a correction during suspension awaits resumption.
 
 #### Scenario: Review eligibility or complete a project
@@ -542,7 +555,7 @@ AssocMap SHALL derive project summaries and legacy-facing activity history from 
 #### Scenario: A sale is pending or corrected
 
 - **GIVEN** a recorded harvest with a pending sale or a corrected sale awaiting renewed review
-- **WHEN** authorized staff open the legacy and canonical financial summaries
+- **WHEN** current association officers, members or authorized staff open the project production summary and cycle financial summary
 - **THEN** each effective allocation reserves its quantity once, and only the current verified sale amount contributes to income.
 - **AND** a returned sale keeps its reservation. Resubmission replaces the reserved amount once, acceptance recognizes income once, and withdrawal releases the reservation.
 
@@ -595,8 +608,8 @@ The system SHALL provide a shared, read-only directory to Administrators and cur
 
 - **GIVEN** sites on a Not Started project with an actual start
 - **WHEN** only one site has uncleared damage and completed installation
-- **THEN** both display In Preparation and only the affected site displays Damaged and installation Completed.
-- **AND** independent filters distinguish Not Started from In Preparation, Ready from Damaged, and absent from started and completed installation.
+- **THEN** both display In Preparation and only the affected site displays Damaged. Historical installation dates remain available under Sites & Units.
+- **AND** independent filters distinguish Not Started from In Preparation, and Ready from Not Ready and Damaged.
 
 #### Scenario: Multiple alerts coexist
 

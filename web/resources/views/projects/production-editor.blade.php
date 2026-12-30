@@ -51,7 +51,7 @@
                             <label>Production site <select data-site required>
                                 <option value="">Select a site</option>
                                 @foreach ($startOptions['sites'] as $site)
-                                    <option value="{{ $site->id }}" data-damaged="{{ $site->damaged ? 'yes' : 'no' }}">{{ $site->name }}{{ $site->damaged ? ' (Damaged)' : '' }}</option>
+                                    <option value="{{ $site->id }}" data-condition="{{ $site->damaged ? 'damaged' : ($site->production_ready ? 'ready' : 'not_ready') }}">{{ $site->name }}{{ $site->damaged ? ' (Damaged)' : ($site->production_ready ? '' : ' (Not Ready)') }}</option>
                                 @endforeach
                             </select></label>
                             <label>Available Ready unit <select data-unit required><option value="">Select a site first</option></select></label>

@@ -7,7 +7,10 @@
 
 @vite('resources/js/project-continuation.js')
 
-<section class="project-inventory project-continuation" data-continuation @if ($issue) data-continuation-initial="detail" @endif>
+<section class="project-inventory project-continuation" data-continuation
+    @if ($issue) data-continuation-initial="detail"
+    @elseif (! $staff && $continuation['canReport'] && request()->query('report') === '1') data-continuation-initial="report"
+    @endif>
     <header class="inventory-heading">
         <div><h2 tabindex="-1">Issues</h2></div>
         @if ($continuation['canReport'])

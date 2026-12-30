@@ -139,7 +139,7 @@
     font-size: .73rem;
 }
 
-.field-dashboard-panel-link,
+.field-dashboard .field-dashboard-panel-link.workspace-button,
 .field-dashboard-mobile-percent,
 .field-dashboard-activities .admin-record-badge {
     margin-inline-start: auto;
@@ -362,8 +362,7 @@
         margin-inline-start: auto;
     }
 
-    .field-dashboard-table .association-table thead,
-    .field-dashboard-attention-status {
+    .field-dashboard-table .association-table thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -399,22 +398,21 @@
         grid-row: 2;
     }
 
+    .field-dashboard-attention-status {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
     .field-dashboard-attention .field-dashboard-row-action {
         grid-column: 2;
-        grid-row: 1 / span 2;
+        grid-row: 1 / span 3;
         align-self: center;
     }
 
     .field-dashboard .field-dashboard-attention .workspace-button {
-        min-height: 2rem;
+        min-height: 2.75rem;
+        max-width: 7rem;
         padding-inline: .25rem;
-        border: 0;
-        background: transparent;
-        color: var(--workspace-primary);
-    }
-
-    .field-dashboard .field-dashboard-attention .workspace-button:hover {
-        text-decoration: underline;
     }
 
     .field-dashboard-associations .field-dashboard-row-action {

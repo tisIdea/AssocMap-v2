@@ -5,5 +5,5 @@
     <strong>Unable to confirm the save</strong>
     <p>Retry the same submission or check the calendar before starting another.</p>
     <button type="button" class="workspace-button" data-training-retry>Retry same submission</button>
-    <a href="{{ route($calendarRoute, $calendarParams) }}">Check calendar</a>
+    <a class="workspace-button workspace-button-secondary" href="{{ route($calendarRoute, $calendarParams) }}">Check calendar</a>
 </section>

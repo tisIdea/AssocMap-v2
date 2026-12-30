@@ -39,6 +39,10 @@ class WorkspaceDirectoryController extends Controller
             };
         }, 3);
 
+        if ($workspace === 'member' && $page === 'issues') {
+            return view('member.issues', compact('title') + $data);
+        }
+
         $template = match ($page) {
             'users', 'schedules', 'timeline' => $page,
             default => 'directory',

@@ -16,7 +16,7 @@ final class ProjectSiteRequest extends FormRequest
 
         return $actor->can(match ($this->route()->getActionMethod()) {
             'setPublication' => in_array($this->input('published'), [false, 0, '0'], true) ? 'withdrawSite' : 'publishSite',
-            'startInstallation', 'completeInstallation' => 'recordInstallation',
+            'setReadiness' => 'verifySiteReadiness',
             'createUnit', 'inspectUnit', 'retireUnit', 'reactivateUnit' => 'inspectUnit',
             default => 'manageSite',
         }, $this->route('project'));
@@ -55,10 +55,10 @@ final class ProjectSiteRequest extends FormRequest
                 'reason' => $this->route('project')->acceptsMonitoring() ? $reason : [...$text, 'max:2000'],
                 'checked_on' => [$this->boolean('published') ? 'required' : 'nullable', ...$date],
             ],
-            'startInstallation', 'completeInstallation' => [
-                'event_on' => ['required', ...$date],
-                'fallback_reason' => $reason,
-                'fo_unavailable_reason' => $reason,
+            'setReadiness' => [
+                'ready' => ['required', 'boolean'],
+                'readiness_version' => ['required', 'integer', 'min:0', 'max:2147483647'],
+                'findings' => [...$text, 'max:2000'],
             ],
             'flagDamage' => [
                 'issue_id' => ['required', 'uuid'],

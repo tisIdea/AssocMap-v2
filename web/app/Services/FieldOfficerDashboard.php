@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Models\Project;
 use App\Models\ProjectInputReceipt;
 use App\Models\ProjectIssueStatus;
+use App\Models\ProjectUnitStatus;
 use App\Models\User;
 use App\Support\ProjectSchema;
 use Brick\Math\BigDecimal;
@@ -16,10 +17,13 @@ use Carbon\WeekDay;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use stdClass;
 
 class FieldOfficerDashboard
 {
+    public function __construct(private DashboardAttention $tasks) {}
+
     public function forOfficer(User $officer, bool $allAttention = false): array
     {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
@@ -36,6 +40,14 @@ class FieldOfficerDashboard
             ->where('initial_roster_pending', true)
             ->select('id', 'id as parent_id', 'id as project_id', 'name as detail')
             ->selectRaw("cast(created_at as text) as queued_at, 'roster' as kind");
+        if ($associations->isNotEmpty() && ProjectSchema::membershipAttendanceAvailable()) {
+            $attentionQuery->unionAll(DB::table('membership_applications as application')
+                ->join('associations as association', 'association.id', '=', 'application.association_id')
+                ->whereIn('application.association_id', $associationIds)->where('application.status', 'submitted')
+                ->groupBy('association.id', 'association.name')
+                ->select('association.id', 'association.id as parent_id', 'association.id as project_id', 'association.name as detail')
+                ->selectRaw("cast(min(application.submitted_at) as text) as queued_at, 'applications' as kind"));
+        }
         $activeCount = 0;
         $progress = null;
         $upcoming = collect();
@@ -45,6 +57,7 @@ class FieldOfficerDashboard
             $activeCount = (clone $projects)->count();
             if ($activeCount > 0) {
                 $this->addProjectAttention($attentionQuery, $projects);
+                $this->tasks->addReviews($attentionQuery, $officer, $projects);
                 $progress = $this->deliveryProgress($projects, $today);
                 if (ProjectSchema::trainingSchedulingAvailable()) {
                     $upcoming = $this->projectRows('project_trainings as training', 'training.project_id', $projects)
@@ -85,6 +98,14 @@ class FieldOfficerDashboard
             ->where(fn ($row) => $row->whereNull('issue.loss_state')->orWhere('issue.loss_state', '<>', 'legacy_closed'))
             ->select('issue.id', 'issue.id as parent_id', 'issue.project_id', 'issue.title as detail')
             ->selectRaw("cast(issue.submitted_at as text) as queued_at, 'issue' as kind"));
+        if (Schema::hasTable('project_units')) {
+            $attention->unionAll($this->projectRows('project_sites as site', 'site.project_id', $projects)
+                ->whereNull('site.archived_at')
+                ->whereExists(DB::table('project_units')->whereColumn('site_id', 'site.id')->where('status', ProjectUnitStatus::Planned))
+                ->whereNotExists(DB::table('project_site_damage')->whereColumn('site_id', 'site.id')->whereNull('cleared_at'))
+                ->select('site.id', 'site.id as parent_id', 'site.project_id', 'site.name as detail')
+                ->selectRaw("cast(null as text) as queued_at, 'inspection' as kind"));
+        }
         $attention->unionAll($this->projectRows('project_site_damage as damage', 'damage.project_id', $projects)
             ->join('project_sites as site', 'site.id', '=', 'damage.site_id')
             ->whereNull('damage.cleared_at')->whereNull('site.archived_at')
@@ -94,10 +115,19 @@ class FieldOfficerDashboard
 
     private function attentionItem(stdClass $row): array
     {
+        if (! in_array($row->kind, ['roster', 'issue', 'damage', 'inspection', 'applications'], true)) {
+            return $this->tasks->item($row, true);
+        }
         [$task, $status, $action, $url] = match ($row->kind) {
+            'applications' => ['Membership applications', 'For Review', 'Verify', route('field-officer.workspace.member-applications', [
+                'association' => $row->id, 'status' => 'submitted',
+            ])],
             'roster' => ['Roster import awaiting review', 'Pending', 'Review', route('field-officer.associations.roster.create', $row->id)],
             'issue' => ['Open project issue', 'Open', 'Review', route('field-officer.projects.show', [
                 'project' => $row->project_id, 'tab' => 'issues', 'issue' => $row->parent_id,
+            ])],
+            'inspection' => ['Production unit inspection', 'Planned', 'View units', route('field-officer.projects.show', [
+                'project' => $row->project_id, 'tab' => 'sites', 'section' => 'units', 'site' => $row->id,
             ])],
             'damage' => ['Site damage', 'Damaged', 'View sites', route('field-officer.projects.show', [
                 'project' => $row->project_id, 'tab' => 'sites',

@@ -9,7 +9,6 @@ use App\Models\Association;
 use App\Models\ProjectStatus;
 use App\Models\User;
 use App\Services\Project\ApprovalImport;
-use App\Services\Project\Sites;
 use App\Services\Project\Stocking;
 use App\Services\ProjectTrainingRecords;
 use App\Services\TrainingCalendar;
@@ -27,9 +26,7 @@ trait ProjectTrainingHttpScenarios
     {
         [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest('52.750');
         $site = $project->sites()->sole();
-        foreach ([false, true] as $complete) {
-            app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->today, $complete);
-        }
+        $this->legacyInstallation($project, $site, $this->today, $this->today);
         $training = $this->timelineTraining($project, 'Fish handling workshop');
         $visits = route('field-officer.projects.visits.store', $project);
         $private = $this->actingAs($this->fo)->postJson($visits, $this->visitPayload())->assertCreated()->json('id');

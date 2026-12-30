@@ -153,8 +153,9 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
                 Route::middleware('throttle:30,1,project-site-write')->group(function () {
                     Route::post('/', 'store')->name('store');
                     Route::patch('/{site}/publication', 'setPublication')->name('publication');
-                    Route::post('/{site}/installations/start', 'startInstallation')->name('installations.start');
-                    Route::post('/{site}/installations/complete', 'completeInstallation')->name('installations.complete');
+                    Route::post('/{site}/installations/start', [ProjectSiteController::class, 'retired'])->name('installations.start');
+                    Route::post('/{site}/installations/complete', [ProjectSiteController::class, 'retired'])->name('installations.complete');
+                    Route::post('/{site}/production-readiness', 'setReadiness')->name('production-readiness');
                     Route::post('/{site}/damage', 'flagDamage')->name('damage.store');
                     Route::post('/{site}/damage/clear', 'clearDamage')->name('damage.clear');
                     Route::post('/{site}/units', 'createUnit')->name('units.store');

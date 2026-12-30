@@ -71,7 +71,12 @@ function visitReports(root) {
         if (mode === 'detail' && recorded) content.querySelector('.inventory-dialog-body').prepend(success);
         if (mode === 'record') {
             const { visit_date: date, follow_up_date: followUp } = content.querySelector('form').elements;
-            date.addEventListener('input', () => { followUp.min = date.value || '0001-01-01'; });
+            const dateHint = content.querySelector('[data-visit-date-hint]').textContent;
+            date.addEventListener('input', () => {
+                const { rangeUnderflow, rangeOverflow } = date.validity;
+                date.setCustomValidity(rangeUnderflow || rangeOverflow ? dateHint : '');
+                followUp.min = date.value || date.min;
+            });
         }
         drawer.showModal();
         title.focus();

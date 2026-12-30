@@ -15,6 +15,24 @@ use Illuminate\Support\Str;
 
 trait AdminMembershipScenarios
 {
+    public function test_staff_roster_preview_and_full_list_show_age_only_with_current_access(): void
+    {
+        $birthDate = today('Asia/Manila')->subYears(32)->toDateString();
+        $this->membershipRecord($this->association, ['first_name' => 'Rosario', 'birth_date' => $birthDate]);
+
+        foreach (['admin' => $this->admin, 'field-officer' => $this->fo] as $workspace => $actor) {
+            $this->actingAs($actor);
+            foreach (['show' => 'member_search', 'members.index' => 'q'] as $page => $filter) {
+                $url = route($workspace.'.associations.'.$page, [$this->association, $filter => 'Rosario']);
+                $this->get($url)->assertOk()->assertSee('Rosario')->assertSee('<th scope="col">Age</th>', false)
+                    ->assertSee('Age </span>32</td>', false)->assertDontSee($birthDate);
+            }
+        }
+
+        $this->actingAs($this->formerFo)->get(route('field-officer.associations.show', $this->association))->assertForbidden();
+        $this->get(route('field-officer.associations.members.index', $this->association))->assertNotFound();
+    }
+
     private function formerMember(bool $suspended = false): array
     {
         $owner = User::factory()->create(['membership_access_revoked_at' => now(), 'status' => $suspended ? 'suspended' : 'active',
