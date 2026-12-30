@@ -310,7 +310,14 @@ function continuation(root) {
         }
     });
 
-    if (root.dataset.continuationInitial) open(root.dataset.continuationInitial);
+    const initial = root.dataset.continuationInitial;
+    if (initial === 'report') {
+        opener = root.querySelector('[data-continuation-open="report"]');
+        const url = new URL(location.href);
+        url.searchParams.delete('report');
+        history.replaceState(history.state, '', url);
+    }
+    if (initial) open(initial);
 }
 
 document.querySelectorAll('[data-continuation]').forEach(continuation);

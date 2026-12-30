@@ -87,7 +87,7 @@ trait ProjectProductionHttpScenarios
     public function test_production_http_stocking_checks_balances_and_replays(): void
     {
         [$project, $input, $first, $treasurer, $second, $site] = $this->production();
-        app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->yesterday, false);
+        $this->legacyInstallation($project, $site, $this->yesterday);
         $base = $this->productionUrl($project);
         $stock = "$base/units/{$first->id}/stocking";
         $another = "$base/units/{$second->id}/stocking";
@@ -183,6 +183,9 @@ trait ProjectProductionHttpScenarios
         $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(0, 'data');
         $this->postJson($url, $payload)->assertUnprocessable();
         app(Units::class)->inspect($this->fo, $project, $site, $first, $this->today, 'Reinspected');
+        $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson($url, $payload)->assertUnprocessable();
+        app(Sites::class)->setReadiness($this->fo, $project, $site, true, $site->refresh()->readiness_version, 'Site verified after repairs');
         $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first->id);
         $this->postJson($url, ['stocked_on' => $this->yesterday] + $payload)->assertUnprocessable();
         $id = $this->postJson($url, $payload)->assertCreated()->json('id');

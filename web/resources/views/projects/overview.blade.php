@@ -1,12 +1,21 @@
 @php
     $officer = $project->association->currentFieldAssignment?->officer;
     $overviewUrl = route($showRoute, $project);
-    $backUrl = route($indexRoute, $staff && $showRoute === 'admin.projects.show' ? [] : ['association_id' => $project->association_id]);
+    $memberIssues = ! $staff && $tab === 'issues';
+    $backUrl = $memberIssues
+        ? route('member.workspace.issues')
+        : route($indexRoute, $staff && $showRoute === 'admin.projects.show' ? [] : ['association_id' => $project->association_id]);
 @endphp
 
-<x-admin.page-header :title="$project->project_name" :back="$backUrl" back-label="Back to projects"
+<x-admin.page-header :title="$project->project_name" :back="$backUrl" :back-label="$memberIssues ? 'Back to Submit Issues' : 'Back to projects'"
     :description="implode(' · ', array_filter([$project->project_code, $project->association->name, $project->association->barangay?->municipality?->name]))">
-    <x-project-status :status="$project->workflow_status" />
+    @if ($staff)
+        <x-project-status :status="$project->workflow_status" />
+    @else
+        <x-slot:titleBadge>
+            <x-project-status :status="$project->workflow_status" />
+        </x-slot:titleBadge>
+    @endif
     @if ($tab === 'overview' && ! $archived && in_array($project->workflow_status, [\App\Models\ProjectStatus::NotStarted, \App\Models\ProjectStatus::Ongoing], true))
         @can('importApproval', $project)
             <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute === 'admin.projects.show' ? 'admin.projects.create' : 'field-officer.projects.create', ['project' => $project->id]) }}">Add approved provision</a>
@@ -15,7 +24,7 @@
 </x-admin.page-header>
 <x-admin.feedback />
 
-<nav @class(['admin-record-tabs mb-5 flex flex-wrap', 'project-training-tabs' => $tab === 'trainings']) aria-label="Project modules">
+<nav class="workspace-card workspace-tabs mb-5" aria-label="Project modules">
     @foreach ($tabs as $key => $label)
         @continue($key === 'history')
         @php
@@ -30,8 +39,10 @@
     @endforeach
 </nav>
 @if (isset($tabs['history']) && ($tab === 'history' || ($tab === 'overview' && ! isset($continuation['eligibility']))))
-    <a class="admin-record-name mb-4 inline-block" href="{{ route($showRoute, ['project' => $project, 'tab' => 'history']) }}"
-        @if ($tab === 'history') aria-current="page" @endif>Project Audit History</a>
+    <div class="mb-4 text-sm">
+        <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'history']) }}"
+            @if ($tab === 'history') aria-current="page" @endif>Project Audit History</a>
+    </div>
 @endif
 
 @if ($archived || $project->workflow_status === \App\Models\ProjectStatus::Completed)
@@ -110,14 +121,14 @@
                                 <div><dt>Issued</dt><dd>{{ $project->approvalDocument->issue_date->format('M j, Y') }}</dd></div>
                             @endif
                         </dl>
-                        <a class="admin-record-name" href="{{ route('admin.projects.approval.download', $project) }}">View approval PDF</a>
+                        <a class="workspace-button workspace-button-secondary text-sm" href="{{ route('admin.projects.approval.download', $project) }}">View approval PDF</a>
                     </section>
                 @endif
                 @if (isset($tabs['sites']))
                     <section class="workspace-card admin-record-panel" aria-labelledby="project-locations">
                         <div class="admin-record-panel-heading"><h2 id="project-locations">Project locations</h2></div>
                         @if ($records['sites'] > 0 && ! $archived)
-                            <a class="admin-record-name" href="{{ route($staff ? 'project-map.index' : 'member.project-map.index', ['project' => $project->id]) }}">Open project map</a>
+                            <a class="workspace-button workspace-button-secondary text-sm" href="{{ route($staff ? 'project-map.index' : 'member.project-map.index', ['project' => $project->id]) }}">Open project map</a>
                         @else
                             <p>{{ $records['sites'] ? 'See Sites & Units for recorded locations.' : 'No project sites have been recorded.' }}</p>
                         @endif

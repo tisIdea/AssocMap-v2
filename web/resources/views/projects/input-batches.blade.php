@@ -5,7 +5,7 @@
     <h1>Project Inputs</h1>
     <p>{{ $project->project_name }}</p>
     <x-admin.feedback />
-    <nav class="flex flex-wrap gap-4" aria-label="Project workspace">
+    <nav class="workspace-card workspace-tabs" aria-label="Project workspace">
         <a href="{{ route('projects.site-readiness', $project) }}">Site Progress</a>
         <a href="{{ route('projects.production', $project) }}">Production monitoring</a>
         @if ($role === 'field_officer')

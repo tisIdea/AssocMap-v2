@@ -58,7 +58,7 @@
 @vite('resources/js/project-finance.js')
 
 <section class="project-inventory project-production project-finance" data-finance-workspace>
-    <noscript><p class="workspace-notice">Enable JavaScript to open transaction details and save changes.</p></noscript>
+    <noscript><p class="workspace-notice">Enable JavaScript to open transaction details.</p></noscript>
     @unless ($financeCycle)
         <header class="inventory-heading">
             <div>
@@ -80,11 +80,20 @@
             </div>
         </header>
         @unless ($pending)
-            <div class="inventory-notice inventory-info">
-                <p>Record harvest sales and uses from the selected harvest. <a class="admin-record-name" href="{{ $harvestLink }}">Go to Harvest History</a></p>
-                @if ($cycleReturn)
-                    <a class="admin-record-name" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'cycle' => $returnCycle, 'cycle_finance' => 1] + $productionContext) }}">Back to cycle financial summary</a>
-                @endif
+            <div class="inventory-notice inventory-info inventory-heading">
+                <p>
+                    @if ($finance['canWrite'] && $project->workflow_status !== \App\Models\ProjectStatus::Completed)
+                        Record harvest sales and uses from the selected harvest.
+                    @else
+                        You have read-only access to these financial records.
+                    @endif
+                </p>
+                <div class="inventory-actions">
+                    <a class="workspace-button workspace-button-secondary" href="{{ $harvestLink }}">Go to Harvest History</a>
+                    @if ($cycleReturn)
+                        <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'cycle' => $returnCycle, 'cycle_finance' => 1] + $productionContext) }}">Back to cycle financial summary</a>
+                    @endif
+                </div>
             </div>
         @endunless
     @endunless
@@ -95,7 +104,7 @@
         <header>
             <h3 id="finance-list-title">{{ $financeCycle ? 'Cycle '.$financeCycle->cycle_number.' records' : ($pending ? 'Entries eligible for your review' : 'Project transactions') }}</h3>
             <p>{{ $financeCycle ? $scope($financeCycle) : ($pending ? 'Review each entry independently.' : 'Records across this project’s production units and cycles.') }}</p>
-            <nav class="production-subnav" aria-label="Financial record types">
+            <nav class="workspace-tabs" aria-label="Financial record types">
                 @foreach ($finance['types'] as $option)
                     <a href="{{ route($showRoute, $financeParams + ['finance_type' => $option->value]) }}" @if ($type === $option) aria-current="page" @endif>{{ $option->name }}</a>
                 @endforeach

@@ -29,6 +29,8 @@ class ProjectSite extends Model
     protected function casts(): array
     {
         return [
+            'production_ready' => 'boolean',
+            'readiness_version' => 'integer',
             'verified_on' => 'date',
             'published_at' => 'datetime',
             'archived_at' => 'datetime',

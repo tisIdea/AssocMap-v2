@@ -322,6 +322,33 @@ function setupApprovalIntake(form) {
         button('add-line').disabled = count >= 100;
     }
 
+    // Mark conditional evidence fields without replacing the server's normalization and validation.
+    function markLineEvidence(row, suggestion) {
+        const control = key => row.querySelector('[data-field="' + key + '"]');
+        const changed = suggestion.status !== 'documented'
+            || ['item', 'category', 'unit'].some(key => control(key).value.trim() !== suggestion[key])
+            || Number(control('quantity').value) !== Number(suggestion.quantity);
+        for (const key of ['source_reference', 'review_note']) {
+            control(key).closest('label').toggleAttribute('data-required', changed);
+            control(key).setAttribute('aria-required', String(changed));
+        }
+    }
+
+    function markProjectNote() {
+        const project = selectedReview.projects?.[selectedProject] ?? {};
+        const metadata = selectedReview.document ?? {};
+        const changed = projectFields.some(key => {
+            const value = field(key).value.trim();
+            if (key === 'review_note') return false;
+            if (key === 'target_units') return Number(value) !== Number(project[key]);
+            if (['program_year', 'issue_date', 'reference_number'].includes(key)) return value !== String(metadata[key] ?? '');
+            return value.toLowerCase() !== String(project[key] ?? '').toLowerCase();
+        });
+        const note = field('review_note');
+        note.labels[0].toggleAttribute('data-required', changed);
+        note.setAttribute('aria-required', String(changed));
+    }
+
     function addLine(suggestion = {}, index = null) {
         const row = find('[data-line-template]').content.firstElementChild.cloneNode(true);
         sourceIndices.set(row, index);
@@ -329,6 +356,8 @@ function setupApprovalIntake(form) {
         for (const key of lineFields) {
             row.querySelector('[data-field="' + key + '"]').value = suggestion[key] ?? '';
         }
+        markLineEvidence(row, suggestion);
+        row.addEventListener('input', () => markLineEvidence(row, suggestion));
         row.querySelector('[data-line-label]').textContent = index === null ? 'Additional documented input' : 'Source input ' + (index + 1);
         const details = [formatEvidence(suggestion), suggestion.free_of_charge ? 'Free of charge' : '',
             suggestion.status === 'unresolved' ? humanize(suggestion.warning ?? 'Needs review') : ''].filter(Boolean);
@@ -370,6 +399,7 @@ function setupApprovalIntake(form) {
         for (const key of projectFields) {
             field(key).value = values[key] ?? '';
         }
+        markProjectNote();
         if (suggestion.commodity && !field('commodity').value && !unsupported) {
             status.textContent += ' The extracted commodity is unavailable in the approved catalog.';
             status.hidden = false;
@@ -459,6 +489,7 @@ function setupApprovalIntake(form) {
             wrong_target: 'The reviewed approval does not match the selected project. Check the association, commodity and production system.',
         };
         find('[data-destination]').textContent = labels[destination.state];
+        field('new_intervention_confirmed').required = destination.state === 'new_intervention';
         find('[data-intervention]').hidden = destination.state !== 'new_intervention';
         find('[data-confirm-options]').hidden = !['new', 'append', 'new_intervention'].includes(destination.state);
         for (const name of ['bfar_approved', 'reviewed', 'new_intervention_confirmed']) {
@@ -489,6 +520,8 @@ function setupApprovalIntake(form) {
             || (match?.state === 'new_intervention' && !field('new_intervention_confirmed').checked);
     }
 
+    find('[data-project-fields]').addEventListener('input', markProjectNote);
+
     form.addEventListener('change', (event) => {
         if (event.target.name === 'source') {
             void perform(loadSources);
@@ -517,6 +550,7 @@ function setupApprovalIntake(form) {
             const year = field('selected_year').value;
             if (selectedReview && selectedYear !== year) {
                 field('program_year').value = year;
+                markProjectNote();
             }
             selectedYear = year;
             openStep(1);

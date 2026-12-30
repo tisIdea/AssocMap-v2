@@ -20,13 +20,15 @@
         'canReview' => $canRevise && $actor->can('reviewExcess', $project),
         'canRevise' => $canRevise && $actor->can('reviseInventory', $project),
         'canRecord' => $canRecord,
-        'canViewHistory' => $actor->can('recordInput', $project),
+        'canViewHistory' => $actor->can('viewInputInventory', $project),
         'fallback' => $canRevise && ($role !== \App\Models\AccountRole::AssociationMember
             || app(\App\Services\AssociationAccountAccess::class)->coversVacancy($actor, $project->association_id, \App\Models\AssociationPosition::Secretary)),
         'foReason' => $canRecord && $role === \App\Models\AccountRole::Admin && $project->association->currentFieldAssignment !== null,
         'categories' => $categories,
         'initial' => $records->currentPage() === 1 ? $records->toArray() : null,
     ];
+    $canEdit = $canRecord || $inventoryConfig['canReview'] || $inventoryConfig['canRevise']
+        || ($canRevise && $actor->can('correctEntry', $project));
     $today = now('Asia/Manila')->toDateString();
 @endphp
 
@@ -42,9 +44,11 @@
             <button type="button" class="workspace-button" data-add-input disabled>Add Association-Funded Input</button>
         @endif
     </header>
-    @unless ($canWrite || $project->workflow_status === \App\Models\ProjectStatus::Completed)
+    @if (! $canEdit)
+        <p class="inventory-notice inventory-info">You have read-only access. Open Receipt History to see deliveries and corrections for each input.</p>
+    @elseif (! $canWrite)
         <p class="workspace-notice">New deliveries and purchases are paused. Use Receipt History to review or correct existing inventory.</p>
-    @endunless
+    @endif
 
     <p class="inventory-notice inventory-success" role="status" data-inventory-success hidden></p>
     <div class="inventory-notice inventory-warning" data-pending-operation hidden>
@@ -118,11 +122,13 @@
         </div>
     </dialog>
 
+    @if ($canEdit)
     <dialog class="inventory-dialog inventory-drawer" aria-labelledby="receipt-editor-title" data-receipt-editor>
         <header class="inventory-dialog-header">
             <div>
                 <h2 id="receipt-editor-title" tabindex="-1" data-receipt-editor-title></h2>
                 <p data-editor-subtitle></p>
+                <p class="admin-record-note"><span class="project-required">*</span> Required field</p>
             </div>
         </header>
         <form data-receipt-form>
@@ -183,4 +189,5 @@
             </footer>
         </form>
     </dialog>
+    @endif
 </section>

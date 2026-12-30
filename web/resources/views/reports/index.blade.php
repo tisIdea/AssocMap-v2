@@ -44,7 +44,7 @@
         </header>
 
         <div class="workspace-card rp-controls">
-            <nav class="rp-tabs" aria-label="Reports and analytics">
+            <nav class="workspace-tabs" aria-label="Reports and analytics">
                 @foreach ($tabs as $key => $label)
                     <a href="{{ $url(['tab' => $key]) }}" @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
                 @endforeach

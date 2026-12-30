@@ -5,11 +5,11 @@
     <div class="membership-workspace">
     <x-membership-hero :title="$canSchedule ? 'Schedule association meetings' : 'Association meetings'"
         :description="$canSchedule ? 'Schedule meetings and indicate whether they qualify for membership.' : 'Record and finalize attendance after a scheduled meeting begins.'">
-        <a href="{{ route('member.associations.show', $association) }}">Back to {{ $association->name }}</a>
+        <a class="workspace-button workspace-button-secondary" href="{{ route('member.associations.show', $association) }}">Back to {{ $association->name }}</a>
     </x-membership-hero>
     <x-admin.feedback />
     <div class="grid min-w-0 items-start gap-6 {{ ($canSchedule || $selected) ? 'lg:grid-cols-12' : '' }}">
-    <p class="lg:col-span-12"><a href="{{ route('member.workspace.schedules') }}">View schedule calendar</a></p>
+    <p class="lg:col-span-12"><a class="workspace-button workspace-button-secondary" href="{{ route('member.workspace.schedules') }}">View schedule calendar</a></p>
     @if ($canSchedule)
     <form data-workflow-form method="POST" action="{{ route('member.meetings.schedule', $association) }}" class="workspace-card admin-record-panel admin-project-form lg:col-span-5">
         @csrf
@@ -127,7 +127,7 @@
                     </div>
                     <span class="rounded-full bg-[#ebf2fc] px-3 py-1 text-xs font-semibold text-[#00274e]">{{ \App\Services\AssociationMeetings::statusLabel($meeting->status, $meeting->starts_at) }}</span>
                     @if ($canRecordAttendance && $meeting->status !== 'cancelled')
-                        <a class="min-w-0 break-words font-semibold text-blue-800" href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}" aria-label="Manage {{ $meeting->title }}">Manage meeting</a>
+                        <a class="workspace-button workspace-button-secondary min-w-0 break-words" href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}" aria-label="Manage {{ $meeting->title }}">Manage meeting</a>
                     @endif
                 </li>
             @empty

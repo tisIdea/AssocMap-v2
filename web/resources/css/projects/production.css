@@ -33,9 +33,6 @@
 .project-production [data-harvest-editor] > form { display: flex; flex-direction: column; flex: 1; }
 .project-production [data-harvest-editor] .inventory-dialog-body { flex: 1; align-content: start; }
 .project-production [data-review-facts] dd { overflow-wrap: anywhere; }
-.production-subnav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border-bottom: 1px solid var(--inventory-border); }
-.production-subnav a { padding: .65rem .35rem; color: #0d4d72; border-bottom: 2px solid transparent; }
-.production-subnav a[aria-current="page"] { border-bottom-color: #0d4d72; font-weight: 700; }
 .project-production .inventory-table td small { display: block; }
 .production-harvest-filters { grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)) auto; }
 
@@ -45,7 +42,7 @@
 
 @media (max-width: 680px) {
     .production-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .production-filters .production-actions { grid-column: 1 / -1; }
+    .production-filters .admin-record-actions { grid-column: 1 / -1; }
     .production-actions > .workspace-button { flex: 1 0 auto; }
     .project-production .production-modal { height: fit-content; }
 }

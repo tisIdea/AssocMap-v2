@@ -630,6 +630,9 @@ function initializeInventory(root) {
         historyFetch++;
         if (historyFocus?.isConnected) historyFocus.focus();
     });
+    loadInventory(config.initial);
+    if (!editor) return;
+
     find('close-editor').addEventListener('click', () => editor.close());
     editor.addEventListener('cancel', event => {
         if (submitting) event.preventDefault();
@@ -646,5 +649,4 @@ function initializeInventory(root) {
             event.returnValue = '';
         }
     });
-    loadInventory(config.initial);
 }

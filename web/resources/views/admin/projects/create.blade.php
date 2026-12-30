@@ -47,6 +47,7 @@
                     </li>
                 @endforeach
             </ol>
+            <p class="admin-record-note"><span class="project-required">*</span> Required field</p>
             <div class="approval-messages">
                 <p data-live role="status" aria-live="polite" hidden></p>
                 <div data-errors class="approval-errors" role="alert" tabindex="-1" hidden>
@@ -83,11 +84,11 @@
                     <label><input type="radio" name="source" value="existing"> Select an existing document</label>
                 </fieldset>
                 <div class="approval-upload" data-upload>
-                    <x-admin.project-field name="approval_pdf" label="Browse for approval PDF" type="file"
+                    <x-admin.project-field name="approval_pdf" required label="Browse for approval PDF" type="file"
                         accept=".pdf,application/pdf" help="Digital PDF only. Maximum file size 10 MiB." />
                 </div>
                 <div data-reuse hidden>
-                    <x-admin.project-field name="approval_document_id" label="Existing approval document" type="select">
+                    <x-admin.project-field name="approval_document_id" required label="Existing approval document" type="select">
                         <option value="">Select a document</option>
                     </x-admin.project-field>
                     <p class="admin-record-note" data-source-note></p>
@@ -121,7 +122,7 @@
                     <p><a data-source-link class="admin-record-name" hidden>Download private approval PDF</a></p>
                 @endif
                 <div data-multiple hidden>
-                    <x-admin.project-field name="suggestion" label="Project from the approval" type="select"></x-admin.project-field>
+                    <x-admin.project-field name="suggestion" required label="Project from the approval" type="select"></x-admin.project-field>
                 </div>
                 <p class="approval-note" data-suggestion-status hidden></p>
                 <div class="admin-record-actions" data-manual hidden>
@@ -209,8 +210,8 @@
                 <fieldset class="approval-confirm-options" data-confirm-options>
                     <legend>Confirmation</legend>
                     <label data-intervention hidden><input type="checkbox" name="new_intervention_confirmed"> I verified a separately approved new intervention.</label>
-                    <label><input type="checkbox" name="bfar_approved"> I verified the external BFAR approval for this beneficiary.</label>
-                    <label><input type="checkbox" name="reviewed"> I checked the project details and all allocation lines against the approval document.</label>
+                    <label><input type="checkbox" name="bfar_approved" required> I verified the external BFAR approval for this beneficiary.</label>
+                    <label><input type="checkbox" name="reviewed" required> I checked the project details and all allocation lines against the approval document.</label>
                 </fieldset>
                 <div class="admin-record-actions approval-actions">
                     <button type="button" class="workspace-button workspace-button-secondary" data-action="back">Back</button>

@@ -47,7 +47,7 @@
                 @foreach ($sites as $site)
                     <option value="{{ $site->id }}" data-site="{{ json_encode(Arr::only((array) $site, [
                         'name', 'latitude', 'longitude', 'barangay', 'municipality', 'association', 'project_name',
-                        'project_code', 'status', 'condition', 'installation', 'flags', 'icons',
+                        'project_code', 'status', 'condition', 'flags', 'icons',
                     ]), JSON_THROW_ON_ERROR) }}">{{ $site->name }} · {{ $site->project_code }}</option>
                 @endforeach
             </select>
@@ -56,7 +56,7 @@
             <h3 data-field="name"></h3>
             <dl class="admin-record-facts gis-location-facts">
                 @foreach (['location' => 'Location', 'association' => 'Association', 'project' => 'Project',
-                    'status' => 'Project Status', 'condition' => 'Site Condition', 'installation' => 'Installation Progress',
+                    'status' => 'Project Status', 'condition' => 'Site Condition',
                     'flags' => 'Monitoring Flags'] as $key => $label)
                     <div><dt>{{ $label }}</dt><dd data-field="{{ $key }}"></dd></div>
                 @endforeach

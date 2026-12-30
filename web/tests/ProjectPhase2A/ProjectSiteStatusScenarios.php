@@ -139,9 +139,9 @@ trait ProjectSiteStatusScenarios
         $this->actingAs($this->fo);
         $this->statusPage(['status' => 'Not Started', 'flag' => 'Delayed Start'])
             ->assertSee('Delayed Start · Project-wide')->assertViewHas('sites', fn ($sites) => $sites->total() === 3);
-        $sites->recordInstallation($this->secretary, $project, $first, $this->today, false);
-        $sites->recordInstallation($this->secretary, $project, $first, $this->today, true);
-        $sites->recordInstallation($this->secretary, $project, $second, $this->today, false);
+        $this->legacyInstallation($project, $first, $this->today, $this->today);
+        $this->legacyInstallation($project, $second, $this->today);
+        $sites->setReadiness($this->fo, $project, $second, true, 0, 'Reviewed');
         $this->statusPage(['status' => 'Not Started'])->assertSee('No sites match');
         $this->statusPage(['flag' => 'Delayed Start'])->assertSee('No sites match');
         $issues = app(Issues::class);
@@ -159,6 +159,8 @@ trait ProjectSiteStatusScenarios
         self::assertSame('Ready', $rows[$second->id]->condition);
         self::assertSame('Damaged', $rows[$first->id]->condition);
         self::assertSame('In Preparation', $rows[$third->id]->status);
+        self::assertSame('Not Ready', $rows[$third->id]->condition);
+        self::assertSame(1, $page->viewData('stats')->ready);
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
         foreach (['Completed' => $first, 'In Progress' => $second, 'Not Started' => $third] as $progress => $site) {
             $row = $this->statusPage(['installation' => $progress])->viewData('sites')->sole();
@@ -266,7 +268,7 @@ trait ProjectSiteStatusScenarios
             $site = app(Sites::class)->placePin($this->fo, $project, $this->barangay, sprintf('Farm %02d', $number), 123.91, 10.3);
         }
         $sites = app(Sites::class);
-        $sites->recordInstallation($this->secretary, $project, $site, $this->today, false);
+        $this->legacyInstallation($project, $site, $this->today);
         $issues = app(Issues::class);
         $issue = $issues->report($this->fo, $project, 'site', 'Private damage', $this->today, 'Synthetic', ['site_id' => $site]);
         $sites->flagDamage($this->fo, $project, $site, $issue, $this->today, 'Synthetic');
@@ -290,7 +292,8 @@ trait ProjectSiteStatusScenarios
         self::assertStringContainsString('q=farm', $records->nextPageUrl());
         $this->get($records->nextPageUrl())->assertOk()->assertSee('Farm 27')->assertDontSee('Farm 25');
         self::assertSame($site->id, $this->statusPage(['condition' => 'Damaged'])->viewData('sites')->sole()->id);
-        self::assertSame(26, $this->statusPage(['condition' => 'Ready'])->viewData('sites')->total());
+        self::assertSame(26, $this->statusPage(['condition' => 'Not Ready'])->viewData('sites')->total());
+        self::assertSame(0, $this->statusPage(['condition' => 'Ready'])->viewData('sites')->total());
         foreach ([$project->project_name, $project->project_code, $this->association->name, $this->barangay->name, $this->barangay->municipality->name] as $term) {
             self::assertSame(27, $this->statusPage(['q' => $term])->viewData('sites')->total());
         }

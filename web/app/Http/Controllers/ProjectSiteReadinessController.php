@@ -24,13 +24,13 @@ class ProjectSiteReadinessController extends Controller
             }
 
             $installation = ProjectInstallation::query()->whereColumn('site_id', 'project_sites.id');
-            $sites = $project->sites()->whereNull('archived_at')->select(['id', 'name', 'verified_on'])
+            $sites = $project->sites()->whereNull('archived_at')->select(['id', 'name', 'verified_on', 'production_ready'])
                 ->selectSub((clone $installation)->selectRaw('min(started_on)'), 'installation_started_on')
                 ->selectSub($installation->selectRaw('max(completed_on)'), 'installation_completed_on')
                 ->withExists(['damageReports as damaged' => fn ($damage) => $damage->whereNull('cleared_at')])
                 ->orderBy('id')->paginate(20)->through(fn ($site) => (object) [
                     'id' => $site->id, 'name' => $site->name, 'damaged' => $site->damaged,
-                    'readiness' => $site->damaged ? 'damaged' : 'ready', 'readiness_reason' => null,
+                    'readiness' => $site->damaged ? 'damaged' : ($site->production_ready ? 'ready' : 'not_ready'), 'readiness_reason' => null,
                     'installation_started_on' => $site->installation_started_on,
                     'installation_completed_on' => $site->installation_completed_on,
                     'verified_on' => $site->verified_on?->toDateString(),

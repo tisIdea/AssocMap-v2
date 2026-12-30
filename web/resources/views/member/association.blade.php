@@ -71,11 +71,15 @@
         </dialog>
     @endif
 
+    @if ($attentionPages && $attentionPages->total())
+        <x-dashboard-attention :attention="$attentionPages->getCollection()" :pending-count="$attentionPages->total()" :attention-pages="$attentionPages" />
+    @endif
+
     <div class="field-dashboard-details">
         <section class="workspace-card" aria-labelledby="association-projects">
             <header class="field-dashboard-panel-heading">
                 <h2 id="association-projects">Project Overview</h2>
-                <a class="field-dashboard-panel-link" href="{{ $projectsUrl }}">View All Projects</a>
+                <a class="workspace-button workspace-button-secondary field-dashboard-panel-link" href="{{ $projectsUrl }}">View All Projects</a>
             </header>
             @if ($projects->isEmpty())
                 <p class="admin-record-empty">No projects have been registered for this association.</p>
@@ -88,7 +92,7 @@
                                 <th scope="row">{{ $project->project_name }}</th>
                                 <td class="field-dashboard-detail">{{ $project->commodity?->name ?? 'Unavailable' }}</td>
                                 <td><x-admin.status :active="$project->workflow_status === ProjectStatus::Ongoing">{{ $project->implementation_status }}</x-admin.status></td>
-                                <td><a href="{{ route('member.projects.show', $project) }}" aria-label="View Details for {{ $project->project_name }}">View Details</a></td>
+                                <td><a class="workspace-button workspace-button-secondary" href="{{ route('member.projects.show', $project) }}" aria-label="View Details for {{ $project->project_name }}">View Details</a></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -98,7 +102,7 @@
         <section class="workspace-card" aria-labelledby="upcoming-heading">
             <header class="field-dashboard-panel-heading">
                 <h2 id="upcoming-heading">Upcoming Activities</h2>
-                <a class="field-dashboard-panel-link" href="{{ route('member.activities', $association) }}">All Activities</a>
+                <a class="workspace-button workspace-button-secondary field-dashboard-panel-link" href="{{ route('member.activities', $association) }}">All Activities</a>
             </header>
             <ul class="field-dashboard-activities">
                 @forelse ($upcoming as $activity)
@@ -119,7 +123,7 @@
     <section class="workspace-card" aria-labelledby="officers-heading">
         <header class="field-dashboard-panel-heading">
             <h2 id="officers-heading">Association Officers</h2>
-            <a class="field-dashboard-panel-link" href="{{ $roster }}">View All Members</a>
+            <a class="workspace-button workspace-button-secondary field-dashboard-panel-link" href="{{ $roster }}">View All Members</a>
         </header>
         @include('member.officer-list')
     </section>

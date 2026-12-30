@@ -6,6 +6,7 @@ AssocMap needs to track what BFAR approved, what each association received, and 
 
 ## What Changes
 
+- Give current officers and members read access to installation history, inventory, receipts, harvests and transactions for their own association. Keep recording, review and evidence permissions separate.
 - Match approved interventions by association, commodity, and production system and retain each provision's source.
 - Prepare assisted approval-review suggestions from digital PDFs. Allow authorized staff to review one document across its beneficiary schedules before confirming each association's allocations.
 - Store dated receipt lines and per-unit production cycles. Track harvests, verified finances, issues and site damage independently.
@@ -23,3 +24,7 @@ AssocMap needs to track what BFAR approved, what each association received, and 
 ## Impact
 
 The pending Laravel migrations, Eloquent models and policies establish the backend foundation. The phased follow-up covers workflow services, HTTP entry points, integration tests, and the interface. The approved requirements are in [project-workflow.md](../../../docs/project-workflow.md).
+
+## Site readiness
+
+Replace installation entry with assigned Field Officer site readiness. Preserve legacy history and ongoing harvests. Require verification of every existing site before new stocking or registration.

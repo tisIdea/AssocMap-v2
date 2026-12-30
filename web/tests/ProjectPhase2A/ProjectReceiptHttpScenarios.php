@@ -114,10 +114,11 @@ trait ProjectReceiptHttpScenarios
         $this->actingAs($this->otherSecretary)->getJson($url)->assertNotFound();
         $this->postJson($url, $this->receiptPayload())->assertNotFound();
         $this->actingAs($this->formerFo)->getJson("/projects/{$project->id}/inputs")->assertForbidden();
-        $this->actingAs($this->formerSecretary)->getJson($url)->assertNotFound();
+        $this->actingAs($this->formerSecretary)->getJson($url)->assertOk()->assertJsonPath('data.0.quantity', '100.000');
         $this->actingAs($treasurer)->postJson("/projects/{$project->id}/inputs/additional", [])->assertForbidden();
         $this->postJson($url, $this->receiptPayload())->assertNotFound();
-        $this->getJson($url)->assertNotFound();
+        $this->getJson($url.'?workspace=1')->assertOk()->assertJsonPath('data.0.can_correct', false)
+            ->assertJsonMissingPath('data.0.fallback_reason')->assertJsonMissingPath('data.0.correction_reason');
 
         app(Stocking::class)->record($treasurer, $project, $unit, $input, $this->today, 20, 'Synthetic');
         $feed = app(InputReceipts::class)->recordAdditional(

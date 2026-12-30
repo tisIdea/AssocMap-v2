@@ -1,9 +1,18 @@
 @extends('layouts.admin')
+@use('App\Models\AccountRole')
 
 @section('title', 'System Users')
 
 @section('content')
-    <x-admin.page-header title="System Users" description="Review account access and association affiliations.">
+    @php
+        $officersOnly = ($filters['role'] ?? null) === AccountRole::FieldOfficer->value;
+    @endphp
+    <x-admin.page-header title="System Users" :description="$officersOnly ? 'Review current and scheduled Field Officer assignments.' : 'Review account access and association affiliations.'">
+        @if ($officersOnly)
+            <a class="workspace-button workspace-button-secondary" href="{{ route('admin.workspace.users') }}">All system users</a>
+        @else
+            <a class="workspace-button workspace-button-secondary" href="{{ route('admin.workspace.users', ['role' => AccountRole::FieldOfficer->value]) }}">Field Officer assignments</a>
+        @endif
         <a class="workspace-button" href="{{ route('admin.invitations.index') }}">Staff Invitations</a>
     </x-admin.page-header>
     <x-admin.feedback heading="Please review your request." />
@@ -38,10 +47,10 @@
             <a class="workspace-button workspace-button-secondary" href="{{ route('admin.workspace.users') }}">Reset</a>
         </form>
 
-        <x-admin.record-table label="System user accounts" class="user-table">
+        <x-admin.record-table label="System user accounts" class="user-table system-accounts-table">
             <thead><tr>
                 <th scope="col">User</th><th scope="col">Account role</th><th scope="col">Association</th>
-                <th scope="col">Association role</th>
+                <th scope="col">{{ $officersOnly ? 'Assignments' : 'Association role' }}</th>
                 <th scope="col">Status</th><th scope="col">Actions</th>
             </tr></thead>
             <tbody>
@@ -50,6 +59,7 @@
                         $self = $user->is(auth()->user());
                         $status = $user->status->value;
                         $assigned = $user->coverage->isNotEmpty();
+                        $fieldOfficer = $user->role === AccountRole::FieldOfficer;
                         $action = ! $enabled || $self || $assigned ? null : ($user->is_active ? 'Deactivate' : ($user->canBeReactivated() ? 'Reactivate' : null));
                         $role = $roles[$user->role->value];
                         $association = implode(', ', $user->affiliations) ?: '—';
@@ -64,15 +74,30 @@
                         </th>
                         <td data-label="Account role">{{ $role }}</td>
                         <td data-label="Association">{{ $association }}</td>
-                        <td data-label="Association role">{{ $associationRole ?: '—' }}</td>
+                        @if ($officersOnly)
+                            <td data-label="Assignments">
+                                {{ count($user->affiliations) }} current
+                                <span class="admin-record-note block">{{ $user->coverage->count() - count($user->affiliations) }} scheduled</span>
+                            </td>
+                        @else
+                            <td data-label="Association role">{{ $associationRole ?: '—' }}</td>
+                        @endif
                         <td class="user-state"><x-admin.status :active="$user->is_active" class="user-{{ $status }}">{{ ucfirst($status) }}</x-admin.status></td>
                         <td>
                             <div class="user-actions">
+                                @if ($fieldOfficer)
+                                    <button type="button" data-user-open="assignments-{{ $user->id }}" class="workspace-button workspace-button-secondary"
+                                        aria-haspopup="dialog" aria-controls="assignments-{{ $user->id }}"
+                                        aria-label="View assignments for {{ $user->display_name }}">View assignments</button>
+                                @endif
                                 <button type="button" data-user-open="details-{{ $user->id }}" class="workspace-button workspace-button-secondary">{{ $assigned ? 'View & reassign' : 'View details' }}</button>
                                 @if ($action)
                                     <button type="button" data-user-open="confirm-{{ $user->id }}" class="workspace-button user-{{ strtolower($action) }}">{{ $action }}</button>
                                 @endif
                             </div>
+                            @if ($fieldOfficer)
+                                @include('workspaces.user-assignments')
+                            @endif
                             <dialog class="admin-area-dialog user-drawer" id="details-{{ $user->id }}" aria-labelledby="name-{{ $user->id }}">
                                 <header class="admin-area-dialog-heading">
                                     <h2 id="name-{{ $user->id }}">User details</h2>

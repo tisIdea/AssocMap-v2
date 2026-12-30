@@ -277,8 +277,7 @@ trait ProjectContinuationHttpScenarios
     public function test_status_http_suspension_resumption_and_eligibility_follow_stocking_history(): void
     {
         [$project, $input, $unit, $treasurer, $otherUnit, $site] = $this->production();
-        app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->yesterday, false);
-        app(Sites::class)->recordInstallation($this->secretary, $project, $site, $this->yesterday, true);
+        $this->legacyInstallation($project, $site, $this->yesterday, $this->yesterday);
         $url = "/projects/{$project->id}/status";
         $suspend = $this->statusPayload($project);
         $resume = $this->statusPayload($project, 'Reviewed', true);

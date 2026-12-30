@@ -7,6 +7,7 @@ use App\Models\ProjectStatus;
 use App\Models\User;
 use App\Services\AssociationMeetings;
 use App\Services\MembershipApplications;
+use App\Services\Project\Units;
 use App\Support\UuidRecord;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,6 +59,10 @@ trait MemberDashboardScenarios
         self::assertFalse((bool) $this->association->fresh()->membership_applications_open);
         $this->assertDatabaseHas('membership_applications', ['id' => $id, 'status' => 'submitted']);
         $this->patchJson($url, ['open' => 'bad'])->assertJsonValidationErrors('open');
+        $pending = route('field-officer.workspace.member-applications', ['association' => $this->association->id, 'status' => 'submitted']);
+        $this->actingAs($this->fo)->get(route('field-officer.index'))->assertOk()->assertSee($pending)->assertDontSee('pending@example.test');
+        $this->get($pending)->assertOk();
+        $this->actingAs($this->formerFo)->get(route('field-officer.index'))->assertOk()->assertDontSee($pending);
     }
 
     public function test_member_dashboard_project_and_manila_activity_previews(): void
@@ -101,6 +106,90 @@ trait MemberDashboardScenarios
 
         $this->actingAs($this->otherSecretary)->get(route('member.index'))->assertOk()->assertViewHas('upcomingCount', 0)
             ->assertDontSee($project->project_name)->assertDontSee('Officer planning')->assertViewHas('memberCount', 1);
+    }
+
+    public function test_dashboard_attention_follows_receipts_attendance_and_current_assignments(): void
+    {
+        $project = $this->approve();
+        $meeting = $this->membershipMeeting([], 1);
+        $this->membershipMeeting([], 2, true);
+        $home = route('member.index');
+        $reviews = route('field-officer.index', ['attention' => 'all']);
+        $this->actingAs($this->secretary)->get($home)->assertOk()->assertSee('Outstanding delivery receipts')
+            ->assertSee(route('member.meetings', ['association' => $this->association, 'meeting' => $meeting]))
+            ->assertDontSee('Qualifying meeting 2');
+        $this->actingAs($this->formerSecretary)->get($home)->assertOk()
+            ->assertDontSee('Outstanding delivery receipts')->assertDontSee('Meeting attendance');
+
+        $url = $this->receiptUrl($project, $this->input($project));
+        $receipt = $this->actingAs($this->secretary)->postJson($url, ['quantity' => '5100'] + $this->receiptPayload())
+            ->assertCreated()->json('id');
+        $this->get($home)->assertDontSee('Outstanding delivery receipts');
+        $this->actingAs($this->formerFo)->get($reviews)->assertOk()->assertDontSee('Excess delivery');
+        $this->actingAs($this->fo)->get($reviews)->assertOk()->assertSee('Excess delivery')
+            ->assertSee(route('field-officer.projects.show', ['project' => $project, 'tab' => 'inputs']));
+        $this->postJson("$url/$receipt/actions/return_excess", $this->inventoryChange(['reason' => 'Check quantity']))->assertCreated();
+        $this->get($reviews)->assertDontSee('Excess delivery');
+        $this->actingAs($this->secretary)->get($home)->assertOk()->assertSee('Excess delivery')->assertSee('Returned');
+        $this->actingAs($this->otherSecretary)->get($home)->assertOk()->assertDontSee('Excess delivery');
+    }
+
+    public function test_dashboard_attention_groups_planned_units_by_site_until_inspection(): void
+    {
+        $project = $this->approve();
+        $site = $this->pin($project);
+        $units = app(Units::class);
+        $unit = $units->create($this->fo, $project, $site, 'North cage', 'cage');
+        $link = route('field-officer.projects.show', ['project' => $project, 'tab' => 'sites', 'section' => 'units', 'site' => $site]);
+        $this->actingAs($this->fo)->get(route('field-officer.index'))->assertOk()->assertSee($link);
+        $this->get($link)->assertOk();
+        $units->inspect($this->fo, $project, $site, $unit, $this->today, 'Ready');
+        $this->get(route('field-officer.index'))->assertOk()->assertDontSee('Production unit inspection');
+    }
+
+    public function test_dashboard_attention_shows_returned_loss_only_to_its_reporter(): void
+    {
+        [$project, $cycle, $treasurer, $url, $data] = $this->lossFixture();
+        $reporter = $this->formerSecretary;
+        $id = $this->actingAs($reporter)->postJson($url, $data)->assertCreated()->json('id');
+        $this->actingAs($this->fo)->postJson("$url/actions/return", $this->lossDecision($cycle, $id))->assertNoContent();
+        $link = route('member.projects.show', ['project' => $project, 'tab' => 'production', 'cycle' => $cycle, 'harvest_view' => 'harvests']);
+        $this->actingAs($treasurer)->get(route('member.index'))->assertOk()->assertDontSee('Correct report');
+        $this->actingAs($reporter)->get(route('member.index'))->assertOk()->assertSee('Correct report')->assertSee($link);
+        $this->get($link)->assertOk()->assertSee('Correct and resubmit');
+    }
+
+    public function test_dashboard_attention_groups_financial_reviews_and_routes_returns_to_the_treasurer(): void
+    {
+        [$project, , $treasurer, $harvest] = $this->financeHarvest();
+        $sales = $this->financeHarvestUrl($project, $harvest).'/sales';
+        $id = $this->actingAs($treasurer)->postJson($sales, $this->salePayload('10'))->assertCreated()->json('id');
+        $this->postJson($sales, $this->salePayload('15'))->assertCreated();
+        $reviews = route('field-officer.index', ['attention' => 'all']);
+        $link = route('field-officer.projects.show', ['project' => $project, 'tab' => 'finance', 'finance_type' => 'sales', 'finance_view' => 'pending']);
+        $this->actingAs($this->fo)->get($reviews)->assertOk()->assertSee($link)
+            ->assertViewHas('attention', fn ($items) => $items->where('task', 'Harvest sales')->count() === 1);
+        $this->get($link)->assertOk()->assertSee('Review pending');
+        $this->postJson($this->financeUrl($project)."/sales/$id/review",
+            ['decision' => 'return', 'reason' => 'Check weight'] + $this->reviewPayload($id))->assertNoContent();
+        $this->actingAs($treasurer)->get(route('member.index'))->assertOk()->assertSee('Harvest sales')->assertSee('Returned')
+            ->assertSee(route('member.projects.show', ['project' => $project, 'tab' => 'finance', 'finance_type' => 'sales']));
+        $this->actingAs($this->secretary)->get(route('member.index'))->assertOk()->assertDontSee('Harvest sales');
+        $this->actingAs($this->formerFo)->get($reviews)->assertOk()->assertDontSee('Harvest sales');
+    }
+
+    public function test_member_dashboard_roster_age_changes_at_manila_midnight_without_exposing_birth_date(): void
+    {
+        $birthday = today('Asia/Manila')->addDay();
+        $birthDate = $birthday->copy()->subYears(28)->toDateString();
+        $this->membershipRecord($this->association, ['first_name' => 'Birthday', 'birth_date' => $birthDate]);
+        $url = route('member.associations.roster', ['association' => $this->association, 'q' => 'Birthday']);
+
+        $this->travelTo($birthday->copy()->subSecond());
+        $this->actingAs($this->secretary)->get($url)->assertOk()
+            ->assertSee('data-label="Age">27</td>', false)->assertDontSee($birthDate)->assertDontSee('Archived members');
+        $this->travelTo($birthday);
+        $this->get($url)->assertOk()->assertSee('data-label="Age">28</td>', false)->assertDontSee($birthDate);
     }
 
     public function test_member_dashboard_roster_filters_end_dates_and_privacy(): void

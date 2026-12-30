@@ -150,7 +150,7 @@ final class Harvests
     public function history(User $actor, Project $project, ProjectProductionCycle $cycle, ?ProjectHarvest $harvest = null, bool $workspace = false): Paginator|ProjectHarvest
     {
         return DB::transaction(function () use ($actor, $project, $cycle, $harvest, $workspace) {
-            [$actor, $project] = $this->scoped($actor, $project, 'recordHarvest');
+            [$actor, $project] = $this->scoped($actor, $project);
             $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
             $fields = ['id', 'kind', 'harvest_date', 'quantity', 'unit', 'weight_basis', 'loss_issue_id', 'voided_at'];
@@ -159,12 +159,12 @@ final class Harvests
                 return $query->orderByDesc('harvest_date')->orderByDesc('id')->simplePaginate(25, $fields);
             }
 
-            $fields = [...$fields, 'remarks', 'submitted_at'];
+            $fields = [...$fields, 'project_id', 'remarks', 'submitted_at'];
             if ($actor->recognizedRole() === AccountRole::Admin) {
                 $fields = [...$fields, 'recorded_by', 'covered_role', 'fallback_reason', 'voided_by', 'void_reason'];
             }
 
-            $record = $query->findOrFail($this->recordId($harvest), $fields);
+            $record = $query->findOrFail($this->recordId($harvest), $fields)->makeHidden('project_id');
             if ($workspace) {
                 $record->setAttribute('finance', $this->finances->harvestAllocation($actor, $project, $record));
             }
@@ -183,7 +183,7 @@ final class Harvests
     public function documentedLoss(User $actor, Project $project, ProjectProductionCycle $cycle, bool $workspace = false): ?ProjectIssue
     {
         return DB::transaction(function () use ($actor, $project, $cycle, $workspace) {
-            [$actor, $project] = $this->scoped($actor, $project, 'recordHarvest');
+            [$actor, $project] = $this->scoped($actor, $project);
             $this->status->ensure($actor, $project, 'history');
 
             return $this->lockedCycle($project, $cycle)->issues()->whereIn('loss_state', ['pending', 'returned', 'confirmed', 'legacy_closed'])->latest('submitted_at')
@@ -210,9 +210,7 @@ final class Harvests
                 $partials = (clone $active)->where('kind', ProjectHarvestKind::Partial);
                 $data['partial_count'] = $partials->count();
                 $data['baseline_kg'] = $cycle->expected_kg;
-                if ($actor->can('recordHarvest', $project)) {
-                    $data['latest_partial_on'] = $partials->max('harvest_date');
-                }
+                $data['latest_partial_on'] = $partials->max('harvest_date');
             }
 
             return $data;

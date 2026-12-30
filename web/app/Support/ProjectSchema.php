@@ -12,6 +12,25 @@ final class ProjectSchema
         return self::remember(__FUNCTION__, fn (): bool => Schema::hasTable('projects'));
     }
 
+    public static function lossReviewAvailable(): bool
+    {
+        return self::remember(__FUNCTION__, fn (): bool => Schema::hasColumn('project_issues', 'loss_state')
+            && Schema::hasTable('project_production_cycles'));
+    }
+
+    public static function inventoryReviewAvailable(): bool
+    {
+        return self::remember(__FUNCTION__, fn (): bool => Schema::hasColumn('project_input_receipts', 'excess_status')
+            && Schema::hasTable('project_audit_logs'));
+    }
+
+    public static function financeReviewAvailable(): bool
+    {
+        return self::remember(__FUNCTION__, fn (): bool => Schema::hasTable('project_finance_changes')
+            && Schema::hasTable('project_harvest_uses') && Schema::hasTable('project_expenses')
+            && Schema::hasTable('project_harvest_sales') && Schema::hasTable('project_audit_logs'));
+    }
+
     public static function meetingsAvailable(): bool
     {
         return self::remember(__FUNCTION__, fn (): bool => Schema::hasTable('association_meetings')

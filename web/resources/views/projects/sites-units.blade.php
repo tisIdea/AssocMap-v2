@@ -4,8 +4,7 @@
         'installations' => route('projects.sites.installations', [$project, 'SITE_ID'], false),
         'units' => route('projects.sites.units', [$project, 'SITE_ID'], false),
         'inspections' => route('projects.sites.units.inspections', [$project, 'SITE_ID', 'UNIT_ID'], false),
-        'start' => route('projects.sites.installations.start', [$project, 'SITE_ID'], false),
-        'complete' => route('projects.sites.installations.complete', [$project, 'SITE_ID'], false),
+        'readiness' => route('projects.sites.production-readiness', [$project, 'SITE_ID'], false),
         'register' => route('projects.sites.units.store', [$project, 'SITE_ID'], false),
         'inspect' => route('projects.sites.units.inspect', [$project, 'SITE_ID', 'UNIT_ID'], false),
         'retire' => route('projects.sites.units.retire', [$project, 'SITE_ID', 'UNIT_ID'], false),
@@ -21,8 +20,8 @@
     data-project-name="{{ $project->project_name }}" data-commodity="{{ $project->commodity?->name }}"
     data-system="{{ $project->production_system }}" data-actor="{{ trim($actor->first_name.' '.$actor->last_name) }}">
     <header class="site-workspace-bar" data-site-controls hidden>
-        <nav class="admin-record-tabs" aria-label="Sites &amp; Units views">
-            <a href="?tab=sites&amp;section=installation" data-site-view="installation">Installation</a>
+        <nav class="workspace-tabs" aria-label="Sites &amp; Units views">
+            <a href="?tab=sites&amp;section=readiness" data-site-view="readiness">Site Readiness</a>
             <a href="?tab=sites&amp;section=units" data-site-view="units">Production Units</a>
         </nav>
         <div class="site-picker">
@@ -38,19 +37,19 @@
     <p data-site-state role="status">Loading project sites…</p>
     <button type="button" data-site-reload class="workspace-button workspace-button-secondary" hidden>Reload workspace</button>
 
-    <section class="site-workspace-content" data-installation-view hidden>
-        <section class="inventory-panel site-record" aria-labelledby="installation-progress-title">
+    <section class="site-workspace-content" data-readiness-view hidden>
+        <section class="inventory-panel site-record" aria-labelledby="site-readiness-title">
             <header class="inventory-heading">
-                <div><h2 id="installation-progress-title">Installation Progress</h2><p data-installation-site></p></div>
-                <div class="inventory-actions" data-installation-actions></div>
+                <div><h2 id="site-readiness-title">Site Readiness</h2><p data-readiness-site></p></div>
+                <div class="inventory-actions" data-readiness-actions></div>
             </header>
-            <dl class="inventory-metrics site-facts" data-installation-facts></dl>
+            <dl class="inventory-metrics site-facts" data-readiness-facts></dl>
+            <p data-readiness-guidance></p>
         </section>
-        <p class="inventory-notice inventory-info">Existing usable sites can proceed directly to production unit registration.</p>
-        <section class="inventory-panel" data-installation-history hidden>
-            <header><h3>Installation History</h3><p>Newest event dates first</p></header>
+        <details class="inventory-panel" data-installation-history hidden>
+            <summary>Installation History</summary>
             <div data-installation-rows></div>
-        </section>
+        </details>
     </section>
 
     <section class="site-workspace-content" data-unit-view hidden>
@@ -71,7 +70,7 @@
                             @endforeach
                         </select>
                     </label>
-                    <button type="submit" class="workspace-button workspace-button-secondary">Apply filters</button>
+                    <button type="submit" class="workspace-button">Apply filters</button>
                 </form>
             </header>
             <div data-unit-rows aria-live="polite"></div>
@@ -103,14 +102,9 @@
             <div class="inventory-dialog-body">
                 <div class="inventory-notice inventory-error" id="site-form-errors" tabindex="-1" role="alert" hidden></div>
                 <dl class="inventory-metrics inventory-form-summary" data-editor-facts></dl>
-                <fieldset data-editor-installation hidden disabled>
-                    <label>Actual event date<input name="event_on" type="date" min="0001-01-01" max="{{ $today }}" required></label>
-                </fieldset>
-                <fieldset data-editor-fallback hidden disabled>
-                    <label>Why is the Secretary unavailable?<textarea name="fallback_reason" maxlength="2000" rows="2" required></textarea></label>
-                </fieldset>
-                <fieldset data-editor-fo hidden disabled>
-                    <label>Why is the assigned Field Officer unavailable?<textarea name="fo_unavailable_reason" maxlength="2000" rows="2" required></textarea></label>
+                <fieldset data-editor-readiness hidden disabled>
+                    <label>Site findings<textarea name="site_findings" maxlength="2000" rows="3" required></textarea></label>
+                    <label class="inventory-confirm"><input type="checkbox" required>I confirm this site assessment.</label>
                 </fieldset>
                 <fieldset data-editor-registration hidden disabled>
                     <label>Unit label<input name="label" maxlength="100" required></label>
@@ -133,7 +127,7 @@
     </dialog>
 
     <noscript>
-        <p>Enable JavaScript to select a site and use installation and inspection actions.</p>
+        <p>Enable JavaScript to select a site and review site readiness and production units.</p>
         @include('projects.overview-records')
     </noscript>
 </section>

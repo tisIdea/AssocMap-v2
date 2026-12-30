@@ -5,7 +5,7 @@
             <div><dt>Category</dt><dd>{{ Str::headline($issue['category']) }}</dd></div>
             <div><dt>Incident date</dt><dd>{{ $issue['incident_on']->format('M j, Y') }}</dd></div>
             @if (isset($issue['loss_state']))
-                <div><dt>Loss review</dt><dd><a class="admin-record-name" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'cycle' => $issue['cycle_id'], 'harvest_view' => 'harvests']) }}#cycle-harvests">{{ Str::headline($issue['loss_state']) }} · View cycle</a></dd></div>
+                <div><dt>Loss review</dt><dd><a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'production', 'cycle' => $issue['cycle_id'], 'harvest_view' => 'harvests']) }}#cycle-harvests">{{ Str::headline($issue['loss_state']) }} · View cycle</a></dd></div>
             @else
                 <div><dt>Severity</dt><dd>{{ $issue['severity']?->name ?? 'Awaiting assessment' }}</dd></div>
             @endif

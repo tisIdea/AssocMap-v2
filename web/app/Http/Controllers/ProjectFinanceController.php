@@ -77,14 +77,14 @@ final class ProjectFinanceController extends Controller
 
     public function index(Request $request, Project $project, FinanceEntryType $type): JsonResponse
     {
-        $this->authorizeRead($project, 'recordFinance');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->finances->history($request->user('web'), $project, $type)));
     }
 
     public function show(Request $request, Project $project, FinanceEntryType $type, string $entry): JsonResponse
     {
-        $this->authorizeRead($project, 'recordFinance');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->finances->history($request->user('web'), $project, $type, $entry)));
     }
@@ -170,7 +170,7 @@ final class ProjectFinanceController extends Controller
 
     public function summary(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
     {
-        $this->authorizeRead($project, 'view');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->finances->summary($request->user('web'), $project, $cycle)));
     }
@@ -210,10 +210,12 @@ final class ProjectFinanceController extends Controller
         return $type->records($project)->findOrFail($id);
     }
 
-    private function authorizeRead(Project $project, string $ability): void
+    private function authorizeRead(Project $project, ?string $ability = null): void
     {
         abort_if($project->archived_at !== null || Gate::denies('view', $project), 404);
-        Gate::authorize($ability, $project);
+        if ($ability !== null) {
+            Gate::authorize($ability, $project);
+        }
     }
 
     private function run(Closure $action): mixed

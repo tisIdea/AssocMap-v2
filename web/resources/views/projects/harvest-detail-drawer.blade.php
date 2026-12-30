@@ -7,7 +7,7 @@
         @if (isset($tabs['finance']))
             <section class="inventory-notice inventory-info" data-harvest-finance hidden>
                 <p><strong data-harvest-available></strong> available for sale or use</p>
-                <a class="admin-record-name" data-harvest-finance-link>Open Financial Records</a>
+                <a class="workspace-button workspace-button-secondary mt-2" data-harvest-finance-link>Open Financial Records</a>
             </section>
         @endif
         @if ($harvest['admin'])

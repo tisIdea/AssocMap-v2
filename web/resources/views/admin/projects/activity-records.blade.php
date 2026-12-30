@@ -2,7 +2,7 @@
 
 <section class="workspace-card admin-record-panel" id="activity-records" aria-labelledby="activity-records-heading">
     <div class="admin-record-panel-heading"><h2 id="activity-records-heading">Project activity</h2></div>
-    <nav class="admin-record-tabs" aria-label="Monitoring records">
+    <nav class="workspace-tabs mb-4" aria-label="Monitoring records">
         @foreach (['visits' => 'Visits', 'deliveries' => 'Project Inputs', 'trainings' => 'Training', 'harvests' => 'Harvests', 'sales' => 'Sales', 'issues' => 'Issues'] as $key => $label)
             <a href="{{ route('admin.projects.show', ['project' => $project, 'records' => $key]) }}#activity-records"
                 @if ($section === $key) aria-current="page" @endif>{{ $label }}</a>

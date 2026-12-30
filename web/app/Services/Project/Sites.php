@@ -2,23 +2,20 @@
 
 namespace App\Services\Project;
 
-use App\Models\AssociationPosition;
 use App\Models\Barangay;
 use App\Models\Project;
-use App\Models\ProjectInstallation;
 use App\Models\ProjectIssue;
 use App\Models\ProjectSite;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectUnitStatus;
 use App\Models\User;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 final class Sites
 {
     use WorkflowContext;
 
-    public function __construct(private ProjectStatusGuard $status, private FallbackContext $fallback, private AuditLogger $audit) {}
+    public function __construct(private ProjectStatusGuard $status, private AuditLogger $audit) {}
 
     public function placePin(User $actor, Project $project, Barangay|int $barangay, string $name, float $longitude, float $latitude,
         ?string $operationKey = null): ProjectSite
@@ -189,19 +186,33 @@ final class Sites
         });
     }
 
-    public function recordInstallation(User $actor, Project $project, ProjectSite $site, string $eventOn,
-        bool $complete, ?string $fallbackReason = null, ?string $foUnavailableReason = null): ProjectInstallation
+    public function setReadiness(User $actor, Project $project, ProjectSite $site, bool $ready, int $version, string $findings): void
     {
-        return DB::transaction(function () use ($actor, $project, $site, $eventOn, $complete, $fallbackReason, $foUnavailableReason): ProjectInstallation {
-            $actor = $this->actor($actor);
-            $project = $this->project($project);
-            $this->authorize($actor, 'recordInstallation', $project);
-            $context = $this->fallback->forRecording($actor, $project, AssociationPosition::Secretary, $eventOn, $fallbackReason, $foUnavailableReason);
-            $this->status->ensure($actor, $project, 'installation');
+        DB::transaction(function () use ($actor, $project, $site, $ready, $version, $findings) {
+            [$actor, $project] = $this->scoped($actor, $project, 'verifySiteReadiness');
+            $this->ensureApproved($project);
+            $this->status->ensure($actor, $project, 'site_readiness');
             $site = $this->site($project, $site);
+            if ($this->openDamage($site)->exists()) {
+                throw new DomainRuleException('Clear the site damage before verifying readiness.', field: 'readiness_version');
+            }
+            if ($site->readiness_version !== $version || $site->production_ready === $ready) {
+                throw new DomainRuleException('Site readiness changed. Reload the site before making another decision.', field: 'readiness_version');
+            }
 
-            return $this->saveInstallation($actor, $project, $site, $context, $complete);
+            $this->updateReadiness($actor, $project, $site, $ready, $this->text($findings, 'site findings'));
         });
+    }
+
+    private function updateReadiness(User $actor, Project $project, ProjectSite $site, bool $ready, string $findings, ?string $damageId = null): void
+    {
+        $old = $site->only(['production_ready', 'readiness_version']);
+        $new = ['production_ready' => $ready, 'readiness_version' => $site->readiness_version + 1];
+        if (! $site->forceFill($new)->save()) {
+            throw new DomainRuleException('Site readiness could not be saved.');
+        }
+        $this->audit->write($actor, $project, 'site_readiness_changed', $site, now('Asia/Manila')->toDateString(),
+            $findings, $old, $new + ['site_damage_id' => $damageId]);
     }
 
     public function flagDamage(User $actor, Project $project, ProjectSite $site, ProjectIssue $issue, string $incidentOn, string $findings): ProjectSiteDamage
@@ -233,6 +244,8 @@ final class Sites
             $this->audit->write($actor, $project, 'site_damage_flagged', $damage, $incidentOn,
                 new: $damage->only(['site_id', 'issue_id', 'findings']));
 
+            // Invalidate pending decisions even if the site was already Not Ready.
+            $this->updateReadiness($actor, $project, $site, false, $damage->findings, $damage->id);
             $ready = $site->units()->where('status', ProjectUnitStatus::Ready)->orderBy('id')->lockForUpdate()->get();
             foreach ($ready as $unit) {
                 $unit->forceFill(['status' => ProjectUnitStatus::Planned])->save();
@@ -267,31 +280,5 @@ final class Sites
             $this->audit->write($actor, $project, 'site_damage_cleared', $damage, $inspectedOn,
                 old: ['cleared' => false], new: ['cleared' => true, 'findings' => $findings]);
         });
-    }
-
-    private function saveInstallation(User $actor, Project $project, ProjectSite $site, array $context, bool $complete): ProjectInstallation
-    {
-        $eventOn = $context['event_on'];
-        $start = ProjectInstallation::query()->where('site_id', $site->id)->whereNull('completed_on')->value('started_on')?->toDateString();
-        $finished = ProjectInstallation::query()->where('site_id', $site->id)->whereNotNull('completed_on')->exists();
-        if ($finished || ($complete && ($start === null || $eventOn < $start)) || (! $complete && $start !== null)) {
-            throw new DomainRuleException('Installation can start once and completion must follow its recorded start.');
-        }
-
-        $installation = new ProjectInstallation;
-        $installation->forceFill($context + [
-            'project_id' => $project->id, 'site_id' => $site->id,
-            'started_on' => $start ?? $eventOn, 'completed_on' => $complete ? $eventOn : null,
-        ])->save();
-        if (! $complete && ($project->actual_start_date === null || $eventOn < $project->actual_start_date->toDateString())) {
-            $project->actual_start_date = $eventOn;
-            $project->save();
-        }
-        $this->audit->write($actor, $project, $complete ? 'installation_completed' : 'installation_started',
-            $installation, $eventOn, $context['fallback_reason'],
-            new: Arr::only($installation->attributesToArray(), ['started_on', 'completed_on', 'covered_role']),
-            capacity: AssociationPosition::Secretary);
-
-        return $installation;
     }
 }

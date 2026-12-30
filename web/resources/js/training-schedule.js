@@ -17,9 +17,6 @@ document.querySelectorAll('[data-training-close]').forEach((button) => {
 
 const trainingList = document.querySelector('[data-training-list]');
 if (trainingList) {
-    const tabs = document.querySelector('.project-training-tabs');
-    const active = tabs.querySelector('[aria-current="page"]');
-    tabs.scrollLeft = active.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
     const detail = trainingList.querySelector('[data-training-detail]');
     const loading = trainingList.querySelector('[data-training-loading]');
     const filters = trainingList.querySelector('form[role="search"]');

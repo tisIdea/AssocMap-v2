@@ -4,7 +4,7 @@
 @section('workspace-current-route', 'member.workspace.schedules')
 
 @section('content')
-    <p><a href="{{ route('member.workspace.schedules') }}">Back to Schedules</a></p>
+    <p><a class="workspace-button workspace-button-secondary" href="{{ route('member.workspace.schedules') }}">Back to Schedules</a></p>
     @isset($project)
         <h1>{{ $project->project_name }}</h1>
     @endisset
@@ -15,7 +15,7 @@
             @include('projects.input-progress', ['record' => $input])
             @include('projects.input-receipts', ['canEditReceipts' => false])
             @if ($canViewBatch)
-                <p><a href="{{ route('projects.inputs', ['project' => $project, 'batch' => $input->input_batch_id]) }}">Open delivery batch</a></p>
+                <p><a class="workspace-button workspace-button-secondary" href="{{ route('projects.inputs', ['project' => $project, 'batch' => $input->input_batch_id]) }}">Open delivery batch</a></p>
             @endif
             @if ($pendingReceiptCount > 0)
                 <p>{{ $pendingReceiptCount }} {{ Str::plural('submission', $pendingReceiptCount) }} awaiting Field Officer confirmation.</p>
@@ -43,7 +43,7 @@
                 @if ($training->location)<div><dt>Location</dt><dd>{{ $training->location }}</dd></div>@endif
             </dl>
             @if ($canRecordAttendance)
-                <a href="{{ route('member.training-attendance', ['project' => $project, 'training' => $training->id]) }}">Training attendance</a>
+                <a class="workspace-button workspace-button-secondary" href="{{ route('member.training-attendance', ['project' => $project, 'training' => $training->id]) }}">Training attendance</a>
             @endif
         @endisset
         @isset($meeting)
@@ -53,7 +53,7 @@
             <p>{{ \App\Services\AssociationMeetings::statusLabel($meeting->status, $meeting->starts_at) }}</p>
             @if ($meeting->location)<p>{{ $meeting->location }}</p>@endif
             @if ($canManageMeeting)
-                <a href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage meeting</a>
+                <a class="workspace-button workspace-button-secondary" href="{{ route('member.meetings', ['association' => $association, 'meeting' => $meeting->id]) }}">Manage meeting</a>
             @endif
         @endisset
     </section>

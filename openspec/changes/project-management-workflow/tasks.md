@@ -168,3 +168,13 @@ See the [Phase 7E evidence](../../../docs/testing/test-results.md#phase-7e-produ
 - [x] Verify the [disposable development database and local Laravel entry point](../../../docs/testing/test-results.md#phase-7h-local-and-railway-preparation).
 - [x] Prepare and [test the owner-only post-migration session recovery and restricted Railway launcher offline](../../../docs/testing/test-results.md#phase-7h-local-and-railway-preparation).
 - [ ] After separate authorization, verify deployed access, provider delivery, storage, queue boundaries, scheduled cleanup and physical-device workflows.
+
+## Association project read access
+
+- [x] Scope installation, inventory, receipt, harvest and financial history reads to current project membership while preserving restricted data and write permissions.
+- [x] Align the shared project pages and dialogs for read-only access and verify role, scope and mutation boundaries with synthetic fixtures.
+- [x] Apply current project read access to the production summary endpoint. Verify effective allocations, verified totals and privacy across roles.
+
+## Site readiness
+
+- [x] Implement and verify Field Officer site readiness, retire installation writes, preserve history and active harvests, and check disposable upgrade, role, damage, stocking and browser behavior.

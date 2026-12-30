@@ -8,7 +8,6 @@ use App\Models\Project;
 use App\Models\ProjectAuditLog;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectHarvestKind;
-use App\Models\ProjectInstallation;
 use App\Models\ProjectPhoto;
 use App\Models\ProjectSiteDamage;
 use App\Models\ProjectStatus;
@@ -36,14 +35,12 @@ trait ProjectSiteHttpScenarios
         $project = $this->approve();
         $sites = $this->siteUrl($project);
         $this->actingAs($this->secretary)->getJson($sites.'?workspace=1')->assertOk()
-            ->assertJsonCount(0, 'data')->assertJsonPath('record_installation', true)
+            ->assertJsonCount(0, 'data')->assertJsonPath('record_installation', false)->assertJsonPath('verify_readiness', false)
             ->assertJsonPath('register_unit', false)->assertJsonPath('inspection_history', false);
         $site = $this->pin($project);
         $other = $this->pin($project);
         $siteUrl = $this->siteUrl($project, $site->id);
-        $this->postJson($siteUrl.'/installations/start', ['event_on' => $this->yesterday])->assertCreated();
-        $this->postJson($siteUrl.'/installations/complete', ['event_on' => $this->today])->assertCreated();
-        $this->postJson($siteUrl.'/installations/complete', ['event_on' => $this->today])->assertUnprocessable();
+        $this->legacyInstallation($project, $site, $this->yesterday, $this->today);
         $this->getJson($siteUrl.'/installations?workspace=1')->assertOk()
             ->assertJsonPath('installation_dates.started_on', $this->yesterday)
             ->assertJsonPath('installation_dates.completed_on', $this->today)
@@ -70,7 +67,7 @@ trait ProjectSiteHttpScenarios
         $this->actingAs($this->admin)->getJson($sites.'?workspace=1')->assertOk()
             ->assertJsonMissingPath('data.0.longitude')->assertJsonMissingPath('data.0.latitude')
             ->assertJsonPath('inspection_history', true)->assertJsonPath('inspect_unit', false)
-            ->assertJsonPath('fo_reason', true);
+            ->assertJsonPath('verify_readiness', false);
         $this->getJson($history)->assertOk()->assertJsonPath('data.0.inspector_name', $this->fo->first_name.' '.$this->fo->last_name)
             ->assertJsonMissingPath('data.0.operation_key');
         self::assertSame(ProjectStatus::NotStarted, $project->refresh()->workflow_status);
@@ -251,58 +248,76 @@ trait ProjectSiteHttpScenarios
         $this->get($photoUrl)->assertNotFound();
     }
 
-    public function test_site_http_installation_dates_fallback_and_current_recorder(): void
+    public function test_site_http_readiness_requires_current_field_officer_and_a_fresh_decision(): void
     {
         $project = $this->approve();
         $site = $this->pin($project);
-        $base = $this->siteUrl($project, $site->id).'/installations';
-        $start = "$base/start";
-        $complete = "$base/complete";
-        $event = ['event_on' => $this->today];
+        $base = $this->siteUrl($project, $site->id);
+        $url = "$base/production-readiness";
+        $decision = ['ready' => true, 'readiness_version' => 0, 'findings' => 'Checked access'];
 
-        $this->actingAs($this->formerSecretary)->postJson($start, $event)->assertForbidden();
-        $this->actingAs($this->otherSecretary)->postJson($start, $event)->assertNotFound();
-        $this->actingAs($this->formerFo)->postJson($start, $event + ['fallback_reason' => 'Secretary away'])->assertNotFound();
-        $this->actingAs($this->secretary)->postJson($complete, $event)->assertUnprocessable();
-        $this->postJson($start, ['event_on' => $this->future()])->assertUnprocessable()->assertJsonValidationErrors('event_on');
-        $this->postJson($start, ['event_on' => '2026-02-30'])->assertUnprocessable()->assertJsonValidationErrors('event_on');
-        $this->postJson($start, $event + ['fallback_reason' => 'Not coverage'])->assertUnprocessable();
-        $started = $this->postJson($start, $event + ['recorded_by' => $this->admin->id, 'covered_role' => 'treasurer'])
-            ->assertCreated()->json('id');
-        $this->postJson($start, $event)->assertUnprocessable();
-        $this->postJson($complete, ['event_on' => $this->yesterday])->assertUnprocessable();
+        $this->postJson($url, $decision)->assertUnauthorized();
+        $this->actingAs($this->formerFo)->postJson($url, $decision)->assertNotFound();
+        $this->actingAs($this->otherSecretary)->postJson($url, $decision)->assertNotFound();
+        $this->actingAs($this->admin)->postJson($url, $decision)->assertForbidden();
+        $this->actingAs($this->secretary)->postJson($url, $decision)->assertForbidden();
+        foreach (['start', 'complete'] as $event) {
+            $this->postJson("$base/installations/$event", ['event_on' => $this->today])->assertGone();
+        }
+        self::assertFalse($site->installations()->exists());
+        $this->actingAs($this->fo)->getJson($this->siteUrl($project).'?workspace=1')->assertOk()
+            ->assertJsonPath('verify_readiness', true)->assertJsonPath('data.0.production_ready', false);
+        $this->postJson($url, [])->assertUnprocessable()->assertJsonValidationErrors(array_keys($decision));
+        $other = app(ApprovalImport::class)->import($this->admin, Association::query()->visibleTo($this->otherSecretary)->sole(),
+            $this->commodity, $this->pdf('foreign readiness'), $this->review());
+        $this->postJson($this->siteUrl($other, $site->id).'/production-readiness', $decision)->assertNotFound();
+        $this->postJson($url, ['findings' => '  '] + $decision)->assertUnprocessable();
+        $this->withoutVite();
+        $this->get("/projects/{$project->id}/site-readiness")->assertOk()->assertSee('Not Ready')
+            ->assertDontSee('Installation start')->assertDontSee('Return site');
+        $this->postJson($url, $decision + ['actor_id' => $this->admin->id])->assertNoContent();
+        self::assertTrue($site->refresh()->production_ready);
+        self::assertNull($project->refresh()->actual_start_date);
+        $log = ProjectAuditLog::query()->where('record_id', $site->id)->where('action', 'site_readiness_changed')->sole();
+        self::assertSame($this->fo->id, $log->actor_id);
+        self::assertSame('Checked access', $log->reason);
+        self::assertNotNull($log->submitted_at);
+        $this->getJson("/projects/{$project->id}/site-readiness")->assertOk()->assertJsonPath('data.0.readiness', 'ready');
+        self::assertTrue($log->new_values['production_ready']);
+        $this->postJson($url, $decision)->assertUnprocessable();
+        $this->postJson($url, ['ready' => false] + $decision)->assertUnprocessable();
+        $this->postJson($url, ['ready' => false, 'readiness_version' => 1] + $decision)->assertNoContent();
+        $this->postJson($url, $decision)->assertUnprocessable();
+        self::assertFalse($site->refresh()->production_ready);
+        self::assertSame(2, $site->readiness_version);
+        $this->actingAs($this->secretary)->getJson($this->siteUrl($project).'?workspace=1')->assertOk()->assertDontSee('Checked access');
+    }
 
-        $this->actingAs($this->fo)->postJson($complete, $event)->assertUnprocessable();
-        $this->postJson($complete, $event + ['fallback_reason' => 'Secretary away', 'fo_unavailable_reason' => 'Invalid'])->assertUnprocessable();
-        $reappoint = $this->vacateTestOffice('secretary');
-        $completed = $this->postJson($complete, $event + ['fallback_reason' => 'Secretary away'])->assertCreated()->json('id');
-        $reappoint();
-        $history = collect($this->getJson($base)->assertOk()->assertJsonCount(2, 'data')->json('data'));
-        self::assertSame($this->secretary->id, $history->firstWhere('id', $started)['recorded_by']);
-        self::assertSame($this->fo->id, $history->firstWhere('id', $completed)['recorded_by']);
-        self::assertSame('secretary', $history->firstWhere('id', $completed)['covered_role']);
-        self::assertSame($this->today, $history->firstWhere('id', $completed)['completed_on']);
+    public function test_site_readiness_blocks_new_cycles_and_preserves_growing_harvests(): void
+    {
+        [$project, $input, $first, $treasurer, $second, $site] = $this->production();
+        $stocking = app(Stocking::class);
+        $cycle = $stocking->record($treasurer, $project, $first, $input, $this->today, 10, 'Before withdrawal');
         self::assertSame($this->today, $project->refresh()->actual_start_date->toDateString());
-
-        $adminStart = $this->siteUrl($project, $this->pin($project)->id).'/installations/start';
-        $fallback = $event + ['fallback_reason' => 'Secretary unavailable'];
-        $this->actingAs($this->admin)->postJson($adminStart, $fallback)->assertUnprocessable();
-        $this->postJson($adminStart, $fallback + ['fo_unavailable_reason' => ' '])->assertUnprocessable();
-        $admin = $this->postJson($adminStart, $fallback + ['fo_unavailable_reason' => 'Assigned FO unavailable'])
-            ->assertCreated()->json('id');
-        $installation = ProjectInstallation::query()->findOrFail($admin);
-        self::assertSame($this->admin->id, $installation->recorded_by);
-        self::assertStringContainsString('Assigned FO unavailable', $installation->fallback_reason);
-        self::assertSame('secretary', ProjectAuditLog::query()->where('record_id', $admin)->sole()->new_values['effective_capacity']);
-
-        $noFoStart = $this->siteUrl($project, $this->pin($project)->id).'/installations/start';
-        $assignment = DB::table('field_assignments')->where('association_id', $project->association_id)->whereNull('ends_on');
-        DB::statement('SET CONSTRAINTS ALL DEFERRED');
-        $savedAssignment = (array) $assignment->sole();
-        $assignment->delete();
-        $this->postJson($noFoStart, $fallback)->assertCreated();
-        DB::table('field_assignments')->insert($savedAssignment);
-        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        app(Sites::class)->setReadiness($this->fo, $project, $site, false, 1, 'Access restricted');
+        $base = $this->productionUrl($project);
+        $this->actingAs($treasurer)->getJson("$base/ready-units")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($base.'/preview?'.http_build_query([
+            'unit_id' => $second->id, 'input_id' => $input->id, 'mode' => 'stock',
+            'stocked_on' => $this->today, 'stocked_count' => 10,
+        ]))->assertUnprocessable()->assertSee('mark this site Ready');
+        $this->postJson("$base/units/{$second->id}/stocking", $this->stockPayload($input))->assertUnprocessable();
+        $this->denies(fn () => $stocking->register($this->fo, $project, $second, $this->today, 10, 'Existing', ProjectFundingSource::Saad), 'mark this site Ready');
+        $this->actingAs($this->admin)->postJson("$base/units/{$second->id}/registration", [
+            'operation_key' => (string) Str::uuid(), 'stocked_on' => $this->today, 'stocked_count' => 10,
+            'notes' => 'Existing', 'funding_source' => 'saad',
+        ])->assertUnprocessable()->assertSee('mark this site Ready');
+        $this->actingAs($treasurer);
+        self::assertSame('90.000', $this->availableStock($project, $input));
+        app(Harvests::class)->record($treasurer, $project, $cycle, ProjectHarvestKind::Partial, $this->today, 1);
+        self::assertSame(ProductionCycleStatus::Growing, $cycle->refresh()->status);
+        app(Sites::class)->setReadiness($this->fo, $project, $site, true, 2, 'Access restored');
+        $this->getJson("$base/ready-units")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second->id);
     }
 
     public function test_site_http_units_enforce_role_type_label_scope_and_inspection_history(): void
@@ -325,9 +340,11 @@ trait ProjectSiteHttpScenarios
                 $this->assignOfficer($this->association, $member, $this->today, position: $position);
             }
             $this->actingAs($member)->getJson($this->siteUrl($project))->assertOk()->assertJsonMissingPath('data.0.longitude');
+            $this->getJson($this->siteUrl($project).'?workspace=1')->assertOk()
+                ->assertJsonPath('installation_history', true)->assertJsonPath('record_installation', false);
             $this->getJson($url)->assertOk();
             $this->postJson($url, $payload)->assertForbidden();
-            $this->postJson($this->siteUrl($project, $site->id).'/installations/start', ['event_on' => $this->today])->assertForbidden();
+            $this->postJson($this->siteUrl($project, $site->id).'/installations/start', ['event_on' => $this->today])->assertGone();
         }
         $this->actingAs($this->otherSecretary)->getJson($url)->assertNotFound();
         $this->actingAs($this->formerFo)->postJson($url, $payload)->assertNotFound();
@@ -485,6 +502,8 @@ trait ProjectSiteHttpScenarios
         $this->denies($stock);
         $this->denies(fn () => $stocking->register($this->fo, $project, $unit, $this->today, 10, 'Existing', ProjectFundingSource::Saad));
         $statuses->resume($this->admin, $project, 'Review complete', $this->today, reviewed: true);
+        self::assertFalse($stocking->availableUnits($project)->whereKey($unit->id)->exists());
+        $sites->setReadiness($this->fo, $project, $site, true, $site->refresh()->readiness_version, 'Repairs verified');
         self::assertTrue($stocking->availableUnits($project)->whereKey($unit->id)->exists());
         self::assertSame(ProductionCycleStatus::Growing, $stock()->status);
         $this->denies($stock);
@@ -538,6 +557,7 @@ trait ProjectSiteHttpScenarios
         $other = app(Issues::class)->report($this->secretary, $project, 'site', 'Storm elsewhere', $this->today, 'Damage',
             ['site_id' => $otherSite]);
         $units = app(Units::class);
+        app(Sites::class)->setReadiness($this->fo, $project, $otherSite, true, 0, 'Verified');
         $unaffected = $units->create($this->fo, $project, $otherSite, 'Undamaged cage', 'Cage');
         $units->inspect($this->fo, $project, $otherSite, $unaffected, $this->today, 'Ready', dimensions: $this->cageMeasurements());
         $damageData = ['issue_id' => $issue->id, 'incident_on' => $this->today, 'findings' => 'Storm damage'];
@@ -547,6 +567,10 @@ trait ProjectSiteHttpScenarios
         $this->postJson("$base/damage", ['incident_on' => $this->future()] + $damageData)->assertUnprocessable();
         $damage = $this->postJson("$base/damage", $damageData)->assertCreated()->json('id');
         $this->postJson("$base/damage", $damageData)->assertUnprocessable();
+        self::assertFalse($site->refresh()->production_ready);
+        $this->postJson("$base/production-readiness", [
+            'ready' => true, 'readiness_version' => $site->readiness_version, 'findings' => 'Still damaged',
+        ])->assertUnprocessable()->assertSee('Clear the site damage');
         $this->getJson($this->siteUrl($project))->assertOk()->assertJsonFragment(['id' => $site->id, 'damaged' => true]);
         self::assertSame(ProjectUnitStatus::Planned, $first->refresh()->status);
         self::assertSame(ProjectUnitStatus::Planned, $second->refresh()->status);
@@ -566,7 +590,7 @@ trait ProjectSiteHttpScenarios
         app(ProjectStatusTransitions::class)->suspend($this->admin, $project, 'Storm review', $this->today);
         $inspection = ['inspected_on' => $this->today, 'findings' => 'Mooring repaired', 'operation_key' => (string) Str::uuid()];
         $this->postJson("$unit/inspections", $inspection)->assertUnprocessable();
-        $this->postJson("$base/installations/start", ['event_on' => $this->today, 'fallback_reason' => 'Away'])->assertUnprocessable();
+        $this->postJson("$base/installations/start", ['event_on' => $this->today, 'fallback_reason' => 'Away'])->assertGone();
         $this->postJson("$base/units", ['label' => 'New', 'unit_type' => 'cage'])->assertUnprocessable();
         $clearance = $inspection + ['damage_id' => $damage, 'satisfactory' => true];
         $this->actingAs($this->admin)->postJson("$base/damage/clear", ['satisfactory' => false] + $clearance)
@@ -619,7 +643,10 @@ trait ProjectSiteHttpScenarios
         ])->assertUnprocessable();
         $this->postJson("$base/damage", ['issue_id' => $issue->id, 'incident_on' => $this->today, 'findings' => 'Storm'])
             ->assertUnprocessable();
-        $this->actingAs($this->secretary)->postJson("$base/installations/start", ['event_on' => $this->today])->assertUnprocessable();
+        $this->actingAs($this->secretary)->postJson("$base/installations/start", ['event_on' => $this->today])->assertGone();
+        $this->actingAs($this->fo)->postJson("$base/production-readiness", [
+            'ready' => true, 'readiness_version' => 0, 'findings' => 'Completed project',
+        ])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson("$base/publication", ['published' => true, 'checked_on' => $this->today])->assertUnprocessable();
         $this->patchJson("$base/publication", ['published' => false])->assertUnprocessable();
     }
@@ -643,6 +670,8 @@ trait ProjectSiteHttpScenarios
         self::assertStringNotContainsString('SQLSTATE', $response->getContent());
         self::assertSame(0, ProjectSiteDamage::query()->where('site_id', $site->id)->count());
         self::assertSame($auditCount, ProjectAuditLog::query()->where('project_id', $project->id)->count());
+        self::assertTrue($site->refresh()->production_ready);
+        self::assertSame(1, $site->readiness_version);
         self::assertSame(ProjectUnitStatus::Ready, ProjectUnit::query()->findOrFail($unit->id)->status);
 
         $failAudit = false;

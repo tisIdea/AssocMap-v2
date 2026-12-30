@@ -1,11 +1,4 @@
-.admin-record-tabs.project-training-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-block: .25rem;
-}
-.project-training-tabs a { flex-shrink: 0; white-space: nowrap; }
-.admin-record-back:has(~ .project-training-tabs) a { text-decoration: none; }
+.admin-record-back:has(~ .workspace-tabs) a { text-decoration: none; }
 .project-training {
     display: grid;
     gap: 1rem;
@@ -13,7 +6,6 @@
     grid-template-columns: minmax(0, 1fr);
     container-type: inline-size;
 }
-.project-training a:is(:link, :visited, :hover, :active) { text-decoration: none; }
 .project-training .icon { width: 1rem; height: 1rem; vertical-align: middle; }
 .project-training .training-heading p, .project-training-results footer,
 .project-training-empty p, .project-training small { color: var(--workspace-muted); }
@@ -54,7 +46,7 @@
 .project-training-filters label { display: flex; gap: .4rem; align-items: center; font-size: .86rem; min-width: 0; margin: 0; white-space: nowrap; }
 .project-training-search { position: relative; flex: 1 1 13rem; }
 .project-training-search .icon { position: absolute; left: .75rem; color: var(--workspace-muted); pointer-events: none; }
-.project-training-filters :is(input, select), .project-training-link {
+.project-training-filters :is(input, select) {
     box-sizing: border-box;
     min-width: 0;
     min-height: 2.75rem;
@@ -77,17 +69,9 @@
 .project-training-results th:first-child { width: 31%; }
 .project-training-results th:nth-child(2) { width: 24%; }
 .project-training-results th:nth-child(4) { width: 7.8rem; }
-.project-training-results :is(th, td):last-child { text-align: right; width: 9rem; }
+.project-training-results :is(th, td):last-child { text-align: right; width: 10rem; }
 .project-training-results tbody tr { position: relative; }
 .project-training-results tbody tr:is(:hover, :focus-within) { background: #f1f8fc; }
-.project-training-results .project-training-link {
-    display: inline-block;
-    text-align: center;
-    font-size: .84rem;
-    font-weight: 600;
-    min-height: 2rem;
-    padding: .3rem .6rem;
-}
 .project-training-link::after { position: absolute; inset: 0; content: ""; }
 .project-training-results footer { padding: .7rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }
 .project-training-results .admin-record-pagination { margin: 0; }
@@ -138,7 +122,7 @@ html:has(.project-training dialog[open]) { overflow: hidden; }
     .project-training-results tbody tr > th:first-child { grid-column: 1; width: auto; }
     .project-training-results tbody tr > td:last-child { width: auto; }
     .project-training-results tbody tr > td:nth-child(4) { grid-area: 1 / 2; }
-    .project-training-results .project-training-link { display: block; margin-top: .45rem; padding: .65rem; min-height: 2.75rem; }
+    .project-training-results .project-training-link { width: 100%; margin-top: .45rem; }
     .project-training-results footer { background: transparent; padding-inline: 0; }
 }
 @container (max-width: 38rem) {
@@ -152,7 +136,6 @@ html:has(.project-training dialog[open]) { overflow: hidden; }
     .project-training-filters :is(.project-training-search, select) { grid-column: 1 / -1; }
     .project-training-filters label:not(.project-training-search) { display: grid; gap: .15rem; }
     .project-training-filters input { width: 100%; }
-    .project-training-filters .workspace-button { padding-inline: .25rem; }
 }
 @media (max-width: 38rem) {
     .project-training .training-form-actions button { flex: 1; padding-inline: .4rem; }

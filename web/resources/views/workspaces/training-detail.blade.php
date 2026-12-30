@@ -1,7 +1,7 @@
 @isset($listUrl)
     <dialog id="training-details" class="inventory-dialog inventory-drawer training-drawer training-detail"
         aria-labelledby="training-detail-title" data-training-detail="{{ $detail->id }}">
-        <header class="training-heading"><strong>Training Details</strong><button type="button" data-training-close>Close</button></header>
+        <header class="training-heading"><strong>Training Details</strong><button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Close</button></header>
 @else
     <aside class="workspace-card training-detail" id="training-details" aria-labelledby="training-detail-title">
 @endisset
@@ -12,7 +12,7 @@
             <h2 id="training-detail-title">{{ $detail->title }}</h2>
         </div>
         @unless (isset($listUrl))
-            <a href="{{ route($calendarRoute, $calendarParams) }}">Close details</a>
+            <a class="workspace-button workspace-button-secondary" href="{{ route($calendarRoute, $calendarParams) }}">Close details</a>
         @endunless
     </header>
     @include('workspaces.training-facts')
@@ -44,7 +44,7 @@
 @endisset
 @if ($write && $detail->can_edit)
     <dialog id="training-edit" class="inventory-dialog inventory-drawer training-drawer" aria-labelledby="training-edit-title" data-training-offline-dialog>
-        <header class="training-heading"><h2 id="training-edit-title">Edit Training Details</h2><button type="button" data-training-close>Close</button></header>
+        <header class="training-heading"><h2 id="training-edit-title">Edit Training Details</h2><button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Close</button></header>
         <p class="training-notice">The association, project, date and time are locked.</p>
         @include('workspaces.training-facts')
         <form method="POST" action="{{ route('projects.training-sessions.update', [$detail->project_id, $detail->id]) }}"
@@ -53,7 +53,7 @@
             <fieldset data-training-fields>@include('workspaces.training-fields', ['record' => $detail])</fieldset>
             @include('workspaces.training-feedback')
             <footer class="training-form-actions">
-                <button type="button" data-training-close>Discard changes</button>
+                <button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Discard changes</button>
                 <button class="workspace-button" type="submit" data-training-submit>Save changes</button>
             </footer>
         </form>
@@ -61,7 +61,7 @@
 @endif
 @if ($write && $detail->can_cancel)
     <dialog id="training-cancel" class="inventory-dialog training-drawer" aria-labelledby="training-cancel-title" data-training-offline-dialog>
-        <header class="training-heading"><h2 id="training-cancel-title">Cancel training</h2><button type="button" data-training-close>Close</button></header>
+        <header class="training-heading"><h2 id="training-cancel-title">Cancel training</h2><button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Close</button></header>
         <form method="POST" action="{{ route('projects.training-sessions.cancel', [$detail->project_id, $detail->id]) }}"
             data-training-form data-refresh="{{ request()->fullUrl() }}">
             @csrf
@@ -74,7 +74,7 @@
             </fieldset>
             @include('workspaces.training-feedback')
             <footer class="training-form-actions">
-                <button type="button" data-training-close>Keep training</button>
+                <button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Keep training</button>
                 <button type="submit" class="training-danger" data-training-submit>{{ isset($listUrl) ? 'Cancel Training' : 'Confirm cancellation' }}</button>
             </footer>
         </form>

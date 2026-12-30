@@ -77,8 +77,9 @@ trait ProjectGalleryScenarios
     public function test_site_http_location_correction_keeps_the_same_operational_site_and_requires_republication(): void
     {
         $project = $this->approve();
-        $unit = ProjectUnit::findOrFail($this->installAndInspectCage($project));
+        $unit = ProjectUnit::findOrFail($this->verifySiteAndInspectCage($project));
         $site = $project->sites()->sole();
+        $this->legacyInstallation($project, $site, $this->yesterday, $this->today);
         $installations = $site->installations()->orderBy('id')->pluck('id')->all();
         self::assertCount(2, $installations);
         $inspection = $unit->inspections()->sole();

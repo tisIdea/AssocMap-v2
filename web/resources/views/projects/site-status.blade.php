@@ -18,15 +18,15 @@
                 'municipality_id' => ['Municipality', $municipalities],
                 'association_id' => ['Association', $associations],
                 'status' => ['Project Status', $statuses],
-                'condition' => ['Site Condition', ['Ready', 'Damaged']],
-                'installation' => ['Installation Progress', ['Not Started', 'In Progress', 'Completed']],
+                'condition' => ['Site Condition', ['Ready', 'Not Ready', 'Damaged']],
                 'flag' => ['Monitoring Flag', \App\Services\Project\ProjectSiteStatusDirectory::FLAGS],
             ];
-            $summary = ['Total Sites' => $stats->total, 'Ready Sites' => $stats->total - $stats->damaged,
+            $summary = ['Total Sites' => $stats->total, 'Ready Sites' => $stats->ready,
+                'Not Ready Sites' => $stats->total - $stats->ready - $stats->damaged,
                 'Damaged Sites' => $stats->damaged, 'Sites Requiring Attention' => $stats->attention];
         @endphp
         <div class="grid min-w-0 gap-5" data-site-status>
-            <div class="admin-association-page grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="admin-association-page grid grid-cols-2 gap-3 md:grid-cols-5">
                 @foreach ($summary as $label => $count)
                     <section class="admin-association-summary-card">
                         <h2>{{ $label }}</h2>
@@ -36,7 +36,7 @@
             </div>
             <section class="workspace-card admin-record-panel min-w-0">
                 @unless ($siteId)
-                    <nav class="admin-record-tabs" aria-label="Project site views">
+                    <nav class="workspace-tabs mb-4" aria-label="Project site views">
                         @foreach (['map' => 'Map View', 'table' => 'Table View'] as $mode => $label)
                             <a href="{{ route(request()->route()->getName(), ['view' => $mode] + $filters) }}"
                                @if ($mapView === ($mode === 'map')) aria-current="page" @endif>{{ $label }}</a>
@@ -80,7 +80,7 @@
                     <table role="table" aria-label="Project site status" class="block w-full table-fixed text-left text-sm xl:table">
                         <thead role="rowgroup" class="max-xl:sr-only bg-slate-100 text-xs">
                             <tr role="row">
-                                @foreach (['Project Site' => 'w-[17%]', 'Association' => 'w-[14%]', 'Project' => 'w-[16%]', 'Project Status' => 'w-[12%]', 'Site Condition' => 'w-[10%]', 'Installation Progress' => 'w-[12%]', 'Monitoring Flags' => ''] as $label => $width)
+                                @foreach (['Project Site' => 'w-[17%]', 'Association' => 'w-[14%]', 'Project' => 'w-[16%]', 'Project Status' => 'w-[12%]', 'Site Condition' => 'w-[10%]', 'Monitoring Flags' => ''] as $label => $width)
                                     <th role="columnheader" scope="col" class="p-3 {{ $width }}">{{ $label }}</th>
                                 @endforeach
                             </tr>
@@ -97,7 +97,7 @@
                                         <span aria-hidden="true" class="admin-record-note block xl:hidden">Project</span>{{ $site->project_name }}
                                         <span class="admin-record-note block">{{ $site->project_code }}</span>
                                     </td>
-                                    @foreach (['Project Status' => $site->status, 'Site Condition' => $site->condition, 'Installation Progress' => $site->installation] as $label => $value)
+                                    @foreach (['Project Status' => $site->status, 'Site Condition' => $site->condition] as $label => $value)
                                         <td role="cell" class="flex flex-wrap items-center justify-between gap-1 xl:table-cell xl:p-3">
                                             <span aria-hidden="true" class="admin-record-note xl:hidden">{{ $label }}</span>
                                             <x-admin.status :class="match ($value) {

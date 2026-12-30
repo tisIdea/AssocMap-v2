@@ -1,7 +1,7 @@
 <dialog id="training-create" class="inventory-dialog inventory-drawer training-drawer" aria-labelledby="training-create-title" data-training-offline-dialog>
     <header class="training-heading">
         <div><h2 id="training-create-title">{{ isset($listUrl) ? 'Schedule Training' : 'Schedule training' }}</h2><p>Single-day session in Philippine Time.</p></div>
-        <button type="button" data-training-close>Close</button>
+        <button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Close</button>
     </header>
     <form method="POST" @isset($listUrl) action="{{ route('projects.training-sessions.store', $project) }}" @endisset
         data-training-form data-training-create data-refresh="{{ route($calendarRoute, $calendarParams) }}">
@@ -42,8 +42,8 @@
         </section>
         @include('workspaces.training-feedback')
         <footer class="training-form-actions">
-            <button type="button" data-training-back hidden>Back</button>
-            <button type="button" data-training-close>Cancel</button>
+            <button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-back hidden>Back</button>
+            <button type="button" @isset($listUrl) class="workspace-button workspace-button-secondary" @endisset data-training-close>Cancel</button>
             <button type="submit" class="workspace-button" data-training-submit data-confirm-label="Schedule training">Review details</button>
         </footer>
     </form>

@@ -37,10 +37,12 @@
             <input type="hidden" name="tab" value="visits">
             <label>From <input type="date" name="visit_from" min="0001-01-01" max="9999-12-31" value="{{ old('visit_from', $records['filters']['visit_from'] ?? '') }}"></label>
             <label>To <input type="date" name="visit_to" min="0001-01-01" max="9999-12-31" value="{{ old('visit_to', $records['filters']['visit_to'] ?? '') }}"></label>
-            <button type="submit" class="workspace-button workspace-button-secondary">Filter dates</button>
-            @if ($records['filters'])
-                <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'visits']) }}">Clear dates</a>
-            @endif
+            <div class="admin-record-actions text-sm">
+                <button type="submit" class="workspace-button">Filter dates</button>
+                @if ($records['filters'])
+                    <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, ['project' => $project, 'tab' => 'visits']) }}">Clear dates</a>
+                @endif
+            </div>
         </form>
 
         @if ($rows->isEmpty())

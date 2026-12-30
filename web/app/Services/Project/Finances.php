@@ -26,11 +26,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 final class Finances
@@ -337,7 +337,7 @@ final class Finances
             if ($entry->status !== FinanceVerificationStatus::PendingVerification) {
                 throw new DomainRuleException('Only pending entries can be reviewed.');
             }
-            if (! $this->independentEntries($entry->newQuery(), $actor, $project)->whereKey($entry->id)->exists()) {
+            if (! $this->independentEntries($entry->newQuery(), $actor, $project->id)->whereKey($entry->id)->exists()) {
                 throw new DomainRuleException('Independent review is required. Check author and editor history.');
             }
             if ($verify && $harvest) {
@@ -643,12 +643,12 @@ final class Finances
         $this->reserve($harvest, ($entry->sale_date ?? $entry->used_on)->toDateString(), $entry->quantity_sold ?? $entry->quantity_used, $entry);
     }
 
-    private function independentEntries(Builder $entries, User $actor, Project $project): Builder
+    private function independentEntries(Builder $entries, User $actor, string|Expression $projectId): Builder
     {
         // Apply the same immutable authorship rules to the queue and the locked review.
         $table = $entries->getModel()->getTable();
         $history = ProjectAuditLog::query()->selectRaw('1')
-            ->where('project_id', $project->id)->where('record_type', $table)
+            ->where('project_id', $projectId)->where('record_type', $table)
             ->whereColumn('record_id', "$table.id")
             ->whereIn('action', ['finance_submitted', 'finance_resubmitted', 'finance_corrected']);
         $entries->where('recorded_by', '<>', $actor->id)
@@ -661,15 +661,16 @@ final class Finances
     public function history(User $actor, Project $project, FinanceEntryType $type, ?string $id = null, bool $pending = false): Paginator|Model
     {
         return DB::transaction(function () use ($actor, $project, $type, $id, $pending) {
-            [$actor, $project] = $this->scoped($actor, $project, $pending ? 'reviewFinance' : 'recordFinance');
+            [$actor, $project] = $this->scoped($actor, $project, $pending ? 'reviewFinance' : 'view');
             $this->status->ensure($actor, $project, 'history');
             $records = $type->records($project)->withCasts([
                 'sale_date' => 'date:Y-m-d', 'used_on' => 'date:Y-m-d', 'incurred_on' => 'date:Y-m-d', 'planned_on' => 'date:Y-m-d',
             ]);
 
             if ($id !== null) {
-                $entry = $records->findOrFail($id, $type->fields(detail: true));
-                if ($entry instanceof ProjectHarvestSale) {
+                $private = $actor->can('recordFinance', $project);
+                $entry = $records->findOrFail($id, $type->fields(detail: true, includePrivate: $private));
+                if ($private && $entry instanceof ProjectHarvestSale) {
                     $entry->setAttribute('has_evidence', $entry->evidence_key !== null);
                 }
 
@@ -698,13 +699,42 @@ final class Finances
             $records->whereHas('harvest', fn (Builder $harvest) => $harvest->whereNull('voided_at'));
         }
 
-        $records->where(function (Builder $eligible) use ($actor, $project, $type): void {
+        $this->awaitingReview($records, $actor, $project->id, $type);
+    }
+
+    /** Correlated with the dashboard's scoped projects query. */
+    public function dashboardEntries(User $actor, FinanceEntryType $type, bool $review): Builder
+    {
+        $records = match ($type) {
+            FinanceEntryType::Expenses => ProjectExpense::query()->whereColumn('project_id', 'projects.id')
+                ->where(function (Builder $eligible): void {
+                    $eligible->where('projects.implementation_status', '<>', ProjectStatus::NotStarted)
+                        ->orWhere(fn (Builder $expenses) => $this->status->preparationExpenses($expenses));
+                }),
+            FinanceEntryType::Sales, FinanceEntryType::Uses => ($type === FinanceEntryType::Sales
+                ? ProjectHarvestSale::query() : ProjectHarvestUse::query())
+                ->where('projects.implementation_status', '<>', ProjectStatus::NotStarted)
+                ->whereHas('harvest', fn (Builder $harvest) => $harvest->whereColumn('project_id', 'projects.id')->whereNull('voided_at')),
+        };
+
+        if ($review) {
+            $this->awaitingReview($records, $actor, DB::raw('projects.id'), $type);
+        } else {
+            $records->where('status', FinanceVerificationStatus::Returned);
+        }
+
+        return $records;
+    }
+
+    private function awaitingReview(Builder $records, User $actor, string|Expression $projectId, FinanceEntryType $type): void
+    {
+        $records->where(function (Builder $eligible) use ($actor, $projectId, $type): void {
             $eligible->where(fn (Builder $entries) => $this->independentEntries(
-                $entries->where('status', FinanceVerificationStatus::PendingVerification), $actor, $project,
+                $entries->where('status', FinanceVerificationStatus::PendingVerification), $actor, $projectId,
             ));
             if ($type === FinanceEntryType::Sales || $type === FinanceEntryType::Expenses) {
                 $column = $type === FinanceEntryType::Sales ? 'sale_id' : 'expense_id';
-                $eligible->orWhereExists(ProjectFinanceChange::query()->selectRaw('1')->where('project_id', $project->id)
+                $eligible->orWhereExists(ProjectFinanceChange::query()->selectRaw('1')->where('project_id', $projectId)
                     ->where('status', 'pending')->where('requested_by', '<>', $actor->id)
                     ->whereColumn($column, $eligible->getModel()->qualifyColumn('id'))->toBase());
             }
@@ -713,7 +743,7 @@ final class Finances
 
     public function workspaceRecords(User $actor, Project $project, FinanceEntryType $type, bool $pending, ?ProjectProductionCycle $cycle): LengthAwarePaginator
     {
-        abort_unless($actor->can($pending ? 'reviewFinance' : 'recordFinance', $project), 404);
+        abort_unless($actor->can($pending ? 'reviewFinance' : 'view', $project), 404);
         $records = $this->workspaceQuery($project, $type, $cycle);
         if ($pending) {
             $this->pendingEntries($records, $actor, $project, $type);
@@ -726,12 +756,12 @@ final class Finances
 
     public function workspaceEntry(User $actor, Project $project, FinanceEntryType $type, string $id, ?ProjectProductionCycle $cycle): Model
     {
-        abort_unless($actor->can('recordFinance', $project), 404);
+        abort_unless($actor->can('view', $project), 404);
 
         return $this->workspaceQuery($project, $type, $cycle)
             ->with('recordedBy:id,first_name,last_name')
             ->when($type !== FinanceEntryType::Investments, fn (Builder $query) => $query->with('reviewedBy:id,first_name,last_name'))
-            ->findOrFail($id, $type->fields(detail: true));
+            ->findOrFail($id, $type->fields(detail: true, includePrivate: $actor->can('recordFinance', $project)));
     }
 
     private function workspaceQuery(Project $project, FinanceEntryType $type, ?ProjectProductionCycle $cycle): Builder
@@ -785,7 +815,7 @@ final class Finances
 
     public function harvestAllocation(User $actor, Project $project, ProjectHarvest $harvest): ?array
     {
-        if ($harvest->voided_at || $actor->cannot('recordFinance', $project)) {
+        if ($harvest->voided_at || $actor->cannot('view', $project) || $harvest->project_id !== $project->id) {
             return null;
         }
 
@@ -793,7 +823,7 @@ final class Finances
 
         return [
             'available_kg' => (string) $available,
-            'can_record' => $available->isPositive() && $this->status->allows($project, 'finance')
+            'can_record' => $available->isPositive() && $actor->can('recordFinance', $project) && $this->status->allows($project, 'finance')
                 && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Treasurer),
         ];
     }
@@ -818,7 +848,7 @@ final class Finances
     public function summary(User $actor, Project $project, ProjectProductionCycle $cycle, bool $workspace = false): array
     {
         return DB::transaction(function () use ($actor, $project, $cycle, $workspace) {
-            [$actor, $project] = $this->scoped($actor, $project, $workspace ? 'recordFinance' : 'view');
+            [$actor, $project] = $this->scoped($actor, $project);
             $this->status->ensure($actor, $project, 'history');
             $cycle = $this->lockedCycle($project, $cycle);
             $harvests = $cycle->harvests()->effective()->get();
@@ -830,7 +860,6 @@ final class Finances
                 ->whereIn('status', self::RESERVED)
                 ->groupBy('harvest_id')
                 ->selectRaw('harvest_id, sum(quantity_used) as kg')->toBase()->pluck('kg', 'harvest_id');
-            $details = $actor->recognizedRole() !== AccountRole::AssociationMember || Gate::forUser($actor)->allows('recordFinance', $project);
             $sales = self::verifiedSales($project->id)->whereIn('harvest_id', $harvests->modelKeys());
             $gross = BigDecimal::of($sales->sum('gross_revenue'))->toScale(2);
             $linked = ProjectInvestmentPlan::query()->where('cycle_id', $cycle->id)->select('expense_id');
@@ -848,7 +877,7 @@ final class Finances
                 ->groupBy('purpose')
                 ->selectRaw('purpose, sum(quantity_used) as kg')->toBase()->pluck('kg', 'purpose')->all();
 
-            $summary = ['available_kg' => $details ? $harvests->mapWithKeys(fn ($h) => [$h->id => (string) BigDecimal::of($h->quantity)->minus($sold->get($h->id, 0))->minus($used->get($h->id, 0))])->all() : null, 'uses_kg' => $uses,
+            $summary = ['available_kg' => $harvests->mapWithKeys(fn ($h) => [$h->id => (string) BigDecimal::of($h->quantity)->minus($sold->get($h->id, 0))->minus($used->get($h->id, 0))])->all(), 'uses_kg' => $uses,
                 'gross' => (string) $gross, 'net' => $cycle->funding_source === ProjectFundingSource::Association ? (string) $gross->minus($cost) : null,
                 'income_status' => $gross->isPositive() ? 'Income Generating' : ($harvests->contains(fn ($h) => BigDecimal::of($h->quantity)->isPositive()) ? 'Harvest Without Sales' : null)];
 

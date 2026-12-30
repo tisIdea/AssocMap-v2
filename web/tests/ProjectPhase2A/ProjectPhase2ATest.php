@@ -14,6 +14,7 @@ use App\Models\ProjectExpense;
 use App\Models\ProjectFundingSource;
 use App\Models\ProjectInput;
 use App\Models\ProjectInputCategory;
+use App\Models\ProjectInstallation;
 use App\Models\ProjectIssue;
 use App\Models\ProjectProductionCycle;
 use App\Models\ProjectReceiptStatus;
@@ -401,7 +402,7 @@ final class ProjectPhase2ATest extends TestCase
         self::assertSame('secretary', $fallback->covered_role->value);
     }
 
-    public function test_pins_installation_damage_and_units_keep_independent_state(): void
+    public function test_pins_readiness_damage_and_units_keep_independent_state(): void
     {
         $project = $this->approve();
         $sites = app(Sites::class);
@@ -423,16 +424,12 @@ final class ProjectPhase2ATest extends TestCase
         $sites->withdraw($this->admin, $project, $site);
         self::assertNull($site->refresh()->published_at);
 
-        $this->denies(fn () => $sites->recordInstallation($this->secretary, $project, $site, $this->today, true));
-        $this->denies(fn () => $sites->recordInstallation($this->otherSecretary, $project, $site, $this->today, false));
-        $this->denies(fn () => $sites->recordInstallation($this->fo, $project, $site, $this->today, false, ' '), 'reason');
-        $sites->recordInstallation($this->secretary, $project, $site, $this->today, false);
-        $this->denies(fn () => $sites->recordInstallation($this->secretary, $project, $site, $this->yesterday, true));
-        $reappoint = $this->vacateTestOffice('secretary');
-        $completed = $sites->recordInstallation($this->fo, $project, $site, $this->today, true, 'Secretary away');
-        $reappoint();
-        self::assertSame($this->fo->id, $completed->recorded_by);
-        self::assertSame($this->today, $project->refresh()->actual_start_date->toDateString());
+        $this->denies(fn () => $sites->setReadiness($this->secretary, $project, $site, true, 0, 'Reviewed'));
+        $this->denies(fn () => $sites->setReadiness($this->formerFo, $project, $site, true, 0, 'Reviewed'));
+        $this->denies(fn () => $sites->setReadiness($this->fo, $project, $site, true, 0, ' '));
+        $sites->setReadiness($this->fo, $project, $site, true, 0, 'Verified site');
+        self::assertTrue($site->refresh()->production_ready);
+        self::assertNull($project->refresh()->actual_start_date);
 
         $this->denies(fn () => $units->create($this->admin, $project, $site, 'Unit 1', 'Cage'));
         $this->denies(fn () => $units->create($this->fo, $project, $site, 'Unit 1', 'Pond'), 'unit type');
@@ -549,6 +546,19 @@ final class ProjectPhase2ATest extends TestCase
 
         // Keep replay bytes stable within the test without reusing retained document rows.
         return UploadedFile::fake()->createWithContent('approval.pdf', $contents."\n% synthetic approval {$this->approvalFixtureId} {$marker}\n");
+    }
+
+    private function legacyInstallation(Project $project, ProjectSite $site, string $start, ?string $end = null): void
+    {
+        foreach (array_filter([$start, $end]) as $index => $date) {
+            (new ProjectInstallation)->forceFill([
+                'project_id' => $project->id, 'site_id' => $site->id, 'recorded_by' => $this->secretary->id,
+                'started_on' => $start, 'completed_on' => $index ? $end : null, 'event_on' => $date,
+            ])->save();
+        }
+        if (! $project->actual_start_date || $project->actual_start_date->toDateString() > $start) {
+            $project->forceFill(['actual_start_date' => $start])->save();
+        }
     }
 
     private function pin(Project $project): ProjectSite

@@ -31,7 +31,7 @@ class ProjectSiteStatusRequest extends FormRequest
             'association_id' => ['nullable', 'uuid'],
             'municipality_id' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', 'string', Rule::in([...ProjectStatus::cases(), 'In Preparation'])],
-            'condition' => ['nullable', 'string', Rule::in(['Ready', 'Damaged'])],
+            'condition' => ['nullable', 'string', Rule::in(['Ready', 'Not Ready', 'Damaged'])],
             'installation' => ['nullable', 'string', Rule::in(['Not Started', 'In Progress', 'Completed'])],
             'flag' => ['nullable', 'string', Rule::in(ProjectSiteStatusDirectory::FLAGS)],
             'page' => ['sometimes', 'integer', 'min:1', 'max:2147483647'],

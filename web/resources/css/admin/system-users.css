@@ -43,6 +43,9 @@
 .system-users textarea { display: block; margin-top: .375rem; resize: vertical; }
 .user-table { background: white; }
 .user-table .association-table :is(th,td) { vertical-align: middle; padding: .8rem; }
+.system-accounts-table .user-state .admin-record-badge,
+.system-accounts-table td[data-label="Assignments"] { white-space: nowrap; }
+.system-accounts-table .association-table thead th { overflow-wrap: normal; }
 .user-identity, .user-actions { display: flex; align-items: center; gap: .5rem; }
 .user-identity small { display: block; }
 .user-identity > span {
@@ -55,7 +58,7 @@
     background: #e0eff9;
     color: #114e78;
 }
-.user-actions { justify-content: flex-end; }
+.user-actions { justify-content: flex-end; flex-wrap: wrap; }
 .user-table .user-actions button { white-space: nowrap; font-size: .8125rem; padding: .5rem .75rem; }
 .system-users .user-deactivate { background: #b42323; color: white; border-color: #b42323; }
 .system-users button.user-reactivate { background: #205939; color: white; border-color: #205939; }
@@ -80,6 +83,10 @@
 .user-drawer footer { margin-top: auto; }
 .user-drawer dt { margin-top: 1rem; }
 .user-drawer dd { margin: 0; }
+.user-assignment-list.admin-record-list { margin-top: .75rem; }
+.user-assignment-list .admin-record-row { grid-template-columns: minmax(0, 1fr); }
+.user-assignment-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.user-assignment-list dt { margin-top: 0; }
 
 @media (max-width: 70rem) {
     .user-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

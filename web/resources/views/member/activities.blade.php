@@ -1,18 +1,18 @@
 @extends('layouts.member')
 @section('title', 'Association Activities')
 @section('content')
-    <p><a href="{{ route('member.associations.show', $membership->association_id) }}">Back to {{ $membership->association->name }}</a></p>
+    <p><a class="workspace-button workspace-button-secondary" href="{{ route('member.associations.show', $membership->association_id) }}">Back to {{ $membership->association->name }}</a></p>
     <h1>Association Activities</h1>
-    <nav aria-label="Activity status" class="flex flex-wrap gap-4">
-        <a href="{{ route('member.activities', $membership->association_id) }}" @if ($tab === 'upcoming') aria-current="page" class="font-bold" @endif>Upcoming</a>
+    <nav aria-label="Activity status" class="workspace-card workspace-tabs">
+        <a href="{{ route('member.activities', $membership->association_id) }}" @if ($tab === 'upcoming') aria-current="page" @endif>Upcoming</a>
         <a href="{{ route('member.activities', ['association' => $membership->association_id, 'tab' => 'completed']) }}"
-           @if ($tab === 'completed') aria-current="page" class="font-bold" @endif>History</a>
+           @if ($tab === 'completed') aria-current="page" @endif>History</a>
     </nav>
 
     @if ($activities->isNotEmpty())
     <ul class="grid list-none gap-3 p-0">
         @foreach ($activities as $activity)
-            <li class="workspace-card admin-record-panel min-w-0 break-words">
+            <li @class(['workspace-card admin-record-panel min-w-0 break-words', 'workspace-linked-record' => $activity->activity_type === 'Training'])>
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0 wrap-anywhere">
                         @if ($activity->activity_type === 'Training')
@@ -31,8 +31,8 @@
     @endif
     @if ($activities->hasPages())
         <nav aria-label="Activity pages" class="flex flex-wrap gap-4">
-            @if ($activities->previousPageUrl())<a href="{{ $activities->previousPageUrl() }}">Previous activities</a>@endif
-            @if ($activities->nextPageUrl())<a href="{{ $activities->nextPageUrl() }}">Next activities</a>@endif
+            @if ($activities->previousPageUrl())<a class="workspace-button workspace-button-secondary" href="{{ $activities->previousPageUrl() }}">Previous activities</a>@endif
+            @if ($activities->nextPageUrl())<a class="workspace-button workspace-button-secondary" href="{{ $activities->nextPageUrl() }}">Next activities</a>@endif
         </nav>
     @endif
 @endsection

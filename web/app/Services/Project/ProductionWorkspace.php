@@ -41,7 +41,7 @@ final class ProductionWorkspace
         };
         $section = $request->query('production_view', $defaultSection);
         abort_unless(in_array($section, ['active', 'harvests', 'cycles'], true), 404);
-        $canHistory = ! $archived && $actor->can('recordHarvest', $project);
+        $canHistory = ! $archived && $actor->can('view', $project);
         $permissions = compact('stock', 'register', 'defaults', 'monitor', 'section', 'canHistory', 'admin');
 
         if ($request->has('cycle')) {
@@ -88,7 +88,7 @@ final class ProductionWorkspace
             'active' => $this->page($query->where('status', ProductionCycleStatus::Growing), 'growing_page'),
             'startOptions' => $stock || $register ? $this->startOptions($actor, $project) : [],
             'readyCount' => $stock || $register ? $this->stocking->availableUnits($project)->count() : null,
-            'recordHarvest' => $canRecord && $canHistory && in_array($project->workflow_status, [ProjectStatus::Ongoing, ProjectStatus::Suspended], true),
+            'recordHarvest' => $canRecord && $actor->can('recordHarvest', $project) && in_array($project->workflow_status, [ProjectStatus::Ongoing, ProjectStatus::Suspended], true),
         ];
     }
 
@@ -177,7 +177,7 @@ final class ProductionWorkspace
     {
         $view = $request->query('harvest_view', 'summary');
         abort_unless(in_array($view, ['summary', 'harvests', 'history', 'performance'], true), 404);
-        $history = $actor->can('recordHarvest', $project);
+        $history = $actor->can('view', $project);
         abort_if($view === 'history' && ! $history, 403);
 
         $growing = $cycle->status === ProductionCycleStatus::Growing;
@@ -195,7 +195,7 @@ final class ProductionWorkspace
         $role = $actor->recognizedRole();
 
         return [
-            'view' => $view, 'history' => $history, 'record' => $mayOperate && $growing && $history
+            'view' => $view, 'history' => $history, 'record' => $mayOperate && $growing && $actor->can('recordHarvest', $project)
                 && ! FallbackContext::fieldOfficerBlocked($actor, $project, AssociationPosition::Treasurer),
             'loss' => $loss, 'pendingLoss' => $pending, 'lossActions' => $commands,
             'yieldKg' => isset($actions['confirm']) || isset($actions['direct']) ? (string) $this->losses->yieldKg($cycle) : null,
@@ -210,8 +210,8 @@ final class ProductionWorkspace
     private function startOptions(User $actor, Project $project): array
     {
         return [
-            'sites' => $project->sites()->whereNull('archived_at')->withExists(['damageReports as damaged' => fn (Builder $query) => $query->whereNull('cleared_at')])
-                ->orderBy('name')->get(['id', 'name']),
+            'sites' => $project->sites()->whereNull('archived_at')->select(['id', 'name', 'production_ready'])->withExists(['damageReports as damaged' => fn (Builder $query) => $query->whereNull('cleared_at')])
+                ->orderBy('name')->get(),
             'restockedUnits' => $project->cycles()->whereIn('status', [ProductionCycleStatus::Completed, ProductionCycleStatus::Lost])
                 ->whereNotNull('unit_id')->distinct()->pluck('unit_id'),
             'investments' => ProjectInvestmentPlan::query()->visibleTo($actor)->where('project_id', $project->id)->whereNull('cycle_id')

@@ -25,14 +25,14 @@ final class ProjectHarvestController extends Controller
 
     public function index(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
     {
-        $this->authorizeRead($project, 'recordHarvest');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->harvests->history($request->user('web'), $project, $cycle)));
     }
 
     public function show(Request $request, Project $project, ProjectProductionCycle $cycle, ProjectHarvest $harvest): JsonResponse
     {
-        $this->authorizeRead($project, 'recordHarvest');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->harvests->history($request->user('web'), $project, $cycle, $harvest, $request->boolean('workspace'))));
     }
@@ -61,7 +61,7 @@ final class ProjectHarvestController extends Controller
 
     public function loss(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
     {
-        $this->authorizeRead($project, 'recordHarvest');
+        $this->authorizeRead($project);
 
         return response()->json(['data' => $this->run(fn () => $this->harvests->documentedLoss($request->user('web'), $project, $cycle, $request->boolean('workspace')))]);
     }
@@ -86,15 +86,14 @@ final class ProjectHarvestController extends Controller
 
     public function performance(Request $request, Project $project, ProjectProductionCycle $cycle): JsonResponse
     {
-        $this->authorizeRead($project, 'view');
+        $this->authorizeRead($project);
 
         return response()->json($this->run(fn () => $this->harvests->performance($request->user('web'), $project, $cycle, $request->boolean('workspace'))));
     }
 
-    private function authorizeRead(Project $project, string $ability): void
+    private function authorizeRead(Project $project): void
     {
         abort_if($project->archived_at !== null || Gate::denies('view', $project), 404);
-        Gate::authorize($ability, $project);
     }
 
     private function run(Closure $action): mixed

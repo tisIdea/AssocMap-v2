@@ -1,7 +1,7 @@
 @extends('layouts.member')
 @section('title', 'Training attendance')
 @section('content')
-    <p><a href="{{ route('member.associations.show', $project->association_id) }}">Back to association</a></p>
+    <p><a class="workspace-button workspace-button-secondary" href="{{ route('member.associations.show', $project->association_id) }}">Back to association</a></p>
     <h1>Training attendance</h1>
     <p>{{ $project->project_name }}</p>
     <x-admin.feedback />
@@ -26,9 +26,9 @@
     @endif
     <section class="workspace-card admin-record-panel">
         <h2>Completed trainings</h2>
-        <ul>
+        <ul class="admin-record-list">
             @forelse ($trainings as $record)
-                <li>{{ $record->held_on }} &middot; <a href="{{ route('member.training-attendance', ['project' => $project, 'training' => $record->id]) }}">{{ $record->title }}</a></li>
+                <li class="workspace-linked-record py-3">{{ $record->held_on }} &middot; <a href="{{ route('member.training-attendance', ['project' => $project, 'training' => $record->id]) }}">{{ $record->title }}</a></li>
             @empty
                 <li>No completed trainings yet.</li>
             @endforelse

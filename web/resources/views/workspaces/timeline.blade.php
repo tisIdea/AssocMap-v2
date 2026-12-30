@@ -94,7 +94,7 @@
                                     @endif
                                     {{ $event->project_name }}
                                     @if ($training)
-                                        &middot; <a aria-label="View training: {{ $event->title }}. Training · {{ $status }}"
+                                        <a class="workspace-button workspace-button-secondary" aria-label="View training: {{ $event->title }}. Training · {{ $status }}"
                                             href="{{ route($workspace.'.workspace.schedules', ['type' => 'trainings', 'date' => $day, 'training' => $event->id]) }}">View Training</a>
                                     @endif
                                 </p>

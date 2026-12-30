@@ -83,6 +83,23 @@ trait SystemUsersScenarios
         }
     }
 
+    public function test_system_users_show_assignment_drawers_only_for_field_officers(): void
+    {
+        $this->actingAs($this->admin);
+        $directory = fn (User $user) => $this->get(route('admin.workspace.users', ['q' => $user->email]))->assertOk();
+        $directory($this->fo)->assertSee('data-user-open="assignments-'.$this->fo->id.'"', false)
+            ->assertSee(route('admin.workspace.users', ['role' => 'field_officer']))
+            ->assertSee(route('admin.associations.show', $this->association))
+            ->assertSeeText('Field Officer assignments')->assertSeeText($this->association->name)
+            ->assertSeeText('Current')->assertSeeText('Open-ended');
+        $this->get(route('admin.workspace.users', ['role' => 'field_officer', 'q' => $this->fo->email]))
+            ->assertOk()->assertSeeText('All system users')->assertSeeText('Assignments')
+            ->assertSeeText('2 current')->assertSeeText('0 scheduled')->assertDontSeeText('Association role');
+        $directory($this->formerFo)->assertSeeText('No current or scheduled assignments.');
+        $directory($this->secretary)->assertDontSeeText('View assignments');
+        $directory($this->admin)->assertDontSeeText('View assignments');
+    }
+
     public function test_system_users_rejects_current_coverage_without_changing_access(): void
     {
         // Exercise the installed trigger on the real table before any temporary fixture.
@@ -117,7 +134,9 @@ trait SystemUsersScenarios
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $this->assertCoverageBlocksDeactivation($future);
         $scheduled = FieldAssignment::where('field_officer_id', $future->id)->sole();
-        $this->get('/admin/users?q='.urlencode($future->email))->assertOk()->assertSee($tomorrow)
+        $this->get('/admin/users?role=field_officer&q='.urlencode($future->email))->assertOk()->assertSee($tomorrow)
+            ->assertSeeText('0 current')->assertSeeText('1 scheduled')
+            ->assertSeeText('Scheduled')->assertSeeText($scheduled->starts_on->format('M j, Y'))
             ->assertSee('name="assignment_versions['.$scheduled->id.']" value="'.$scheduled->id.'"', false)
             ->assertSee(route('admin.users.reassign', $future->id))->assertDontSee('Deactivate account');
         $form = $this->transferPayload($scheduled);

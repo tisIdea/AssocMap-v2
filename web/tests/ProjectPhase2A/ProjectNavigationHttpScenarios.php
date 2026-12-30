@@ -141,6 +141,34 @@ trait ProjectNavigationHttpScenarios
         $this->actingAs($this->otherSecretary)->get($issues)->assertNotFound();
     }
 
+    public function test_member_issue_directory_scopes_projects_and_only_opens_available_reports(): void
+    {
+        $directory = route('member.workspace.issues');
+        $this->actingAs($this->formerSecretary)->get($directory)->assertOk()
+            ->assertSeeText('There are no projects available for your association yet.');
+
+        $project = $this->approve();
+        $params = ['project' => $project, 'tab' => 'issues'];
+        $history = route('member.projects.show', $params);
+        $report = route('member.projects.show', $params + ['report' => 1]);
+        $this->actingAs($this->formerSecretary)->get($directory)->assertOk()
+            ->assertDontSeeText('Back to my association')
+            ->assertSee('<table', false)->assertSeeText($project->project_code)
+            ->assertSee($history)->assertSee($report);
+        $this->get($history)->assertOk()->assertSeeText('Back to Submit Issues')
+            ->assertSeeTextInOrder([$project->project_name, $project->workflow_status->value, $project->project_code])
+            ->assertDontSee('data-continuation-initial="report"', false);
+        $this->get($report)->assertOk()->assertSee('data-continuation-initial="report"', false);
+        $this->actingAs($this->otherSecretary)->get($directory)->assertOk()->assertDontSee($report)->assertDontSee($history);
+        $this->get($report)->assertNotFound();
+
+        $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
+        $this->actingAs($this->formerSecretary)->get($directory)->assertOk()
+            ->assertSeeText('Completed')->assertSee($history)->assertDontSee($report);
+        $this->get($report)->assertOk()->assertDontSee('data-continuation-initial="report"', false)
+            ->assertDontSee('data-continuation-template="report"', false);
+    }
+
     public function test_phase_5a_directories_filter_paginate_and_follow_dashboard_links(): void
     {
         $project = $this->approve();
@@ -213,14 +241,16 @@ trait ProjectNavigationHttpScenarios
 
         $this->actingAs($this->secretary)->get(route('member.associations.show', $this->association))
             ->assertOk()->assertSee(route('member.workspace.projects', ['association_id' => $this->association->id]));
-        $this->get(route('member.workspace.projects'))->assertOk()->assertSee($member);
+        $this->get(route('member.workspace.projects'))->assertOk()
+            ->assertSee('workspace-linked-record')
+            ->assertSee('href="'.e($member).'"', false);
         $this->get($member)->assertOk()->assertSee('Inputs & Receipts')->assertDontSee($approval);
         $this->get($member.'?tab=inputs')->assertOk()->assertSee('Fingerlings');
         $this->get($member.'?tab=finance')->assertOk();
         $this->assignOfficer($this->association, User::factory()->create(), $this->today, position: 'treasurer');
-        $this->get($member.'?tab=finance')->assertNotFound();
-        $this->actingAs($this->formerSecretary)->get($member)->assertOk()->assertDontSee('Inputs & Receipts');
-        $this->get($member.'?tab=inputs')->assertNotFound();
+        $this->get($member.'?tab=finance')->assertOk()->assertSee('read-only access')->assertDontSee('Record expense');
+        $this->actingAs($this->formerSecretary)->get($member)->assertOk()->assertSee('Inputs & Receipts')->assertSee('Financial Records');
+        $this->get($member.'?tab=inputs')->assertOk()->assertSee('Fingerlings')->assertDontSee('data-receipt-editor', false);
 
         $expired = User::factory()->create();
         DB::table('memberships')->insert([
@@ -232,6 +262,59 @@ trait ProjectNavigationHttpScenarios
         $this->get(route('member.workspace.projects'))->assertOk()->assertDontSee($project->project_name);
         $this->actingAs($this->otherSecretary)->get($member)->assertNotFound();
         $this->get(route('member.workspace.projects', ['association_id' => $project->association_id]))->assertNotFound();
+    }
+
+    public function test_association_project_read_access_preserves_duties_and_ends_with_membership(): void
+    {
+        [$project, $cycle, $treasurer, $harvest] = $this->financeHarvest();
+        $base = route('member.projects.show', $project);
+        $receipts = $this->receiptUrl($project, $this->input($project));
+        $finance = $this->financeUrl($project);
+        $source = $this->financeHarvestUrl($project, $harvest);
+        $sale = $this->actingAs($treasurer)->postJson("$source/sales", $this->salePayload('10') + [
+            'buyer' => 'Private synthetic buyer',
+        ])->assertCreated()->json('id');
+        $member = User::factory()->create();
+        $membership = $this->membershipRecord($this->association, ['user_id' => $member->id, 'joined_on' => $this->yesterday]);
+        $president = User::factory()->create();
+        $vice = User::factory()->create();
+        $this->assignOfficer($this->association, $president, $this->today, position: 'president');
+        $this->assignOfficer($this->association, $vice, $this->today, position: 'vice_president');
+
+        foreach ([$member, $president, $vice, $this->secretary, $treasurer] as $reader) {
+            $this->actingAs($reader)->get($base.'?tab=inputs')->assertOk()->assertSee('Inputs & Receipts')
+                ->assertSee('Financial Records')->assertSee('data-receipt-history', false);
+            $this->getJson($receipts.'?workspace=1')->assertOk()->assertJsonPath('data.0.quantity', '100.000')
+                ->assertJsonPath('data.0.can_correct', false)->assertJsonPath('balance.available', '80.000');
+            $this->get($base.'?tab=finance&finance_entry='.$sale)->assertOk()->assertSee('Quantity sold')
+                ->assertDontSee('Review pending')->assertDontSee('Verify entry');
+            $this->getJson("$finance/sales/$sale")->assertOk()->assertJsonPath('id', $sale);
+            $this->getJson($source.'?workspace=1')->assertOk()->assertJsonPath('finance.can_record', $reader->is($treasurer));
+            $this->getJson($this->productionUrl($project))->assertOk()->assertJsonPath('data.0.id', $cycle->id)
+                ->assertJsonPath('data.0.remaining_kg', '90.00')->assertJsonPath('data.0.totals.gross_sales', '0.00')
+                ->assertJsonCount(0, 'data.0.harvests.0.sales');
+        }
+
+        $this->actingAs($member)->get($base.'?tab=inputs')->assertOk()->assertSee('read-only access')
+            ->assertDontSee('data-receipt-editor', false)->assertDontSee('Add Association-Funded Input');
+        $this->get($base.'?tab=finance&finance_entry='.$sale)->assertOk()->assertSee('read-only access')
+            ->assertDontSee('Private synthetic buyer')->assertDontSee('data-finance-open', false);
+        $this->get($base.'?tab=production&cycle='.$cycle->id.'&cycle_finance=1')->assertOk()->assertSee($sale);
+        $this->get($base.'?tab=finance&finance_view=pending')->assertNotFound();
+        $this->get($base.'?tab=history')->assertNotFound();
+        $this->getJson("$finance/sales/$sale/evidence")->assertForbidden();
+        $this->postJson("$source/sales", $this->salePayload('1'))->assertForbidden();
+        $this->postJson("$finance/sales/$sale/review", $this->reviewPayload($sale))->assertForbidden();
+        $this->postJson($receipts, $this->receiptPayload())->assertNotFound();
+
+        $membership->forceFill(['ended_on' => $this->today])->save();
+        foreach ([$member, $this->otherSecretary] as $outsider) {
+            $this->actingAs($outsider)->get($base.'?tab=finance')->assertNotFound();
+            $this->getJson($receipts)->assertNotFound();
+            $this->getJson($this->productionUrl($project))->assertNotFound();
+            $this->getJson("$finance/sales/$sale")->assertNotFound();
+            $this->getJson($source)->assertNotFound();
+        }
     }
 
     public function test_phase_5a_financial_visibility_and_completed_project_read_only_state(): void

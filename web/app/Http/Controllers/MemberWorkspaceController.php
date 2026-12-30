@@ -65,8 +65,9 @@ class MemberWorkspaceController extends Controller
         $manageLifecycle = $access->canActAs($request->user('web'), $record->id, AssociationPosition::President->value);
         $archived = ($filters['status'] ?? null) === 'archived';
         abort_if($archived && ! $manageLifecycle, 403);
+        $today = today('Asia/Manila');
         $query = $record->memberships();
-        $archived ? $query->awaitingRestoration() : $query->currentOn(now('Asia/Manila')->toDateString());
+        $archived ? $query->awaitingRestoration() : $query->currentOn($today->toDateString());
         if (isset($filters['q'])) {
             $query->matchingRosterName($filters['q']);
         }
@@ -76,13 +77,13 @@ class MemberWorkspaceController extends Controller
         } elseif ($position !== null) {
             $query->holdingPositions([$position]);
         }
-        $members = $query->select('id', 'first_name', 'middle_name', 'last_name', 'suffix', 'archived_on', 'ended_on')
+        $members = $query->select('id', 'first_name', 'middle_name', 'last_name', 'suffix', 'birth_date', 'archived_on', 'ended_on')
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25)->appends($filters);
-        $positions = $access->rosterLabels($record->id, $members->getCollection()->modelKeys());
-        $options = array_keys($this->dashboard->officers($record->id));
+        $positions = $archived ? collect() : $access->rosterLabels($record->id, $members->getCollection()->modelKeys());
+        $options = $archived ? [] : array_keys($this->dashboard->officers($record->id));
         $options[] = AssociationPosition::Member->value;
 
-        return response()->view('member.roster', compact('members', 'positions', 'filters', 'options', 'archived', 'manageLifecycle') + [
+        return response()->view('member.roster', compact('members', 'today', 'positions', 'filters', 'options', 'archived', 'manageLifecycle') + [
             'association' => $record, 'resolvedMembership' => $membership,
         ])->header('Cache-Control', 'no-store, private');
     }

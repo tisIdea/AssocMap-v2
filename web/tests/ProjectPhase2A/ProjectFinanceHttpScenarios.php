@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Project\ApprovalImport;
 use App\Services\Project\Harvests;
 use App\Services\Project\ProjectStatusTransitions;
+use App\Services\Project\Sites;
 use App\Services\Project\Stocking;
 use App\Services\Project\Units;
 use Illuminate\Database\Connection;
@@ -93,14 +94,16 @@ trait ProjectFinanceHttpScenarios
 
         $president = User::factory()->create();
         $this->assignOfficer($this->association, $president, $this->today, position: 'president');
-        $this->actingAs($president)->getJson($summary)->assertOk()->assertJsonPath('net', '3000.00')->assertJsonPath('available_kg', null);
-        $this->getJson("$finance/sales")->assertForbidden();
-        $this->getJson("$finance/sales/$sale")->assertForbidden();
+        $this->actingAs($president)->getJson($summary)->assertOk()->assertJsonPath('net', '3000.00')->assertJsonPath("available_kg.{$harvest->id}", '40.000');
+        $this->getJson("$finance/sales")->assertOk()->assertJsonPath('data.0.id', $sale);
+        $this->getJson("$finance/sales/$sale")->assertOk()->assertJsonPath('quantity_sold', '40.000')->assertJsonMissingPath('buyer');
+        $this->getJson("$finance/expenses/$expense")->assertOk()->assertJsonPath('amount', '1000.00');
+        $this->getJson("$finance/investments/$plan")->assertOk()->assertJsonPath('amount', '9000.00');
         $this->getJson("$finance/sales/pending")->assertForbidden();
         $vicePresident = User::factory()->create();
         $this->assignOfficer($this->association, $vicePresident, $this->today, position: 'vice_president');
-        $this->actingAs($vicePresident)->getJson($summary)->assertOk()->assertJsonPath('gross', '4000.00')->assertJsonPath('available_kg', null);
-        $this->getJson("$finance/uses/$use")->assertForbidden();
+        $this->actingAs($vicePresident)->getJson($summary)->assertOk()->assertJsonPath('gross', '4000.00')->assertJsonPath("available_kg.{$harvest->id}", '40.000');
+        $this->getJson("$finance/uses/$use")->assertOk()->assertJsonPath('quantity_used', '20.000');
     }
 
     public function test_finance_workspace_scopes_history_and_withholds_saad_amounts(): void
@@ -138,12 +141,16 @@ trait ProjectFinanceHttpScenarios
         $this->actingAs($this->fo)->postJson($this->financeUrl($project)."/sales/$sale/review", $this->reviewPayload($sale))->assertNoContent();
         $president = User::factory()->create();
         $this->assignOfficer($this->association, $president, $this->today, position: 'president');
-        $this->actingAs($president)->get($history)->assertNotFound();
-        $this->get($cycleView)->assertNotFound();
-        $this->getJson($this->financeUrl($project)."/sales/$sale")->assertForbidden();
-        $this->getJson($this->financeHarvestUrl($project, $partial).'?workspace=1')->assertForbidden();
+        $this->actingAs($president)->get($history.'&finance_entry='.$sale)->assertOk()->assertSee('Quantity sold')
+            ->assertDontSee('Private workspace buyer')->assertDontSee('Record expense')->assertDontSee('Verify entry');
+        $this->get($cycleView)->assertOk()->assertSee('120 kg')->assertDontSee($otherSale);
+        $this->get($cycleView.'&finance_entry='.$otherSale)->assertNotFound();
+        $this->getJson($this->financeUrl($project)."/sales/$sale")->assertOk()->assertJsonMissingPath('buyer')
+            ->assertJsonMissingPath('review_reason')->assertJsonMissingPath('evidence_key');
+        $this->getJson($this->financeHarvestUrl($project, $partial).'?workspace=1')->assertOk()
+            ->assertJsonPath('finance.can_record', false)->assertJsonPath('finance.available_kg', '75.000');
         $this->getJson($this->productionUrl($project)."/cycles/{$cycle->id}/finance")->assertOk()
-            ->assertJsonPath('gross', '1000.00')->assertJsonPath('net', null)->assertJsonPath('available_kg', null);
+            ->assertJsonPath('gross', '1000.00')->assertJsonPath('net', null)->assertJsonPath("available_kg.{$partial->id}", '75.000');
     }
 
     public function test_finance_http_current_treasurer_and_fallback_permissions(): void
@@ -315,6 +322,7 @@ trait ProjectFinanceHttpScenarios
         $foreign = app(ApprovalImport::class)->import($this->admin, Association::query()->visibleTo($this->otherSecretary)->sole(),
             $this->commodity, $this->pdf('foreign finance'), $this->review());
         $site = $this->pin($foreign);
+        app(Sites::class)->setReadiness($this->fo, $foreign, $site, true, 0, 'Site verified');
         $unit = app(Units::class)->create($this->fo, $foreign, $site, 'Foreign cage', 'Cage');
         app(Units::class)->inspect($this->fo, $foreign, $site, $unit, $this->today, 'Ready');
         $foreignCycle = app(Stocking::class)->register($this->admin, $foreign, $unit, $this->today, 20, 'Existing', ProjectFundingSource::Saad);

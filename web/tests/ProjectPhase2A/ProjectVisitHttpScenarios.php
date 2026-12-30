@@ -27,6 +27,8 @@ trait ProjectVisitHttpScenarios
         $this->actingAs($this->formerFo)->get($fo)->assertNotFound();
         $this->postJson($post, $this->visitPayload())->assertNotFound();
         $this->actingAs($this->fo)->get($fo)->assertOk()
+            ->assertSee('name="visit_date" type="date" required min="'.$this->today.'" max="'.$this->today.'"', false)
+            ->assertSeeText('start of your current assignment')
             ->assertSee('No visit reports have been recorded for this project.')->assertSee('No follow-up scheduled');
         $this->get(route('field-officer.workspace.visits'))->assertOk()->assertSee($fo);
 

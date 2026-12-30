@@ -53,8 +53,10 @@
         </select>
         <label>From <input type="date" name="from" max="9999-12-31" value="{{ $filters['from'] ?? '' }}"></label>
         <label>To <input type="date" name="to" max="9999-12-31" value="{{ $filters['to'] ?? '' }}"></label>
-        <button class="workspace-button" type="submit">Apply filters</button>
-        <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, $base) }}">Reset filters</a>
+        <div class="admin-record-actions text-sm col-span-full">
+            <button class="workspace-button" type="submit">Apply filters</button>
+            <a class="workspace-button workspace-button-secondary" href="{{ route($showRoute, $base) }}">Reset filters</a>
+        </div>
     </form>
     <p role="status" data-training-loading hidden>Loading training sessions…</p>
     @if ($rows->isEmpty())
@@ -82,7 +84,7 @@
                             </td>
                             <td>{{ $row->location ?? 'Not recorded' }}</td>
                             <td><span class="training-badge" data-state="{{ $row->label }}">{{ $row->label }}</span></td>
-                            <td><a class="project-training-link" data-training-id="{{ $row->id }}" aria-haspopup="dialog"
+                            <td><a class="workspace-button workspace-button-secondary project-training-link" data-training-id="{{ $row->id }}" aria-haspopup="dialog"
                                 href="{{ route($showRoute, $context + ['training' => $row->id]) }}">View Details<span class="sr-only"> for {{ $row->title }}</span></a></td>
                         </tr>
                     @endforeach

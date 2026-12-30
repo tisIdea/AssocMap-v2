@@ -107,12 +107,15 @@ class ProjectPolicy
 
     public function viewInputInventory(User $user, Project $project): bool
     {
-        return $this->recordInput($user, $project)
-            || ($user->recognizedRole() === AccountRole::AssociationMember
-                && $this->withinScope($user, $project, AssociationPosition::Treasurer));
+        return $this->view($user, $project);
     }
 
-    public function recordInstallation(User $user, Project $project): bool
+    public function verifySiteReadiness(User $user, Project $project): bool
+    {
+        return $user->recognizedRole() === AccountRole::FieldOfficer && $this->withinScope($user, $project);
+    }
+
+    public function viewInstallationReasons(User $user, Project $project): bool
     {
         return $this->withinScope($user, $project, AssociationPosition::Secretary);
     }

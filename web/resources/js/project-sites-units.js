@@ -3,8 +3,8 @@ import { setupDimensions } from './unit-dimensions';
 import '../css/projects/sites-units.css';
 
 const actions = {
-    start: { title: 'Record Installation Start', save: 'Record Start', success: 'Installation start recorded.' },
-    complete: { title: 'Record Installation Completion', save: 'Record Completion', success: 'Installation completion recorded.' },
+    ready: { title: 'Mark Site Ready', save: 'Mark Ready', success: 'Site marked Ready.' },
+    hold: { title: 'Mark Site Not Ready', save: 'Mark Not Ready', success: 'Site marked Not Ready. Existing cycles are unchanged.' },
     register: { title: 'Register Production Unit', save: 'Register Unit', success: 'Production unit registered as Planned.' },
     inspect: { title: 'Conduct Unit Inspection', save: 'Mark as Ready', success: 'Inspection recorded. The unit is Ready.', keyed: true },
     reactivate: { title: 'Reactivate Production Unit', save: 'Reactivate Unit', success: 'Production unit reactivated. The unit is Ready.', keyed: true },
@@ -17,7 +17,12 @@ function date(value) {
     return value ? dates.format(new Date(value + 'T00:00:00+08:00')) : '—';
 }
 
+function isReadiness(mode) {
+    return mode === 'ready' || mode === 'hold';
+}
+
 function title(value) {
+    if (value === 'not_ready') return 'Not Ready';
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : '—';
 }
 
@@ -155,7 +160,7 @@ function initialize(root) {
     let reconciled = false;
 
     function path(action, selected = site, unit = null) {
-        return routes[action].replace('SITE_ID', selected?.id ?? '').replace('UNIT_ID', unit?.id ?? '');
+        return routes[isReadiness(action) ? 'readiness' : action].replace('SITE_ID', selected?.id ?? '').replace('UNIT_ID', unit?.id ?? '');
     }
 
     function address(view, selected) {
@@ -180,14 +185,13 @@ function initialize(root) {
         state.textContent = 'Loading project sites…';
         get('site-controls').hidden = true;
         get('site-reload').hidden = true;
-        get('installation-view').hidden = true;
+        get('readiness-view').hidden = true;
         get('unit-view').hidden = true;
         try {
             await loadSites();
             const query = new URLSearchParams(location.search);
             site = sites.find(candidate => candidate.id === query.get('site')) ?? sites[0];
-            section = query.get('section') === 'installation' || (!query.has('section') && access.installation_history)
-                ? 'installation' : 'units';
+            section = query.get('section') === 'units' ? 'units' : 'readiness';
             if (!site) {
                 state.textContent = 'No project sites have been registered yet. Contact your assigned Field Officer.';
                 return;
@@ -205,7 +209,7 @@ function initialize(root) {
     async function loadView(page = 1) {
         const request = ++currentRequest;
         const selected = site;
-        const installation = section === 'installation';
+        const readiness = section === 'readiness';
         window.history.replaceState(null, '', address(section, selected));
         tabs.forEach(tab => {
             tab.href = address(tab.dataset.siteView, selected);
@@ -214,18 +218,11 @@ function initialize(root) {
         });
         get('site-reload').hidden = true;
         state.textContent = '';
-        get('installation-view').hidden = !installation;
-        get('unit-view').hidden = installation;
-        if (installation) {
-            get('installation-site').textContent = selected.name;
+        get('readiness-view').hidden = !readiness;
+        get('unit-view').hidden = readiness;
+        if (readiness) {
+            renderReadiness(selected);
             get('installation-history').hidden = true;
-            get('installation-actions').replaceChildren();
-            facts(get('installation-facts'), [['Site condition', badge(condition(selected))]]);
-            if (!access.installation_history) {
-                state.textContent = 'Installation records are available to the current Secretary and authorized staff.';
-                return;
-            }
-            state.textContent = 'Loading installation records…';
         } else {
             get('unit-site').textContent = selected.name + ' · ' + title(condition(selected));
             get('register-unit').hidden = !access.register_unit;
@@ -233,46 +230,52 @@ function initialize(root) {
             get('unit-rows').replaceChildren(node('p', 'Loading production units…', 'inventory-empty'));
         }
         try {
-            const query = installation ? { page } : { ...Object.fromEntries(new FormData(filter)), page };
-            const result = await read(path(installation ? 'installations' : 'units', selected), query);
+            const query = readiness ? { page } : { ...Object.fromEntries(new FormData(filter)), page };
+            const result = await read(path(readiness ? 'installations' : 'units', selected), query);
             if (request !== currentRequest) return;
             state.textContent = '';
-            if (installation) renderInstallation(result);
+            if (readiness) renderInstallationHistory(result);
             else renderUnits(result);
         } catch (error) {
             if (request !== currentRequest) return;
             state.textContent = readError(error);
-            if (!installation) get('unit-rows').replaceChildren();
+            if (!readiness) get('unit-rows').replaceChildren();
             get('site-reload').hidden = false;
         }
     }
 
     function condition(selected) {
-        return selected.damaged ? 'damaged' : 'ready';
+        return selected.damaged ? 'damaged' : selected.production_ready ? 'ready' : 'not_ready';
     }
 
-    function renderInstallation(page) {
-        const { started_on: start, completed_on: complete } = page.installation_dates;
-        facts(get('installation-facts'), [
-            ['Site condition', badge(condition(site))],
-            ['Installation progress', badge(complete ? 'completed' : start ? 'in progress' : 'not started')],
-            ['Start date', date(start)],
-            ['Completion date', date(complete)],
-        ]);
-        if (access.record_installation && !complete) {
-            const mode = start ? 'complete' : 'start';
-            get('installation-actions').append(button(actions[mode].title, event => openEditor(mode, event.currentTarget, null, start), true));
+    function renderReadiness(selected) {
+        get('readiness-site').textContent = selected.name;
+        facts(get('readiness-facts'), [['Site condition', badge(condition(selected))]]);
+        get('readiness-guidance').textContent = selected.damaged
+            ? 'Clear the damage, verify site readiness and inspect the units again before stocking.'
+            : selected.production_ready
+                ? 'Stocking requires an available unit with a Ready inspection.'
+                : 'The assigned Field Officer must verify this site before a new cycle can start or an existing cycle can be registered.';
+        const controls = get('readiness-actions');
+        controls.replaceChildren();
+        if (access.verify_readiness && !selected.damaged) {
+            const mode = selected.production_ready ? 'hold' : 'ready';
+            controls.append(button(actions[mode].title, event => openEditor(mode, event.currentTarget), true));
         }
+    }
+
+    function renderInstallationHistory(page) {
+        if (!page.data.length) return;
         const rows = get('installation-rows');
         get('installation-history').hidden = false;
-        rows.replaceChildren(page.data.length ? table(
+        rows.replaceChildren(table(
             ['Actual Event Date', 'Installation Event', 'Authorized Recorder', 'Recording Capacity'],
             page.data.map(event => {
                 const capacity = node('div', event.covered_role ? 'Secretary fallback' : 'Direct recording');
                 if (event.fallback_reason) capacity.append(expand('Fallback reason', event.fallback_reason));
                 return [date(event.event_on), badge(event.completed_on ? 'completed' : 'started'), event.recorder_name, capacity];
             }), 'Installation history',
-        ) : node('p', 'No installation events have been recorded for this site.', 'inventory-empty'));
+        ));
         pageControls(rows, page, loadView, 'Installation history pages');
     }
 
@@ -362,7 +365,7 @@ function initialize(root) {
         return element;
     }
 
-    function openEditor(mode, trigger, unit = null, start = null) {
+    function openEditor(mode, trigger, unit = null) {
         if (pending) {
             resumeEditor(trigger);
             return;
@@ -375,16 +378,14 @@ function initialize(root) {
         get('site-success').hidden = true;
         get('detail-success').hidden = true;
         const registering = mode === 'register';
-        const installation = mode === 'start' || mode === 'complete';
+        const readiness = isReadiness(mode);
         const retiring = mode === 'retire';
         const reactivating = mode === 'reactivate';
         const fieldsets = {
-            installation,
-            fallback: installation && access.fallback,
-            fo: installation && access.fo_reason,
+            readiness,
             registration: registering,
-            dimensions: !installation && !retiring,
-            inspection: !installation && !registering,
+            dimensions: !readiness && !retiring,
+            inspection: !readiness && !registering,
         };
         Object.entries(fieldsets).forEach(([key, visible]) => { get('editor-' + key).hidden = !visible; });
         dimensions(access.dimension_methods ?? [], unit);
@@ -397,13 +398,11 @@ function initialize(root) {
         get('editor-confirm').textContent = reactivating
             ? 'Reactivating this unit confirms that it has been inspected and is ready for production.'
             : retiring ? 'I confirm this unit should be retired.' : 'I confirm that I inspected this unit and found it suitable for stocking.';
-        form.elements.event_on.min = start ?? '0001-01-01';
         form.elements.inspected_on.min = unit?.inspected_on ?? '0001-01-01';
         form.elements.unit_type.replaceChildren(...access.unit_types.map(type => new Option(title(type), type)));
-        const recorder = installation && access.fallback ? root.dataset.actor + ' · Secretary fallback' : root.dataset.actor;
         facts(get('editor-facts'), [
             ['Project site', site.name], ['Site condition', badge(condition(site))],
-            ...(installation ? [['Installation event', mode === 'start' ? 'Start' : 'Completion'], ['Recording as', recorder]] : []),
+            ...(readiness ? [['Field Officer', root.dataset.actor]] : []),
             ...(registering ? [['Commodity', root.dataset.commodity || '—'], ['Production system', root.dataset.system], ['Initial status', badge('planned')]] : []),
             ...(unit ? [
                 ['Production unit', unit.label], ['Unit type', title(unit.unit_type)], ['Current unit status', badge(unit.status)],
@@ -415,10 +414,11 @@ function initialize(root) {
             ] : []),
         ]);
         const notice = get('editor-notice');
-        notice.hidden = installation;
         notice.classList.toggle('inventory-warning', retiring);
         notice.classList.toggle('inventory-info', !retiring);
-        notice.textContent = registering ? 'New production units require inspection before they can be used for stocking.'
+        notice.textContent = mode === 'ready' ? 'Confirm the site is suitable for production. Each unit still needs its own inspection.'
+            : mode === 'hold' ? 'This blocks new stocking and cycle registration. Existing cycles and harvests remain accessible.'
+            : registering ? 'New production units require inspection before they can be used for stocking.'
             : retiring ? 'Retiring this unit blocks stocking until reinspection and reactivation. Existing production and inspection records will be preserved.'
                 : reactivating ? 'Existing cycles and history will be preserved. Stocking restrictions still apply.'
                 : 'Save this inspection to mark the unit Ready.';
@@ -480,6 +480,12 @@ function initialize(root) {
             if (!data.dimension_kind) delete data.dimension_kind;
             if (data.depth_m === '') delete data.depth_m;
             delete data._token;
+            if (isReadiness(mode)) {
+                data.ready = mode === 'ready';
+                data.readiness_version = selected.readiness_version;
+                data.findings = data.site_findings;
+                delete data.site_findings;
+            }
             if (mode === 'reactivate') {
                 data.inspection_count = unit.inspection_count;
                 data.clearance_count = unit.clearance_count;
@@ -504,11 +510,15 @@ function initialize(root) {
                 cache: 'no-store',
                 signal: AbortSignal.timeout(20000),
             });
-            if (mode === 'retire' ? response.status === 204 : response.status === 201 && (await response.json()).id) {
+            if (mode === 'retire' || isReadiness(mode) ? response.status === 204 : response.status === 201 && (await response.json()).id) {
                 pending = null;
                 success = true;
             } else if (!response.ok && response.status < 500) {
                 const error = new RequestFailure(response.status, response.status === 422 ? (await response.json()).errors : {});
+                if (isReadiness(mode) && error.errors?.readiness_version) {
+                    reconciled = true;
+                    await refresh();
+                }
                 if (!pending.uncertain) pending = null;
                 updateEditor();
                 feedback(pending ? 'Inspection still unconfirmed. ' + error.message : error.message, error.errors);
@@ -545,9 +555,9 @@ function initialize(root) {
             await loadSites();
             const available = sites.some(candidate => candidate.id === selected.id);
             let recorded = false;
-            if (available && (mode === 'start' || mode === 'complete') && access.installation_history) {
-                const result = await read(path('installations', selected));
-                recorded = Boolean(result.installation_dates[mode === 'start' ? 'started_on' : 'completed_on']);
+            if (available && isReadiness(mode)) {
+                const current = sites.find(candidate => candidate.id === selected.id);
+                recorded = !current.damaged && current.production_ready === data.ready;
             } else if (available && mode === 'register') {
                 const label = data.label.trim().replace(/\s+/g, ' ').toLowerCase();
                 const result = await read(path('units', selected), { q: label });
@@ -561,10 +571,10 @@ function initialize(root) {
                 const result = await read(path('units', selected, unit), { unit: unit.id });
                 recorded = result.data[0]?.status === 'inactive';
             }
-            const allowed = { start: access.record_installation, complete: access.record_installation,
+            const allowed = { ready: access.verify_readiness, hold: access.verify_readiness,
                 register: access.register_unit, retire: access.inspect_unit }[mode];
             pending = null;
-            reconciled = recorded || !available || !allowed;
+            reconciled = isReadiness(mode) || recorded || !available || !allowed;
             feedback(recorded ? 'Current records already show this change. Review the refreshed workspace.'
                 : reconciled ? 'This action is no longer available. Review the current site records.'
                     : 'No matching change is visible in current records. Review the retained values before submitting again.');

@@ -34,13 +34,15 @@ final class ProjectInputInventoryController extends Controller
         }
     }
 
-    public function history(Request $request, Project $project, ProjectInput $input): JsonResponse
+    public function history(Request $request, Project $project, string $input): JsonResponse
     {
         $actor = $request->user('web');
-        abort_unless($actor->can('view', $input), 404);
+        abort_unless($actor->can('viewInputInventory', $project), 404);
 
         try {
             $data = DB::transaction(function () use ($request, $actor, $project, $input): array {
+                // The write routes keep their duty-scoped input bindings.
+                $input = ProjectInput::query()->where('project_id', $project->id)->findOrFail($input);
                 $balance = $this->receipts->balance($actor, $project, $input);
                 $workspace = $request->boolean('workspace');
                 if ($workspace) {
@@ -48,10 +50,13 @@ final class ProjectInputInventoryController extends Controller
                 }
                 $canCorrect = $workspace && $input->voided_at === null && $this->status->allows($project, 'inventory_change')
                     && ! DevelopmentPreview::enabled($request) && $actor->can('correctEntry', $project);
-                $query = $input->receipts()->select([
-                    'id', 'quantity', 'excess_quantity', 'excess_status', 'excess_explanation', 'received_on', 'receiver_name', 'recorded_by', 'covered_role',
-                    'fallback_reason', 'submitted_at', 'replaces_receipt_id', 'correction_reason',
+                $query = ProjectInputReceipt::query()->where('input_id', $input->id)->select([
+                    'id', 'quantity', 'excess_quantity', 'excess_status', 'received_on', 'receiver_name', 'recorded_by',
+                    'covered_role', 'submitted_at', 'replaces_receipt_id',
                 ])->withExists('replacement');
+                if ($actor->can('recordInput', $project)) {
+                    $query->addSelect('excess_explanation', 'fallback_reason', 'correction_reason');
+                }
                 if ($workspace) {
                     $query->with(['recordedBy:id,first_name,last_name', 'replacement:id,replaces_receipt_id']);
                 }
