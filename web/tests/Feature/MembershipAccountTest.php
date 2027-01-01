@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
+use Tests\Support\MembershipEmailFixture;
 use Tests\Support\RefreshAssocMapDatabase;
 use Tests\Support\UuidFixtures;
 use Tests\TestCase;
@@ -64,6 +66,140 @@ class MembershipAccountTest extends TestCase
     private const PASSWORD = 'local-password-123';
 
     private const BIRTH = '1990-01-20';
+
+    public static function activationPositions(): iterable
+    {
+        foreach (AssociationPosition::cases() as $position) {
+            yield $position->value => [$position];
+        }
+    }
+
+    #[DataProvider('activationPositions')]
+    public function test_blank_email_requires_matching_fishr_and_verified_new_email_and_keeps_position(AssociationPosition $position): void
+    {
+        [$association, $member] = $this->roster('FishR activation', 1, null);
+        DB::table('memberships')->where('id', $member)->update([
+            'fishr_number' => 'FR-001234', 'association_role_id' => $position->id(),
+        ]);
+        $this->get(route('account.signup'))->assertSee('<select id="suffix"', false)->assertSee('Other suffix');
+        $this->lookup($association);
+        $this->get(route('account.signup'))->assertSee('Verify FishR number')->assertDontSee('FR-001234')->assertSee('Start over');
+        $this->sendFishRCode()->assertSessionHasErrors('email');
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => 'wrong'])->assertSessionHasErrors('activation');
+        $this->assertArrayNotHasKey('activation_fishr', session('_old_input', []));
+        Mail::assertNothingSent();
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => ' fr-001234 '])->assertRedirect(route('account.signup'));
+        $this->get(route('account.signup'))->assertSee('Your FishR number matches')->assertDontSee('FR-001234');
+        $this->sendFishRCode()->assertRedirect(route('account.signup'));
+        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+        $this->get(route('account.signup'))->assertSee('ja***@example.test');
+        $this->verify($this->code(self::EMAIL))->assertRedirect(route('member.index'));
+        $owner = User::where('email', self::EMAIL)->sole();
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNotNull($owner->email_verified_at);
+        foreach (AssociationPosition::OFFICER_CODES as $code) {
+            $this->assertSame($position->value === $code, Gate::forUser($owner)->allows('act-as-association-officer', [$association, $code]));
+        }
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => $owner->id, 'contact_email' => self::EMAIL]);
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => false, 'code_hash' => null]);
+    }
+
+    public function test_fishr_limit_survives_restart_and_changed_registry_cannot_activate(): void
+    {
+        [$association, $member] = $this->roster('Restricted', 1, null);
+        DB::table('memberships')->where('id', $member)->update(['fishr_number' => 'F-001']);
+        $this->lookup($association);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('account.signup.fishr'), ['activation_fishr' => 'wrong'])->assertSessionHasErrors('activation');
+        }
+        $this->post(route('account.signup.restart'))->assertSessionMissing('membership_activation');
+        $this->lookup($association);
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => 'F-001'])->assertTooManyRequests();
+        $this->travel(16)->minutes();
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => 'F-001'])->assertSessionHas('membership_activation.fishr_proof');
+        $this->sendFishRCode()->assertRedirect(route('account.signup'));
+        DB::table('memberships')->where('id', $member)->update(['fishr_number' => 'F-002']);
+        $this->verify($this->code(self::EMAIL))->assertSessionHasErrors('activation');
+        $this->assertDatabaseMissing('users', ['email' => self::EMAIL]);
+    }
+
+    public function test_fishr_proof_cannot_survive_restart_or_expiry_or_authorize_a_shared_destination(): void
+    {
+        [$association, $member] = $this->roster('No mailbox', 1, null);
+        $this->roster('Other roster', 2, self::EMAIL, firstName: 'Anna');
+        Membership::findOrFail($member)->forceFill(['fishr_number' => 'FR-12', 'suffix' => 'VII'])->save();
+        $identity = ['suffix' => 'Other', 'other_suffix' => 'VII'];
+        $this->lookup($association, $identity)->assertSessionHasNoErrors();
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => 'FR-12'])->assertSessionHasNoErrors();
+        $this->sendFishRCode()->assertSessionHasErrors('activation');
+        $this->post(route('account.signup.restart'))->assertSessionMissing('membership_activation');
+        $this->lookup($association, $identity);
+        $this->sendFishRCode()->assertSessionHasErrors('email');
+        $this->post(route('account.signup.fishr'), ['activation_fishr' => 'FR-12'])->assertSessionHasNoErrors();
+        $this->travel(61)->minutes();
+        $this->sendFishRCode()->assertSessionHasErrors('activation')->assertSessionMissing('membership_activation');
+        Mail::assertNothingSent();
+    }
+
+    public function test_shared_email_blocks_automatic_activation_even_after_send_and_allows_verified_review(): void
+    {
+        [$association, $member] = $this->roster('First', 1, self::OLD);
+        $this->lookup($association);
+        $this->sendCode();
+        $code = $this->code(self::OLD);
+        [, $other] = $this->roster('Second', 2, ' OLD@example.test ', firstName: 'Anna');
+        $this->verify($code)->assertSessionHasErrors('activation');
+        $this->assertDatabaseMissing('users', ['email' => self::OLD]);
+        $this->lookup($association);
+        $this->get(route('account.signup'))->assertSee('Request administrator review')->assertDontSee('Send email code');
+        $this->sendCode()->assertSessionHasErrors('activation');
+        $this->manual()->assertRedirect(route('account.login'));
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => true]);
+        DB::table('memberships')->where('id', $other)->update(['contact_email' => self::EMAIL]);
+        $this->actingAs($this->admin)->post(route('admin.claims.activations.approve', $member), $this->activationDecision($member))
+            ->assertStatus(409);
+        $this->assertDatabaseHas('memberships', ['id' => $member, 'contact_email' => self::OLD]);
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => true]);
+    }
+
+    public function test_fishr_cannot_override_an_existing_invalid_or_registered_address(): void
+    {
+        [$association, $member] = $this->roster('Existing mailbox', 1, 'invalid');
+        DB::table('memberships')->where('id', $member)->update(['fishr_number' => 'F-001']);
+        foreach (['invalid', $this->admin->email] as $email) {
+            DB::table('memberships')->where('id', $member)->update(['contact_email' => $email]);
+            $this->lookup($association);
+            $this->post(route('account.signup.fishr'), ['activation_fishr' => 'F-001'])->assertSessionHasErrors('activation');
+            $this->sendCode()->assertSessionHasErrors('activation');
+        }
+        Mail::assertNothingSent();
+    }
+
+    public function test_restart_invalidates_only_this_challenge_and_preserves_resend_delay(): void
+    {
+        [$association, $member] = $this->roster('Start over', 1, self::EMAIL);
+        $this->lookup($association);
+        $this->sendCode();
+        $this->withSession(MembershipEmailFixture::replacement(self::OLD));
+        $this->post(route('account.signup.restart'))->assertRedirect(route('account.signup'))
+            ->assertSessionMissing('membership_activation')->assertSessionMissing('activation_email');
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'code_hash' => null]);
+        $this->lookup($association);
+        $this->sendCode()->assertTooManyRequests();
+        $this->travel(61)->seconds();
+        $this->sendCode()->assertRedirect(route('account.signup'));
+        $current = session('membership_activation');
+        $this->withSession(['membership_activation' => ['request_id' => (string) Str::uuid()] + $current]);
+        $this->post(route('account.signup.restart'));
+        $this->assertNotNull(DB::table('membership_activations')->where('membership_id', $member)->value('code_hash'));
+    }
+
+    private function sendFishRCode()
+    {
+        return $this->from(route('account.signup'))->post(route('account.signup.code.send'), [
+            'channel' => 'email', 'email' => self::EMAIL, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ]);
+    }
 
     public function test_matching_mailbox_activates_and_signs_in_as_member(): void
     {
@@ -580,6 +716,8 @@ class MembershipAccountTest extends TestCase
 
     private function manual(bool $unavailable = false)
     {
+        $this->withSession(MembershipEmailFixture::replacement(self::EMAIL));
+
         return $this->from(route('account.signup'))->post(route('account.signup.manual'), [
             'email' => self::EMAIL, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
         ] + ($unavailable ? ['contacts_unavailable' => '1'] : []));

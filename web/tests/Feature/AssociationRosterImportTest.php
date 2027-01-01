@@ -15,6 +15,26 @@ use Tests\Support\UuidFixtures;
 
 class AssociationRosterImportTest extends AssociationEstablishmentTestCase
 {
+    public function test_email_warnings_do_not_block_import_or_flag_blank_contacts(): void
+    {
+        $rows = $this->roster();
+        $rows[0]['contact_email'] = ' Household@example.test ';
+        $rows[1]['contact_email'] = 'household@example.test';
+        $rows[2]['contact_email'] = $this->admin->email;
+        $preview = $this->preview($rows);
+        $this->assertSame([true, true, true, false, false], array_slice(array_column($preview['rows'], 'email_warning'), 0, 5));
+        $this->assertCount(15, $preview['approved']);
+        $this->submitRoster($preview['token'], $preview['approved'], presidentRow: 2)->assertRedirect();
+        $this->assertDatabaseCount('memberships', 15);
+        $member = Membership::where('first_name', 'Member1')->sole();
+        $url = route('admin.associations.members.edit', [$member->association_id, $member]);
+        $this->get($url)->assertOk()->assertSee('Shared or registered email.');
+        $this->patch(route('admin.associations.members.update', [$member->association_id, $member]), [
+            'contact_email' => 'unique@example.test',
+        ])->assertRedirect($url);
+        $this->get($url)->assertDontSee('Shared or registered email.');
+    }
+
     public function test_csv_assigns_officers_and_audits_the_committed_roster(): void
     {
         Log::spy();

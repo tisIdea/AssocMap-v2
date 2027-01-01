@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Models\User;
 use App\Services\AssociationOfficerService;
 use App\Support\UuidRecord;
 use Illuminate\Database\Events\QueryExecuted;
@@ -14,7 +15,7 @@ use Tests\Support\UuidFixtures;
 
 class AssociationRecordsTest extends AssociationTestCase
 {
-    public function test_only_admin_can_save_a_valid_public_association_description(): void
+    public function test_admin_description_route_remains_restricted_and_validates_public_text(): void
     {
         $association = $this->existingAssociation(1);
         $url = '/admin/associations/'.$association->id.'/description';
@@ -26,6 +27,72 @@ class AssociationRecordsTest extends AssociationTestCase
         $this->patch($url, ['description' => 'Community aquaculture'])->assertRedirect('/admin/associations/'.$association->id);
         $this->assertDatabaseHas('associations', ['id' => $association->id, 'description' => 'Community aquaculture']);
         $this->get('/admin/associations/'.$association->id)->assertSee('Community aquaculture');
+    }
+
+    public function test_description_save_requires_a_current_field_assignment_and_only_audits_changes(): void
+    {
+        $association = $this->existingAssociation(1);
+        $replacement = User::factory()->create(['staff_role' => 'field_officer']);
+        $other = $this->existingAssociation(2, $replacement);
+        $page = route('field-officer.associations.show', $association);
+        $url = route('field-officer.associations.description.update', $association);
+        $data = ['description' => 'Community fish farmers'];
+
+        $this->actingAs($this->officer)->get($page)->assertOk()->assertSee($url)->assertSee('Save description');
+        $this->patch(route('field-officer.associations.description.update', $other), $data)->assertNotFound();
+        $this->patch($url, $data)->assertRedirect($page)->assertSessionHas('status', 'Association description saved.');
+        $this->get($page)->assertSee($data['description']);
+        $this->patch($url, $data)->assertRedirect($page);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'association.description_changed')
+            ->where('subject_id', $association->id)->where('actor_id', $this->officer->id)->count());
+
+        DB::table('field_assignments')->where('association_id', $association->id)->update(['ends_on' => '2026-11-28']);
+        UuidFixtures::insert(DB::table('field_assignments'), [
+            'association_id' => $association->id, 'field_officer_id' => $replacement->id,
+            'capacity_slot' => 1, 'starts_on' => '2026-11-28',
+        ]);
+        $this->patch($url, ['description' => 'Expired assignment'])->assertNotFound();
+        $this->assertSame($data['description'], $association->fresh()->description);
+        $this->assertNull($other->fresh()->description);
+    }
+
+    public function test_only_the_current_president_can_edit_their_own_association_description_as_a_member(): void
+    {
+        $association = $this->existingAssociation(1);
+        $other = $this->existingAssociation(2);
+        $member = User::factory()->create();
+        $membership = UuidRecord::insert(DB::table('memberships'), [
+            'association_id' => $association->id, 'user_id' => $member->id,
+            'first_name' => 'Test', 'last_name' => 'Member', 'joined_on' => '2026-11-27',
+        ]);
+        $page = route('member.associations.show', $association);
+        $url = route('member.associations.description.update', $association);
+        $data = ['description' => 'Farming <fish> & seaweed'];
+        $this->actingAs($member)->get($page)->assertOk()->assertDontSee('Save description');
+        $this->patch($url, $data)->assertForbidden();
+        UuidFixtures::insert(DB::table('officer_terms'), [
+            'association_id' => $association->id, 'membership_id' => $membership, 'position' => 'president',
+            'starts_on' => '2026-11-27', 'ends_on' => '2026-11-29', 'appointed_by' => $this->admin->id,
+        ]);
+        $this->get(route('member.index'))->assertOk()->assertSee($url)->assertSee('Save description');
+        $this->patch(route('member.associations.description.update', $other), $data)->assertNotFound();
+        $this->patch($url, $data)->assertRedirect($page)->assertSessionHas('status', 'Association description saved.');
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'association.description_changed', 'subject_id' => $association->id, 'actor_id' => $member->id,
+        ]);
+        $this->get($page)->assertSee($data['description'])->assertDontSee($data['description'], false);
+        $this->from($page)->patch($url, [])->assertSessionHasErrors('description');
+        $this->patch($url, ['description' => str_repeat('a', 2001)])->assertSessionHasErrors('description');
+        $this->get($page)->assertSee('aria-invalid="true"', false);
+        $this->assertSame($data['description'], $association->fresh()->description);
+        $this->patch($url, ['description' => ''])->assertRedirect($page);
+        $this->assertNull($association->fresh()->description);
+
+        $this->travel(1)->day();
+        $this->get($page)->assertOk()->assertDontSee('Save description');
+        $this->patch($url, $data)->assertForbidden();
+        $this->assertNull($association->fresh()->description);
+        $this->assertNull($other->fresh()->description);
     }
 
     public function test_project_belongs_to_the_association(): void

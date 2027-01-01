@@ -9,19 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectProductionCycle extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
 
     public $timestamps = false;
 
@@ -84,7 +77,7 @@ class ProjectProductionCycle extends Model
 
     public function stocking(): HasOne
     {
-        return $this->hasOne(ProjectStocking::class, 'cycle_id')->visibleTo(auth()->user());
+        return $this->hasOne(ProjectStocking::class, 'cycle_id')->visibleTo(Auth::user());
     }
 
     public function harvests(): HasMany
@@ -99,11 +92,16 @@ class ProjectProductionCycle extends Model
 
     public function expenses(): HasMany
     {
-        return $this->hasMany(ProjectExpense::class, 'cycle_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectExpense::class, 'cycle_id')->visibleTo(Auth::user());
     }
 
     public function investmentPlan(): HasOne
     {
-        return $this->hasOne(ProjectInvestmentPlan::class, 'cycle_id')->visibleTo(auth()->user());
+        return $this->hasOne(ProjectInvestmentPlan::class, 'cycle_id')->visibleTo(Auth::user());
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

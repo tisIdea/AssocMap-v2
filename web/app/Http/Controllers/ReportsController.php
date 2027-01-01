@@ -6,19 +6,21 @@ use App\Http\Requests\ReportRequest;
 use App\Services\AuditRecorder;
 use App\Services\Reporting\Analytics;
 use App\Services\Reporting\Export;
+use App\Services\Reporting\ReportDashboard;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 final class ReportsController
 {
-    public function index(ReportRequest $request, Analytics $analytics, AuditRecorder $audit)
+    public function index(ReportRequest $request, Analytics $analytics, AuditRecorder $audit, ReportDashboard $dashboard)
     {
         $data = $analytics->build($request->user(), $request->validated());
         $workspace = $request->route('workspace');
         if (isset($data['limitMessage'])) {
             return response()->view('reports.index', $data + compact('workspace'), 422);
         }
+        $data['dashboard'] = $dashboard->present($data);
         $response = response()->view('reports.index', $data + compact('workspace'));
         if ($request->integer('page', 1) === 1) {
             $audit->record('report.generated', after: ['report' => $data['filters']['report']], actor: $request->user());

@@ -91,7 +91,7 @@
         }
         if (attendance.streak === 3) return status === 'submitted'
             ? 'Attendance is complete. Wait for Field Officer verification.'
-            : 'Verification and attendance are complete. Check back for the application decision.';
+            : 'Your attendance is complete. Contact your Field Officer for an eligibility review if approval is still pending.';
         return attendance.upcoming.length ? 'Attend the next qualifying meeting listed below.' : 'Ask your association when the next qualifying meeting will take place.';
     }
 

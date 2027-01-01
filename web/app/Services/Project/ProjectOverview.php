@@ -102,7 +102,16 @@ class ProjectOverview
             ];
         }
 
+        $hasNoSites = match ($tab) {
+            'overview' => $records['sites'] === 0,
+            'sites' => $records['sites']->total() === 0,
+            default => false,
+        };
+
         return compact('project', 'staff', 'archived', 'tabs', 'tab', 'years', 'records', 'issue', 'continuation') + [
+            'canAddFirstSite' => $hasNoSites && $staff && ! $archived && isset($tabs['inputs'])
+                && ! DevelopmentPreview::enabled(request()) && $this->statusGuard->allowsSiteAction($project, 'site')
+                && $actor->can('manageSite', $project) && Project::query()->withLiveApproval()->whereKey($project->id)->exists(),
             'canRecordVisit' => $tab === 'visits' && $project->acceptsMonitoring() && $actor->can('recordVisit', $project)
                 && ! DevelopmentPreview::enabled(request()) && ProjectSchema::visitSharingAvailable(),
         ];

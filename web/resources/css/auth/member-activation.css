@@ -61,6 +61,15 @@
     object-fit: contain;
 }
 
+.activation-footer .activation-restart {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.activation-footer .activation-restart,
 .activation-footer a {
     display: inline-flex;
     min-height: 2.75rem;
@@ -72,6 +81,7 @@
     text-decoration: none;
 }
 
+.activation-footer .activation-restart:hover,
 .activation-footer a:hover,
 .activation-method summary:hover {
     text-decoration: underline;
@@ -160,6 +170,15 @@
 
 .activation-family-name {
     grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
+}
+
+.activation-family-name:not(:has(option[value="Other"]:checked)) + .activation-other-suffix {
+    display: none;
+}
+
+.activation-contacts dd,
+.activation-field p {
+    overflow-wrap: anywhere;
 }
 
 .activation-field label {

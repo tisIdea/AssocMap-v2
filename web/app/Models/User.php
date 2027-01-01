@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Auth;
 
 class User extends Authenticatable
 {
@@ -126,22 +127,22 @@ class User extends Authenticatable
 
     public function recordedProjectInputs(): HasMany
     {
-        return $this->hasMany(ProjectInput::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInput::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function voidedProjectInputs(): HasMany
     {
-        return $this->hasMany(ProjectInput::class, 'voided_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInput::class, 'voided_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectReceipts(): HasMany
     {
-        return $this->hasMany(ProjectInputReceipt::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInputReceipt::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectInstallations(): HasMany
     {
-        return $this->hasMany(ProjectInstallation::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInstallation::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function publishedProjectSites(): HasMany
@@ -156,12 +157,12 @@ class User extends Authenticatable
 
     public function reportedProjectSiteDamage(): HasMany
     {
-        return $this->hasMany(ProjectSiteDamage::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectSiteDamage::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function clearedProjectSiteDamage(): HasMany
     {
-        return $this->hasMany(ProjectSiteDamage::class, 'cleared_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectSiteDamage::class, 'cleared_by')->visibleTo(Auth::user());
     }
 
     public function inspectedProjectUnits(): HasMany
@@ -171,7 +172,7 @@ class User extends Authenticatable
 
     public function projectUnitInspections(): HasMany
     {
-        return $this->hasMany(ProjectUnitInspection::class, 'inspected_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectUnitInspection::class, 'inspected_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectCycles(): HasMany
@@ -186,7 +187,7 @@ class User extends Authenticatable
 
     public function recordedProjectStockings(): HasMany
     {
-        return $this->hasMany(ProjectStocking::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectStocking::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectHarvests(): HasMany
@@ -196,37 +197,37 @@ class User extends Authenticatable
 
     public function recordedProjectHarvestSales(): HasMany
     {
-        return $this->hasMany(ProjectHarvestSale::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestSale::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function reviewedProjectHarvestSales(): HasMany
     {
-        return $this->hasMany(ProjectHarvestSale::class, 'reviewed_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestSale::class, 'reviewed_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectHarvestUses(): HasMany
     {
-        return $this->hasMany(ProjectHarvestUse::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestUse::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function reviewedProjectHarvestUses(): HasMany
     {
-        return $this->hasMany(ProjectHarvestUse::class, 'reviewed_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestUse::class, 'reviewed_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectExpenses(): HasMany
     {
-        return $this->hasMany(ProjectExpense::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectExpense::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function reviewedProjectExpenses(): HasMany
     {
-        return $this->hasMany(ProjectExpense::class, 'reviewed_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectExpense::class, 'reviewed_by')->visibleTo(Auth::user());
     }
 
     public function recordedProjectInvestmentPlans(): HasMany
     {
-        return $this->hasMany(ProjectInvestmentPlan::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInvestmentPlan::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function reportedProjectIssues(): HasMany
@@ -246,7 +247,7 @@ class User extends Authenticatable
 
     public function projectAuditEntries(): HasMany
     {
-        return $this->hasMany(ProjectAuditLog::class, 'actor_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectAuditLog::class, 'actor_id')->visibleTo(Auth::user());
     }
 
     public function recordedProjectTrainings(): HasMany
@@ -256,7 +257,7 @@ class User extends Authenticatable
 
     public function recordedTrainingAttendance(): HasMany
     {
-        return $this->hasMany(TrainingAttendance::class, 'recorded_by')->visibleTo(auth()->user());
+        return $this->hasMany(TrainingAttendance::class, 'recorded_by')->visibleTo(Auth::user());
     }
 
     public function projectVisits(): HasMany
@@ -266,7 +267,7 @@ class User extends Authenticatable
 
     public function uploadedProjectPhotos(): HasMany
     {
-        return $this->hasMany(ProjectPhoto::class, 'uploaded_by')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectPhoto::class, 'uploaded_by')->visibleTo(Auth::user());
     }
 
     public function uploadedProjectApprovals(): HasMany

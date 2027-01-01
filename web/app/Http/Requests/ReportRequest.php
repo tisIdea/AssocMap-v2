@@ -29,6 +29,7 @@ final class ReportRequest extends FormRequest
     {
         return [
             'role' => ['prohibited'],
+            'q' => ['exclude_unless:tab,timeline', 'nullable', 'string', 'max:100'],
             'report' => ['sometimes', 'string', Rule::in(array_keys(config('reports.types')))],
             'tab' => ['sometimes', 'string', 'in:overview,reports,diagnostics,actions,timeline'],
             'period' => ['sometimes', 'string', 'in:monthly,quarterly,yearly'],

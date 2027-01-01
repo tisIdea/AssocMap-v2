@@ -1,5 +1,11 @@
 # AssocMap V2
 
+Start with the [project workflow](docs/project-workflow.md) for roles and business rules, the [architecture](docs/ARCHITECTURE.md) for data flow, and the [tech stack](docs/TECH-STACK.md) for dependencies and source files.
+
+Use the [web reference](web/README.md) for setup details and the [membership walkthrough](docs/testing/membership-defense.md) for a synthetic demonstration. Phase-specific plans, owner runbooks, audits and [test results](docs/testing/test-results.md) describe the revisions they name. For the current release, use the upgrade and deployment sections below.
+
+## Development prerequisites
+
 Run these commands in a clean PowerShell window from `web/`. Use PHP 8.4 with PDO PostgreSQL and GD, Composer, Node 22.12+, and a dedicated local PostgreSQL server with PostGIS, btree_gist and the PostgreSQL tools on PATH. See the [full prerequisites](docs/restricted-database-runtime.md#a-install-on-a-new-database).
 
 ## First-time local setup
@@ -55,4 +61,4 @@ Only the owner uses the [upgrade steps](docs/restricted-database-runtime.md#b-up
 
 ## Railway deployment
 
-After owner approval, deploy the reviewed `staging` revision with root `/web`, Railpack, `RAILPACK_SKIP_MIGRATIONS=true` and `sh /app/start-container.sh`. Follow the [capstone settings](docs/railway-capstone-database.md#railway-configuration-after-approval) for restricted credentials, verified TLS, private R2, the tester gate and dedicated queue. Keep delivery, worker and scheduler disabled until separately approved. Check `/up`, sign-in and a denied cross-association request.
+Check the [capstone release boundary](docs/railway-capstone-database.md) first. The site readiness migration postdates the Phase 7G ledger checks. After owner approval, deploy the reviewed `staging` revision with root `/web`, Railpack, `RAILPACK_SKIP_MIGRATIONS=true` and `sh /app/start-container.sh`. Follow the [capstone settings](docs/railway-capstone-database.md#railway-configuration-after-approval) for restricted credentials, verified TLS, private R2, the tester gate and dedicated queue. Keep delivery, worker and scheduler disabled until separately approved. Check `/up`, sign-in and a denied cross-association request.

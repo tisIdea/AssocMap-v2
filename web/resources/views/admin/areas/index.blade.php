@@ -23,7 +23,7 @@
         <div class="admin-area-scope" role="group" aria-label="Municipality scope">
             <label>
                 <input class="workspace-sr-only" type="radio" name="municipalities" value="with-barangays" @checked(! $showAll)>
-                <span>With Barangays</span>
+                <span>Covered Municipalities</span>
             </label>
             <label>
                 <input class="workspace-sr-only" type="radio" name="municipalities" value="all" @checked($showAll)>

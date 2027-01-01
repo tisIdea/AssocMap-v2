@@ -112,6 +112,29 @@ class FieldOfficerAccountTest extends TestCase
         $this->assertSame($before + 1, $this->get(route('admin'))->assertOk()->viewData('attention')['invitations']);
     }
 
+    public function test_failed_address_correction_only_repopulates_the_selected_invitation(): void
+    {
+        $this->actingAs(User::factory()->create(['staff_role' => 'system_admin']));
+        foreach (['first@example.test', 'second@example.test'] as $email) {
+            $this->post(route('admin.invitations.store'), ['email' => $email])->assertSessionHasNoErrors();
+        }
+        $id = DB::table('field_officer_invitations')->where('email', 'first@example.test')->value('id');
+        $index = route('admin.invitations.index', ['state' => 'pending']);
+        $this->from($index)->post(route('admin.invitations.correct', $id), [
+            '_method' => 'PATCH', 'invitation_id' => $id, 'revision' => 0,
+            'email' => 'second@example.test', 'reason' => 'Address typo',
+        ])->assertRedirect($index)->assertSessionHasErrors('email');
+
+        $page = $this->get($index)->assertOk()->assertSee('Choose an unused replacement address.');
+        $document = new DOMDocument;
+        $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new DOMXPath($document);
+        $this->assertSame('', $xpath->evaluate('string(//input[@id="email"]/@value)'));
+        $this->assertCount(1, $xpath->query('//details[@open]//form[input[@name="revision"]]'));
+        $this->assertSame('second@example.test', $xpath->evaluate("//details[@open]//input[@id='replacement-$id']/@value")->item(0)?->value);
+        $this->assertCount(1, $xpath->query('//input[@name="reason" and @value="Address typo"]'));
+    }
+
     public function test_database_queue_worker_sends_the_encrypted_invitation_with_its_original_origin(): void
     {
         $queue = 'invitation-'.Str::uuid();

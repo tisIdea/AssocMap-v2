@@ -9,8 +9,8 @@ use App\Services\Project\ProjectDirectory;
 use App\Services\Project\ProjectOverview;
 use App\Services\ProjectInputs;
 use App\Services\ProjectTrainingRecords;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -45,7 +45,7 @@ class AdminProjectController extends Controller
         if ($section === 'deliveries') {
             $records->through($inputs->progress(...));
             if ($selected !== null) {
-                $receipts = $inputs->receipts($project, $records->first(), staff: true);
+                $receipts = $inputs->receipts($project, $records->getCollection()->first(), staff: true);
             }
         }
 

@@ -10,19 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectIssue extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
 
     public $timestamps = false;
 
@@ -71,12 +64,12 @@ class ProjectIssue extends Model
 
     public function input(): BelongsTo
     {
-        return $this->belongsTo(ProjectInput::class, 'input_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectInput::class, 'input_id')->visibleTo(Auth::user());
     }
 
     public function receipt(): BelongsTo
     {
-        return $this->belongsTo(ProjectInputReceipt::class, 'receipt_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectInputReceipt::class, 'receipt_id')->visibleTo(Auth::user());
     }
 
     public function cycle(): BelongsTo
@@ -91,17 +84,17 @@ class ProjectIssue extends Model
 
     public function sale(): BelongsTo
     {
-        return $this->belongsTo(ProjectHarvestSale::class, 'sale_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectHarvestSale::class, 'sale_id')->visibleTo(Auth::user());
     }
 
     public function harvestUse(): BelongsTo
     {
-        return $this->belongsTo(ProjectHarvestUse::class, 'harvest_use_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectHarvestUse::class, 'harvest_use_id')->visibleTo(Auth::user());
     }
 
     public function expense(): BelongsTo
     {
-        return $this->belongsTo(ProjectExpense::class, 'expense_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectExpense::class, 'expense_id')->visibleTo(Auth::user());
     }
 
     public function recordedBy(): BelongsTo
@@ -121,11 +114,16 @@ class ProjectIssue extends Model
 
     public function photos(): HasMany
     {
-        return $this->hasMany(ProjectPhoto::class, 'issue_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectPhoto::class, 'issue_id')->visibleTo(Auth::user());
     }
 
     public function siteDamage(): HasOne
     {
-        return $this->hasOne(ProjectSiteDamage::class, 'issue_id')->visibleTo(auth()->user());
+        return $this->hasOne(ProjectSiteDamage::class, 'issue_id')->visibleTo(Auth::user());
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

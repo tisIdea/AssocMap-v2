@@ -179,21 +179,6 @@
 
 .field-dashboard .field-dashboard-table .association-table {
     min-width: 0;
-    font-size: inherit;
-}
-
-.field-dashboard .field-dashboard-table .association-table :is(th, td) {
-    padding: .68rem .85rem;
-    border-bottom-color: var(--workspace-line);
-    vertical-align: middle;
-}
-
-.field-dashboard .field-dashboard-table .association-table thead th {
-    padding-block: .4rem;
-    background: #f4f2ee;
-    color: var(--workspace-muted);
-    font-size: .72rem;
-    font-weight: 500;
 }
 
 .field-dashboard-table tbody th {

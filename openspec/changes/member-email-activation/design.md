@@ -13,7 +13,13 @@ The existing CSV reader also handles CSV files exported from Excel. Imports vali
 Officer handovers close date ranges at an exclusive end boundary, including terms that begin and end on the same date. The roster exclusion uses the assignment date when available. Position audit rows commit with the roster changes, and application log entries are written after commit.
 
 
-## Multi-channel sign-up
+## Current sign-up
+
+Use the existing six-digit activation challenge for the roster address or a new address after FishR matching. Only an absent address qualifies. Bind the proof to the session and roster record, recheck it under lock, throttle failures across restarts and leave the eight-digit replacement proof separate. Reject shared and registered destinations before sending and completing. Import warnings do not affect eligibility. Restart invalidates only the session's own unfinished challenge.
+
+FishR is an identifier. A person with the roster details and registry number could claim an unlinked membership, including an officer position, using their own mailbox. Record the activation method without logging the identifier. Keep review available. No schema change.
+
+## Historical multi-channel design (SMS retired)
 
 The guest session binds the normalized roster match, destination, candidate email, and password hash to the current challenge. Membership rows serialize code sends and final activation. Email uses the existing encrypted queue. TextBee receives the normalized roster mobile through a bounded HTTPS call after the challenge commits. Provider failures invalidate only the affected challenge and allow a retry within the same hourly budgets. The existing stage column tracks the channel and preserves historic stage values.
 

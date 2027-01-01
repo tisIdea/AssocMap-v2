@@ -127,7 +127,9 @@
                 @if (isset($tabs['sites']))
                     <section class="workspace-card admin-record-panel" aria-labelledby="project-locations">
                         <div class="admin-record-panel-heading"><h2 id="project-locations">Project locations</h2></div>
-                        @if ($records['sites'] > 0 && ! $archived)
+                        @if ($canAddFirstSite)
+                            @include('projects.first-site')
+                        @elseif ($records['sites'] > 0 && ! $archived)
                             <a class="workspace-button workspace-button-secondary text-sm" href="{{ route($staff ? 'project-map.index' : 'member.project-map.index', ['project' => $project->id]) }}">Open project map</a>
                         @else
                             <p>{{ $records['sites'] ? 'See Sites & Units for recorded locations.' : 'No project sites have been recorded.' }}</p>
@@ -140,7 +142,14 @@
 @elseif ($tab === 'inputs')
     @include('projects.inventory')
 @elseif ($tab === 'sites')
-    @include('projects.sites-units')
+    @if ($canAddFirstSite)
+        <section class="workspace-card admin-record-panel" aria-labelledby="first-site-heading">
+            <div class="admin-record-panel-heading"><h2 id="first-site-heading">Site Readiness</h2></div>
+            @include('projects.first-site')
+        </section>
+    @else
+        @include('projects.sites-units')
+    @endif
 @elseif ($tab === 'production')
     @include('projects.production')
 @elseif ($tab === 'finance')

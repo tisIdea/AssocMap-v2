@@ -1,7 +1,6 @@
 import { createWorker } from 'tesseract.js';
 import { initializeIdWorker, initializationTimeout, withDeadline } from './id-worker';
 import { readNationalId } from './id-ocr';
-import { createLiveScanner } from './id-live';
 import { findCard, levelCardBounds } from './id-detection';
 import { createIdFieldState } from './id-field-state';
 import { inspectIdType, compareIdType, idTypeNames } from './id-type';
@@ -72,9 +71,6 @@ if (root) {
         })(), initializationTimeout).catch(error => { scannerPromise = null; throw error; });
         return scannerPromise;
     }
-    const liveScanner = createLiveScanner(root, scanner);
-    window.addEventListener('id-camera-start', event => liveScanner.start(event.detail.video));
-    window.addEventListener('id-camera-stop', () => liveScanner.stop());
 
     function loadImage(blob) {
         return new Promise((resolve, reject) => {

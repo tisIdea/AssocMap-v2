@@ -30,6 +30,34 @@ use Illuminate\Support\Str;
 
 trait ProjectSiteHttpScenarios
 {
+    public function test_first_site_links_open_the_selected_project_editor_only_for_eligible_staff(): void
+    {
+        $project = $this->approve();
+        $map = route('project-map.index', ['mode' => 'add', 'project' => $project]);
+        $link = $map.'#location-details';
+        $admin = route('admin.projects.show', $project);
+        $officer = route('field-officer.projects.show', $project);
+        $member = route('member.projects.show', $project);
+
+        foreach (['', '?tab=sites'] as $tab) {
+            $this->actingAs($this->admin)->get($admin.$tab)->assertOk()->assertSee($link)->assertSee('Add Project Site');
+            $this->actingAs($this->fo)->get($officer.$tab)->assertOk()->assertSee($link);
+            $this->actingAs($this->secretary)->get($member.$tab)->assertOk()->assertDontSee($link);
+        }
+        $this->actingAs($this->fo)->get($map)->assertOk()->assertSee('data-gis-editor')
+            ->assertSee(route('projects.sites.store', ['project' => $project, 'workspace' => 'project-map']));
+
+        foreach ([ProjectStatus::Suspended, ProjectStatus::Completed] as $status) {
+            $project->forceFill(['workflow_status' => $status])->save();
+            $this->get($officer)->assertOk()->assertDontSee($link);
+            $this->get($officer.'?tab=sites')->assertOk()->assertDontSee($link);
+        }
+        $project->forceFill(['workflow_status' => ProjectStatus::NotStarted])->save();
+        $this->pin($project);
+        $this->get($officer)->assertOk()->assertDontSee($link)->assertSee('Open project map');
+        $this->get($officer.'?tab=sites')->assertOk()->assertDontSee($link)->assertSee('data-sites-units');
+    }
+
     public function test_sites_units_workspace_projects_scoped_history_and_full_site_counts(): void
     {
         $project = $this->approve();
@@ -543,6 +571,51 @@ trait ProjectSiteHttpScenarios
         self::assertSame(3, $unit->inspections()->count());
     }
 
+    public function test_site_damage_workspace_limits_issue_choices_and_history_to_authorized_staff_and_the_selected_site(): void
+    {
+        $project = $this->approve();
+        $site = $this->pin($project);
+        $other = $this->pin($project);
+        $sites = $this->siteUrl($project);
+        $base = $this->siteUrl($project, $site->id).'/damage';
+        $issues = app(Issues::class);
+        $issues->report($this->secretary, $project, 'site', 'Other site', $this->today, 'Other', ['site_id' => $other]);
+        $issues->report($this->secretary, $project, 'other', 'Project only', $this->today, 'General', []);
+        $issue = $issues->report($this->secretary, $project, 'site', 'Storm', $this->yesterday, 'Broken anchor', ['site_id' => $site]);
+
+        $this->actingAs($this->secretary)->getJson("$sites?workspace=1")->assertOk()
+            ->assertJsonPath('damage_history', false)->assertJsonPath('manage_damage', false);
+        $this->getJson("$base/issues")->assertForbidden();
+        $this->getJson("$base?workspace=1")->assertForbidden();
+        $this->actingAs($this->formerFo)->getJson("$base/issues")->assertNotFound();
+        $this->getJson("$base?workspace=1")->assertNotFound();
+
+        $this->actingAs($this->fo)->getJson("$sites?workspace=1")->assertOk()
+            ->assertJsonPath('damage_history', true)->assertJsonPath('manage_damage', true);
+        $this->getJson("$base/issues")->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $issue->id)->assertJsonPath('data.0.incident_on', $this->yesterday)
+            ->assertJsonPath('data.0.title', 'Storm')->assertJsonMissingPath('data.0.description');
+        $this->getJson("$base?workspace=1")->assertOk()->assertJsonCount(0, 'data');
+        $id = $this->postJson($base, [
+            'issue_id' => $issue->id, 'incident_on' => $this->yesterday, 'findings' => 'Anchor lost',
+        ])->assertCreated()->json('id');
+        $this->getJson("$base/issues")->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson("$base?workspace=1&open=1")->assertOk()
+            ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.issue_title', 'Storm')
+            ->assertJsonPath('data.0.findings', 'Anchor lost')->assertJsonPath('data.0.cleared_at', null)
+            ->assertJsonPath('data.0.recorder_name', $this->fo->first_name.' '.$this->fo->last_name)
+            ->assertJsonMissingPath('data.0.recorded_by')->assertJsonMissingPath('data.0.issue');
+        $this->postJson("$base/clear", [
+            'damage_id' => $id, 'inspected_on' => $this->today, 'findings' => 'Anchor replaced', 'satisfactory' => true,
+        ])->assertNoContent();
+        $this->getJson("$base?workspace=1&open=1")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("$base/issues")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("$base?workspace=1")->assertOk()->assertJsonPath('data.0.cleared_on', $this->today)
+            ->assertJsonPath('data.0.clearance_findings', 'Anchor replaced')
+            ->assertJsonPath('data.0.inspector_name', $this->admin->first_name.' '.$this->admin->last_name);
+        $this->getJson($this->siteUrl($project, $other->id).'/damage?workspace=1')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_site_http_damage_clearance_reinspection_and_status_guards(): void
     {
         [$project, $input, $first, $treasurer, $second, $site] = $this->production();
@@ -588,6 +661,7 @@ trait ProjectSiteHttpScenarios
         self::assertSame(ProductionCycleStatus::Growing, $growing->refresh()->status);
 
         app(ProjectStatusTransitions::class)->suspend($this->admin, $project, 'Storm review', $this->today);
+        $this->getJson($this->siteUrl($project).'?workspace=1')->assertOk()->assertJsonPath('manage_damage', true);
         $inspection = ['inspected_on' => $this->today, 'findings' => 'Mooring repaired', 'operation_key' => (string) Str::uuid()];
         $this->postJson("$unit/inspections", $inspection)->assertUnprocessable();
         $this->postJson("$base/installations/start", ['event_on' => $this->today, 'fallback_reason' => 'Away'])->assertGone();
@@ -636,6 +710,8 @@ trait ProjectSiteHttpScenarios
         self::assertEquals(123.95, $site->longitude);
 
         $project->forceFill(['workflow_status' => ProjectStatus::Completed])->save();
+        $this->getJson($this->siteUrl($project).'?workspace=1')->assertOk()
+            ->assertJsonPath('damage_history', true)->assertJsonPath('manage_damage', false);
         $this->getJson("$base/units")->assertOk()->assertJsonPath('data.0.id', $unit);
         $this->getJson("$base/units/$unit/inspections")->assertOk();
         $this->postJson("$base/units/$unit/inspections", [

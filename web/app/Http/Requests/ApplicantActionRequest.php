@@ -20,6 +20,7 @@ class ApplicantActionRequest extends FormRequest
             'resend', 'cancel' => ['version' => 'required|uuid'],
             'act' => ['action' => 'required|in:receipt,withdraw', 'confirm' => 'accepted', 'version' => 'required|uuid'],
             'correct' => [
+                'email' => 'missing', 'contact_email' => 'missing',
                 'version' => 'required|uuid', 'same_person' => 'accepted', 'first_name' => 'prohibited', 'last_name' => 'prohibited', 'birth_date' => 'prohibited',
                 'identity' => 'sometimes|array:first_name,middle_name,last_name,suffix,birth_date',
                 'identity.first_name' => 'required_with:identity|string|max:100',

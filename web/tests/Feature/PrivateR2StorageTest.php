@@ -31,6 +31,8 @@ class PrivateR2StorageTest extends TestCase
         $handler = new MockHandler([
             new Result,
             new Result(['UploadId' => 'synthetic-upload']),
+            new Result,
+            new Result(['ContentLength' => strlen('synthetic PDF')]),
             new Result(['Body' => Utils::streamFor('synthetic PDF')]),
             new Result,
         ]);
@@ -49,6 +51,9 @@ class PrivateR2StorageTest extends TestCase
         ]);
 
         $this->assertFalse($handler->getLastRequest()->hasHeader('x-amz-acl'));
+
+        $this->assertTrue($disk->fileExists('project-approvals/example.pdf'));
+        $this->assertSame(strlen('synthetic PDF'), $disk->size('project-approvals/example.pdf'));
 
         $this->assertSame('synthetic PDF', $disk->get('project-approvals/example.pdf'));
         $this->assertSame('GET', $handler->getLastRequest()->getMethod());

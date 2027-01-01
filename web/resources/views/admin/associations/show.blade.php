@@ -26,15 +26,7 @@
             :commodities="$commodities" :registration-url="$registrationUrl"
             :president-url="route('admin.associations.president.edit', $association)"
             :project-create-url="route('admin.projects.create', ['association' => $association->id])">
-            <form method="POST" action="{{ route('admin.associations.description.update', $association) }}" class="mt-6">
-                @csrf
-                @method('PATCH')
-                <label for="association-description" class="block text-sm font-semibold">Public association description</label>
-                <p class="mt-1 text-sm">This description will be visible to prospective applicants.</p>
-                <textarea id="association-description" name="description" maxlength="2000" rows="4" class="mt-2 block w-full rounded-lg border border-slate-300 p-3" @error('description') aria-invalid="true" aria-describedby="association-description-error" @enderror>{{ old('description', $association->description) }}</textarea>
-                @error('description')<p id="association-description-error" role="alert">{{ $message }}</p>@enderror
-                <button type="submit" class="workspace-button mt-3">Save description</button>
-            </form>
+            <x-association-description :association="$association" :action="route('admin.associations.description.update', $association)" />
         </x-admin.association-overview>
 
         <x-admin.association-roster-preview :association="$association" :members="$members" :member-search="$memberSearch"

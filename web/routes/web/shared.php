@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssociationCoverController;
 use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MembershipApplicationController;
 use App\Http\Controllers\ProductionCycleController;
@@ -15,6 +16,10 @@ use App\Http\Controllers\ProjectSiteController;
 use App\Http\Controllers\ProjectSiteReadinessController;
 use App\Http\Controllers\ProjectSiteWorkflowController;
 use Illuminate\Support\Facades\Route;
+
+Route::match(['post', 'delete'], '/associations/{association}/cover', AssociationCoverController::class)
+    ->middleware(['auth:web', 'development-preview', 'role:admin,field_officer,association_member', 'throttle:15,1,association-cover-write'])
+    ->name('associations.cover.update');
 
 Route::middleware('auth:web')->prefix('/projects/{project}')
     ->group(function () {
@@ -148,6 +153,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
                 Route::get('/', 'index')->name('index');
                 Route::get('/{site}/installations', 'installations')->name('installations');
                 Route::get('/{site}/damage', 'damageHistory')->name('damage');
+                Route::get('/{site}/damage/issues', 'damageIssues')->name('damage.issues');
                 Route::get('/{site}/units', 'unitIndex')->name('units');
                 Route::get('/{site}/units/{unit}/inspections', 'inspections')->name('units.inspections');
                 Route::middleware('throttle:30,1,project-site-write')->group(function () {

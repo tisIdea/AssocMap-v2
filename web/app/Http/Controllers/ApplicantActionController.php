@@ -95,7 +95,7 @@ class ApplicantActionController extends Controller
         }
         if ($challenge['expires'] <= now()->timestamp || $challenge['attempts'] >= 5 ||
             ! Hash::check($request->validated('code'), $challenge['hash']) || ! $challenge['id']) {
-            $session->increment('applicant_code.attempts');
+            $session->put('applicant_code.attempts', $session->get('applicant_code.attempts', 0) + 1);
             throw ValidationException::withMessages(['code' => 'Invalid or expired code. Request another code if needed.']);
         }
         $record = MembershipApplication::findOrFail($challenge['id']);

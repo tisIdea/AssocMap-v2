@@ -1,5 +1,7 @@
 # Restricted Railway capstone database review
 
+> **Release boundary for 30 December 2026.** The [owner check](../web/database/runtime/assert-capstone-owner.sql) pins the earlier Phase 7G ledger at 64 migrations and batch 27. The [site readiness migration](../web/database/migrations/2026_12_30_000001_add_project_site_production_readiness.php) adds two columns required by the current application. Earlier login checks do not establish that this schema is present. Before deploying this revision, the owner must reconcile the actual ledger, schema and permissions with the intended release. Preserve the existing checks and stop on a mismatch. See the [upgrade procedure](restricted-database-runtime.md#b-upgrade-a-populated-database).
+
 **Staging draft only.** The owner reported successful provisioning, activation and login verification for both restricted roles on 29 December 2026. Changing the Railway service does not require repeating those steps. Keep application writers, workers and schedulers stopped until separately authorized. Leave historical jobs untouched.
 
 Local development uses [disposable PostgreSQL and Laravel on 8001](../web/README.md#local-development-on-windows). Railway staging is the shared testing target. Use synthetic data. Keep the personal Supabase profile and laptop workers stopped. The separate rehearsal guide creates different infrastructure and does not apply here.

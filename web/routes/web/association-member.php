@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssociationDescriptionController;
 use App\Http\Controllers\AssociationMeetingController;
 use App\Http\Controllers\GisWorkspaceController;
 use App\Http\Controllers\MemberActivityRecordController;
@@ -24,6 +25,7 @@ Route::middleware(['auth:web', 'role:'.AccountRole::AssociationMember->value])->
         Route::get('/locations/{site}', [GisWorkspaceController::class, 'show'])->name('locations.show');
     });
     Route::prefix('/member/associations/{association}')->group(function () {
+        Route::patch('/description', AssociationDescriptionController::class)->name('member.associations.description.update');
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
         Route::post('/meetings/{meeting}/corrections', [AssociationMeetingController::class, 'correction'])->whereUuid(['association', 'meeting'])->middleware('throttle:30,1')->name('member.meetings.correction');
         Route::get('/applicants', [MembershipApplicationController::class, 'attendance'])->name('membership-applications.attendance');

@@ -27,7 +27,7 @@
             @endif
             @break
         @case(4)
-            <li>Use your camera or add clear JPG or PNG images, up to 5 MB each. Add the front image. A back image is optional when offered.</li>
+            <li>Upload a clear photo of the front of your ID. The back is optional when offered. Use JPG or PNG files up to 5 MB each.</li>
             <li>Check that your name, including any middle name or suffix, and your birth date and sex match your ID.</li>
             <li>Next, you’ll need an active mobile number, an email you can open, your barangay, and your sitio or street address.</li>
             @break

@@ -9,19 +9,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectHarvest extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
 
     protected $fillable = ['harvest_date', 'quantity', 'kind', 'weight_basis', 'remarks'];
 
@@ -70,16 +63,21 @@ class ProjectHarvest extends Model
 
     public function uses(): HasMany
     {
-        return $this->hasMany(ProjectHarvestUse::class, 'harvest_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestUse::class, 'harvest_id')->visibleTo(Auth::user());
     }
 
     public function sales(): HasMany
     {
-        return $this->hasMany(ProjectHarvestSale::class, 'harvest_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectHarvestSale::class, 'harvest_id')->visibleTo(Auth::user());
     }
 
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'harvest_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

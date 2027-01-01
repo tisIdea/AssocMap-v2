@@ -30,6 +30,8 @@ class AssociationMeetingController extends Controller
             $canRecordAttendance = $covering || $accounts->canActAs($actor, $association->id, 'secretary');
             abort_unless($canSchedule || $canRecordAttendance, 403);
             $meetings = DB::table('association_meetings')->where('association_id', $association->id)
+                ->when($canRecordAttendance, fn ($query) => $query->select('association_meetings.*')
+                    ->selectSub(AssociationMeetings::eligibleApplicants()->selectRaw('1')->limit(1), 'has_applicants'))
                 ->orderByDesc('starts_at')->orderByDesc('id')->paginate(15);
 
             $selected = null;

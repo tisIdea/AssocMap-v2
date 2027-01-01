@@ -47,7 +47,13 @@
                     :value="$membership->contact_number" :maxlength="$limits['contact_number']"
                     help="Use 0 or +63, with the area code for a landline." />
                 <x-admin.project-field name="contact_email" label="Contact email" type="email"
-                    :value="$membership->contact_email" :maxlength="$limits['contact_email']" help="Used for roster contact only." />
+                    :value="$membership->contact_email" :maxlength="$limits['contact_email']" help="Used for activation. Editing this does not change an existing sign-in email." />
+                @if ($emailWarning)
+                    <p class="staff-member-address" role="status">
+                        <strong>Shared or registered email.</strong>
+                        {{ $membership->user_id ? 'This account keeps its existing sign-in email.' : 'Activation requires a different personal email and administrator review.' }}
+                    </p>
+                @endif
                 <div class="staff-member-address">
                     <x-admin.project-field name="residential_address" label="Residential address" type="textarea" rows="3"
                         :value="$membership->residential_address" :maxlength="$limits['residential_address']" />

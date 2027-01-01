@@ -1,5 +1,20 @@
 ## ADDED Requirements
 
+### Requirement: Verify and retain the application email
+The system SHALL require short-lived single-use mailbox proof before submission and separate proof of a replacement sign-in address before manual activation review.
+
+#### Scenario: Submit or change a mailbox
+- **WHEN** a proof is expired, exhausted, reused, from another session or for another purpose, association or address
+- **THEN** reject the write and retain existing records. Never permit changing a submitted application email, including on correction.
+
+#### Scenario: Receive updates
+- **WHEN** an application changes review status or a meeting is scheduled or cancelled
+- **THEN** queue individual notices after commit without internal notes or credentials. Include meeting details for eligible pending applicants, including future meetings at submission. Confirm successful activation separately.
+
+#### Scenario: Compare identity evidence
+- **WHEN** a reviewer opens a previous document revision
+- **THEN** recheck the current assignment and resolve only that application's encrypted evidence. Give applicants privacy-safe guidance when eligibility requires further review.
+
 ### Requirement: Guide applicants through the current membership application
 
 The system SHALL guide applicants from Cebu municipality and association selection through ID, contact, documents, review, consent, submission and private tracking. A municipality qualifies for discovery when it has at least one unarchived association through one of its barangays. Municipality administrative coverage and project activity are independent of discovery.

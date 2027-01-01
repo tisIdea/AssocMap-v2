@@ -1,13 +1,16 @@
 @if (count($rows) === 0)
     <p class="rp-empty">No records match the selected filters.</p>
 @else
-    <div class="rp-chart" data-chart="bar">
+    <div class="rp-chart" data-chart="{{ $kind ?? 'bar' }}">
         <div class="rp-legend">
             @foreach ($columns as [$label, $tone])
                 <span><i class="rp-swatch rp-{{ $tone }}"></i>{{ $label }}</span>
             @endforeach
         </div>
-        <canvas aria-hidden="true" hidden></canvas>
+        <div class="rp-plot">
+            <canvas hidden tabindex="0" role="img" aria-label="{{ $title }}. Use arrow keys to inspect values."></canvas>
+            <output class="rp-tip" hidden aria-live="polite"></output>
+        </div>
         <details class="rp-chart-details" open>
             <summary>Chart data<span class="workspace-sr-only"> for {{ $title }}</span></summary>
             <div class="rp-table-region" tabindex="0" role="region" aria-label="{{ $title }}">

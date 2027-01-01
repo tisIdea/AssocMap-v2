@@ -30,6 +30,19 @@ class AssociationWorkflowAccess
             ->lock($exclusive ? true : false)->findOrFail($id);
     }
 
+    public function lockProfileForUpdate(User $actor, string $associationId): Association
+    {
+        $current = $this->lockActor($actor, $actor->staff_role);
+        $association = $this->lockAssociation($associationId, exclusive: true);
+        if ($current->role === AccountRole::AssociationMember) {
+            $this->requirePresident($current, $association->id);
+        } else {
+            $this->lockStaffAssignment($current, $association->id);
+        }
+
+        return $association;
+    }
+
     public function lockProject(Project|string $project, bool $exclusive = false): Project
     {
         $project = $project instanceof Project ? $project : Project::query()->findOrFail($project, ['id', 'association_id']);

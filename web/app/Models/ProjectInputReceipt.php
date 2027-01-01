@@ -17,14 +17,6 @@ class ProjectInputReceipt extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'input.project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Secretary;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
     public $timestamps = false;
 
     protected $fillable = ['received_on', 'quantity', 'receiver_name'];
@@ -77,5 +69,10 @@ class ProjectInputReceipt extends Model
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'receipt_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('input.project', AssociationPosition::Secretary, adminOnly: false, staffOnly: false);
     }
 }

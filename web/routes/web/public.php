@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApplicantActionController;
 use App\Http\Controllers\AssociationDiscoveryController;
+use App\Http\Controllers\MembershipEmailController;
 use App\Http\Controllers\MembershipTrackingController;
 use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
@@ -17,11 +18,15 @@ Route::get('/application/municipalities/{municipality}', [AssociationDiscoveryCo
     ->whereNumber('municipality')->name('public.application.associations');
 Route::get('/application/municipalities/{municipality}/associations/{association}', [AssociationDiscoveryController::class, 'profile'])
     ->whereNumber('municipality')->name('public.application.profile');
+Route::get('/associations/{association}/cover', [AssociationDiscoveryController::class, 'cover'])
+    ->middleware('throttle:120,1,association-cover-read')->name('public.associations.cover');
 Route::post('/application/municipalities/{municipality}/associations/{association}/apply', [AssociationDiscoveryController::class, 'start'])
     ->whereNumber('municipality')->name('public.application.start');
 Route::get('/application/form', [AssociationDiscoveryController::class, 'form'])->name('public.application.form');
 Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
-Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
+Route::post('/application/email/send', [MembershipEmailController::class, 'send'])->block()->middleware('throttle:10,1,mailbox-send-application')->name('public.application.email.send');
+Route::post('/application/email/verify', [MembershipEmailController::class, 'verify'])->block()->middleware('throttle:30,1,mailbox-verify-application')->name('public.application.email.verify');
+Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->block(60)->middleware('throttle:5,1')->name('public.application.store');
 Route::prefix('application/manage')->name('applicant.')->group(function () {
     Route::get('/', [ApplicantActionController::class, 'show'])->name('show');
     Route::get('/recover', [ApplicantActionController::class, 'show'])->name('recover');
@@ -52,4 +57,4 @@ Route::get('/map/associations/{association}/sites/{site}', [AssociationDiscovery
 Route::get('/map/photos/{photo}', [ProjectPhotoController::class, 'publicImage'])
     ->middleware('throttle:60,1,public-map-photos')->name('public.map.photo');
 Route::post('/associations/{association}/membership-applications', [PublicMembershipApplicationController::class, 'store'])
-    ->middleware('throttle:5,1,membership-application')->name('membership-applications.store');
+    ->block(60)->middleware('throttle:5,1,membership-application')->name('membership-applications.store');

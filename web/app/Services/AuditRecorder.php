@@ -13,7 +13,9 @@ final class AuditRecorder
     // Existing immutable histories are read directly. Only missing events belong here.
     private const EVENTS = [
         'accounts_access' => ['auth.login', 'auth.logout', 'access.admin_denied', 'account.password_reset_requested', 'account.role_changed', 'audit.viewed', 'audit.exported'],
-        'associations' => ['association.established', 'association.roster_imported', 'association.officer_appointed', 'association.description_changed', 'association.reference_updated', 'association.reference_accessed', 'membership.contact_updated', 'membership.intake_changed', 'membership.claim_requested', 'membership.claim_approved', 'membership.document_accessed'],
+        'associations' => ['association.established', 'association.roster_imported', 'association.officer_appointed', 'association.description_changed',
+            'association.cover_uploaded', 'association.cover_replaced', 'association.cover_removed',
+            'association.reference_updated', 'association.reference_accessed', 'membership.contact_updated', 'membership.intake_changed', 'membership.claim_requested', 'membership.claim_approved', 'membership.document_accessed'],
         'projects' => ['project.registered', 'project.approval_accessed', 'project.evidence_accessed'],
         'operations' => ['meeting.scheduled', 'meeting.attendance_recorded', 'meeting.decided', 'report.generated', 'report.exported', 'workflow.rejected'],
     ];

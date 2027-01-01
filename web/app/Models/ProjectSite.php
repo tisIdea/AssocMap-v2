@@ -8,19 +8,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectSite extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
 
     protected $fillable = ['name', 'longitude', 'latitude'];
 
@@ -64,16 +57,21 @@ class ProjectSite extends Model
 
     public function installations(): HasMany
     {
-        return $this->hasMany(ProjectInstallation::class, 'site_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInstallation::class, 'site_id')->visibleTo(Auth::user());
     }
 
     public function damageReports(): HasMany
     {
-        return $this->hasMany(ProjectSiteDamage::class, 'site_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectSiteDamage::class, 'site_id')->visibleTo(Auth::user());
     }
 
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'site_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

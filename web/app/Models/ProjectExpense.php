@@ -9,19 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectExpense extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Treasurer;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
 
     public $timestamps = false;
 
@@ -47,7 +40,7 @@ class ProjectExpense extends Model
 
     public function input(): BelongsTo
     {
-        return $this->belongsTo(ProjectInput::class, 'input_id')->visibleTo(auth()->user());
+        return $this->belongsTo(ProjectInput::class, 'input_id')->visibleTo(Auth::user());
     }
 
     public function cycle(): BelongsTo
@@ -72,6 +65,11 @@ class ProjectExpense extends Model
 
     public function investmentPlan(): HasOne
     {
-        return $this->hasOne(ProjectInvestmentPlan::class, 'expense_id')->visibleTo(auth()->user());
+        return $this->hasOne(ProjectInvestmentPlan::class, 'expense_id')->visibleTo(Auth::user());
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', AssociationPosition::Treasurer, adminOnly: false, staffOnly: false);
     }
 }

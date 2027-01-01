@@ -111,6 +111,7 @@ trait MemberDashboardScenarios
     public function test_dashboard_attention_follows_receipts_attendance_and_current_assignments(): void
     {
         $project = $this->approve();
+        $this->lifecycleApplicant();
         $meeting = $this->membershipMeeting([], 1);
         $this->membershipMeeting([], 2, true);
         $home = route('member.index');
@@ -132,6 +133,36 @@ trait MemberDashboardScenarios
         $this->get($reviews)->assertDontSee('Excess delivery');
         $this->actingAs($this->secretary)->get($home)->assertOk()->assertSee('Excess delivery')->assertSee('Returned');
         $this->actingAs($this->otherSecretary)->get($home)->assertOk()->assertDontSee('Excess delivery');
+    }
+
+    public function test_secretary_can_finalize_without_attendance_when_no_applicant_is_eligible(): void
+    {
+        $meeting = $this->membershipMeeting([], 2);
+        $url = route('member.meetings', ['association' => $this->association, 'meeting' => $meeting]);
+        $home = route('member.index');
+        $this->actingAs($this->otherSecretary)->get($url)->assertNotFound();
+        $this->actingAs($this->secretary)->get($home)->assertOk()->assertDontSee('Meeting attendance');
+        $empty = $this->get($url)->assertOk()->assertSee('No attendance required')
+            ->assertSee('You can finalize it without recording attendance.')
+            ->assertDontSee('data-attendance', false)->assertDontSee('Save Attendance')->assertDontSee('0 present')
+            ->assertSee('Finalize Meeting')->assertSee('Cancel meeting');
+
+        $applicant = $this->lifecycleApplicant();
+        $decision = route('member.meetings.decide', [$this->association, $meeting]);
+        $finalize = ['status' => 'finalized', 'attendance_snapshot' => $empty->viewData('snapshot')];
+        $this->patchJson($decision, $finalize)->assertJsonValidationErrors('attendance_snapshot');
+        $this->get($url)->assertOk()->assertSee('Save Attendance')->assertSee('1 absent')->assertDontSee('No attendance required');
+
+        $start = DB::table('association_meetings')->where('id', $meeting)->value('starts_at');
+        DB::table('membership_applications')->where('id', $applicant)->update(['submitted_at' => $start]);
+        $later = $this->membershipMeeting([], 1);
+        $this->get($home)->assertOk()->assertDontSee($url)
+            ->assertSee(route('member.meetings', ['association' => $this->association, 'meeting' => $later]));
+        $this->get($url)->assertOk()->assertDontSee('Save Attendance')->assertSee('No attendance required');
+        $this->patchJson($decision, $finalize)->assertNoContent();
+        $this->assertDatabaseHas('association_meetings', ['id' => $meeting, 'status' => 'finalized', 'finalized_by' => $this->secretary->id]);
+        $this->assertDatabaseMissing('meeting_attendance', ['meeting_id' => $meeting]);
+        $this->get($url)->assertOk()->assertSee('No applicants were eligible')->assertDontSee('Request an attendance correction');
     }
 
     public function test_dashboard_attention_groups_planned_units_by_site_until_inspection(): void

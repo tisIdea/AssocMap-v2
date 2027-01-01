@@ -56,9 +56,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->expectsJson()
             || $request->routeIs('projects.approval-reviews.*', 'projects.approval-allocations.*'));
-        $exceptions->dontFlash(['code', 'tracking_number']);
+        $exceptions->dontFlash(['code', 'tracking_number', 'activation_fishr']);
         $exceptions->render(function (TooManyRequestsHttpException $exception, Request $request) {
-            if (! $request->routeIs('account.signup.store', 'account.signup.code.*')) {
+            if (! $request->routeIs('account.signup.store', 'account.signup.code.*', 'account.signup.fishr')) {
                 return null;
             }
 

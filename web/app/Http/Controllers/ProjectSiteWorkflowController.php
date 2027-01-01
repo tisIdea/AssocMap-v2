@@ -74,11 +74,22 @@ final class ProjectSiteWorkflowController extends Controller
         return response()->json($page->toArray() + ['installation_dates' => $dates->attributesToArray()]);
     }
 
-    public function damageHistory(Project $project, ProjectSite $site): JsonResponse
+    public function damageIssues(Project $project, ProjectSite $site): JsonResponse
     {
         $this->authorizeSite($site, $project, 'manageSite');
 
-        return response()->json($site->damageReports()->select([
+        return response()->json($site->issues()->where('project_id', $project->id)
+            ->where('category', '<>', 'production_loss')->whereDoesntHave('siteDamage')
+            ->withCasts(['incident_on' => 'date:Y-m-d'])
+            ->orderByDesc('incident_on')->orderByDesc('id')
+            ->simplePaginate(25, ['id', 'title', 'incident_on']));
+    }
+
+    public function damageHistory(Request $request, Project $project, ProjectSite $site): JsonResponse
+    {
+        $this->authorizeSite($site, $project, 'manageSite');
+
+        $reports = $site->damageReports()->select([
             'id', 'issue_id', 'incident_on', 'findings', 'recorded_by', 'submitted_at',
             'cleared_by', 'clearance_findings', 'cleared_at',
         ])->addSelect(['cleared_on' => ProjectAuditLog::query()->select('effective_on')
@@ -87,7 +98,25 @@ final class ProjectSiteWorkflowController extends Controller
             ->where('record_type', (new ProjectSiteDamage)->getTable())->where('action', 'site_damage_cleared')
             ->limit(1),
         ])->withCasts(['incident_on' => 'date:Y-m-d', 'cleared_on' => 'date:Y-m-d'])
-            ->orderByDesc('submitted_at')->orderByDesc('id')->simplePaginate(25));
+            ->orderByDesc('submitted_at')->orderByDesc('id');
+        if (! $request->boolean('workspace')) {
+            return response()->json($reports->simplePaginate(25));
+        }
+
+        return response()->json($reports->when($request->boolean('open'), fn ($query) => $query->whereNull('cleared_at'))
+            ->with(['issue:id,title', 'recordedBy:id,first_name,last_name', 'clearedBy:id,first_name,last_name'])
+            ->simplePaginate(25)->through(fn (ProjectSiteDamage $report) => [
+                'id' => $report->id,
+                'issue_id' => $report->issue_id,
+                'issue_title' => $report->issue?->title,
+                'incident_on' => $report->incident_on->toDateString(),
+                'findings' => $report->findings,
+                'recorder_name' => trim($report->recordedBy?->first_name.' '.$report->recordedBy?->last_name),
+                'cleared_at' => $report->cleared_at,
+                'cleared_on' => $report->cleared_on?->toDateString(),
+                'clearance_findings' => $report->clearance_findings,
+                'inspector_name' => trim($report->clearedBy?->first_name.' '.$report->clearedBy?->last_name),
+            ]));
     }
 
     public function unitIndex(Request $request, Project $project, ProjectSite $site): JsonResponse
@@ -150,11 +179,14 @@ final class ProjectSiteWorkflowController extends Controller
     {
         $actor = $request->user('web');
         $unitActions = $actor->can('inspectUnit', $project);
+        $staff = $actor->can('manageSite', $project);
         $writable = $project->archived_at === null && $project->association->archived_at === null && ! DevelopmentPreview::enabled($request);
 
         return [
             'installation_history' => true,
-            'inspection_history' => $actor->can('manageSite', $project),
+            'inspection_history' => $staff,
+            'damage_history' => $staff,
+            'manage_damage' => $staff && $writable && $this->status->allowsSiteAction($project, 'unit_or_damage'),
             'record_installation' => false,
             'verify_readiness' => $writable && $actor->can('verifySiteReadiness', $project)
                 && $this->status->allowsSiteAction($project, 'site_readiness')

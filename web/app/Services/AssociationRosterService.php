@@ -81,7 +81,7 @@ class AssociationRosterService
 
     public function refreshReview(array $rows, ?string $associationId = null): array
     {
-        return array_map(function (array $row): array {
+        $preview = array_map(function (array $row): array {
             $row['errors'] = [...$row['errors'], ...$row['position_errors']];
             if ($row['position_code'] !== null) {
                 $row['data']['position'] = AssociationPosition::from($row['position_code'])->label();
@@ -89,6 +89,8 @@ class AssociationRosterService
 
             return $row;
         }, $this->analyze($rows, now('Asia/Manila')->toDateString(), $associationId));
+
+        return RosterMailboxes::flagPreview($preview);
     }
 
     public function correctDemographics(array $rows, int $rowNumber, array $correction, ?string $associationId = null): array

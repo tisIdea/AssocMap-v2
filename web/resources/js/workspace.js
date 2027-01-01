@@ -396,13 +396,21 @@ document.querySelectorAll('.account-requests form, [data-verification-form]').fo
     });
 });
 
+document.querySelectorAll('.system-users .user-details').forEach(drawer => {
+    drawer.addEventListener('close', () => {
+        drawer.querySelectorAll('form').forEach(form => form.reset());
+        drawer.querySelector('.user-recovery')?.removeAttribute('open');
+        drawer.querySelector('.admin-area-dialog-body').scrollTop = 0;
+    });
+});
+
 document.querySelector('.system-users, .member-dashboard, [data-application-review]')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-user-open], [data-user-close]');
     if (!button) return;
 
     const current = button.closest('dialog');
     current?.close();
-    current?.querySelector('form')?.reset();
+    if (!current?.matches('.user-details')) current?.querySelector('form')?.reset();
     if (button.dataset.userOpen) {
         const dialog = document.getElementById(button.dataset.userOpen);
         if (dialog.id === 'verify-application') {
@@ -412,6 +420,55 @@ document.querySelector('.system-users, .member-dashboard, [data-application-revi
         }
         dialog.showModal();
     }
+});
+
+const invalidProfileField = document.querySelector(':is(#association-description, #association-cover)[aria-invalid="true"]');
+if (invalidProfileField) {
+    invalidProfileField.closest('dialog')?.showModal();
+    invalidProfileField.focus();
+}
+
+document.querySelectorAll('[data-cover-upload]').forEach(form => {
+    const panel = form.closest('[data-association-cover]');
+    const input = form.elements.cover;
+    const preview = panel.querySelector('[data-cover-preview]');
+    const original = preview.getAttribute('src');
+    const cancel = form.querySelector('button[type="reset"]');
+    const error = form.querySelector('#cover-error');
+    const remove = panel.querySelector('details');
+    let url;
+
+    function restoreCover() {
+        if (url) URL.revokeObjectURL(url);
+        url = null;
+        if (original) preview.src = original;
+        else preview.removeAttribute('src');
+        preview.hidden = !original;
+        cancel.hidden = true;
+        if (remove) remove.hidden = false;
+        input.setCustomValidity('');
+        input.removeAttribute('aria-invalid');
+        error.textContent = '';
+    }
+
+    input.addEventListener('change', () => {
+        restoreCover();
+        const file = input.files[0];
+        if (!file) return;
+        cancel.hidden = false;
+        if (remove) remove.hidden = true;
+        if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(file.type)) {
+            error.textContent = 'Choose a JPG or PNG no larger than 5 MB.';
+            input.setCustomValidity(error.textContent);
+            input.setAttribute('aria-invalid', 'true');
+            return;
+        }
+        url = URL.createObjectURL(file);
+        preview.src = url;
+        preview.hidden = false;
+    });
+    form.addEventListener('reset', restoreCover);
+    form.closest('dialog')?.addEventListener('close', () => form.reset());
 });
 
 document.querySelectorAll('[data-workflow-form]').forEach(form => {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssociationDescriptionController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMeetingController;
 use App\Http\Controllers\AssociationMembershipController;
@@ -43,6 +44,7 @@ Route::middleware(['auth:web', 'role:'.AccountRole::FieldOfficer->value])->group
     Route::get('/field-officer/associations', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.associations.index');
     Route::prefix('/field-officer/associations/{association}')->name('field-officer.associations.')->group(function () {
         Route::get('/', [FieldOfficerAssociationController::class, 'show'])->name('show');
+        Route::patch('/description', AssociationDescriptionController::class)->name('description.update');
         Route::get('/officers/appoint', [AssociationEstablishmentController::class, 'editPresident'])->name('officers.appoint');
         Route::patch('/officers/appoint', [AssociationEstablishmentController::class, 'updatePresident'])
             ->middleware('throttle:30,1')->name('officers.update');

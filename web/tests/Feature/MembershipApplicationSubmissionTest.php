@@ -5,24 +5,27 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\AssociationDiscoveryController;
+use App\Mail\AccountMessage;
 use App\Models\User;
 use App\Services\MembershipApplications;
 use App\Support\UuidRecord;
 use Carbon\Carbon;
 use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\MembershipEmailFixture;
+use Tests\Support\RefreshAssocMapDatabase;
 use Tests\TestCase;
 
 class MembershipApplicationSubmissionTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshAssocMapDatabase;
 
     private function association(): string
     {
@@ -46,6 +49,7 @@ class MembershipApplicationSubmissionTest extends TestCase
 
     private function application(string $association): array
     {
+        $this->withSession(MembershipEmailFixture::application($association, 'maria@example.test'));
         $barangay = DB::table('associations')->where('id', $association)->value('barangay_id');
         $municipality = DB::table('barangays')->where('id', $barangay)->value('municipality_id');
 
@@ -58,6 +62,64 @@ class MembershipApplicationSubmissionTest extends TestCase
             'documents' => [UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=')), UploadedFile::fake()->createWithContent('residency.pdf', '%PDF-1.4 example')],
             'document_types' => ['2x2 ID photo', 'Residency / clearance'],
         ];
+    }
+
+    public function test_membership_email_is_required_on_both_routes_and_future_meetings_are_sent_once(): void
+    {
+        Mail::fake();
+        $disk = Storage::fake('local');
+        $association = $this->association();
+        $payload = $this->application($association);
+        $this->withSession(['application_email' => null]);
+        foreach (['/application', "/associations/$association/membership-applications"] as $route) {
+            $this->postJson($route, $payload)->assertJsonValidationErrors('email');
+        }
+        $this->assertSame([], $disk->allFiles());
+        Mail::assertNothingSent();
+
+        $email = ['email' => $payload['email']];
+        $this->postJson('/application/email/send', $email)->assertNoContent();
+        $this->postJson('/application/email/send', $email)->assertTooManyRequests();
+        $message = Mail::sent(AccountMessage::class)->sole();
+        $this->assertTrue($message->hasTo($payload['email']));
+        preg_match('/\b[0-9]{8}\b/', $message->messageText, $matches);
+        $verify = $email + ['code' => $matches[0]];
+        $this->postJson('/application/email/verify', ['email' => 'other@example.test'] + $verify)->assertJsonValidationErrors('code');
+        $this->postJson('/application/email/verify', $verify)->assertNoContent();
+        $this->postJson('/application/email/verify', $verify)->assertJsonValidationErrors('code');
+        $this->postJson('/application', ['email' => 'other@example.test'] + $payload)->assertJsonValidationErrors('email');
+        UuidRecord::insert(DB::table('association_meetings'), [
+            'association_id' => $association, 'recorded_by' => User::factory()->create()->id,
+            'title' => 'Future meeting', 'location' => 'Community hall', 'starts_at' => now()->addDay(),
+        ]);
+        $this->postJson('/application', $payload)->assertCreated()->assertSessionMissing('application_email');
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Upcoming association meeting'
+            && str_contains($mail->messageText, 'Future meeting') && $mail->hasTo($payload['email']));
+        Mail::assertSentCount(3);
+    }
+
+    public function test_membership_email_codes_expire_and_exhaust_and_proof_is_bound_to_selection(): void
+    {
+        Mail::fake();
+        $this->association();
+        $email = ['email' => 'verify@example.test'];
+        $send = '/application/email/send';
+        $verify = '/application/email/verify';
+        $this->postJson($send, $email)->assertNoContent();
+        preg_match('/\b[0-9]{8}\b/', Mail::sent(AccountMessage::class)->sole()->messageText, $first);
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson($verify, $email + ['code' => '00000000'])->assertJsonValidationErrors('code');
+        }
+        $this->postJson($verify, $email + ['code' => $first[0]])->assertJsonValidationErrors('code');
+        $this->travel(61)->seconds();
+        $this->postJson($send, $email)->assertNoContent();
+        preg_match('/\b[0-9]{8}\b/', Mail::sent(AccountMessage::class)->last()->messageText, $latest);
+        $this->travel(10)->minutes();
+        $this->postJson($verify, $email + ['code' => $latest[0]])->assertJsonValidationErrors('code');
+        $this->postJson($send, $email)->assertNoContent();
+        preg_match('/\b[0-9]{8}\b/', Mail::sent(AccountMessage::class)->last()->messageText, $fresh);
+        $this->withSession([AssociationDiscoveryController::SELECTION => ['association_id' => (string) Str::uuid()]]);
+        $this->postJson($verify, $email + ['code' => $fresh[0]])->assertForbidden();
     }
 
     public function test_age_is_checked_on_the_manila_birthday_even_when_the_client_claims_adulthood(): void
@@ -344,6 +406,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $retryDisk->shouldNotReceive('put');
         Storage::set('r2', $retryDisk);
         $payload['email'] = 'MARIA@example.test';
+        $this->withSession(MembershipEmailFixture::application($payload['association_id'], 'maria@example.test'));
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->assertDatabaseCount('membership_applications', 1);
         $this->assertCount(count($payload['documents']) + 1, $storage->allFiles());
@@ -383,6 +446,7 @@ class MembershipApplicationSubmissionTest extends TestCase
         $first->assertJsonPath('status', 'submitted')->assertJsonPath('association', 'Example Association');
         $this->assertSame('2026-12-07', Carbon::parse($first->json('submitted_at'))->setTimezone('Asia/Manila')->toDateString());
         $payload['email'] = 'second@example.test';
+        $this->withSession(MembershipEmailFixture::application($association, $payload['email']));
         $this->postJson(route('public.application.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('application');
         $payload['first_name'] = 'Mila';
         $second = $this->postJson(route('public.application.store'), $payload)->assertCreated();
@@ -408,6 +472,7 @@ class MembershipApplicationSubmissionTest extends TestCase
             ->assertJsonMissingPath('tracking_access_hash');
         $this->travel(1)->day();
         $payload['email'] = 'third@example.test';
+        $this->withSession(MembershipEmailFixture::application($association, $payload['email']));
         $payload['first_name'] = 'Maribel';
         $third = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         $this->assertMatchesRegularExpression('/^AM-MS-20261208-000001-[A-F0-9]{32}$/', $third->json('tracking_number'));

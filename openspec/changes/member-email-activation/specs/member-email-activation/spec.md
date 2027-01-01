@@ -37,16 +37,25 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 
 #### Scenario: Verify a roster mailbox
 
-- **Given** an eligible member with a roster email address
+- **Given** an eligible member with a unique, valid, unregistered roster email address
 - **When** the guest sets a password and verifies the code sent to the roster mailbox
 - **Then** the system SHALL create and link an active account with the verified roster email and sign the member in immediately.
 
-#### Scenario: Verify a roster mobile number and update the email
+#### Scenario: Self-registration for a blank roster email
 
-- **Given** an eligible member with a Philippine mobile number on the roster who chooses SMS because the roster email is missing or inaccessible
-- **When** the guest supplies a new login email and password and verifies the code dispatched to the normalized E.164 roster number through TextBee
-- **Then** the system SHALL create and link an active account, sync the login and roster email, and record the member, previous email, new email, and timestamp in an encrypted audit record before signing in the member.
-- **AND** the application SHALL record proof of roster identity without recording the new mailbox as verified.
+- **Given** an eligible unlinked member or officer with no roster email and a recorded FishR number
+- **When** the guest matches that number and verifies a new unique mailbox by email OTP
+- **Then** the system SHALL recheck the locked roster and mailbox, activate the account, preserve the position and update the roster email. Five failed FishR attempts SHALL temporarily limit further guesses.
+
+#### Scenario: Shared or unavailable email
+
+- **When** a staff import or contact edit contains a duplicate address
+- **Then** the system SHALL warn without blocking storage or revealing other memberships. A shared, registered, invalid or inaccessible address SHALL require review with a verified replacement. A missing FishR number with no email SHALL also allow review.
+
+#### Scenario: Restart sign-up
+
+- **When** a guest starts over before activation
+- **Then** the system SHALL discard the guest's activation and mailbox proofs and invalidate only their outstanding challenge while retaining limits and pending requests.
 
 #### Scenario: Request manual administrator review
 
@@ -72,7 +81,7 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 
 #### Scenario: A code cannot be dispatched
 
-- **Given** the email job exhausts its delivery attempts or TextBee reports a gateway or device error
+- **Given** the email job exhausts its delivery attempts
 - **When** the current challenge records the dispatch failure
 - **Then** the system SHALL invalidate that challenge, release its resend cooldown, and show clean retry guidance while preserving the hourly limits.
 
@@ -98,7 +107,7 @@ Guest sign-up SHALL collect credentials only after a unique, current, unlinked r
 
 - **Given** a code send, verification outcome, activation, or administrator approval
 - **When** the operation is recorded
-- **Then** the application SHALL log the event with any email masked and omit codes, phone numbers, and birthdates. The full before-and-after email values for an SMS update SHALL be kept in the encrypted activation audit field.
+- **Then** the application SHALL log the event with any email masked and omit codes, FishR numbers, phone numbers, and birthdates.
 
 ### Requirement: Account status on the staff member roster
 

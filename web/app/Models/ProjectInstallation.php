@@ -13,12 +13,6 @@ class ProjectInstallation extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Secretary;
-    protected const ADMIN_ONLY = false;
-    protected const STAFF_ONLY = false;
-
     public $timestamps = false;
 
     protected $fillable = ['started_on', 'completed_on', 'event_on'];
@@ -47,5 +41,10 @@ class ProjectInstallation extends Model
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', AssociationPosition::Secretary, adminOnly: false, staffOnly: false);
     }
 }

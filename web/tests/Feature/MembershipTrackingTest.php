@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AssociationTestCase;
+use Tests\Support\MembershipEmailFixture;
 use Tests\Support\UuidFixtures;
 
 class MembershipTrackingTest extends AssociationTestCase
@@ -174,12 +175,39 @@ class MembershipTrackingTest extends AssociationTestCase
             ->assertJsonPath('attendance.history.0.outcome', 'pending')->assertJsonPath('attendance.streak', 0);
     }
 
+    public function test_membership_email_notices_do_not_disclose_review_reasons_or_allow_mailbox_changes(): void
+    {
+        $service = app(MembershipApplications::class);
+        $service->verify($this->officer, $this->application, []);
+        $service->decide($this->officer, $this->application, [
+            'decision' => 'returned', 'revision' => 1, 'decline_reason' => 'Private correction',
+        ]);
+        $context = $this->lookup()->json('context');
+        $this->post(route('applicant.send'), ['action' => 'correct', 'context' => $context])->assertRedirect();
+        preg_match('/\b\d{8}\b/', Mail::sent(AccountMessage::class)->last()->messageText, $match);
+        $this->post(route('applicant.confirm'), ['code' => $match[0], 'version' => session('applicant_code.version')])->assertRedirect();
+        $this->postJson(route('applicant.correct'), ['version' => session('applicant_access.version'),
+            'email' => 'other@example.test', 'contact_email' => 'other@example.test'])->assertJsonValidationErrors(['email', 'contact_email']);
+        $this->assertDatabaseHas('membership_applications', ['id' => $this->application, 'contact_email' => 'private@example.test']);
+        Mail::assertSentCount(3);
+        foreach (['Membership application verified', 'Your membership application needs corrections'] as $heading) {
+            Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === $heading
+                && $mail->hasTo('private@example.test') && ! str_contains($mail->messageText, 'Private correction')
+                && $mail->link === route('public.application.tracking'));
+        }
+    }
+
     private function approvedMember(): string
     {
         foreach ([22, 23, 24] as $minute) {
             $this->meeting($minute);
         }
         app(MembershipApplications::class)->verify($this->officer, $this->application, []);
+
+        Mail::assertSentCount(1);
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Membership application approved'
+            && $mail->hasTo('private@example.test') && ! str_contains($mail->messageText, $this->number));
+        Mail::fake();
 
         return DB::table('membership_applications')->where('id', $this->application)->value('membership_id');
     }
@@ -212,6 +240,8 @@ class MembershipTrackingTest extends AssociationTestCase
         $session = session()->getId();
         $this->post(route('account.signup.code.verify'), ['code' => $match[0]])
             ->assertRedirect(route('member.index'))->assertSessionMissing('membership_activation');
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Your AssocMap account is active'
+            && $mail->hasTo('private@example.test'));
         $this->assertNotSame($session, session()->getId());
         $owner = User::where('email', 'private@example.test')->sole();
         $this->assertAuthenticatedAs($owner);
@@ -277,11 +307,30 @@ class MembershipTrackingTest extends AssociationTestCase
         $this->assertDatabaseHas('memberships', ['id' => $member, 'user_id' => null]);
     }
 
+    public function test_membership_email_replacement_verification_is_separate_and_does_not_edit_application(): void
+    {
+        $member = $this->approvedMember();
+        $this->post(route('account.signup.store'), $this->rosterDetails())->assertSessionHasNoErrors();
+        $this->get(route('account.signup'))->assertSee('Verify the new sign-in email');
+        $email = ['email' => 'newmail@example.test'];
+        $data = $email + ['contacts_unavailable' => '1', 'password' => 'synthetic-member-password',
+            'password_confirmation' => 'synthetic-member-password'];
+        $this->postJson(route('account.signup.manual'), $data)->assertJsonValidationErrors('email');
+        $this->postJson(route('account.replacement.send'), $email)->assertNoContent();
+        preg_match('/\b\d{8}\b/', Mail::sent(AccountMessage::class)->sole()->messageText, $code);
+        $this->postJson(route('account.replacement.verify'), $email + ['code' => $code[0]])->assertNoContent();
+        $this->postJson(route('account.signup.manual'), ['email' => 'different@example.test'] + $data)->assertJsonValidationErrors('email');
+        $this->post(route('account.signup.manual'), $data)->assertRedirect(route('account.login'))->assertSessionMissing('activation_email');
+        $this->assertDatabaseHas('membership_activations', ['membership_id' => $member, 'pending_approval' => true]);
+        $this->assertDatabaseHas('membership_applications', ['id' => $this->application, 'contact_email' => 'private@example.test']);
+    }
+
     public function test_tracking_follows_manual_rejection_resubmission_and_approval(): void
     {
         $member = $this->approvedMember();
         foreach (['reject', 'approve'] as $decision) {
             $this->post(route('account.signup.store'), $this->rosterDetails())->assertSessionHasNoErrors();
+            $this->withSession(MembershipEmailFixture::replacement('replacement@example.test'));
             $this->post(route('account.signup.manual'), [
                 'email' => 'replacement@example.test', 'contacts_unavailable' => '1',
                 'password' => 'synthetic-member-password', 'password_confirmation' => 'synthetic-member-password',

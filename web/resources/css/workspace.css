@@ -5,6 +5,7 @@
 @import './field-officer-dashboard.css';
 @import './member-dashboard.css';
 @import './account-profile.css';
+@import './workspace-tables.css';
 
 .workspace-page {
     --workspace-background: #f4f6f5;

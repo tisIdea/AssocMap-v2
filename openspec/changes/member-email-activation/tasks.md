@@ -44,4 +44,11 @@ The deployment owner runs the migration and backend tests.
 - [x] 5.2 Issue SMS OTPs through TextBee and atomically activate, sync the email, and retain encrypted audit evidence.
 - [x] 5.3 Reuse the pending sign-up approval and rejection workflow and preserve existing member and officer authorization.
 - [x] 5.4 Verify the channel endpoints, rate limits, failures, and manual approval using guarded synthetic tests.
-- [ ] 5.5 Verify hosted PostgreSQL rollout and live TextBee delivery using an approved test device.
+- 5.5 Superseded by email-only delivery. SMS remains disabled.
+
+## Current activation paths
+
+- [x] 6.1 Warn on shared roster emails and protect automatic activation and replacement destinations.
+- [x] 6.2 Verify FishR for blank email records, recheck at completion and preserve review and role boundaries.
+- [x] 6.3 Add an accessible suffix selector, guided sign-up and session-scoped restart.
+- [x] 6.4 Verify success and denial paths, concurrent claims, warnings and restart with synthetic fixtures.

@@ -42,7 +42,6 @@
 
 .system-users textarea { display: block; margin-top: .375rem; resize: vertical; }
 .user-table { background: white; }
-.user-table .association-table :is(th,td) { vertical-align: middle; padding: .8rem; }
 .system-accounts-table .user-state .admin-record-badge,
 .system-accounts-table td[data-label="Assignments"] { white-space: nowrap; }
 .system-accounts-table .association-table thead th { overflow-wrap: normal; }
@@ -83,6 +82,87 @@
 .user-drawer footer { margin-top: auto; }
 .user-drawer dt { margin-top: 1rem; }
 .user-drawer dd { margin: 0; }
+
+.system-users .user-details {
+    width: min(100%, 31rem);
+    overflow: hidden;
+    line-height: 1.5;
+}
+.user-details .admin-area-dialog-heading { align-items: center; }
+.user-details .admin-area-dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem;
+    scroll-padding-block: 1rem;
+}
+.user-details .user-identity { gap: .875rem; }
+.user-details .user-identity > span { width: 3rem; height: 3rem; font-size: 1.125rem; font-weight: 650; }
+.user-details .user-identity small { margin-top: .125rem; font-size: .875rem; font-weight: 400; }
+.user-details-name { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; }
+.user-details-name strong { font-size: 1.125rem; }
+.user-details-facts { margin: 1.25rem 0 0; }
+.user-details-facts > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: .125rem .75rem;
+    align-items: baseline;
+    padding: .75rem 0;
+    border-top: 1px solid var(--area-border);
+}
+.user-details-facts dt { margin: 0; }
+.user-details-facts dd { font-weight: 500; }
+.user-details .admin-area-dialog-body h3 {
+    margin: .5rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--area-border);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font-size: 1rem;
+    text-align: left;
+}
+.user-details p { margin: .5rem 0 0; font-size: .875rem; color: var(--workspace-muted); }
+.user-details form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
+.user-details label { margin: 0; font-size: .875rem; }
+.user-details label :is(input, select, textarea) { display: block; margin: .375rem 0 0; font-weight: 400; }
+.user-details .user-identity-check { display: flex; align-items: flex-start; gap: .625rem; font-weight: 400; cursor: pointer; }
+.user-identity-check input[type="checkbox"] {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: .125rem;
+    accent-color: var(--workspace-primary);
+}
+.user-recovery { margin-top: 1.25rem; border: 1px solid var(--area-border); border-radius: .5rem; }
+.user-details-facts + .user-recovery { margin-top: .5rem; }
+.user-recovery summary {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    padding: .875rem;
+    border-radius: inherit;
+    color: var(--workspace-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+.user-recovery summary::-webkit-details-marker { display: none; }
+.user-recovery summary:hover { background: #edf4f8; }
+.user-recovery summary svg:last-child { margin-left: auto; }
+.user-recovery[open] summary svg:last-child { transform: rotate(180deg); }
+.user-recovery form { margin: 0; padding: 0 .875rem .875rem; }
+.system-users .user-details footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+@media (max-width: 26rem) {
+    .user-details-facts > div { grid-template-columns: minmax(0, 1fr); padding: .5rem 0; }
+    .user-details .admin-area-dialog-body { padding: 1rem; }
+    .user-details label :is(input, select, textarea) { font-size: 1rem; }
+}
+@media (max-height: 30rem) {
+    .user-details .admin-area-dialog-heading, .system-users .user-details footer { padding-block: .5rem; }
+}
+
 .user-assignment-list.admin-record-list { margin-top: .75rem; }
 .user-assignment-list .admin-record-row { grid-template-columns: minmax(0, 1fr); }
 .user-assignment-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }

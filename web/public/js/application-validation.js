@@ -29,6 +29,9 @@
         return value ? formatError(field, value) : missingValueError(field);
     }
     function formatError(field, value) {
+        if (field.name === 'email' && document.querySelector('[data-mailbox]') && field.dataset.verified !== value.toLowerCase()) {
+            return 'Verify your email address before submitting.';
+        }
         const rule = fieldRules.get(field.name);
         if (rule && !rule.pattern.test(value)) return rule.error;
         if (field.matches('[data-reason]') && value.split(/\s+/u).length > 300) return 'use no more than 300 words.';

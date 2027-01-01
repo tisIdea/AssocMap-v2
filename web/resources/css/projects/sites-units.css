@@ -14,6 +14,15 @@
 .site-record .site-facts { padding: 0 1rem 1rem; }
 .site-record .site-facts > div { background: var(--inventory-surface); }
 .site-record .site-facts dd { font-size: .95rem; }
+.site-record [data-readiness-guidance] { padding: 0 1rem 1rem; }
+.site-damage-history > summary { padding: .85rem 1rem; cursor: pointer; font-weight: 700; }
+.site-damage-history > summary:hover { color: #0d4d72; }
+.site-damage-history td, .site-damage-history th { overflow-wrap: anywhere; }
+.site-action-dialog [data-damage-state] { display: grid; gap: .65rem; overflow-wrap: anywhere; }
+.site-action-dialog [data-damage-state] :is(a, button) { justify-self: start; }
+.site-action-dialog [data-damage-pages]:empty { display: none; }
+.site-action-dialog [name="incident_on"] { background: var(--inventory-surface); }
+.site-action-dialog [data-editor-damage] label { min-width: 0; }
 .site-unit-filters label:first-child { flex: 1 1 12rem; min-width: 0; }
 .site-unit-filters label:nth-child(2) { flex: 0 1 10rem; }
 .site-action-dialog:not(.inventory-drawer) { width: 43rem; }

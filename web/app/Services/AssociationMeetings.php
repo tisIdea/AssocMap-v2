@@ -14,7 +14,11 @@ use stdClass;
 
 class AssociationMeetings
 {
-    public function __construct(private AssociationWorkflowAccess $access, private MembershipApplications $applications) {}
+    public function __construct(
+        private AssociationWorkflowAccess $access,
+        private MembershipApplications $applications,
+        private ApplicantNotifications $notifications,
+    ) {}
 
     public function schedule(User $actor, string $association, array $data): string
     {
@@ -34,6 +38,8 @@ class AssociationMeetings
             ]);
             app(AuditRecorder::class)->record('meeting.scheduled', 'success', 'meeting', $id, after: ['qualifies_for_membership' => (bool) $data['qualifies_for_membership']], actor: $president);
 
+            $this->notifications->meeting($id);
+
             return $id;
         }, 3);
     }
@@ -51,7 +57,7 @@ class AssociationMeetings
             }
 
             $applicants = $data['application_ids'] ?? [];
-            $applicantCount = $this->eligibleApplicants($meeting)
+            $applicantCount = self::eligibleApplicants($meeting)
                 ->whereIn('id', $applicants)->count();
 
             if ($applicantCount !== count($applicants)) {
@@ -59,7 +65,7 @@ class AssociationMeetings
             }
 
             $removed = DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
-                ->whereIn('application_id', $this->eligibleApplicants($meeting)->select('id'))->whereNotIn('application_id', $applicants)->delete();
+                ->whereIn('application_id', self::eligibleApplicants($meeting)->select('id'))->whereNotIn('application_id', $applicants)->delete();
             $existing = DB::table('meeting_attendance')->where('association_id', $association)->where('meeting_id', $meeting->id)
                 ->whereIn('application_id', $applicants)->pluck('application_id')->all();
             $applicants = array_values(array_diff($applicants, $existing));
@@ -76,10 +82,15 @@ class AssociationMeetings
         }, 3);
     }
 
-    public function eligibleApplicants(stdClass $meeting): Builder
+    public static function eligibleApplicants(?stdClass $meeting = null): Builder
     {
-        return DB::table('membership_applications')->where('association_id', $meeting->association_id)
-            ->whereIn('status', ['submitted', 'verified', 'returned'])->whereRaw('coalesce(submitted_at, consented_at) < ?', [$meeting->starts_at]);
+        // In meeting lists, compare each application with the outer meeting row.
+        $association = $meeting ? $meeting->association_id : DB::raw('association_meetings.association_id');
+        $start = $meeting ? $meeting->starts_at : DB::raw('association_meetings.starts_at');
+
+        return DB::table('membership_applications')->where('association_id', $association)
+            ->whereIn('status', ['submitted', 'verified', 'returned'])
+            ->where(DB::raw('coalesce(submitted_at, consented_at)'), '<', $start);
     }
 
     public static function statusLabel(string $status, string $startsAt): string
@@ -90,7 +101,7 @@ class AssociationMeetings
 
     public function attendanceSummary(stdClass $meeting): array
     {
-        $applicants = $this->eligibleApplicants($meeting)
+        $applicants = self::eligibleApplicants($meeting)
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
             ->get(['id', 'first_name', 'middle_name', 'last_name', 'suffix', 'status']);
         $attendance = DB::table('meeting_attendance')->where('association_id', $meeting->association_id)
@@ -136,6 +147,9 @@ class AssociationMeetings
             ]);
 
             app(AuditRecorder::class)->record('meeting.decided', 'success', 'meeting', $meeting->id, ['status' => $meeting->status], ['status' => $status, 'substituted' => $reason !== null], $secretary);
+            if ($status === 'cancelled') {
+                $this->notifications->meeting($meeting->id);
+            }
             $this->applications->recheckVerified($association, $secretary);
         }, 3);
     }

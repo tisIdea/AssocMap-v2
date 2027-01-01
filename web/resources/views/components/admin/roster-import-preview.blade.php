@@ -99,9 +99,12 @@
                             </button>
                         </td>
                     </tr>
-                    @if ($row['requires_review'] || ! $row['valid'])
+                    @if ($row['requires_review'] || ! $row['valid'] || !empty($row['email_warning']))
                         <tr role="row" class="roster-import-feedback">
                             <td role="cell" colspan="7">
+                                @if (!empty($row['email_warning']))
+                                    <p><strong>Shared or registered email.</strong> This warning allows import. If the address is still in use at sign-up, the member needs a different email and administrator review.</p>
+                                @endif
                                 @foreach ([...$row['errors'], ...$row['demographic_errors']] as $error)
                                     <p class="staff-roster-row-error">{{ $error }}</p>
                                 @endforeach

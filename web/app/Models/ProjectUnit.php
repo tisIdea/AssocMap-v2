@@ -8,19 +8,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectUnit extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
 
     public $timestamps = false;
 
@@ -52,7 +45,7 @@ class ProjectUnit extends Model
 
     public function inspections(): HasMany
     {
-        return $this->hasMany(ProjectUnitInspection::class, 'unit_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectUnitInspection::class, 'unit_id')->visibleTo(Auth::user());
     }
 
     public function cycles(): HasMany
@@ -63,5 +56,10 @@ class ProjectUnit extends Model
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'unit_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

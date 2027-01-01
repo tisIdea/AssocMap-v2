@@ -141,6 +141,13 @@
                 <div><dt>Member since</dt><dd>{{ $membership->joined_on->format('M j, Y') }}</dd></div>
                 <div><dt>Your position</dt><dd>{{ $role }}</dd></div>
             </dl>
+            @if (in_array('president', $positions, true))
+                <x-association-description :association="$association" :action="route('member.associations.description.update', $association)" />
+            @elseif (filled($association->description))
+                <h2>Public association description</h2>
+                <p class="whitespace-pre-line break-words">{{ $association->description }}</p>
+            @endif
+            <x-association-cover :association="$association" :editable="in_array('president', $positions, true)" />
             <h2>Current officers</h2>
             @include('member.officer-list')
         </div>

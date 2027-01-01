@@ -62,13 +62,14 @@
                         $fieldOfficer = $user->role === AccountRole::FieldOfficer;
                         $action = ! $enabled || $self || $assigned ? null : ($user->is_active ? 'Deactivate' : ($user->canBeReactivated() ? 'Reactivate' : null));
                         $role = $roles[$user->role->value];
+                        $initials = mb_strtoupper(mb_substr($user->first_name, 0, 1).mb_substr($user->last_name, 0, 1)) ?: '?';
                         $association = implode(', ', $user->affiliations) ?: '—';
                         $associationRole = implode(', ', $user->association_roles);
                     @endphp
                     <tr>
                         <th scope="row">
                             <div class="user-identity">
-                                <span aria-hidden="true">{{ mb_strtoupper(mb_substr($user->first_name, 0, 1).mb_substr($user->last_name, 0, 1)) ?: '?' }}</span>
+                                <span aria-hidden="true">{{ $initials }}</span>
                                 <div>{{ $user->display_name }} @if ($self) (You) @endif<small>{{ $user->email }}</small></div>
                             </div>
                         </th>
@@ -90,7 +91,8 @@
                                         aria-haspopup="dialog" aria-controls="assignments-{{ $user->id }}"
                                         aria-label="View assignments for {{ $user->display_name }}">View assignments</button>
                                 @endif
-                                <button type="button" data-user-open="details-{{ $user->id }}" class="workspace-button workspace-button-secondary">{{ $assigned ? 'View & reassign' : 'View details' }}</button>
+                                <button type="button" data-user-open="details-{{ $user->id }}" class="workspace-button workspace-button-secondary"
+                                    aria-haspopup="dialog" aria-controls="details-{{ $user->id }}">{{ $assigned ? 'View & reassign' : 'View details' }}<span class="workspace-sr-only"> for {{ $user->display_name }}</span></button>
                                 @if ($action)
                                     <button type="button" data-user-open="confirm-{{ $user->id }}" class="workspace-button user-{{ strtolower($action) }}">{{ $action }}</button>
                                 @endif
@@ -98,22 +100,31 @@
                             @if ($fieldOfficer)
                                 @include('workspaces.user-assignments')
                             @endif
-                            <dialog class="admin-area-dialog user-drawer" id="details-{{ $user->id }}" aria-labelledby="name-{{ $user->id }}">
+                            <dialog class="admin-area-dialog user-drawer user-details" id="details-{{ $user->id }}" aria-labelledby="name-{{ $user->id }} identity-{{ $user->id }}">
                                 <header class="admin-area-dialog-heading">
                                     <h2 id="name-{{ $user->id }}">User details</h2>
-                                    <button type="button" class="workspace-button workspace-button-secondary" data-user-close aria-label="Close details">×</button>
+                                    <button type="button" class="workspace-button workspace-button-secondary" data-user-close aria-label="Close details">
+                                        <x-icon name="close" width="20" height="20" />
+                                    </button>
                                 </header>
                                 <div class="admin-area-dialog-body">
-                                    <strong>{{ $user->display_name }}</strong>
-                                    <x-admin.status :active="$user->is_active" class="user-{{ $status }}">{{ ucfirst($status) }}</x-admin.status>
-                                    <dl>
-                                        <dt>Email address</dt><dd>{{ $user->email }}</dd>
-                                        <dt>Account role</dt><dd>{{ $role }}</dd>
-                                        <dt>Association</dt><dd>{{ $association }}</dd>
+                                    <div class="user-identity">
+                                        <span aria-hidden="true">{{ $initials }}</span>
+                                        <div>
+                                            <div class="user-details-name">
+                                                <strong id="identity-{{ $user->id }}">{{ $user->display_name }}@if ($self) (You)@endif</strong>
+                                                <x-admin.status :active="$user->is_active" class="user-{{ $status }}">{{ ucfirst($status) }}</x-admin.status>
+                                            </div>
+                                            <small><span class="workspace-sr-only">Email address </span>{{ $user->email }}</small>
+                                        </div>
+                                    </div>
+                                    <dl class="user-details-facts">
+                                        <div><dt>Account role</dt><dd>{{ $role }}</dd></div>
+                                        <div><dt>Association</dt><dd>{{ $association }}</dd></div>
                                         @if ($associationRole)
-                                            <dt>Association role</dt><dd>{{ $associationRole }}</dd>
+                                            <div><dt>Association role</dt><dd>{{ $associationRole }}</dd></div>
                                         @endif
-                                        <dt>Account created</dt><dd>{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?? 'Unavailable' }}</dd>
+                                        <div><dt>Account created</dt><dd>{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?? 'Unavailable' }}</dd></div>
                                     </dl>
                                     @if ($assigned)
                                         <h3>Reassign coverage</h3>
@@ -157,24 +168,31 @@
                                     @elseif ($status === 'suspended' && ! $action)
                                         <p>This account cannot be reactivated here.</p>
                                     @endif
+                                    @if (! $self && $enabled && $status !== 'invited' && ! $user->activation_rejected_at)
+                                        <details class="user-recovery">
+                                            <summary>
+                                                <x-icon name="shield-check" width="20" height="20" />
+                                                Assist recovery
+                                                <x-icon name="chevron-down" width="18" height="18" />
+                                            </summary>
+                                            <form method="post" action="{{ route('admin.recovery') }}">
+                                                @csrf
+                                                <input type="hidden" name="user_id" value="{{ $user->id }}">
+                                                <input type="hidden" name="access_version" value="{{ $user->access_version }}">
+                                                <label>Replacement email<input type="email" name="replacement" required></label>
+                                                <label>Reason<textarea name="reason" required maxlength="500" rows="2"></textarea></label>
+                                                <label class="user-identity-check">
+                                                    <input type="checkbox" name="identity_checked" required>
+                                                    I verified identity and account ownership independently.
+                                                </label>
+                                                <button class="workspace-button">Send verification</button>
+                                            </form>
+                                        </details>
+                                    @endif
                                 </div>
                                 <footer class="user-actions">
                                     <button type="button" class="workspace-button workspace-button-secondary" data-user-close>Close</button>
-                                    @if(!$self && $enabled && $status!=='invited' && !$user->activation_rejected_at)
-                                    <details>
-                                        <summary class="cursor-pointer text-blue-800 underline">Assist recovery</summary>
-                                        <form method="post" class="admin-project-form" action="{{ route('admin.recovery') }}">
-                                            @csrf
-                                            <input type="hidden" name="user_id" value="{{ $user->id }}">
-                                            <input type="hidden" name="access_version" value="{{ $user->access_version }}">
-                                            <label>Replacement email<input class="block w-full border p-2" type="email" name="replacement" required></label>
-                                            <label>Reason<input class="block w-full border p-2" name="reason" required maxlength="500"></label>
-                                            <label><input type="checkbox" name="identity_checked" required> I verified identity and account ownership independently.</label>
-                                            <button class="workspace-button">Send verification</button>
-                                        </form>
-                                    </details>
-                                @endif
-                                @if ($action)
+                                    @if ($action)
                                         <button type="button" data-user-open="confirm-{{ $user->id }}" class="workspace-button user-{{ strtolower($action) }}">{{ $action }} account</button>
                                     @endif
                                 </footer>

@@ -6,19 +6,22 @@ use Illuminate\Database\Eloquent\Builder;
 
 trait ScopesProjectRecords
 {
+    abstract protected static function projectRecordVisibility(): ProjectRecordVisibility;
+
     public function scopeVisibleTo(Builder $query, ?User $user): void
     {
-        if (! $this->allowsProjectAudience($user)) {
+        $visibility = static::projectRecordVisibility();
+        if (! $this->allowsProjectAudience($user, $visibility)) {
             $query->whereIn($this->getQualifiedKeyName(), []);
 
             return;
         }
 
-        $query->whereHas(static::PROJECT_RELATION, fn (Builder $projects) => $projects
-            ->visibleTo($user, static::MEMBER_POSITION));
+        $query->whereHas($visibility->relation, fn (Builder $projects) => $projects
+            ->visibleTo($user, $visibility->memberPosition));
     }
 
-    private function allowsProjectAudience(?User $user): bool
+    private function allowsProjectAudience(?User $user, ProjectRecordVisibility $visibility): bool
     {
         $role = $user?->recognizedRole();
         if (! $user?->exists || $role === null || $user->status !== AccountStatus::Active) {
@@ -27,8 +30,8 @@ trait ScopesProjectRecords
 
         return match ($role) {
             AccountRole::Admin => true,
-            AccountRole::FieldOfficer => ! static::ADMIN_ONLY,
-            AccountRole::AssociationMember => ! static::ADMIN_ONLY && ! static::STAFF_ONLY,
+            AccountRole::FieldOfficer => ! $visibility->adminOnly,
+            AccountRole::AssociationMember => ! $visibility->adminOnly && ! $visibility->staffOnly,
         };
     }
 }

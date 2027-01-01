@@ -15,6 +15,10 @@ class MembershipActivationRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->routeIs('account.signup.fishr')) {
+            return ['activation_fishr' => ['required', 'string', 'max:100']];
+        }
+
         if ($this->routeIs('account.signup.manual')) {
             return [
                 'email' => ['required', 'string', 'email:rfc', 'max:254'],
@@ -28,7 +32,9 @@ class MembershipActivationRequest extends FormRequest
 
         return [
             'channel' => ['required', 'in:email'],
-            'email' => ['prohibited'],
+            'email' => ! $resending && $this->session()->has('membership_activation.fishr_proof')
+                ? ['required', 'string', 'email:rfc', 'max:254']
+                : ['prohibited'],
             'password' => [Rule::excludeIf($resending), ...AccountPasswords::rules()],
         ];
     }

@@ -45,6 +45,9 @@ class MembershipContactService
             $currentMembership = $currentAssociation->memberships()->lockForUpdate()->findOrFail($membershipId);
             abort_if($currentMembership->archived_on !== null, 403);
             $oldEmail = $currentMembership->contact_email;
+            if (array_key_exists('contact_email', $contact) && $contact['contact_email'] !== $oldEmail) {
+                app(MembershipEligibility::class)->lockWrites();
+            }
             $currentMembership->forceFill($contact)->save();
             if ($currentMembership->wasChanged(array_keys($contact))) {
                 app(AuditRecorder::class)->record('membership.contact_updated', 'success', 'membership', $membershipId, actor: $currentActor);

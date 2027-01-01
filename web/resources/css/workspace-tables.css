@@ -1,0 +1,101 @@
+/* Match the Projects directory's text-sm, text-xs, bg-slate-100 and p-3. */
+.workspace-page {
+    --table-padding: calc(var(--spacing) * 3);
+    --table-heading: var(--color-slate-100);
+    --table-hover: #edf4f8;
+    --table-secondary: #536879;
+}
+
+/* Leave layout, sticky columns and compact mobile cells to each view. */
+:where(.workspace-page) table {
+    color: var(--workspace-ink);
+    text-align: left;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+}
+
+:where(.workspace-page) table :is(th, td) {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+/* Projects and site status already use responsive padding utilities. */
+:where(.workspace-page table:not(.table-fixed)) :is(th, td) {
+    padding: var(--table-padding);
+    border-bottom: 1px solid var(--workspace-line);
+}
+
+:where(.workspace-page table:not(.table-fixed)) tbody th {
+    font-weight: 650;
+}
+
+:where(.workspace-page) table tbody:last-child tr:last-child > :is(th, td) {
+    border-bottom-width: 0;
+}
+
+:where(.workspace-page) table thead th,
+.dashboard-attention-labels,
+.training-agenda-labels,
+.approval-allocation-head {
+    background: var(--table-heading);
+    color: var(--workspace-ink);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: 700;
+}
+
+:where(.workspace-page) table tbody tr {
+    background-color: var(--workspace-panel);
+}
+
+.workspace-page table tbody tr:is(:hover, :focus-within),
+.dashboard-overview .dashboard-attention .admin-dashboard-links a:is(:hover, :focus-visible),
+.training-agenda-row:is(:hover, :focus-visible) {
+    background-color: var(--table-hover);
+}
+
+.workspace-page table tbody a:not(.workspace-button),
+.dashboard-attention .admin-dashboard-links a > span,
+.training-agenda-row strong {
+    color: var(--workspace-primary);
+    font-weight: 700;
+}
+
+.workspace-page table :is(small, .admin-record-note, .admin-association-place, .inventory-mobile-label),
+.training-agenda-row small {
+    color: var(--table-secondary);
+    font-size: .85rem;
+    font-weight: 400;
+}
+
+/* Each workflow supplies its own status colors. */
+.workspace-page table :is(.admin-record-badge, .dashboard-activity-badge, .admin-area-status,
+    .audit-outcome, .inventory-badge, .training-badge),
+.workspace-page .training-agenda-row .training-badge {
+    display: inline-block;
+    max-width: 100%;
+    padding: .12rem .65rem;
+    border-radius: 1rem;
+    font-size: .8rem;
+    font-weight: 650;
+    line-height: var(--text-sm--line-height);
+}
+
+/* Standalone tables that have no enclosing record panel. */
+.audit-detail table,
+.approval-summary-list table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--workspace-line);
+    border-radius: var(--workspace-radius);
+    overflow: hidden;
+}
+
+@media (min-width: 80rem) {
+    [data-site-status] table {
+        background: var(--workspace-panel);
+        border: 1px solid var(--workspace-line);
+        border-radius: var(--workspace-radius);
+        overflow: hidden;
+    }
+}

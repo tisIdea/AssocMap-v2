@@ -149,6 +149,25 @@ class FieldOfficerApplicationTest extends AssociationTestCase
         }
     }
 
+    public function test_prior_evidence_is_private_and_rechecks_assignment(): void
+    {
+        $files = $this->documents();
+        $original = DB::table('membership_applications')->where('id', $this->application)->first();
+        $previous = json_decode(Crypt::decryptString($original->encrypted_documents), true);
+        $details = json_decode(Crypt::decryptString($original->encrypted_details), true);
+        $details['superseded_documents'][1] = [$previous[0]];
+        DB::table('membership_applications')->where('id', $this->application)->update([
+            'encrypted_details' => Crypt::encryptString(json_encode($details)),
+            'encrypted_documents' => Crypt::encryptString(json_encode([$previous[1]])),
+        ]);
+        $this->get($this->review)->assertOk()->assertSee('Replaced documents from revision 1')->assertDontSee($previous[0]['path']);
+        $url = $this->review.'/documents/0';
+        $this->get($url)->assertContent($files[1][2]);
+        $this->get($url.'?revision=1&preview=1')->assertOk()->assertContent($files[0][2])->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($url.'?revision=2')->assertNotFound();
+        $this->actingAs($this->admin)->get($url.'?revision=1')->assertForbidden();
+    }
+
     public function test_unavailable_objects_invalid_ciphertext_and_unreadable_metadata_are_private(): void
     {
         $this->documents();

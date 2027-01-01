@@ -15,6 +15,27 @@ use Illuminate\Support\Str;
 
 trait AdminMembershipScenarios
 {
+    public function test_application_directory_and_association_actions_follow_the_viewer_role(): void
+    {
+        $id = $this->lifecycleApplicant();
+        $directory = route('field-officer.workspace.member-applications');
+        $details = route('membership-applications.review', $id);
+        $this->actingAs($this->fo)->get(route('field-officer.associations.show', $this->association))
+            ->assertOk()->assertSee('Review membership applications')->assertDontSee('Attendance corrections')
+            ->assertDontSee(route('field-officer.corrections', $this->association));
+        $this->get($directory.'?q=Returning&status=submitted')->assertOk()
+            ->assertSee('Clear filters')->assertSee('Test Returning')->assertSee('Review and verify')->assertSee($details);
+        $this->get($directory.'?status=approved')->assertOk()
+            ->assertSee('No applications match')->assertDontSee('Test Returning');
+        $this->get($details)->assertOk()->assertSee('Application progress')
+            ->assertSee('Back to applications')->assertSee('Verify application')->assertSee('Return for correction')
+            ->assertDontSee('Residence: Not available,')->assertDontSee('href="tel:"', false);
+
+        $this->actingAs($this->secretary)->get(route('membership-applications.attendance', $this->association))
+            ->assertOk()->assertSee('Test Returning')->assertSee('Manage meeting attendance')
+            ->assertDontSee('Application reference')->assertDontSee('Review and verify')->assertDontSee($details);
+    }
+
     public function test_staff_roster_preview_and_full_list_show_age_only_with_current_access(): void
     {
         $birthDate = today('Asia/Manila')->subYears(32)->toDateString();

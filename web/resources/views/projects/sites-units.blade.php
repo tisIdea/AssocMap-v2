@@ -5,6 +5,10 @@
         'units' => route('projects.sites.units', [$project, 'SITE_ID'], false),
         'inspections' => route('projects.sites.units.inspections', [$project, 'SITE_ID', 'UNIT_ID'], false),
         'readiness' => route('projects.sites.production-readiness', [$project, 'SITE_ID'], false),
+        'damage' => route('projects.sites.damage', [$project, 'SITE_ID'], false),
+        'damageIssues' => route('projects.sites.damage.issues', [$project, 'SITE_ID'], false),
+        'reportDamage' => route('projects.sites.damage.store', [$project, 'SITE_ID'], false),
+        'clearDamage' => route('projects.sites.damage.clear', [$project, 'SITE_ID'], false),
         'register' => route('projects.sites.units.store', [$project, 'SITE_ID'], false),
         'inspect' => route('projects.sites.units.inspect', [$project, 'SITE_ID', 'UNIT_ID'], false),
         'retire' => route('projects.sites.units.retire', [$project, 'SITE_ID', 'UNIT_ID'], false),
@@ -46,6 +50,10 @@
             <dl class="inventory-metrics site-facts" data-readiness-facts></dl>
             <p data-readiness-guidance></p>
         </section>
+        <details class="inventory-panel site-damage-history" data-damage-history hidden>
+            <summary>View Damage History</summary>
+            <div data-damage-rows aria-live="polite"></div>
+        </details>
         <details class="inventory-panel" data-installation-history hidden>
             <summary>Installation History</summary>
             <div data-installation-rows></div>
@@ -102,6 +110,21 @@
             <div class="inventory-dialog-body">
                 <div class="inventory-notice inventory-error" id="site-form-errors" tabindex="-1" role="alert" hidden></div>
                 <dl class="inventory-metrics inventory-form-summary" data-editor-facts></dl>
+                <div data-damage-state role="status" hidden></div>
+                <fieldset data-editor-damage hidden disabled>
+                    <label>Linked issue
+                        <select name="issue_id" required></select>
+                    </label>
+                    <div data-damage-pages></div>
+                    <label>Incident date (Manila)<input type="date" name="incident_on" readonly></label>
+                    <label>Damage findings<textarea name="damage_findings" maxlength="2000" rows="4" required></textarea></label>
+                </fieldset>
+                <fieldset data-editor-clearance hidden disabled>
+                    <input type="hidden" name="damage_id">
+                    <label>Inspection date (Manila)<input name="clearance_date" type="date" max="{{ $today }}" required></label>
+                    <label>Clearance findings<textarea name="clearance_findings" maxlength="2000" rows="4" required></textarea></label>
+                    <label class="inventory-confirm"><input type="checkbox" name="satisfactory" value="1" required>I inspected this site and found the repairs satisfactory.</label>
+                </fieldset>
                 <fieldset data-editor-readiness hidden disabled>
                     <label>Site findings<textarea name="site_findings" maxlength="2000" rows="3" required></textarea></label>
                     <label class="inventory-confirm"><input type="checkbox" required>I confirm this site assessment.</label>

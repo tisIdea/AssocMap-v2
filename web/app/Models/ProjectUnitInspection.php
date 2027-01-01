@@ -13,14 +13,6 @@ class ProjectUnitInspection extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'unit.project';
-
-    protected const STAFF_ONLY = true;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
-
     public $timestamps = false;
 
     protected $fillable = ['inspected_on', 'findings'];
@@ -44,5 +36,10 @@ class ProjectUnitInspection extends Model
     public function inspectedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'inspected_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('unit.project', null, adminOnly: false, staffOnly: true);
     }
 }

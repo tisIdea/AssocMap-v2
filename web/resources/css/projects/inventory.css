@@ -57,6 +57,11 @@
 .inventory-panel > header { padding: .85rem 1rem; }
 .inventory-panel > header h3:last-child { margin-bottom: 0; }
 .inventory-panel > header p { font-size: .88rem; }
+.inventory-panel:has(.inventory-table) {
+    border-color: var(--workspace-line);
+    border-radius: var(--workspace-radius);
+    overflow-x: auto;
+}
 .inventory-filters, .inventory-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -82,17 +87,8 @@
     width: 100%;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
-    font-size: .86rem;
 }
-.inventory-table th, .inventory-table td {
-    padding: .65rem .7rem;
-    border-top: 1px solid var(--inventory-border);
-    text-align: left;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-}
-.inventory-table thead { background: var(--inventory-surface); }
-.inventory-table th { font-weight: 650; }
+.inventory-table thead th, .inventory-table .inventory-badge { overflow-wrap: break-word; }
 .inventory-mobile-label { display: none; }
 .inventory-actions, .inventory-flags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; }
 :where(.project-inventory, .project-training) .workspace-button { font-size: .875rem; }
@@ -206,7 +202,7 @@
         padding: .75rem;
         border: 1px solid var(--inventory-border);
         border-radius: .6rem;
-        background: var(--inventory-surface);
+        background: var(--workspace-panel);
     }
     .inventory-table tbody :is(th, td) { display: block; min-width: 0; padding: 0; border: 0; }
     .inventory-table tbody th, .inventory-table td:has(.inventory-actions) { grid-column: 1 / -1; }

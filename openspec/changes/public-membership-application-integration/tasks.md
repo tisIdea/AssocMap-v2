@@ -78,3 +78,10 @@ See [Phase 6 local evidence](../../../docs/testing/test-results.md#2026-12-25-me
 - [x] 16.3 Verify the public screens, synthetic email, privacy and authorization on disposable PostgreSQL.
 
 [Local verification](../../../docs/testing/test-results.md#applicant-self-service-and-receipts)
+
+## 17. Verified contact and applicant notifications
+
+- [x] 17.1 Verify application and replacement activation mailboxes, preserve application email and protect both submission routes.
+- [x] 17.2 Notify eligible applicants of meetings, cancellations, decisions and successful activation.
+- [x] 17.3 Scope evidence history to assigned reviewers, clarify eligibility holds and reconcile guidance.
+- [x] 17.4 Exercise synthetic workflows, denial cases and notification privacy.

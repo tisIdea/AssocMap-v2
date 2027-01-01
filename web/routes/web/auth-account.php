@@ -5,6 +5,7 @@ use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\FieldOfficerInvitationController;
 use App\Http\Controllers\MembershipClaimController;
+use App\Http\Controllers\MembershipEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest:web')->group(function () {
@@ -38,6 +39,12 @@ Route::prefix('/account/recovery')->controller(AccountRecoveryController::class)
 Route::get('/account/signup', [MembershipClaimController::class, 'create'])->block()->middleware('throttle:30,1')->name('account.signup');
 Route::post('/account/signup', [MembershipClaimController::class, 'store'])->block()->middleware('throttle:member-activation')->name('account.signup.store');
 Route::middleware('guest:web')->group(function () {
+    Route::post('/account/signup/fishr', [MembershipClaimController::class, 'verifyFishR'])
+        ->block()->middleware('throttle:member-otp-verify')->name('account.signup.fishr');
+    Route::post('/account/signup/restart', [MembershipClaimController::class, 'restart'])
+        ->block()->middleware('throttle:30,1,signup-restart')->name('account.signup.restart');
+    Route::post('/account/signup/replacement/send', [MembershipEmailController::class, 'send'])->block()->middleware('throttle:10,1,mailbox-send-replacement')->name('account.replacement.send');
+    Route::post('/account/signup/replacement/verify', [MembershipEmailController::class, 'verify'])->block()->middleware('throttle:30,1,mailbox-verify-replacement')->name('account.replacement.verify');
     Route::post('/account/signup/code', [MembershipClaimController::class, 'sendCode'])
         ->block(30)->middleware('throttle:member-otp-send')->name('account.signup.code.send');
     Route::post('/account/signup/verify', [MembershipClaimController::class, 'verifyCode'])

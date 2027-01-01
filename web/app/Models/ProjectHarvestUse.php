@@ -14,14 +14,6 @@ class ProjectHarvestUse extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'harvest.project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Treasurer;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
     protected $fillable = ['used_on', 'quantity_used', 'purpose'];
 
     protected function casts(): array
@@ -56,5 +48,10 @@ class ProjectHarvestUse extends Model
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'harvest_use_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('harvest.project', AssociationPosition::Treasurer, adminOnly: false, staffOnly: false);
     }
 }

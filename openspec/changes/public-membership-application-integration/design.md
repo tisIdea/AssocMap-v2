@@ -11,6 +11,10 @@
 
 ## Applicant self-service
 
+- Separate session proofs by purpose and bind each to the selected association or activation request and normalized mailbox. Serialize requests, throttle codes, hash challenges and consume proof on success. Preserve the original application address during corrections and account setup.
+- Queue individual notices after commit using the existing encrypted mail path. Serialize scheduling and submissions on the association lock. Use the meeting's Manila time and location, omit secrets and internal reasons, and cover future meetings already scheduled at submission.
+- Resolve historical uploads only from the application's encrypted revision history after checking the current assignment. No schema changes.
+
 - Issue receipts through the encrypted account mail job inside the existing transaction. The dispatcher waits for commit. Show the receipt independently of delivery. Use the configured application URL and keep credentials out of links.
 - Use a random session version for each lookup, challenge and verified grant. The browser submits the version, never the destination record or OTP address. Recheck the receipt, application version, mailbox, status and action before authorization and again under the existing mutation locks.
 - Bind returning-member linking to the verified online application and reuse the prior account password, identity, overlap, suspension and period checks. Keep Admin online and imported-roster review separate.

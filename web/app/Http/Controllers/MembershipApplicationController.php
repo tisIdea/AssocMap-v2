@@ -121,7 +121,14 @@ class MembershipApplicationController extends Controller
     public function document(Request $request, string $application, string $document, MembershipApplications $applications): Response
     {
         $record = $applications->fieldOfficerReview($request->user('web'), $application);
-        $file = $this->readMetadata($record->encrypted_documents)[$document] ?? null;
+        if ($request->query->has('revision')) {
+            $revision = $request->query('revision');
+            abort_unless(is_string($revision) && ctype_digit($revision), 404);
+            $details = $this->readMetadata($record->encrypted_details);
+            $file = $details['superseded_documents'][$revision][$document] ?? null;
+        } else {
+            $file = $this->readMetadata($record->encrypted_documents)[$document] ?? null;
+        }
         $mime = $file['mime'] ?? null;
         if (! in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true) || ! is_string($file['path'] ?? null) || $file['path'] === '') {
             return $this->unavailableDocument();

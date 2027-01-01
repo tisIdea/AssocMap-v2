@@ -20,14 +20,6 @@ class ProjectVisit extends Model
 
     public const SHARING_ACTION = 'visit_report_shared';
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const STAFF_ONLY = false;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
-
     protected $fillable = ['visit_date', 'observations', 'recommendations', 'follow_up_date'];
 
     protected function casts(): array
@@ -71,5 +63,10 @@ class ProjectVisit extends Model
     public function fieldOfficer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'field_officer_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: false);
     }
 }

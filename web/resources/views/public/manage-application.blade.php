@@ -54,6 +54,7 @@
             @if ($action === 'correct')
                 <p class="rounded-lg bg-amber-50 p-3 text-amber-900"><strong>Field Officer’s correction request</strong><br>{{ $record->correction_reason }}</p>
                 <p>Keep attending qualifying meetings. Your attendance stays with this application.</p>
+                <p>Your application email cannot be changed. Contact your assigned Field Officer if you lose access.</p>
                 @if($details)
                     <form method="post" enctype="multipart/form-data" class="grid gap-4" action="{{ route('applicant.correct') }}">
                         @csrf

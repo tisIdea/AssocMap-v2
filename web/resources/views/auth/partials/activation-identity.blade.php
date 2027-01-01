@@ -27,10 +27,21 @@
         @unless ($actor)
             <div class="activation-field">
                 <label for="suffix">Suffix <small>(optional)</small></label>
-                <input id="suffix" name="suffix" value="{{ old('suffix') }}" placeholder="Jr., Sr., III" maxlength="30" autocomplete="honorific-suffix">
+                <select id="suffix" name="suffix" autocomplete="honorific-suffix">
+                    <option value="">None</option>
+                    @foreach (['Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'Other'] as $suffix)
+                        <option value="{{ $suffix }}" @selected(old('suffix') === $suffix)>{{ $suffix }}</option>
+                    @endforeach
+                </select>
             </div>
         @endunless
     </div>
+    @unless ($actor)
+        <div class="activation-field activation-other-suffix">
+            <label for="other-suffix">Other suffix</label>
+            <input id="other-suffix" name="other_suffix" maxlength="30" value="{{ old('other_suffix') }}">
+        </div>
+    @endunless
     @if ($actor)
         <div class="activation-field">
             <label for="claim-email">Email address</label>

@@ -8,8 +8,10 @@ use App\Http\Middleware\DevelopmentPreview;
 use App\Models\AccountRole;
 use App\Models\Municipality;
 use App\Services\ApplicantActions;
+use App\Services\ApplicantNotifications;
 use App\Services\MembershipApplications;
 use App\Services\MembershipDemographics;
+use App\Services\MembershipEmailProof;
 use App\Support\PublicApplicationRequirements;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +28,8 @@ use Throwable;
 
 class PublicMembershipApplicationController extends Controller
 {
+    public function __construct(private MembershipEmailProof $emailProof, private ApplicantNotifications $notifications) {}
+
     public function store(Request $request): JsonResponse
     {
         // Never allow a direct request to turn a preview into a real submission.
@@ -55,6 +59,8 @@ class PublicMembershipApplicationController extends Controller
         if (count(preg_split('/\s+/u', trim($data['reason'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []) > 300) {
             return response()->json(['message' => 'Your reason must be 300 words or fewer.'], 422);
         }
+        $this->emailProof->requireVerified(MembershipEmailProof::APPLICATION, $data['association_id'], $data['email']);
+
         // Reject retries before uploading. MembershipApplications checks again under the association lock.
         if (DB::table('membership_applications')->where('association_id', $data['association_id'])
             ->whereIn('status', ['submitted', 'returned', 'verified'])->where('contact_email', Str::lower($data['email']))->exists()) {
@@ -85,6 +91,7 @@ class PublicMembershipApplicationController extends Controller
             throw $exception;
         }
 
+        $request->session()->forget(MembershipEmailProof::APPLICATION);
         $receipt['tracking_number'] .= '-'.$trackingSecret;
 
         return response()->json(['reference' => $reference] + $receipt, 201)->header('Cache-Control', 'no-store, private');
@@ -180,6 +187,8 @@ class PublicMembershipApplicationController extends Controller
             Str::lower($data['email']), $association->name, $tracking.'-'.$trackingSecret,
             $submittedAt->copy()->setTimezone('Asia/Manila')->format('F j, Y, g:i A').' (Philippine time)',
         );
+
+        $this->notifications->upcoming($association->id, $association->name, Str::lower($data['email']), $submittedInstant);
 
         return ['tracking_number' => $tracking, 'association' => $association->name, 'status' => 'submitted', 'submitted_at' => $submittedInstant];
     }

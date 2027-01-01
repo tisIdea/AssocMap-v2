@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AccountMessage;
 use App\Models\User;
 use App\Services\AssociationOfficerService;
 use App\Services\MembershipApplications;
@@ -9,6 +10,7 @@ use App\Support\UuidRecord;
 use Database\Seeders\CommoditySeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\AssociationTestCase;
@@ -428,6 +430,7 @@ class AssociationOperationsTest extends AssociationTestCase
         $meeting = $this->scheduleMeeting($url, $president, 1);
         $path = "$url/$meeting";
         $decision = "/member/membership-applications/$application/decision";
+        Mail::fake();
         $decline = ['decision' => 'declined', 'decline_reason' => 'Internal explanation'];
         foreach ([$this->admin, $this->officer, $vice, $president] as $actor) {
             $this->actingAs($actor)->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
@@ -441,6 +444,9 @@ class AssociationOperationsTest extends AssociationTestCase
         $decline['revision'] = 0;
         $this->actingAs($this->officer)->postJson($decision, ['revision' => 0, 'decision' => 'declined', 'decline_reason' => '  '])->assertUnprocessable();
         $this->postJson($decision, $decline)->assertOk();
+        Mail::assertSentCount(1);
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Membership application declined'
+            && ! str_contains($mail->messageText, 'Internal explanation'));
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'declined', 'decided_by' => $this->officer->id, 'decline_reason' => 'Internal explanation']);
         $this->putJson("$path/attendance", $this->meetingSnapshot($meeting))->assertForbidden();
         $second = $this->phaseApplication($association, 'Another');
@@ -474,6 +480,40 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->postJson($decision, ['decision' => 'declined', 'decline_reason' => 'Too late'])->assertForbidden();
         $this->assertDatabaseHas('membership_applications', ['id' => $application, 'status' => 'verified', 'membership_id' => null]);
         $this->assertSame(0, DB::table('memberships')->where('association_id', $association)->where('contact_email', 'phase@example.test')->count());
+    }
+
+    public function test_meeting_notices_are_private_scoped_and_sent_only_on_committed_transitions(): void
+    {
+        Mail::fake();
+        [$url, $president, $secretary, $id, $association] = $this->meetingFixture();
+        DB::table('membership_applications')->where('id', $id)->update(['submitted_at' => '2026-12-01 00:00:00+08']);
+        $returned = $this->phaseApplication($association, 'Returned');
+        DB::table('membership_applications')->where('id', $returned)->update(['status' => 'returned', 'correction_reason' => 'Private instruction']);
+        $elsewhere = $this->existingAssociation(2);
+        DB::table('associations')->where('id', $elsewhere->id)->update(['membership_applications_open' => true]);
+        $this->phaseApplication($elsewhere->id, 'Outside');
+        DB::beginTransaction();
+        $this->scheduleMeeting($url, $president, 12);
+        Mail::assertNothingSent();
+        DB::rollBack();
+        Mail::assertNothingSent();
+
+        $meeting = $this->scheduleMeeting($url, $president, 12);
+        Mail::assertSentCount(2);
+        foreach (['phase@example.test', 'returned@example.test'] as $address) {
+            Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->hasTo($address)
+                && count($mail->to) === 1 && $mail->heading === 'Upcoming association meeting'
+                && str_contains($mail->messageText, 'Assembly 12') && str_contains($mail->messageText, '9:00 AM')
+                && str_contains($mail->messageText, 'Community hall') && ! str_contains($mail->messageText, 'Private instruction')
+                && $mail->link === route('public.application.tracking'));
+        }
+
+        $this->actingAs($secretary);
+        foreach ([1, 2] as $attempt) {
+            $this->patchJson("$url/$meeting", ['status' => 'cancelled'])->assertSuccessful();
+        }
+        Mail::assertSentCount(4);
+        $this->assertCount(2, Mail::sent(AccountMessage::class, fn ($mail) => $mail->heading === 'Association meeting cancelled'));
     }
 
     private function meetingFixture(): array

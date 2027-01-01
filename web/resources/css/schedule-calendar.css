@@ -238,23 +238,23 @@ html:has(#schedule-day-drawer[open]) { overflow: hidden; }
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.35fr) minmax(0, .85fr) 4rem;
     gap: .65rem;
-    padding: .7rem .25rem;
+    padding: var(--table-padding);
     align-items: center;
     border-bottom: 1px solid var(--workspace-line);
     overflow-wrap: anywhere;
 }
 
-.training-agenda-labels { font-weight: 650; background: var(--workspace-background); margin-top: .65rem; }
-.training-agenda-row small { display: block; color: var(--workspace-muted); }
+.training-agenda-labels { margin-top: .65rem; }
+.training-agenda-row small { display: block; }
 .training-agenda-row {
     width: 100%;
     text-align: left;
-    background: transparent;
-    color: inherit;
+    background: var(--workspace-panel);
+    color: var(--workspace-ink);
+    font-size: var(--text-sm);
     border: 0;
     border-bottom: 1px solid var(--workspace-line);
 }
-.training-agenda-row:hover { background: var(--workspace-background); }
 .schedule-preview-label { color: var(--workspace-primary); font-weight: 650; }
 .training-agenda-row > span { min-width: 0; }
 .training-badge {

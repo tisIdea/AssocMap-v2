@@ -1,6 +1,6 @@
 # AssocMap web reference
 
-See the [quick start](../README.md) for local setup, testing, migrations and Railway. See [database maintenance](../docs/restricted-database-runtime.md) for owner operations.
+See the [project workflow](../docs/project-workflow.md) for responsibilities, status rules and acceptance checks. See the [quick start](../README.md) for local setup, testing, migrations and Railway. See [database maintenance](../docs/restricted-database-runtime.md) for owner operations.
 
 ## Local development on Windows
 
@@ -31,17 +31,15 @@ Use a clean shell. Each profile has a separate configuration cache. Clear it wit
 
 ## Project approval PDFs
 
-The approval review endpoint accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates up to five 5 MB delivery proof photos. Use the same request limit at your web server or proxy.
+The approval review endpoint accepts PDFs up to 10 MB (10,485,760 bytes). Set the web PHP configuration to `upload_max_filesize=10M` and `post_max_size=32M` or higher. The request limit also accommodates multipart membership applications. Use the same request limit at your web server or proxy.
 
 For Laravel's local development server, update the PHP configuration shown by `php --ini` and restart `php artisan serve`. Back up the configured private disk with the database. Preserve confirmed objects under both `project-approvals` and `project-approval-reviews`.
 
 System Administrators and currently assigned Field Officers can confirm approvals through the [private approval review endpoints](#private-approval-review-phase-3a2). Staff verify BFAR approval, the selected association's project information, and each documented share. Administrators can enter a documented manual review after extraction fails.
 
-Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Keep `storage/app/private/association-registration-references` on persistent storage and include it in the database backup plan.
+Association registration attachments accept PDF, JPG, JPEG, and PNG up to 5 MB. The PHP and web server limits above also cover these uploads. Back up the registration references on the configured private disk alongside their database records.
 
-Project Input receipt photos accept JPEG, PNG, and WebP up to 5 MB each. Keep `storage/app/private/project-delivery-photos` on persistent storage and back it up with the database. Each receipt can retain up to five private photos. Batch proof is available to the System Admin, the assigned Field Officer, and the association Secretary.
-
-The assigned Field Officer schedules approved inputs in **Project Inputs**. The Secretary or assigned Field Officer records and confirms receipts. The Secretary submits completed installations in **Site Progress**, where the Field Officer verifies them. After a live-input receipt is confirmed, the Secretary or assigned Field Officer records actual stocking in **Production monitoring**. The first stocking moves the project to Ongoing and leaves it open for continued monitoring.
+Legacy delivery and batch proof photos remain private. Preserve referenced files during backup and storage changes. The current [receipt workflow](../docs/project-workflow.md#3-inputs) records dated deliveries directly against project inputs. Site readiness is checked when starting or registering a cycle.
 
 ### Assisted PDF extraction (Phase 3A.1)
 
@@ -75,7 +73,7 @@ try {
 
 Configure `APPROVAL_PDF_OPENDATALOADER_JAR` with the absolute JAR path. Configure `APPROVAL_PDF_JAVA` with `java` from the PHP worker's PATH or an absolute Java executable path. Quote environment values containing spaces. The real test takes its JAR from `APPROVAL_PDF_TEST_JAR` and optionally takes Java from `APPROVAL_PDF_TEST_JAVA`. Without the test JAR setting, PHPUnit runs the deterministic checks and reports one skipped converter test.
 
-On the production host, install a supported Java runtime, ship the pinned JAR in a trusted location outside the web root, and grant the PHP worker execute access to Java and read access to the JAR. Python is needed only if the host provisions the JAR with pip. Give the converter a private writable `storage/app/private` directory and sufficient temporary disk capacity. Keep the existing request limits and private source storage configured. The extraction uses one Java thread, a 256 MiB maximum JVM heap, a default 30-second process timeout, a default 4 MiB JSON read limit, and a 100-page review limit. Size the worker's memory and temporary disk quotas for concurrent conversions, including JVM native memory and JSON generated before PHP checks its size. When enabling the HTTP workflow, ensure the worker and request budgets accommodate the configured converter timeout. Run the synthetic check as the deployed worker before enabling staff access.
+On the production host, install a supported Java runtime, ship the pinned JAR in a trusted location outside the web root, and grant the PHP worker execute access to Java and read access to the JAR. For PDF extraction, Python is needed only to provision the JAR with pip. Staff report exports use a separate [Python runtime](#administrator-history-and-reports). Give the converter a private writable `storage/app/private` directory and sufficient temporary disk capacity. Keep the existing request limits and private source storage configured. The extraction uses one Java thread, a 256 MiB maximum JVM heap, a default 30-second process timeout, a default 4 MiB JSON read limit, and a 100-page review limit. Size the worker's memory and temporary disk quotas for concurrent conversions, including JVM native memory and JSON generated before PHP checks its size. When enabling the HTTP workflow, ensure the worker and request budgets accommodate the configured converter timeout. Run the synthetic check as the deployed worker before enabling staff access.
 
 Phase 3A.1 provides the internal extraction and projection used by the approval review routes.
 
@@ -106,11 +104,11 @@ For a named disposable browser walkthrough, configure Java and the absolute `APP
 
 Administrators enter at `/admin`, Field Officers at `/field-officer`, and Association Members at `/member`. The sidebar uses the same role-specific links on desktop and in the phone drawer. On desktop, the header control switches between groups and an icon rail and saves the preference in the browser. Field Officer records follow current assignments, and member records follow current memberships and officer terms.
 
-Select your name or avatar to open **My Profile** and change your sign-in email or password. Email changes require confirmation from both mailboxes. People who need to link a roster entry can open **Claim an association membership** from the public account sign-in page.
+Select your name or avatar to open **My Profile** and change your sign-in email or password. Email changes require confirmation from both mailboxes. Choose **Activate Association Account** on the sign-in page to start roster verification.
 
-Staff can browse and manage eligible project pins in Project Map. Map Locations is available from eligible project details and opens the existing pin tools. System Users links to Field Officer Invitations. To review a roster, open the relevant association.
+Staff manage eligible pins in **Project Map** and monitor readiness, damage and alerts in **Project Site Status**. Association accounts have their own **Project Status** and a map limited to eligible published sites in their association. Use **Projects** to open the operational records.
 
-Schedules opens to the current month in Asia/Manila and offers Month and Week views. It links planned dates to their source records. Timeline shows actual dates for recorded receipts, completed training, and production milestones visible to the signed-in role. Reports & Analytics, administrator Member Applications and Audit Log keep their navigation while their content is pending. Members can use Project Map to browse published sites in their own association.
+**Schedule** brings together dated activities, including meetings and training. **Timeline** shows recorded events within the viewer’s scope. **Reports and Analytics** uses scoped project data. Admins also have a read-only **Membership Applications** directory, **Association Account Requests**, **System Users** and **Audit Log**. See the [staff](config/workspaces.php) and [association](config/workspaces-association.php) menus.
 
 ## Association account activation
 
@@ -120,35 +118,26 @@ Manual sign-up approval queues a sign-in notification to the approved login emai
 
 ## Core backend smoke tests
 
-From `C:\AssocMap v2\web`, run this in PowerShell:
+Use the [guarded test procedure](../README.md#creating-and-testing-migrations) for ordinary PostgreSQL tests. The older Docker smoke suite still asserts retired project contracts.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
-```
-
-Prerequisites are Docker Desktop running Linux x86-64 containers on a local context, PHP 8.4 with `pdo_pgsql` and `gd`, Composer dependencies installed with `composer install`, and a free loopback port 55433. The runner starts a fresh PostGIS container and stops it on exit. The suite covers registration, scoped project work, membership decisions, production cycles, and the member activity feed. The guarded PHPUnit bootstrap uses synthetic fixtures and rejects an unsafe database target or cached Laravel configuration.
-
-Add `-IncludeAccountTests` to exercise Field Officer invitations, encrypted database queue processing, and account security with fake mail. The runner creates the application database from PostgreSQL's pristine `template0` and applies the full migration chain.
+The [project scenario harness](tests/ProjectPhase2A/ProjectPhase2ATest.php) specifically checks for `assocmap_phase1_test` at `127.0.0.1:55433`. It requires its own isolated, prepared database. The ordinary disposable test database cannot substitute for that target. See [site scenarios](tests/ProjectPhase2A/ProjectSiteHttpScenarios.php) for readiness, damage and access cases. Keep independently committed race fixtures separate.
 
 ### Backend workflows
 
-- A current President opens applications for their association. Guests submit a new membership application. The assigned Field Officer verifies the application and records any available FishR or RSBSA number. A current President or Vice President can decide a pending application. Manual approval requires verification and attendance at three consecutive qualifying meetings, the same rule used for automatic acceptance. The Secretary records and finalizes attendance. Approval creates one roster entry and the existing roster claim links an account.
-- Reviewed approval inputs start unscheduled. The assigned Field Officer schedules them from Project Inputs. For a scheduled delivery, the current Secretary opens the delivery from Schedules and submits the receiver name and up to five photos. The Field Officer opens the pending submission from Project Inputs and confirms the actual date and quantity. The remaining quantity changes on confirmation. Successive receipts can complete the plan.
-- In Site readiness, the Secretary records installation dates and the assigned Field Officer marks the site Ready or returns it with a reason. The Field Officer may verify an existing usable site directly. Select a Ready receiving site for fingerlings or seaweed propagules. The app checks readiness again on confirmation. Use deferral and resume when the site or delivery needs more time. Actual project start records the earliest installation start or stocking date. Confirming stocking moves a Not Started project to Ongoing. Delayed Start appears after the planned date while actual start is blank.
-- Completing training preserves its scheduled date, and the Secretary records attendance from the association roster. When confirming stocked inputs, the Field Officer can start a cycle on the actual delivery date or add the batch to a cycle for the same project and commodity. Production monitoring shows stocking totals by unit. Field Officers and current Treasurers maintain cycle targets, harvests, sales, and stock uses there. A configured duration supplies the initial harvest window. When no duration is configured, enter the dates in Production monitoring. Recorded harvests are Early, On Time (including both boundary dates), or Late once a window is available.
-- Current members can see Association Activities and report issues for their own projects. The Secretary records training attendance, reviews member reports and logs official issues. The assigned Field Officer investigates and resolves official issues. Administrator closure requires a final visit, completed required deliveries and trainings, reviewed member reports, resolved official issues, and an approved income stability rule. The closure screen shows every outstanding condition.
-- Older project codes, targets and harvests remain available. Historical stocking deliveries can be classified from the project schedule when the Field Officer can verify the source. The upgrade leaves historical harvests with their existing project because their source cycle is unknown.
-- Admins and assigned Field Officers manage sites. Editing a site unpublishes it until it is reviewed again. `GET /map/project-sites.geojson` exposes published pins on approved, unarchived, non-cancelled projects of unarchived associations. Municipality comes from each site’s barangay.
+| Step | What to do |
+| --- | --- |
+| Association and intake | Establish the association, assign the FO and review the initial roster. The President can open applications. Approval requires verification, identity clearance and three consecutive qualifying attendances. See [applicant attendance](#association-decisions-and-applicant-attendance). |
+| Approval and receipts | Admin or assigned FO confirms the reviewed PDF. The Secretary records actual deliveries. Accepted quantities enter inventory immediately. Held excess waits for FO review. |
+| Sites and units | Staff place the private site. The assigned FO verifies readiness separately from publication and unit inspection. Verify unit dimensions before new stocking. |
+| Production | The Treasurer starts a cycle on a free Ready unit at a Ready site. Admin or assigned FO can register existing production. The first cycle moves the project to Ongoing. Record positive partial or final harvests. Use the separate FO loss decision for remaining or total loss. |
+| Finance | Treasurer sales and expenses require independent FO review. Authorized FO direct entries and non-sale uses are accepted immediately. Returned sales still reserve stock. See [finance rules](../docs/project-workflow.md#8-finance). |
+| Monitoring and completion | Record issues, visits and training in their own workflows. Admin checks [completion blockers](../docs/project-workflow.md#102-completion) and confirms BFAR graduation. |
 
 ### Upgrade an existing installation
 
 Follow [the populated database procedure](../docs/restricted-database-runtime.md#b-upgrade-a-populated-database) before any owner action. Preserve the application key and review actual migration names, triggers and grants.
 
-The public deployment uses the private `assocmap` schema. The commodity seeder preserves existing IDs and harvest windows and can be rerun. The delivery-to-cycle migration links each existing cycle to its original delivery and records its project commodity where available. Use the pre-upgrade backup for rollback because the earlier schema cannot represent additional batches on a cycle.
-
-The intake migration checks existing projects for duplicate association, normalized name, and commodity combinations. If it reports project IDs, review the records and their linked history before deciding how to resolve each group. The migration leaves duplicate records intact and can be retried after the duplicates have been resolved.
-
-PostgreSQL deployments require `btree_gist` and PostGIS. Use a development migration role authorized to install the extensions or enable them first in the intended development database. If PostGIS is absent, the site migration installs it in the `extensions` schema. Review grants and use the existing Laravel database connection for public map delivery.
+This revision requires [site production readiness](database/migrations/2026_12_30_000001_add_project_site_production_readiness.php). Both new and upgraded sites start Not Ready. Check that the assigned FO can record a fresh decision and that existing Growing cycles retain their history and harvest access. The [capstone staging review](../docs/railway-capstone-database.md) describes an earlier ledger.
 
 ## Deploy AssocMap
 
@@ -260,17 +249,19 @@ Use **Add barangay** to select any Cebu municipality and enter the official name
 
 When establishing an association, select its Cebu municipality, home barangay, and an eligible Field Officer. Enter the issuing agency and registration number under **Registration Reference**. Choose **Import during setup** to preview and approve the CSV as part of establishment, or **Assign import to Field Officer** to save the association with **Roster pending**. Either path opens **Association Details**. The optional supporting file can be attached during the selected setup path.
 
-The assigned Field Officer opens **Assigned Associations**, selects the association, and uses **Import initial roster** to upload and review a CSV. A successful import requires 15 distinct, valid, reviewed members. On completion, staff can open the roster and edit member details. Current association members and officers can view their association's roster of names and current officer positions.
+The assigned Field Officer opens **Association Management**, selects the association, and uses **Import initial roster** to upload and review a CSV up to 2 MiB. A successful import requires at least 15 distinct, valid, reviewed members. Authorized staff can then open the roster and edit member details. Staff and association rosters display current age when available. The President can view archived members and restore eligible memberships.
 
 The Administrator and currently assigned Field Officer can add or correct the reference, download private supporting evidence, or upload, replace, or remove the PDF, JPG, JPEG, or PNG file (up to 5 MB). Removing the file keeps the recorded agency and number. The reference is entered manually. See the [registration reference browser test log](docs/association-registration-test-log.md) for prior Admin workflow coverage.
 
-Use **Projects and monitoring** to review a project's delivery, production, gross sales, and activity records. The closure review shows the qualifying final visit and whether issues remain open.
+Use **Projects** to review deliveries, production, verified sales, issues and visits. Review status requests and the outstanding completion blockers in the project overview.
 
 The association detail shows current and historical Field Officer assignments and aggregate new-application states. The administrator can appoint a President, Vice President, Secretary, or Treasurer from the current roster. The assigned Field Officer verifies applications and the current President or Vice President can decide pending applications. Admins review existing roster account claims separately.
 
-Install AssocMap from the browser on HTTPS or localhost. The installed start URL is `/login`, which sends an active session to its role workspace. The service worker keeps only approved public assets in Cache Storage. When offline, retry after reconnecting and resubmit any unfinished form from the workspace.
+In **System Users**, filter by Field Officer to inspect current and scheduled assignments. The assignment drawer links to the association and shows the term dates. A future assignment does not grant current access.
 
-Run `npm.cmd run build` and `node --test tests/JavaScript/service-worker.test.cjs` from `web/`. The PostgreSQL smoke runner above also exercises the admin forms, PDF authorization, and pin publication through the existing routes.
+Install AssocMap from the browser on HTTPS or localhost. The [manifest](public/manifest.webmanifest) opens the public landing page. The service worker keeps only approved public assets in Cache Storage. Reconnect and check the saved record before retrying an interrupted submission. See the [PWA checks](docs/pwa.md).
+
+Run `npm.cmd run build` and `node --test tests/JavaScript/service-worker.test.cjs` from `web/`. See the [current project tests](#core-backend-smoke-tests) for authorization and pin publication scenarios.
 
 ## GIS Mapping
 
@@ -280,7 +271,13 @@ Use **+ Add Site** to choose an association and approved project, select the act
 
 New originals use the configured private uploads disk. Legacy local originals remain readable. The browser receives only re-encoded JPEG pixels through policy-checked or publication-checked routes. After replacement or removal the old object is deleted after commit. On a cleanup warning or interrupted upload, reconcile the private gallery inventory against current photo paths on the corresponding disk. Allow in-flight writes to finish, recheck each candidate against current rows, and remove only confirmed orphans. Never expose inventory or object keys in public logs.
 
-Project Map, Project Status and GIS share search, site municipality, commodity and farming method filters. Staff can also filter by project, association and publication. The register and map use the same page of results.
+In **Project Site Status**, the staff map shows all matching authorized sites. Table View paginates 25 sites at a time. Filters and totals use the same scope. Damage takes precedence over Ready or Not Ready. Attention indicators include open issues, delayed starts and due or overdue harvests.
+
+### Site production readiness
+
+Only the currently assigned FO may submit `POST /projects/{project}/sites/{site}/production-readiness` with `ready` (boolean), `readiness_version` (current integer) and nonblank `findings` (up to 2,000 characters). A successful decision returns 204. A stale version or unchanged state returns 422. Reload the site before a new decision. The installation start and complete writes return 410. Historical dates stay readable.
+
+Readiness requires live approval, an undamaged site and a Not Started or Ongoing project. Flagging damage revokes site readiness and moves Ready units back to Planned. After clearance, verify the site again and reinspect affected units. Withdrawing readiness alone preserves unit history and existing harvest access. See [site scenarios](tests/ProjectPhase2A/ProjectSiteHttpScenarios.php).
 
 ### Mapbox setup and privacy
 
@@ -402,13 +399,15 @@ The confirmation requires the assigned officer to check identity, residence and 
 
 Only the current President schedules meetings in Manila time or changes intake. The President and Vice President can decline pending applications with an internal reason. They can manually approve only verified applications meeting the same identity, overlap and attendance checks as automatic approval.
 
-The Secretary checks present applicants, leaves absences unchecked and saves even an empty list. Corrections stay open from the start until explicit finalization. Review the saved totals before confirming. A changed applicant list or selection requires another review. Only the Secretary may finalize or cancel, with no fallback. Closed records cannot be reopened. Historical member rows are retained.
+The Secretary checks present applicants, leaves absences unchecked and can save an empty list. Include submitted, verified and returned applicants who applied before the meeting started. A current officer covering a vacant Secretary position must give a substitution reason. Review the totals before finalizing. A changed list or selection requires another review.
+
+Closed meetings stay closed. A Secretary or authorized substitute may request an individual attendance correction with a reason. The assigned FO reviews it independently. An approved qualifying correction rechecks eligible applications and can flag an existing membership for review. Preserve the original attendance.
 
 Verification, finalization and cancellation recheck eligibility under the association lock. Meetings are evaluated by start time and UUID. Cancelled and nonqualifying meetings do not count. An unresolved gap blocks automatic and manual approval until resolved. Approval creates a roster entry once and leaves account activation separate. The [Phase 1 deployment prerequisites](#public-membership-application-deployment-checks) remain open.
 
 ### Linking an approved membership
 
-From private tracking, choose **Claim your membership account** for a new account or **Link an existing account** for a returning member. The latter uses the existing sign-in page and returns association accounts to the claim form. Only the fixed form destination is accepted. The tracking credential stays on the tracking page. Use the latest confirmation email within 24 hours while signed into the requesting account. If signed out, sign in and reopen the email. The server checks eligibility again at confirmation.
+From private tracking, an eligible returning member can link a new approved membership by proving their previous email, password and birth date in the same session. The separate signed-in roster claim uses the latest confirmation email within 24 hours. Admin-assisted linking supports an approved application or an imported roster entry. See [account linking and monitoring](../docs/project-workflow.md#143-administrator-account-linking-and-application-monitoring).
 
 For a new account, use the latest email code within ten minutes. Five failed attempts exhaust the challenge. Wait one minute between sends unless delivery failed. A manual request remains pending until a System Administrator verifies the member and requested address. See [account activation](#association-account-activation) and [the business rules](../docs/project-workflow.md).
 
@@ -432,4 +431,6 @@ Keep private R2 disk access and the same review cache available to both services
 
 ## Administrator history and reports
 
-See [Phase 7G](../docs/phase-7g.md) for the Python runtime, access and formulas. Follow the [Development owner procedure](../docs/phase-7g-owner.md) before running this version on the populated database.
+**Audit Log** provides Admin-only search, details and CSV export. **Reports and Analytics** offers ten report types with [role-specific access](../docs/project-workflow.md#15-audit-log-and-reports). Staff exports recalculate the authorized report and render PDF or XLSX locally. Narrow the filters if the export exceeds 5,000 rows. For a renderer failure, check the configured interpreter, dependencies, fonts and subprocess access.
+
+Use the [Python setup](../docs/phase-7g.md#installation-and-release) and [pinned requirements](reporting/requirements.txt). Set `ASSOCMAP_REPORTING_PYTHON` to the virtual environment’s Python executable in the web process. The historical Phase 7G release inventory predates the readiness migration. Use the [current upgrade guidance](#upgrade-an-existing-installation) for this revision.

@@ -21,7 +21,9 @@ use App\Services\ProjectApprovalExtraction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -301,7 +303,7 @@ final class ApprovalImport
     private function resolvePrivateDocument(User $actor, array $details): ProjectApprovalDocument
     {
         $approval = $this->registerDocument($actor, $details, (string) Str::uuid7());
-        $issueDate = $approval->issue_date?->toDateString();
+        $issueDate = $this->approvalIssueDate($approval);
         if (($issueDate !== null && $issueDate !== $details['issue_date'])
             || ($approval->reference_number !== null && $details['reference_number'] !== null
                 && $approval->reference_number !== $details['reference_number'])) {
@@ -309,6 +311,7 @@ final class ApprovalImport
         }
 
         try {
+            /** @var FilesystemAdapter $disk */
             $disk = Storage::disk(config('filesystems.private_uploads'));
             $available = $disk->fileExists($approval->storage_key) && $disk->size($approval->storage_key) === (int) $approval->size_bytes;
         } catch (Throwable) {
@@ -325,6 +328,14 @@ final class ApprovalImport
         }
 
         return $approval;
+    }
+
+    private function approvalIssueDate(ProjectApprovalDocument $approval): ?string
+    {
+        /** @var Carbon|null $date */
+        $date = $approval->issue_date;
+
+        return $date?->toDateString();
     }
 
     private function registerDocument(User $actor, array $details, string $id): ProjectApprovalDocument
@@ -364,6 +375,7 @@ final class ApprovalImport
             ->get(['project_id', 'new_values'])->groupBy('project_id');
 
         foreach ($prior as $project) {
+            /** @var Collection<int, ProjectAuditLog>|null $history */
             $history = $audited->get($project->id);
             if ($group === null || $history === null || $history->contains(
                 fn (ProjectAuditLog $log) => in_array($log->new_values['source_group'] ?? null, [$group, null], true),
@@ -397,7 +409,7 @@ final class ApprovalImport
             if (! $saved) {
                 throw new DomainRuleException('The approved allocation could not be saved.');
             }
-            $this->audit->write($actor, $project, 'approval_imported', $input, $approval->issue_date?->toDateString() ?? $today,
+            $this->audit->write($actor, $project, 'approval_imported', $input, $this->approvalIssueDate($approval) ?? $today,
                 reason: $evidence['review_note'] ?? $review['review_note'] ?? null,
                 new: ['approval_document_id' => $approval->id, 'approved_quantity' => $input->approved_quantity, 'program_year' => $input->program_year]
                     + ($review === [] ? [] : [

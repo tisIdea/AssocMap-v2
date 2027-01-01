@@ -6,11 +6,13 @@ use App\Http\Middleware\DevelopmentPreview;
 use App\Models\Association;
 use App\Models\Municipality;
 use App\Models\ProjectPhoto;
+use App\Services\AssociationCovers;
 use App\Services\ProjectSites;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Schema;
 
 class AssociationDiscoveryController extends Controller
@@ -33,7 +35,7 @@ class AssociationDiscoveryController extends Controller
         return redirect()->route('public.application.associations', $municipality);
     }
 
-    public function associations(Request $request, string $municipality, ProjectSites $sites): Response
+    public function associations(Request $request, string $municipality, ProjectSites $sites, AssociationCovers $covers): Response
     {
         $municipality = $this->discoverableMunicipality($municipality);
         $search = $request->query('q');
@@ -52,7 +54,37 @@ class AssociationDiscoveryController extends Controller
             ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"))
             ->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();
 
-        return $this->page('associations', compact('municipality', 'associations', 'search'));
+        $coverAvailability = $covers->cachedAvailability($associations->getCollection()->modelKeys());
+
+        return $this->page('associations', compact('municipality', 'associations', 'search', 'coverAvailability'));
+    }
+
+    public function cover(Request $request, string $association, AssociationCovers $covers, ProjectSites $sites): Response|RedirectResponse
+    {
+        $record = Association::query()->whereNull('archived_at')
+            ->whereHas('barangay.municipality', fn (Builder $query) => $query->forMembershipDiscovery())
+            ->findOrFail($association, ['id']);
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+        $jpeg = $covers->image($record->id);
+        if ($jpeg !== null) {
+            return response($jpeg, 200, $headers + ['Content-Type' => 'image/jpeg']);
+        }
+
+        abort_unless($request->boolean('card'), 404);
+        if ($request->boolean('project') && function_exists('imagecreatefromstring') && Schema::hasTable('project_photos') && Schema::hasTable('project_sites')) {
+            $photo = ProjectPhoto::query()->publishedProjectImage()
+                ->whereIn('project_id', $sites->publishedSites($record->id)->select('projects.id'))
+                ->orderByDesc('published_at')->orderByDesc('id')->value('id');
+            if ($photo) {
+                return redirect()->route('public.map.photo', $photo, 302, $headers);
+            }
+        }
+
+        $pin = Blade::render('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="128" viewBox="0 0 320 128">
+            <x-icon name="map-pin-outline" x="140" y="44" width="40" height="40" color="#94a3b8" />
+        </svg>');
+
+        return response($pin, 200, $headers + ['Content-Type' => 'image/svg+xml']);
     }
 
     public function profile(string $municipality, string $association, ProjectSites $sites): Response

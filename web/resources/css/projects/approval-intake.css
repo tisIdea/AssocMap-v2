@@ -120,9 +120,7 @@
 .approval-allocation-head {
     display: grid;
     gap: 1rem;
-    padding: .5rem 1rem;
-    background: #f0f2f1;
-    font-weight: 650;
+    padding: var(--table-padding) 1rem;
 }
 
 .approval-allocation input, .approval-allocation select {
@@ -151,9 +149,6 @@
 .approval-summary-list table {
     width: 100%;
     table-layout: fixed;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: .9rem;
 }
 
 .approval-summary-list caption {
@@ -161,14 +156,6 @@
     font-weight: 700;
     padding: .5rem 0;
 }
-
-.approval-summary-list :is(th, td) {
-    padding: .55rem;
-    overflow-wrap: anywhere;
-    border-bottom: 1px solid var(--workspace-line);
-}
-
-.approval-summary-list th { background: #f0f2f1; }
 
 @media (max-width: 760px) {
     .approval-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }

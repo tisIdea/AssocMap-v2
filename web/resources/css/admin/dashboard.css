@@ -135,15 +135,13 @@
     margin: 1.25rem 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border: 1px solid #dce6ed;
-    border-radius: .5rem;
+    border: 1px solid var(--workspace-line);
+    border-radius: var(--workspace-radius);
 }
 
 .association-table {
     width: 100%;
     border-collapse: collapse;
-    text-align: left;
-    font-size: .85rem;
 }
 
 .association-table caption {
@@ -151,29 +149,6 @@
     font-size: 1.1rem;
     font-weight: 700;
     text-align: left;
-}
-
-.association-table th,
-.association-table td {
-    padding: 1rem .875rem;
-    border-bottom: 1px solid #e4ecf1;
-    vertical-align: top;
-}
-
-.association-table thead th {
-    background: #F2F7FA;
-    color: #405a6b;
-    font-size: .75rem;
-    font-weight: 650;
-}
-
-.association-table tbody th {
-    color: #243849;
-    font-weight: 650;
-}
-
-.association-table tbody tr:last-child > * {
-    border-bottom: 0;
 }
 
 .dashboard-association-table {
@@ -656,21 +631,9 @@
     min-width: 0;
 }
 
-.dashboard-overview .dashboard-association-table :is(th, td) {
-    padding: .55rem .65rem;
-}
-
 .dashboard-activity-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.5rem;
-    padding: .15rem .55rem;
-    border-radius: 999px;
     color: #1e4d31;
     background: #e8f3ec;
-    font-size: .7rem;
-    font-weight: 650;
-    white-space: nowrap;
 }
 
 .dashboard-activity-inactive {
@@ -905,27 +868,21 @@
     grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.15fr) minmax(2.4rem, .5fr) minmax(0, 1fr);
     align-items: center;
     gap: .55rem;
-    padding-inline: 1rem;
+    padding: var(--table-padding);
 }
 
-.dashboard-attention-labels {
-    padding-block: .3rem;
-    background: var(--dashboard-soft);
-    color: #536879;
-    font-size: .72rem;
+.dashboard-overview .dashboard-attention .admin-dashboard-links a {
+    font-size: var(--text-sm);
+    background: var(--workspace-panel);
 }
 
 .dashboard-attention :is(.dashboard-attention-labels, .admin-dashboard-links a) > :last-child {
     text-align: right;
 }
 
-.dashboard-attention .admin-dashboard-links a > span {
-    font-weight: 600;
-}
-
 .dashboard-attention .admin-dashboard-links a > small {
-    color: #526777;
-    font-size: .72rem;
+    color: var(--table-secondary);
+    font-size: .85rem;
 }
 
 .dashboard-attention .admin-dashboard-links a > small:last-child {
@@ -965,8 +922,7 @@
     padding: .85rem 1rem 1rem;
 }
 
-.dashboard-overview .dashboard-shortcuts > a,
-.dashboard-overview .association-table thead {
+.dashboard-overview .dashboard-shortcuts > a {
     background: var(--dashboard-soft);
 }
 
@@ -1065,7 +1021,7 @@
         padding: .55rem;
         border: 1px solid var(--dashboard-rule);
         border-radius: .4rem;
-        background: var(--dashboard-soft);
+        background: var(--workspace-panel);
     }
 
     .dashboard-overview .dashboard-recent-associations :is(th, td[data-label]) {
@@ -1093,9 +1049,5 @@
 
     .dashboard-overview .dashboard-recent-associations td[data-label="Municipality activity"]::before {
         display: none;
-    }
-
-    .dashboard-activity-badge {
-        white-space: normal;
     }
 }

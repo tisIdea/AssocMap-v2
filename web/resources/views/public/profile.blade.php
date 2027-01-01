@@ -27,6 +27,11 @@
                     </div>
                     <section class="rounded-xl border border-[#c3c6d0] bg-white p-3 sm:p-4" aria-labelledby="profile-heading">
                         <div class="border-b border-[#c3c6d0] pb-3">
+                            @inject('covers', 'App\Services\AssociationCovers')
+                            @if ($covers->available($association->id))
+                                <img class="mb-4 aspect-[3/1] w-full rounded-lg object-cover" loading="lazy"
+                                    src="{{ route('public.associations.cover', $association) }}" alt="Cover photo for {{ $association->name }}">
+                            @endif
                             <h2 id="profile-heading" class="font-semibold text-[#00274e]">Association overview</h2>
                             <p class="mt-1 max-w-prose break-words whitespace-pre-line !text-xs leading-5">{{ $association->description ?: 'No association description is available yet.' }}</p>
                         </div>

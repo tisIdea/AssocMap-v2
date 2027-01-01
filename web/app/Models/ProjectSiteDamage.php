@@ -13,12 +13,6 @@ class ProjectSiteDamage extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const STAFF_ONLY = true;
-    protected const ADMIN_ONLY = false;
-    protected const MEMBER_POSITION = null;
-
     protected $table = 'project_site_damage';
 
     public $timestamps = false;
@@ -58,5 +52,10 @@ class ProjectSiteDamage extends Model
     public function clearedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cleared_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: true);
     }
 }

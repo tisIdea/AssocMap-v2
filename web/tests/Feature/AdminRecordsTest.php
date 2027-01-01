@@ -58,7 +58,7 @@ class AdminRecordsTest extends TestCase
 
         $this->actingAs($this->admin, 'web')->get('/admin/areas')->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertSee('With Barangays')->assertSee('All Municipalities')->assertSee('Add Barangay')
+            ->assertSee('Covered Municipalities')->assertSee('All Municipalities')->assertSee('Add Barangay')
             ->assertViewHas('municipalities', fn ($records) => $records->pluck('name')->all() === ['Alcantara', 'Badian', 'Malabuyoc', 'Ronda']);
         $this->get('/admin/areas?municipalities=all')->assertOk()
             ->assertViewHas('municipalities', fn ($records) => $records->total() === 44)

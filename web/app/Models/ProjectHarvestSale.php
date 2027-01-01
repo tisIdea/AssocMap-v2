@@ -14,14 +14,6 @@ class ProjectHarvestSale extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'harvest.project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Treasurer;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
     protected $fillable = ['sale_date', 'quantity_sold', 'unit_price', 'buyer'];
 
     protected $hidden = ['evidence_key'];
@@ -59,5 +51,10 @@ class ProjectHarvestSale extends Model
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'sale_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('harvest.project', AssociationPosition::Treasurer, adminOnly: false, staffOnly: false);
     }
 }

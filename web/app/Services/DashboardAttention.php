@@ -34,6 +34,7 @@ final class DashboardAttention
         if ($secretary && ProjectSchema::meetingsAvailable()) {
             $queries[] = DB::table('association_meetings')->where('association_id', $association)
                 ->where('status', 'scheduled')->where('starts_at', '<=', AssociationMeetings::databaseInstant(now()))
+                ->whereExists(AssociationMeetings::eligibleApplicants()->selectRaw('1'))
                 ->select('id', 'association_id as parent_id', 'id as project_id', 'title as detail')
                 ->selectRaw("cast(starts_at as text) as queued_at, 'attendance' as kind");
         }

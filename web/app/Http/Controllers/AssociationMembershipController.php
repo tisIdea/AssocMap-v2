@@ -10,6 +10,7 @@ use App\Services\AssociationAccountAccess;
 use App\Services\AssociationWorkflowAccess;
 use App\Services\MembershipContactService;
 use App\Services\MembershipDemographics;
+use App\Services\RosterMailboxes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,6 +104,7 @@ class AssociationMembershipController extends Controller
             'membership' => $membership,
             'fieldOfficer' => $request->routeIs('field-officer.associations.members.*'),
             'limits' => MembershipContactService::LIMITS,
+            'emailWarning' => RosterMailboxes::conflicts($membership, $membership->contact_email),
             'sexOptions' => MembershipDemographics::SEX_OPTIONS,
             'today' => $today,
             'roles' => $this->accounts->rosterLabels($association->id, [$membership->id]),

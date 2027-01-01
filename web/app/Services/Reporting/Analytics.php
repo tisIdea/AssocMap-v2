@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class Analytics
 {
-    public function __construct(private ReportingAccess $access, private PhaseSevenData $data) {}
+    public function __construct(private ReportingAccess $access, private PhaseSevenData $data, private ReportTrends $trends) {}
 
     public function build(User $actor, array $filters): array
     {
@@ -68,7 +68,7 @@ final class Analytics
         $sections['coverage'] = ['title' => 'Geographic Coverage', 'columns' => ['municipality' => 'Association municipality', 'association' => 'Association', 'count' => 'Projects'],
             'rows' => $projects->groupBy('association_id')->map(fn ($group) => ['municipality' => $group->first()->municipality, 'association' => $group->first()->association, 'count' => $group->count()])->values()->all()];
         if ($scope['canFinance']) {
-            $byPeriod = $records['finance']->whereIn('kind', ['Sale', 'Expense'])->groupBy(fn ($row) => $this->period($row['date'], $period))
+            $byPeriod = $records['finance']->whereIn('kind', ['Sale', 'Expense'])->groupBy(fn ($row) => ReportTrends::label($row['date'], $period))
                 ->map(fn ($group, $key) => ['period' => $key, 'revenue' => $this->sum($group, 'revenue'), 'expense' => $this->sum($group, 'expense')])->values()->all();
             $sections['amounts'] = ['title' => 'Verified amounts by period', 'columns' => ['period' => 'Period', 'revenue' => 'Revenue (PHP)', 'expense' => 'Expenses (PHP)'], 'rows' => $byPeriod];
         }
@@ -76,7 +76,7 @@ final class Analytics
         $sections['followup'] = $section('Needs Follow-up', ['date' => 'Relevant date', 'reason' => 'Flag', 'action' => 'Next action'], $actions);
         $timeline = $this->timeline($records, $filters);
         $events = $section('Timeline', ['date' => 'Event date', 'event' => 'Activity'], $timeline);
-        $series = $timeline->countBy(fn ($row) => $this->period($row['date'], $period))->sortKeys()->map(fn ($n, $key) => ['period' => $key, 'actual' => $n])->values();
+        $series = $timeline->countBy(fn ($row) => ReportTrends::label($row['date'], $period))->sortKeys()->map(fn ($n, $key) => ['period' => $key, 'actual' => $n])->values();
         $sections['activity'] = ['title' => 'Recorded activity by period', 'columns' => ['period' => 'Period', 'actual' => 'Events'], 'rows' => $series->all()];
         $summary = [['Projects in scope', $projects->count()], ['Associations', $projects->pluck('association_id')->unique()->count()],
             ['Harvest entries', $records['harvest']->count()], ['Visits', $records['visits']->count()], ['Follow-ups', $actions->count()]];
@@ -86,7 +86,7 @@ final class Analytics
         }
         $notes = ['Portfolio and geography show current approved projects. Dates apply to events, including historical registrations. Status filters use current status.',
             'Cycles include starts, loss closures or harvests in the period. Receipt balances include effective entries through the end date. Held quantities are excluded from accepted stock.',
-            'Summary figures cover the filtered scope. Verified expenses are presented separately. No SAAD net income is inferred from investment plans.',
+            'Summary figures cover the filtered scope.'.($scope['canFinance'] ? ' Verified expenses are presented separately. No SAAD net income is inferred from investment plans.' : ''),
             'Event counts include cycle starts, loss closures, harvests, verified transactions, visits, incidents, resolutions and authorized status changes.'];
         $keys = match ($filters['report']) {
             'comprehensive' => array_keys($sections),'production' => ['cycles', 'harvest', 'commodity'],'portfolio' => ['portfolio', 'history'],'sales' => ['sales', 'amounts'],
@@ -98,15 +98,13 @@ final class Analytics
         $report += ['sections' => $selected, 'summary' => $summary, 'notes' => $notes];
         $status = $projects->countBy('status')->map(fn ($n, $key) => ['period' => $key, 'actual' => $n])->values();
 
-        return $scope + compact('filters', 'report', 'sections', 'events', 'series', 'status');
-    }
+        $view = $scope + compact('filters', 'report', 'sections', 'events', 'series', 'status');
+        if (in_array($filters['tab'], ['overview', 'diagnostics'], true)) {
+            $view['charts'] = $this->trends->build($sections, $period);
+            $view['issueCounts'] = $records['issues']->countBy('state');
+        }
 
-    private function period(string $date, string $period): string
-    {
-        return match ($period) {
-            'yearly' => substr($date, 0, 4),'quarterly' => substr($date, 0, 4).' Q'.ceil((int) substr($date, 5, 2) / 3),
-            default => substr($date, 0, 7),
-        };
+        return $view;
     }
 
     private function sum(Collection $rows, string $field): ?string
@@ -118,11 +116,11 @@ final class Analytics
 
     private function commodity(Collection $projects, Collection $harvest, string $period): array
     {
-        $rows = $harvest->groupBy(fn ($r) => json_encode([$this->period($r['date'], $period), $projects[$r['project_id']]->commodity_id, $r['system'], $r['unit'], $r['weight_basis']], JSON_THROW_ON_ERROR))
+        $rows = $harvest->groupBy(fn ($r) => json_encode([ReportTrends::label($r['date'], $period), $projects[$r['project_id']]->commodity_id, $r['system'], $r['unit'], $r['weight_basis']], JSON_THROW_ON_ERROR))
             ->map(function ($group) use ($projects, $period) {
                 $row = $group->first();
 
-                return ['period' => $this->period($row['date'], $period), 'commodity' => $projects[$row['project_id']]->commodity, 'system' => $row['system'], 'unit' => $row['unit'],
+                return ['period' => ReportTrends::label($row['date'], $period), 'commodity' => $projects[$row['project_id']]->commodity, 'system' => $row['system'], 'unit' => $row['unit'],
                     'weight_basis' => $row['weight_basis'], 'count' => $group->count(), 'harvest' => $this->sum($group, 'quantity')];
             });
 
@@ -132,24 +130,24 @@ final class Analytics
     private function followUps(array $records): Collection
     {
         $actions = collect();
-        $add = function ($row, $date, $reason, $action) use ($actions) {
-            $actions->push(['project_id' => $row['project_id'], 'date' => $date, 'reason' => $reason, 'action' => $action]);
+        $add = function ($row, $date, $reason, $action, $source, $severity = null) use ($actions) {
+            $actions->push(['project_id' => $row['project_id'], 'date' => $date, 'reason' => $reason, 'action' => $action, 'source' => $source, 'severity' => $severity]);
         };
         foreach ($records['issues'] as $row) {
             if ($row['needs_reassessment']) {
-                $add($row, $row['date'], 'Loss reassessment', 'Review the latest production loss.');
+                $add($row, $row['date'], 'Loss reassessment', 'Review the latest production loss.', 'issues', $row['severity']);
             } elseif ($row['state'] === 'open' && $row['loss_state'] !== 'legacy_closed') {
-                $add($row, $row['date'], 'Open '.$row['category'].' issue', 'Review the issue and corrective action.');
+                $add($row, $row['date'], 'Open '.$row['category'].' issue', 'Review the issue and corrective action.', 'issues', $row['severity']);
             }
         }
         foreach ($records['delivery'] as $row) {
             if (BigDecimal::of($row['held'])->isPositive()) {
-                $add($row, $row['last_received_on'], 'Held excess for '.$row['item'], 'Check the receipt and excess decision.');
+                $add($row, $row['last_received_on'], 'Held excess for '.$row['item'], 'Check the receipt and excess decision.', 'delivery');
             }
         }
         foreach ($records['visits'] as $row) {
             if ($row['follow_up'] && $row['follow_up'] >= now('Asia/Manila')->toDateString()) {
-                $add($row, $row['follow_up'], 'Scheduled follow-up', 'Check the visit recommendations.');
+                $add($row, $row['follow_up'], 'Scheduled follow-up', 'Check the visit recommendations.', 'visits');
             }
         }
 

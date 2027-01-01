@@ -13,12 +13,6 @@ class ProjectAuditLog extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const ADMIN_ONLY = true;
-    protected const STAFF_ONLY = false;
-    protected const MEMBER_POSITION = null;
-
     public $timestamps = false;
 
     protected $fillable = [];
@@ -41,5 +35,10 @@ class ProjectAuditLog extends Model
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: true, staffOnly: false);
     }
 }

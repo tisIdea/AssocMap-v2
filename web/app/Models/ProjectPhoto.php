@@ -14,14 +14,6 @@ class ProjectPhoto extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const STAFF_ONLY = true;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const MEMBER_POSITION = null;
-
     protected $fillable = ['caption'];
 
     protected $hidden = ['path'];
@@ -51,5 +43,10 @@ class ProjectPhoto extends Model
     public function uploadedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', null, adminOnly: false, staffOnly: true);
     }
 }

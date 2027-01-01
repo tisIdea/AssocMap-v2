@@ -150,6 +150,11 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $municipality = DB::table('barangays')->where('id', $this->barangayId)->value('municipality_id');
         DB::table('municipalities')->where('id', $municipality)->update(['is_active' => true]);
         $this->post(route('public.application.start', [$municipality, $association]))->assertRedirect(route('public.application.form'));
+        Mail::fake();
+        $email = ['email' => 'public-applicant@example.test'];
+        $this->postJson(route('public.application.email.send'), $email)->assertNoContent();
+        $this->assertSame(1, preg_match('/\b\d{8}\b/', Mail::sent(AccountMessage::class)->sole()->messageText, $verification));
+        $this->postJson(route('public.application.email.verify'), $email + ['code' => $verification[0]])->assertNoContent();
         $receipt = $this->postJson('/application', [
             'association_id' => $association->id, 'id_type' => 'PhilSys ID',
             'first_name' => 'Public', 'last_name' => 'Applicant', 'birth_date' => '1990-01-20', 'sex' => 'Female',
@@ -164,7 +169,7 @@ class CoreBackendSmokeTest extends AssociationTestCase
         $review = "/field-officer/membership-applications/{$application->id}";
         $this->actingAs($this->otherOfficer())->get($review)->assertNotFound();
         $this->actingAs($this->officer)->get($review)->assertOk()->assertSee('Example Street')->assertSee('Valid ID: PhilSys ID')
-            ->assertSee('name="fishr_number"', false)->assertSee('name="rsbsa_number"', false);
+            ->assertSee('name="fishr_number"', false)->assertDontSee('name="rsbsa_number"', false);
         $this->get("$review/documents/0")->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->actingAs($this->otherOfficer())->get("$review/documents/0")->assertNotFound();
         $this->actingAs($this->officer)->getJson("/associations/{$association->id}/membership-applications")
@@ -193,6 +198,9 @@ class CoreBackendSmokeTest extends AssociationTestCase
             $this->patchJson("$meetings/$meeting", $this->meetingSnapshot($meeting) + ['status' => 'finalized'])->assertNoContent();
         }
         $this->assertDatabaseHas('membership_applications', ['id' => $application->id, 'status' => 'approved', 'acceptance_method' => 'automatic']);
+        $this->assertCount(3, Mail::sent(AccountMessage::class, fn ($mail) => $mail->heading === 'Upcoming association meeting'
+            && $mail->hasTo('public-applicant@example.test')));
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Membership application approved');
         Mail::fake();
         $this->post('/logout');
         $this->postJson(route('public.application.tracking.lookup'), ['tracking_number' => $receipt->json('tracking_number')])

@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\MembershipEmailFixture;
 
 trait SingleActiveMembershipScenarios
 {
@@ -201,6 +202,7 @@ trait SingleActiveMembershipScenarios
         $association = $this->association->id;
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=');
         $this->post("/application/municipalities/{$municipality}/associations/{$association}/apply")->assertRedirect('/application/form');
+        $this->withSession(MembershipEmailFixture::application($association, 'public@example.test'));
         $this->postJson(route('public.application.store'), [
             'association_id' => $association, 'id_type' => 'PhilSys ID', 'first_name' => 'Maria', 'last_name' => $member->last_name,
             'birth_date' => $member->birth_date->toDateString(), 'sex' => 'Female', 'mobile' => '09123456789',

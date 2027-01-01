@@ -37,6 +37,10 @@ class MembershipClaims
 
     private const CODE_ATTEMPT_LIMIT = 5;
 
+    private const FISHR_ATTEMPT_LIMIT = 5;
+
+    private const FISHR_WINDOW_SECONDS = 900;
+
     public function trackingAccess(MembershipApplication $application, ?User $actor = null): string
     {
         if ($application->status !== 'approved') {
@@ -355,16 +359,65 @@ class MembershipClaims
             throw $this->activationUnavailable();
         }
 
+        $email = $this->rosterEmail($member);
+
         return [
             'identity_version' => 2, 'activation_revision' => (int) $member->activation_revision,
             'match' => $details,
             'membership_id' => $member->id,
-            'roster_email' => $this->rosterEmail($member),
+            'roster_email' => $email,
+            'email_conflict' => RosterMailboxes::conflicts($member, $email),
+            'can_use_fishr' => blank($member->contact_email) && MembershipEligibility::registryNumber($member->fishr_number) !== null,
             'has_roster_email' => filled($member->contact_email),
             'roster_phone' => $this->rosterPhone($member),
             'request_id' => (string) Str::uuid7(),
             'started_at' => now()->timestamp,
         ];
+    }
+
+    public function verifyFishR(array $activation, string $number): string
+    {
+        if (empty($activation['can_use_fishr']) || isset($activation['channel'])) {
+            throw $this->activationUnavailable();
+        }
+
+        $proof = DB::transaction(function () use ($activation, $number): ?string {
+            $member = $this->lockActivationMember($activation);
+            $key = 'membership-activation:fishr:'.$member->id;
+            if (RateLimiter::tooManyAttempts($key, self::FISHR_ATTEMPT_LIMIT)) {
+                throw new TooManyRequestsHttpException(RateLimiter::availableIn($key));
+            }
+
+            $registered = MembershipEligibility::registryNumber($member->fishr_number);
+            if (filled($member->contact_email) || $registered === null
+                || ! hash_equals($registered, MembershipEligibility::registryNumber($number) ?? '')) {
+                // Commit the failed attempt when the cache shares this database connection.
+                RateLimiter::hit($key, self::FISHR_WINDOW_SECONDS);
+
+                return null;
+            }
+
+            return $this->fishRProof($member, $registered);
+        });
+
+        if ($proof === null) {
+            throw ValidationException::withMessages(['activation' => 'We could not verify those details. Try again or request administrator review.']);
+        }
+
+        return $proof;
+    }
+
+    private function fishRProof(Membership $member, string $number): string
+    {
+        return hash_hmac('sha256', 'fishr:'.$member->id.':'.$member->activation_revision.':'.$number, config('app.key'));
+    }
+
+    public function restartActivation(?array $activation): void
+    {
+        if (($activation['channel'] ?? null) === 'email') {
+            self::challenge($activation)->whereNull('user_id')->where('pending_approval', false)
+                ->update(['code_hash' => null]);
+        }
     }
 
     public function sendActivationCode(array $activation, string $ip): void
@@ -389,18 +442,20 @@ class MembershipClaims
 
     private function activationEmail(array $activation): string
     {
-        if (($activation['channel'] ?? null) !== 'email' || ! $activation['roster_email']
-            || $activation['email'] !== $activation['roster_email']) {
+        if (($activation['channel'] ?? null) !== 'email' || ! filled($activation['email'] ?? null)
+            || ! empty($activation['email_conflict'])
+            || (! isset($activation['fishr_proof']) && $activation['email'] !== $activation['roster_email'])) {
             throw $this->activationUnavailable();
         }
 
-        return $activation['roster_email'];
+        return $activation['email'];
     }
 
     private function issueActivationCode(array $activation, string $recipient, array $limits): void
     {
         DB::transaction(function () use ($activation, $recipient, $limits): void {
             $member = $this->lockActivationMember($activation);
+            $this->eligibility->lockWrites();
             $challenge = DB::table('membership_activations')->where('membership_id', $member->id)->first();
             $retryAfter = $challenge && $challenge->delivery_failed_at === null
                 ? Carbon::parse($challenge->sent_at)->addMinute()->timestamp - now()->timestamp : 0;
@@ -414,7 +469,7 @@ class MembershipClaims
             }
 
             if (! $this->canLinkAccount($member, null)
-                || User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
+                || RosterMailboxes::conflicts($member, $recipient)) {
                 throw $this->activationUnavailable();
             }
 
@@ -471,8 +526,14 @@ class MembershipClaims
 
                 $owner = $this->linkActivationAccount($activation, $member);
                 $member->forceFill(['contact_email' => $owner->email])->save();
-                AccountAudit::lifecycle('membership_activated', $owner->id, $owner->id, member: $member->id, changes: ['channel' => $activation['channel'], 'request_id' => $activation['request_id']]);
+                AccountAudit::lifecycle('membership_activated', $owner->id, $owner->id, member: $member->id, changes: [
+                    'channel' => $activation['channel'], 'request_id' => $activation['request_id'],
+                    'fishr_matched' => isset($activation['fishr_proof']),
+                ]);
                 $challenge->update(['code_hash' => null, 'user_id' => $owner->id]);
+                SendAccountMail::deliver($owner->email, 'Your AssocMap account is active',
+                    'Your Association Account is ready. Use this email and your chosen password to sign in.',
+                    SendAccountMail::linkTo('account.login', []));
 
                 return $owner;
             }, 3);
@@ -499,7 +560,8 @@ class MembershipClaims
         try {
             DB::transaction(function () use ($activation, $contactsUnavailable): void {
                 $member = $this->lockActivationMember($activation);
-                if ($activation['roster_email'] !== null && ! $contactsUnavailable) {
+                if ($activation['roster_email'] !== null && ! $contactsUnavailable
+                    && ! RosterMailboxes::conflicts($member, $activation['roster_email'])) {
                     throw ValidationException::withMessages(['activation' => 'Confirm that you cannot access the email on file.']);
                 }
 
@@ -529,7 +591,8 @@ class MembershipClaims
         if ($this->eligibility->hasOtherRegistryAccount($member->getAttributes(), null)) {
             throw $this->activationUnavailable();
         }
-        if (User::query()->whereRaw('LOWER(email) = ?', [$activation['email']])->exists()) {
+        if (RosterMailboxes::conflicts($member, $activation['email'])
+            || ($activation['channel'] === 'manual' && $activation['email'] === $activation['roster_email'])) {
             throw $this->activationUnavailable();
         }
 
@@ -553,9 +616,18 @@ class MembershipClaims
         if ($members->count() !== 1 || (int) $member->activation_revision !== ($activation['activation_revision'] ?? 0) || $member->id !== $activation['membership_id'] || $member->user_id !== null
             || RosterIdentity::key($member->getAttributes()) !== $member->identity_key
             || $this->rosterEmail($member) !== $activation['roster_email']
+            || filled($member->contact_email) !== $activation['has_roster_email']
             || $this->rosterPhone($member) !== $activation['roster_phone']
             || DB::table('membership_activations')->where('membership_id', $member->id)->whereNotNull('user_id')->exists()) {
             throw $this->activationUnavailable();
+        }
+
+        if (isset($activation['fishr_proof'])) {
+            $number = MembershipEligibility::registryNumber($member->fishr_number);
+            if (filled($member->contact_email) || $number === null
+                || ! hash_equals($this->fishRProof($member, $number), $activation['fishr_proof'])) {
+                throw $this->activationUnavailable();
+            }
         }
 
         return $member;
@@ -585,7 +657,7 @@ class MembershipClaims
 
     private function rosterEmail(Membership $member): ?string
     {
-        $email = Str::lower(trim($member->contact_email ?? ''));
+        $email = RosterMailboxes::normalize($member->contact_email);
 
         return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
     }
@@ -746,6 +818,7 @@ class MembershipClaims
                 }
 
                 abort_unless(($manual ? $old : ($old ?? $new)) === $this->rosterEmail($member)
+                    && ! RosterMailboxes::conflicts($member, $new)
                     && (! $manual || $activation->roster_phone_at_review === $this->rosterPhone($member))
                     && ($activation->roster_identity_at_verification === null
                         || $activation->roster_identity_at_verification === $this->rosterIdentitySnapshot($member)), 409);

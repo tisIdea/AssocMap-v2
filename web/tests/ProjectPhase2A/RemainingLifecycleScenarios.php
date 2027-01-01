@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\MembershipEmailFixture;
 
 trait RemainingLifecycleScenarios
 {
@@ -98,6 +99,9 @@ trait RemainingLifecycleScenarios
         $grant = $this->applicantGrant($id, 'correct');
         $data = ['version' => $grant['version'], 'same_person' => 1, 'mobile' => '09123456789', 'address' => 'Corrected', 'livelihood' => 'Fish', 'sex' => 'Male', 'barangay_id' => $this->barangay->id];
         $this->postJson(route('applicant.correct'), $data)->assertForbidden();
+        $this->withSession(['applicant_access' => $grant])->postJson(route('applicant.correct'), $data + [
+            'email' => 'other@example.test', 'contact_email' => 'other@example.test',
+        ])->assertJsonValidationErrors(['email', 'contact_email']);
         $this->withSession(['applicant_access' => $grant])->get(route('applicant.show'))->assertOk()->assertSee('Replace address');
         $this->postJson(route('applicant.correct'), $data + ['last_name' => 'Other'])->assertUnprocessable();
         $pdf = "%PDF-1.4\nSynthetic correction\n%%EOF";
@@ -226,6 +230,7 @@ trait RemainingLifecycleScenarios
             ],
             'document_types' => [PublicApplicationRequirements::REQUIRED_PHOTO, PublicApplicationRequirements::REQUIRED_RESIDENCY],
         ];
+        $this->withSession(MembershipEmailFixture::application($association, $payload['email']));
         $result = $this->postJson(route('public.application.store'), $payload)->assertCreated();
         if ($repeat) {
             $this->postJson(route('public.application.store'), $payload)->assertUnprocessable();
@@ -301,6 +306,9 @@ trait RemainingLifecycleScenarios
         Mail::fake();
         $id = $this->lifecycleApplicant();
         app(MembershipApplications::class)->decide($this->fo, $id, ['decision' => 'returned', 'revision' => 0, 'decline_reason' => 'Check address']);
+        Mail::assertSent(AccountMessage::class, fn ($mail) => $mail->heading === 'Your membership application needs corrections'
+            && ! str_contains($mail->messageText, 'Check address'));
+        Mail::fake();
         $context = $this->trackApplicant()->assertJsonPath('actions', ['correct', 'withdraw'])->json('context');
         $this->post(route('applicant.send'), ['action' => 'correct', 'context' => $context])->assertRedirect();
         preg_match('/\d{8}/', Mail::sent(AccountMessage::class)->sole()->messageText, $code);
@@ -345,7 +353,11 @@ trait RemainingLifecycleScenarios
         $this->assertNotSame($challenge['version'], $proof['version']);
         preg_match('/\d{8}/', Mail::sent(AccountMessage::class)->last()->messageText, $matches);
         $confirm = route('applicant.confirm');
-        $this->postJson($confirm, ['version' => $challenge['version'], 'code' => $matches[0]])->assertUnprocessable();
+        $this->postJson($confirm, ['version' => $challenge['version'], 'code' => $matches[0]])
+            ->assertUnprocessable()->assertSessionHas('applicant_code.attempts', 0);
+        $wrongCode = $matches[0] === '00000000' ? '00000001' : '00000000';
+        $this->postJson($confirm, ['version' => $proof['version'], 'code' => $wrongCode])
+            ->assertUnprocessable()->assertSessionHas('applicant_code.attempts', 1)->assertSessionMissing('applicant_access');
         $code = ['version' => $proof['version'], 'code' => $matches[0]];
         $this->post($confirm, $code)->assertRedirect();
         $this->postJson($confirm, $code)->assertUnprocessable();

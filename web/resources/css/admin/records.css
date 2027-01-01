@@ -1,4 +1,5 @@
 @import "./system-users.css";
+@import "./staff-invitations.css";
 @reference "../app.css";
 
 .account-requests .user-actions { flex-wrap: wrap; }
@@ -334,6 +335,94 @@
     justify-self: start;
 }
 
+.association-description-form {
+    gap: .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--workspace-line);
+}
+
+.association-description-form label {
+    display: block;
+    font-weight: 600;
+}
+
+.member-details .association-description-form {
+    margin-bottom: 1.25rem;
+}
+
+.association-cover {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .6rem;
+    margin-block: 1.25rem .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--workspace-line);
+}
+
+.association-cover h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.association-cover img {
+    width: 100%;
+    aspect-ratio: 3 / 1;
+    object-fit: cover;
+    border-radius: .5rem;
+}
+
+.association-cover form {
+    display: grid;
+    justify-items: start;
+    gap: .65rem;
+    min-width: 0;
+}
+
+.association-cover input {
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+}
+
+.association-cover input::file-selector-button {
+    margin-right: .65rem;
+    padding: .65rem .8rem;
+    border: 1px solid var(--workspace-line);
+    border-radius: .45rem;
+    background: #f4f7fa;
+    color: var(--workspace-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.association-cover .error {
+    margin: 0;
+    color: #a21b27;
+}
+
+.association-cover .error:empty,
+.association-cover [hidden] {
+    display: none;
+}
+
+.association-cover summary {
+    width: fit-content;
+    padding-block: .5rem;
+    color: #a21b27;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+    .association-description-form textarea {
+        font-size: 1rem;
+    }
+
+    .association-description-form > .workspace-button {
+        justify-self: stretch;
+    }
+}
+
 .admin-inline-form {
     @apply flex flex-wrap items-end gap-3;
 }
@@ -550,18 +639,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.admin-area-results .association-table :is(th, td) {
-    padding: .65rem 1rem;
-}
-
-.admin-area-results .association-table {
-    background: #fff;
-}
-
-.admin-area-results .association-table thead th {
-    background: #f4f3ee;
-}
-
 .admin-area-results .admin-record-name,
 .admin-area-results .admin-area-row-action a {
     color: var(--workspace-primary);
@@ -597,6 +674,10 @@
     color: #8c4a08;
 }
 
+.admin-area-table .admin-area-status { background: #edf3f8; }
+.admin-area-table .admin-area-status-active { background: #e8f3ec; }
+.admin-area-table .admin-area-status-inactive { background: #fff0dc; }
+
 .admin-area-page {
     --area-border: #e6e4dd;
     --area-subtle: #f4f3ee;
@@ -614,17 +695,13 @@
     font-variant-numeric: tabular-nums;
 }
 
-.admin-area-page :is(.admin-area-filters, .association-table-wrapper, .admin-record-panel) {
+.admin-area-page :is(.admin-area-filters, .admin-record-panel) {
     border-color: var(--area-border);
     border-radius: .75rem;
 }
 
 .admin-area-page .admin-area-results {
     margin-top: 0;
-}
-
-.admin-area-page .association-table thead th {
-    background: var(--area-subtle);
 }
 
 .admin-area-page .association-table a {
@@ -671,10 +748,6 @@
     margin: 0;
     border: 0;
     border-radius: 0 0 .75rem .75rem;
-}
-
-.admin-area-detail-grid .association-table :is(th, td) {
-    padding: .65rem .85rem;
 }
 
 .admin-area-detail-grid :is(.admin-area-entry, .admin-record-empty) {
@@ -1042,23 +1115,10 @@
 
 .admin-association-table.association-table-wrapper {
     margin: 0;
-    border-color: var(--association-border);
-    border-radius: .75rem;
-    background: #fff;
 }
 
 .admin-association-table .association-table {
     min-width: 0;
-}
-
-.admin-association-table .association-table :is(th, td) {
-    padding: .7rem .85rem;
-    border-color: var(--association-border);
-    vertical-align: middle;
-}
-
-.admin-association-table .association-table thead th {
-    background: var(--association-subtle);
 }
 
 .admin-association-table thead th:first-child {
@@ -1610,21 +1670,8 @@
     min-width: 0;
 }
 
-.staff-roster-table .association-table :is(th, td) {
-    padding: .65rem .85rem;
-    border-color: var(--roster-rule);
-    vertical-align: middle;
-}
-
-.staff-roster-table .association-table thead th {
-    background: var(--roster-subtle);
-}
-
 .staff-roster-table th[scope="row"] small {
     display: block;
-    color: var(--workspace-muted);
-    font-size: .73rem;
-    font-weight: 400;
 }
 
 .staff-roster-table a {
@@ -1898,14 +1945,7 @@
     min-width: 36rem;
 }
 
-.roster-import-table .association-table :is(th, td) {
-    padding: .45rem .65rem;
-    border-color: var(--roster-rule);
-    vertical-align: middle;
-}
-
 .roster-import-table .association-table thead th {
-    background: var(--roster-subtle);
     white-space: nowrap;
 }
 
@@ -2238,10 +2278,6 @@
 
 .field-association-results .field-association-table {
     margin-bottom: 0;
-}
-
-.field-association-table .association-table :is(th, td) {
-    padding: .65rem .75rem;
 }
 
 .field-association-action {

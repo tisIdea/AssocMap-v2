@@ -74,17 +74,10 @@
     min-width: 0;
 }
 
-.audit-table .association-table :is(th, td) {
-    padding: .75rem .875rem;
-    vertical-align: middle;
-    overflow-wrap: anywhere;
-}
-
 .audit-table thead th:first-child { width: 9rem; }
 .audit-table thead th:nth-child(3) { width: 24%; }
 .audit-table thead th:nth-child(5) { width: 7rem; }
 .audit-table thead th:last-child { width: 8rem; }
-.audit-table tbody tr:is(:hover, :focus-within) { background: #f6fafc; }
 .audit-table small {
     display: block;
     font-weight: 400;
@@ -168,14 +161,7 @@ body:has(.audit-dialog[open]) { overflow: hidden; }
 
 .audit-detail dd { margin: 0; font-weight: 600; }
 .audit-detail h3 { margin: 0 0 .75rem; font-size: 1rem; }
-.audit-detail table { table-layout: fixed; width: 100%; border-collapse: collapse; }
-.audit-detail :is(th, td) {
-    padding: .625rem .5rem;
-    text-align: left;
-    vertical-align: top;
-    border-bottom: 1px solid var(--workspace-line);
-}
-.audit-detail thead { background: #f2f7fa; }
+.audit-detail table { table-layout: fixed; width: 100%; }
 
 @container (max-width: 70rem) {
     .audit-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }

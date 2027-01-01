@@ -34,6 +34,7 @@ class MembershipApplications
     public function __construct(
         private AssociationWorkflowAccess $access,
         private MembershipEligibility $eligibility,
+        private ApplicantNotifications $notifications,
     ) {}
 
     public function setOpen(User $actor, string $associationId, bool $open): void
@@ -130,6 +131,9 @@ class MembershipApplications
             AccountAudit::lifecycle('application_verified', $officer->id, application: $id, changes: ['revision' => $application->revision, 'distinct_review' => $match['review'] !== null]);
             $application = MembershipApplication::query()->findOrFail($id);
             $accepted = $this->acceptIfEligible($application, $officer);
+            if (! $accepted) {
+                $this->notifications->decision($application, 'verified');
+            }
 
             return ['id' => $application->id, 'status' => $accepted ? 'approved' : 'verified'];
         }, 3);
@@ -149,6 +153,8 @@ class MembershipApplications
                 ['decided_by' => $reviewer->id, 'decided_at' => AssociationMeetings::databaseInstant(now()), 'decline_reason' => $reason];
             DB::table('membership_applications')->where('id', $id)->update($changes + ['status' => $status, 'revision' => $application->revision + 1]);
             AccountAudit::lifecycle('application_'.$status, $reviewer->id, application: $id, reason: $reason, changes: ['from' => $application->status, 'revision' => $application->revision]);
+
+            $this->notifications->decision($application, $status);
 
             return ['id' => $application->id, 'status' => $status];
         }, 3);
@@ -551,6 +557,7 @@ class MembershipApplications
             'status' => 'approved', 'decided_by' => $actor->id, 'decided_at' => AssociationMeetings::databaseInstant(now()),
             'membership_id' => $membership, 'acceptance_method' => $method->value,
         ]);
+        $this->notifications->decision($application, 'approved');
     }
 
     private function createMembership(MembershipApplication $application): string

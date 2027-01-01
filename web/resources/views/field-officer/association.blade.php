@@ -12,11 +12,12 @@
     <x-admin.feedback :validation="false" />
     @include('field-officer.association-navigation', ['selectedAssociation' => $association->id])
 
-    <a class="workspace-button workspace-button-secondary" href="{{ route('field-officer.corrections',$association) }}">Attendance corrections</a>
     <div class="admin-record-sections" id="field-association-panel" role="tabpanel" aria-labelledby="field-association-current-tab">
         <x-admin.association-overview :association="$association" :active-project-count="$activeProjectCount"
             :commodities="$commodities" registration-url="#registration-reference" :show-member-count="true"
-            :project-create-url="route('field-officer.projects.create', ['association' => $association->id])" />
+            :project-create-url="route('field-officer.projects.create', ['association' => $association->id])">
+            <x-association-description :association="$association" :action="route('field-officer.associations.description.update', $association)" />
+        </x-admin.association-overview>
 
         @if ($association->initial_roster_pending)
             <section class="workspace-card admin-record-panel" aria-labelledby="initial-roster-heading">

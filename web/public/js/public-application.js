@@ -73,6 +73,9 @@ const validateContactDetails = () => {
 function validateContact() {
     if (!/^09\d{9}$/.test(mobile.value.trim())) return 'Enter an 11-digit Philippine mobile number starting with 09.';
     if (!email.value.trim() || !email.validity.valid) return 'Enter a valid email address.';
+    if (document.querySelector('[data-mailbox]') && email.dataset.verified !== email.value.trim().toLowerCase()) {
+        return 'Verify your email address before continuing.';
+    }
     const missingDetails = validateContactDetails();
     if (missingDetails) return missingDetails;
     if (wordCount(reason.value) > 300) return 'Your reason must be 300 words or fewer.';
@@ -158,7 +161,7 @@ const idInstructions = document.querySelector('[data-valid-id-instructions]');
 function describeIdImage() {
     const instructions = validId.selectedOptions[0]?.dataset.imageInstructions;
     idInstructions.hidden = !instructions;
-    idInstructions.textContent = instructions ? `Add the ${instructions}. Use a clear JPG or PNG up to 5 MB, or take a photo with your camera.` : '';
+    idInstructions.textContent = instructions ? `Upload the ${instructions}. Use a clear JPG or PNG up to 5 MB.` : '';
     const summary = document.querySelector('[data-id-document-summary]');
     if (summary) summary.textContent = instructions
         ? `${validId.selectedOptions[0].textContent} — front image required. The image from Step 4 will be included automatically. Return to Step 4 to replace it.`

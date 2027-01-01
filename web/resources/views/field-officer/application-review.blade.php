@@ -4,60 +4,70 @@
 @section('content')
     @php
         $date = fn ($instant) => $instant ? \Illuminate\Support\Carbon::parse($instant)->tz('Asia/Manila')->format('M j, Y, g:i A') : 'Not recorded';
+        $residence = implode(', ', array_filter([$details['address'] ?? null, $details['barangay'] ?? null, $details['municipality'] ?? null], 'filled'));
         $age = $record->submitted_at && $record->birth_date
             ? \Illuminate\Support\Carbon::parse($record->birth_date, 'Asia/Manila')->diff(\Illuminate\Support\Carbon::parse($record->submitted_at)->tz('Asia/Manila'))->y
             : null;
     @endphp
-    <div data-application-review class="membership-workspace mx-auto w-full max-w-[960px] break-words">
-    <x-membership-hero :title="$record->full_name" :description="$record->association_name">
-        <a href="{{ route('field-officer.workspace.member-applications', ['association' => $record->association_id]) }}">Back to applications</a>
-    </x-membership-hero>
-    <x-admin.feedback />
-    <section class="workspace-card admin-record-panel grid gap-3" aria-label="Application progress">
-        <div class="grid items-center gap-3 sm:flex sm:justify-between">
-            <p class="min-w-0 font-semibold">Application reference: {{ $record->tracking_number ?? 'Not recorded' }}</p>
-            @include('field-officer.tracking-numbers-button', ['applicant' => $record])
-        </div>
-        <p class="w-fit rounded-lg bg-[#ebf2fc] px-3 py-1 text-sm font-semibold text-[#00274e]">{{ match ($record->status) {
+    <x-admin.page-header :title="$record->full_name" :description="$record->association_name"
+        :back="route('field-officer.workspace.member-applications', ['association' => $record->association_id])" back-label="Back to applications">
+        <x-admin.status :active="$record->status === 'approved'">{{ match ($record->status) {
             'submitted' => 'Submitted · Awaiting verification',
             'verified' => $record->attendance_pending ? 'Verified - Pending Finalization' : ($record->attendance_streak >= 3 ? 'Verified - Attendance complete' : 'Verified - Waiting for qualifying attendance'),
             'approved' => $record->acceptance_method === 'automatic' ? 'Approved automatically' : 'Approved',
             default => ucfirst($record->status),
-        } }}</p>
-        <div class="grid gap-2 text-sm md:grid-cols-2">
-            <p>Submitted: {{ $date($record->submitted_at) }} (Philippine time)</p>
-            <p>Consent recorded: {{ $date($record->consented_at) }}</p>
+        } }}</x-admin.status>
+    </x-admin.page-header>
+    <x-admin.feedback />
+    <div data-application-review class="admin-record-sections">
+    <section class="workspace-card admin-record-panel" aria-labelledby="application-progress">
+        <div class="admin-record-panel-heading">
+            <div class="min-w-0">
+                <h2 id="application-progress">Application progress</h2>
+                <p>Application reference: {{ $record->tracking_number ?? 'Not recorded' }}</p>
+            </div>
+            @include('field-officer.tracking-numbers-button', ['applicant' => $record])
         </div>
-        @if ($record->verified_at)<p>Verified: {{ $date($record->verified_at) }}</p>@endif
-        @if ($record->decided_at)<p>Decision recorded: {{ $date($record->decided_at) }}</p>@endif
+        <dl class="membership-facts">
+            <div><dt>Submitted (Philippine time)</dt><dd>{{ $date($record->submitted_at) }}</dd></div>
+            <div><dt>Consent recorded</dt><dd>{{ $date($record->consented_at) }}</dd></div>
+            <div>
+                <dt>Attendance</dt>
+                <dd>{{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</dd>
+                @if ($record->attendance_pending && $record->status === 'submitted')<dd>Pending Finalization</dd>@endif
+            </div>
+            @if ($record->verified_at)<div><dt>Verified</dt><dd>{{ $date($record->verified_at) }}</dd></div>@endif
+            @if ($record->decided_at)<div><dt>Decision recorded</dt><dd>{{ $date($record->decided_at) }}</dd></div>@endif
+        </dl>
         @if ($record->status === 'declined' && $record->decline_reason)<p>Reason for declining: {{ $record->decline_reason }}</p>@endif
-        <p class="rounded-lg bg-[#edf2fa] p-3 font-semibold">{{ min($record->attendance_streak, 3) }} of 3 consecutive qualifying meetings</p>
-        @if ($record->attendance_pending && $record->status === 'submitted')<p>Pending Finalization</p>@endif
     </section>
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="grid gap-4 md:grid-cols-2">
     <section class="workspace-card admin-record-panel">
-        <h2 class="mb-3 border-b border-slate-200 pb-2 !text-base">Identity and residence</h2>
+        <div class="admin-record-panel-heading"><h2>Identity and residence</h2></div>
         @if ($details === null)<p role="alert">The saved application details could not be read. Contact the administrator.</p>@endif
         <p>Birth date: {{ $record->birth_date }}</p>
         <p>Age at submission: {{ $age ?? 'Not recorded' }}</p>
         <p>Sex: {{ $details['sex'] ?? 'Not recorded' }}</p>
         <p>Valid ID: {{ $details['id_type'] ?? 'Not available' }}</p>
-        <p>Residence: {{ $details['address'] ?? 'Not available' }}, {{ $details['barangay'] ?? '' }}, {{ $details['municipality'] ?? '' }}</p>
+        <p>Residence: {{ $residence ?: 'Not available' }}</p>
     </section>
     <section class="workspace-card admin-record-panel">
-        <h2 class="mb-3 border-b border-slate-200 pb-2 !text-base">Contact and livelihood</h2>
-        <p>Email: {{ $record->contact_email }}</p>
-        <p>Mobile: {{ $record->contact_number }}</p>
+        <div class="admin-record-panel-heading"><h2>Contact and livelihood</h2></div>
+        <p>Email: {{ $record->contact_email ?: 'Not recorded' }}</p>
+        <p>Mobile: {{ $record->contact_number ?: 'Not recorded' }}</p>
         <p>Livelihood: {{ $details['livelihood'] ?? 'Not available' }}</p>
         <p>Fishing activity: {{ ($details['fishing_activity'] ?? '') === 'Other' ? ($details['fishing_activity_other'] ?? 'Other') : ($details['fishing_activity'] ?? 'Not recorded') }}</p>
         <p class="whitespace-pre-wrap">Reason for applying: {{ $details['reason'] ?? 'Not provided' }}</p>
         @if ($record->fishr_number)<p>FishR: {{ $record->fishr_number }}</p>@endif
-        <p><a href="tel:{{ $record->contact_number }}">Call applicant</a> &middot; <a href="mailto:{{ $record->contact_email }}">Email applicant</a></p>
+        <div class="admin-record-actions">
+            @if (filled($record->contact_number))<a href="tel:{{ $record->contact_number }}">Call applicant</a>@endif
+            @if (filled($record->contact_email))<a href="mailto:{{ $record->contact_email }}">Email applicant</a>@endif
+        </div>
     </section>
     </div>
     <section class="workspace-card admin-record-panel">
-        <h2>Supporting documents</h2>
-        <ul>
+        <div class="admin-record-panel-heading"><h2>Supporting documents</h2></div>
+        <ul class="admin-record-list">
             @forelse ($documents ?? [] as $index => $document)
                 @php($url = route('membership-applications.document', [$record->id, $index]))
                 <li class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3">
@@ -71,12 +81,27 @@
                     </div>
                 </li>
             @empty
-                <li>{{ $documents === null ? 'The document list could not be read. Contact the administrator.' : 'No documents are available for this record.' }}</li>
+                <li class="admin-record-empty">{{ $documents === null ? 'The document list could not be read. Contact the administrator.' : 'No documents are available for this record.' }}</li>
             @endforelse
         </ul>
+        @foreach ($details['superseded_documents'] ?? [] as $revision => $previous)
+            <details class="mt-4">
+                <summary class="cursor-pointer font-semibold">Replaced documents from revision {{ $revision }}</summary>
+                <ul>
+                    @foreach ($previous as $index => $document)
+                        <li class="py-2">
+                            <a class="underline" target="_blank" rel="noopener noreferrer"
+                               href="{{ route('membership-applications.document', [$record->id, $index, 'revision' => $revision, 'preview' => 1]) }}">
+                                Preview previous {{ $document['type'] ?? 'document' }} (opens in a new tab)
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </details>
+        @endforeach
     </section>
     <section class="workspace-card admin-record-panel">
-        <h2>Verification</h2>
+        <div class="admin-record-panel-heading"><h2>Verification</h2></div>
         @if ($record->membership_overlap)
             <p class="admin-form-alert" role="alert">{{ \App\Services\MembershipEligibility::OVERLAP }}</p>
         @elseif ($record->identity_update_required)

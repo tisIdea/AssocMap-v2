@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminAreaController;
 use App\Http\Controllers\AdminAssociationController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
+use App\Http\Controllers\AssociationDescriptionController;
 use App\Http\Controllers\AssociationEstablishmentController;
 use App\Http\Controllers\AssociationMembershipController;
 use App\Http\Controllers\FieldOfficerInvitationController;
@@ -77,7 +78,7 @@ Route::middleware(['development-preview', 'auth:web', 'role:'.AccountRole::Admin
         ->name('admin.associations.registration-reference.update');
     Route::get('/admin/associations/{association}/registration-reference/attachment', [AdminAssociationController::class, 'downloadRegistrationReference'])
         ->name('admin.associations.registration-reference.download');
-    Route::patch('/admin/associations/{association}/description', [AdminAssociationController::class, 'updateDescription'])->name('admin.associations.description.update');
+    Route::patch('/admin/associations/{association}/description', AssociationDescriptionController::class)->name('admin.associations.description.update');
     Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->name('admin.associations.show');
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');

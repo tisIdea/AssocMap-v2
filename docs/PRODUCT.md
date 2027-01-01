@@ -29,7 +29,8 @@ Staff use a desktop-first workspace for reviewing records and tracking work acro
 
 - Enforce role, assignment, membership, and record scope on the server, including direct links and downloads.
 - Keep approval PDFs private. Keep planned targets separate from measured outcomes and calculated indicators separate from project lifecycle decisions. Closure requires final review and an authorized decision.
-- Use registered project-site pins for GIS. The public map shows only eligible published sites and approved fields.
+- Keep GIS publication, site readiness and unit inspection separate. Only the assigned Field Officer can verify production readiness. New stocking requires a free Ready unit with verified dimensions at a Ready site. The public map shows only eligible published sites and approved fields.
+- Current association members can read their project’s inventory, production and financial history. Recording, review, private evidence and report sections follow separate duty checks. Staff can export scoped reports. The Audit Log is Admin-only.
 - Keep membership applications, roster account claims, and SAAD beneficiary profiling as distinct workflows. Treat extracted document data as a draft for human review.
 
 ## Brand Commitments
@@ -39,6 +40,7 @@ Use the AssocMap name and the existing AssocMap brand. Keep product language cle
 ## Evidence on Hand
 
 - [Repository guidance](AGENTS.md) records agreed product and implementation constraints.
+- [Project workflow](project-workflow.md) covers intake, production, loss, finance, membership and closure decisions.
 - [Web application documentation](../web/README.md) describes implemented workflows, roles, and operating requirements.
 - [Stitch integration plan](AssocMap-Stitch-Integration-Plan.md) maps the visual references to the Laravel workspace. Use the current application and approved OpenSpec requirements to verify behavior before adopting a control or workflow shown in an export.
 

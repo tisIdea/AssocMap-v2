@@ -50,31 +50,34 @@
                     <p data-valid-id-instructions hidden class="rounded-lg bg-[#edf4fc] px-4 py-3 text-sm !text-[#0f3d6e]" role="status"></p>
                     <section data-id-capture data-id-side="front" hidden class="id-upload-card" aria-labelledby="id-upload-title">
                         <header class="id-upload-header">
-                            <span class="id-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5h1.22a1.5 1.5 0 001.34-.83l.38-.76A1.5 1.5 0 0111.03 5.1h1.94a1.5 1.5 0 011.34.81l.38.76a1.5 1.5 0 001.34.83h1.22A2.25 2.25 0 0119.5 9.75v6A2.25 2.25 0 0117.25 18h-10.5a2.25 2.25 0 01-2.25-2.25v-6A2.25 2.25 0 016.75 7.5z"/><circle cx="12" cy="12.75" r="3"/></svg></span>
-                            <div><h3 id="id-upload-title">Add your ID image</h3><p>Use your camera or select a JPG or PNG up to 5 MB.</p></div>
+                            <span class="id-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 17l5-4 3 2 4-5 5 5"/></svg></span>
+                            <div><h3 id="id-upload-title">Add your ID image</h3><p>Choose a JPG or PNG up to 5 MB.</p></div>
                         </header>
                         <div data-id-side-selector class="id-side-selector" aria-label="Choose ID side">
                             <button type="button" data-id-side-button="front" aria-pressed="true"><span data-id-side-label="front">Front of ID</span><span data-id-side-state="front" class="id-side-state">Not added</span></button>
                             <button type="button" data-id-side-button="back" aria-pressed="false"><span data-id-side-label="back">Back of ID</span><span data-id-side-state="back" class="id-side-state">Not added</span></button>
                         </div>
                         <p data-id-side-summary class="sr-only" aria-live="polite"></p>
-                        <div data-id-camera-panel hidden class="id-camera-panel">
-                            <div class="id-camera-view"><video data-id-video autoplay muted playsinline aria-label="Live camera view"></video><span class="id-camera-guide" aria-hidden="true"></span><canvas data-id-live-outline class="id-camera-outline" aria-hidden="true"></canvas></div>
-                            <p data-id-live-guidance role="status" aria-live="polite" class="id-camera-message">Place the entire ID inside the guide in good lighting.</p>
-                            <div class="id-upload-actions"><button type="button" data-id-snapshot class="id-upload-primary">Take photo</button><button type="button" data-id-camera-cancel class="id-upload-secondary">Cancel</button></div>
-                        </div>
                         <div data-id-empty class="id-upload-empty">
                             <div class="id-card-art" data-id-art="card" aria-hidden="true"><span class="id-art-title" data-id-art-title>ID</span><span class="id-art-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3"/><path d="M6 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg></span><span class="id-art-line"></span><span class="id-art-line id-art-line-short"></span></div>
                             <p data-id-prompt class="id-upload-prompt">Add your ID image</p>
-                            <p class="id-upload-help">Place it on a plain, well-lit surface with all corners visible.</p>
+                            <p class="id-upload-help">Choose a clear, well-lit photo with all four corners visible.</p>
                             <div data-id-empty-actions></div>
                         </div>
                         <div data-id-preview-panel hidden class="id-preview-panel">
                             <div class="id-preview-heading"><strong data-id-preview-label>ID preview</strong><button type="button" data-clear-id class="id-remove">Remove</button></div>
                             <div class="id-preview-image"><img data-id-preview alt="Selected ID image preview" hidden><canvas data-id-outline aria-label="ID image with detected corners" role="img" hidden></canvas></div>
                         </div>
-                        <p data-id-status role="status" aria-live="polite" class="id-upload-status">Select or capture a clear image of your ID.</p>
-                        <div data-id-preview-actions><div data-id-actions class="id-upload-actions"><button type="button" data-id-camera-open class="id-upload-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h4l2-2h4l2 2h4v10H4z"/><circle cx="12" cy="13" r="3"/></svg><span data-id-camera-label>Use camera</span></button><label for="applicant-id" class="id-upload-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 16v4h16v-4"/></svg><span data-id-file-label>Choose image</span></label><input id="applicant-id" type="file" accept="image/jpeg,image/png" class="sr-only"></div></div>
+                        <p data-id-status role="status" aria-live="polite" class="id-upload-status" hidden></p>
+                        <div data-id-preview-actions>
+                            <div data-id-actions class="id-upload-actions">
+                                <label for="applicant-id" class="id-upload-primary">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 16v4h16v-4"/></svg>
+                                    Upload Photo
+                                    <input id="applicant-id" type="file" accept="image/jpeg,image/png" class="sr-only">
+                                </label>
+                            </div>
+                        </div>
                     </section>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach (['first_name' => 'First name *', 'middle_name' => 'Middle name (optional)', 'last_name' => 'Last name *', 'suffix' => 'Suffix (optional)', 'birth_date' => 'Birth date *', 'sex' => 'Sex *'] as $ocrField => $label)
@@ -129,6 +132,9 @@
                 <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <label class="block text-sm font-semibold text-[#00274e]">Philippine mobile number <span class="font-bold text-red-700" aria-hidden="true">*</span><input name="mobile" type="tel" inputmode="numeric" placeholder="09XXXXXXXXX" maxlength="11" pattern="09[0-9]{9}" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"><span class="mt-1 block text-xs font-normal">11 digits, starting with 09.</span></label>
                     <label class="block text-sm font-semibold text-[#00274e]">Email <span class="font-bold text-red-700" aria-hidden="true">*</span><span class="sr-only"> (required)</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 px-4"></label>
+                    @unless ($previewOnly)
+                        @include('auth.partials.membership-email', ['applicationEmail' => true])
+                    @endunless
                     <label class="block text-sm font-semibold text-[#00274e]">Municipality of residence
                         <input data-label="Municipality *" value="{{ $previewOnly ? 'TEST Municipality' : $municipality->name }}" readonly aria-describedby="residence-help" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-slate-50 px-4">
                         <span id="residence-help" class="mt-1 block text-xs font-normal">Set by your choice in step 1. Choose a different municipality if this is not where you live.</span>

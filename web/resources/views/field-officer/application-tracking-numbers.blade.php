@@ -1,13 +1,11 @@
 @extends('layouts.field-officer')
 @section('title', 'Application tracking numbers')
-@push('styles') @vite('resources/css/membership-flow.css') @endpush
 @section('content')
-    <div class="membership-workspace mx-auto w-full max-w-xl break-words">
-        <x-membership-hero title="Tracking numbers" :description="$name">
-            <a href="{{ route('membership-applications.review', $application) }}">Back to application</a>
-        </x-membership-hero>
+    <x-admin.page-header title="Tracking numbers" :description="$name"
+        :back="route('membership-applications.review', $application)" back-label="Back to application" />
+    <div class="admin-record-sections break-words">
         <section class="workspace-card admin-record-panel" aria-label="Tracking number history">
-            <p class="text-sm text-slate-600">Application reference: {{ $reference }}</p>
+            <p class="admin-record-note">Application reference: {{ $reference }}</p>
             @forelse ($history as $receipt)
                 <div class="mt-4 border-t border-slate-200 pt-4">
                     <h2 class="!text-base">{{ $loop->first ? 'Current tracking number' : 'Replaced · No longer valid' }}</h2>

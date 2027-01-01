@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectPolicy::class)]
 class Project extends Model
@@ -89,7 +90,7 @@ class Project extends Model
 
     public function harvestSales(): HasManyThrough
     {
-        return $this->hasManyThrough(ProjectHarvestSale::class, ProjectHarvest::class, secondKey: 'harvest_id')->visibleTo(auth()->user());
+        return $this->hasManyThrough(ProjectHarvestSale::class, ProjectHarvest::class, secondKey: 'harvest_id')->visibleTo(Auth::user());
     }
 
     public function visits(): HasMany
@@ -161,12 +162,12 @@ class Project extends Model
 
     public function inputs(): HasMany
     {
-        return $this->hasMany(ProjectInput::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInput::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function installations(): HasMany
     {
-        return $this->hasMany(ProjectInstallation::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInstallation::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function sites(): HasMany
@@ -176,7 +177,7 @@ class Project extends Model
 
     public function siteDamageReports(): HasMany
     {
-        return $this->hasMany(ProjectSiteDamage::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectSiteDamage::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function units(): HasMany
@@ -191,17 +192,17 @@ class Project extends Model
 
     public function stockings(): HasMany
     {
-        return $this->hasMany(ProjectStocking::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectStocking::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function expenses(): HasMany
     {
-        return $this->hasMany(ProjectExpense::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectExpense::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function investmentPlans(): HasMany
     {
-        return $this->hasMany(ProjectInvestmentPlan::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInvestmentPlan::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function issues(): HasMany
@@ -216,7 +217,7 @@ class Project extends Model
 
     public function auditLogs(): HasMany
     {
-        return $this->hasMany(ProjectAuditLog::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectAuditLog::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function trainings(): HasMany
@@ -226,7 +227,7 @@ class Project extends Model
 
     public function photos(): HasMany
     {
-        return $this->hasMany(ProjectPhoto::class, 'project_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectPhoto::class, 'project_id')->visibleTo(Auth::user());
     }
 
     public function creator(): BelongsTo

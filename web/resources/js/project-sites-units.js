@@ -5,6 +5,18 @@ import '../css/projects/sites-units.css';
 const actions = {
     ready: { title: 'Mark Site Ready', save: 'Mark Ready', success: 'Site marked Ready.' },
     hold: { title: 'Mark Site Not Ready', save: 'Mark Not Ready', success: 'Site marked Not Ready. Existing cycles are unchanged.' },
+    reportDamage: {
+        title: 'Report Site Damage', save: 'Report Damage',
+        success: 'Damage recorded. The site is Not Ready. Previously Ready units are now Planned.',
+        notice: 'Reporting damage blocks new stocking and returns Ready units to Planned. Existing cycles continue.',
+        fields: { findings: 'damage_findings' },
+    },
+    clearDamage: {
+        title: 'Clear Site Damage', save: 'Clear Damage',
+        success: 'Damage cleared. The Field Officer must verify the site and reinspect affected units before stocking.',
+        notice: 'The site will remain Not Ready after clearance. Review the linked issue separately.',
+        fields: { inspected_on: 'clearance_date', findings: 'clearance_findings' },
+    },
     register: { title: 'Register Production Unit', save: 'Register Unit', success: 'Production unit registered as Planned.' },
     inspect: { title: 'Conduct Unit Inspection', save: 'Mark as Ready', success: 'Inspection recorded. The unit is Ready.', keyed: true },
     reactivate: { title: 'Reactivate Production Unit', save: 'Reactivate Unit', success: 'Production unit reactivated. The unit is Ready.', keyed: true },
@@ -19,6 +31,10 @@ function date(value) {
 
 function isReadiness(mode) {
     return mode === 'ready' || mode === 'hold';
+}
+
+function isDamage(mode) {
+    return mode === 'reportDamage' || mode === 'clearDamage';
 }
 
 function title(value) {
@@ -141,6 +157,7 @@ function initialize(root) {
     const filter = get('unit-filters');
     const editor = get('site-editor');
     const details = get('unit-detail');
+    const damageHistory = get('damage-history');
     const form = get('site-form');
     const dimensions = setupDimensions(get('editor-dimensions'));
     const errors = form.querySelector('[role="alert"]');
@@ -151,6 +168,7 @@ function initialize(root) {
     let section;
     let currentRequest = 0;
     let historyRequest = 0;
+    let damageRequest = 0;
     let detail;
     let detailTrigger;
     let editorTrigger;
@@ -208,6 +226,9 @@ function initialize(root) {
 
     async function loadView(page = 1) {
         const request = ++currentRequest;
+        damageRequest++;
+        damageHistory.open = false;
+        get('damage-rows').replaceChildren();
         const selected = site;
         const readiness = section === 'readiness';
         window.history.replaceState(null, '', address(section, selected));
@@ -261,6 +282,93 @@ function initialize(root) {
         if (access.verify_readiness && !selected.damaged) {
             const mode = selected.production_ready ? 'hold' : 'ready';
             controls.append(button(actions[mode].title, event => openEditor(mode, event.currentTarget), true));
+        }
+        damageHistory.hidden = !access.damage_history;
+        if (access.manage_damage) {
+            const mode = selected.damaged ? 'clearDamage' : 'reportDamage';
+            controls.append(button(actions[mode].title, event => openEditor(mode, event.currentTarget), selected.damaged));
+        }
+    }
+
+    function issueLink(issue = null) {
+        const url = new URL(location.pathname, location.origin);
+        url.searchParams.set('tab', 'issues');
+        if (issue) url.searchParams.set('issue', issue.issue_id);
+        const link = node('a', issue ? issue.issue_title : 'Open Issues', issue ? 'admin-record-name' : 'workspace-button workspace-button-secondary');
+        link.href = url;
+        return link;
+    }
+
+    async function loadDamageHistory(page = 1) {
+        const request = ++damageRequest;
+        const rows = get('damage-rows');
+        rows.replaceChildren(node('p', 'Loading damage history…', 'inventory-empty'));
+        try {
+            const result = await read(path('damage'), { page });
+            if (request !== damageRequest) return;
+            rows.replaceChildren(result.data.length ? table(
+                ['Linked issue', 'Incident date', 'Damage findings', 'Clearance inspection'],
+                result.data.map(report => {
+                    const findings = node('div', report.recorder_name);
+                    findings.append(expand('Read findings', report.findings));
+                    const clearance = node('div', report.cleared_at ? date(report.cleared_on) : 'Awaiting clearance');
+                    if (report.cleared_at) {
+                        clearance.append(node('small', report.inspector_name), expand('Read clearance findings', report.clearance_findings));
+                    }
+                    return [issueLink(report), date(report.incident_on), findings, clearance];
+                }), 'Site damage history',
+            ) : node('p', 'No damage has been reported for this site.', 'inventory-empty'));
+            pageControls(rows, result, loadDamageHistory, 'Damage history pages');
+        } catch (error) {
+            if (request !== damageRequest) return;
+            rows.replaceChildren(node('p', readError(error), 'inventory-empty'), button('Reload history', () => loadDamageHistory(page)));
+        }
+    }
+
+    async function loadDamageForm(page = 1) {
+        const current = operation;
+        const reporting = current.mode === 'reportDamage';
+        const status = get('damage-state');
+        current.waiting = true;
+        updateEditor();
+        status.hidden = false;
+        status.textContent = reporting ? 'Loading linked issues…' : 'Loading the open damage report…';
+        try {
+            const result = reporting
+                ? await read(path('damageIssues', current.selected), { page })
+                : await read(path('damage', current.selected), { open: 1 });
+            if (operation !== current || !editor.open) return;
+            if (!result.data.length) {
+                status.textContent = reporting
+                    ? 'There are no unused issues linked to this site. In Issues, choose Report issue and select this site under Related project record.'
+                    : 'This report has already been cleared. Close this window and reload the site.';
+                if (reporting) status.append(issueLink());
+                else await refresh();
+                return;
+            }
+            if (reporting) {
+                const select = form.elements.issue_id;
+                select.replaceChildren(new Option('Select an issue', ''), ...result.data.map(issue => {
+                    const option = new Option(date(issue.incident_on) + ' · ' + issue.title, issue.id);
+                    option.dataset.incident = issue.incident_on;
+                    return option;
+                }));
+                form.elements.incident_on.value = '';
+                const pages = get('damage-pages');
+                pages.replaceChildren();
+                pageControls(pages, result, loadDamageForm, 'Linked issue pages');
+                status.textContent = 'Choose the issue that describes this incident. Each issue can be used once.';
+            } else {
+                const report = result.data[0];
+                form.elements.damage_id.value = report.id;
+                form.elements.clearance_date.min = report.incident_on;
+                status.replaceChildren(node('strong', report.issue_title + ' · ' + date(report.incident_on)), node('p', report.findings));
+            }
+            current.waiting = false;
+            updateEditor();
+        } catch (error) {
+            if (operation !== current || !editor.open) return;
+            status.replaceChildren(node('p', readError(error)), button('Try again', () => loadDamageForm(page)));
         }
     }
 
@@ -370,13 +478,17 @@ function initialize(root) {
             resumeEditor(trigger);
             return;
         }
-        operation = { mode, selected: site, unit };
+        const damage = isDamage(mode);
+        operation = { mode, selected: site, unit, waiting: damage };
         editorTrigger = trigger;
         reconciled = false;
         form.reset();
         clearError();
         get('site-success').hidden = true;
         get('detail-success').hidden = true;
+        get('damage-state').hidden = true;
+        get('damage-pages').replaceChildren();
+        form.elements.issue_id.replaceChildren();
         const registering = mode === 'register';
         const readiness = isReadiness(mode);
         const retiring = mode === 'retire';
@@ -384,8 +496,8 @@ function initialize(root) {
         const fieldsets = {
             readiness,
             registration: registering,
-            dimensions: !readiness && !retiring,
-            inspection: !readiness && !registering,
+            dimensions: !damage && !readiness && !retiring,
+            inspection: !damage && !readiness && !registering,
         };
         Object.entries(fieldsets).forEach(([key, visible]) => { get('editor-' + key).hidden = !visible; });
         dimensions(access.dimension_methods ?? [], unit);
@@ -414,9 +526,11 @@ function initialize(root) {
             ] : []),
         ]);
         const notice = get('editor-notice');
-        notice.classList.toggle('inventory-warning', retiring);
-        notice.classList.toggle('inventory-info', !retiring);
-        notice.textContent = mode === 'ready' ? 'Confirm the site is suitable for production. Each unit still needs its own inspection.'
+        const warning = retiring || mode === 'reportDamage';
+        notice.classList.toggle('inventory-warning', warning);
+        notice.classList.toggle('inventory-info', !warning);
+        notice.textContent = damage ? actions[mode].notice
+            : mode === 'ready' ? 'Confirm the site is suitable for production. Each unit still needs its own inspection.'
             : mode === 'hold' ? 'This blocks new stocking and cycle registration. Existing cycles and harvests remain accessible.'
             : registering ? 'New production units require inspection before they can be used for stocking.'
             : retiring ? 'Retiring this unit blocks stocking until reinspection and reactivation. Existing production and inspection records will be preserved.'
@@ -426,18 +540,23 @@ function initialize(root) {
         editor.showModal();
         editor.scrollTop = 0;
         editor.querySelector('h2').focus();
+        if (damage) loadDamageForm();
     }
 
     function updateEditor() {
         const verifyFirst = pending && !actions[operation.mode].keyed;
-        form.querySelectorAll('fieldset').forEach(fields => { fields.disabled = fields.hidden || Boolean(pending) || reconciled; });
+        get('editor-damage').hidden = operation.mode !== 'reportDamage' || operation.waiting;
+        get('editor-clearance').hidden = operation.mode !== 'clearDamage' || operation.waiting;
+        get('editor-notice').hidden = operation.waiting || reconciled;
+        form.querySelectorAll('fieldset').forEach(fields => { fields.disabled = fields.hidden || operation.waiting || Boolean(pending) || reconciled; });
         const submit = get('submit-site');
-        submit.disabled = busy || Boolean(verifyFirst) || reconciled;
-        submit.hidden = reconciled || Boolean(verifyFirst);
+        submit.disabled = busy || operation.waiting || Boolean(verifyFirst) || reconciled;
+        submit.hidden = submit.disabled && !busy;
         submit.textContent = busy ? 'Working…' : pending ? 'Retry Same Inspection' : actions[operation.mode].save;
         get('reconcile-write').hidden = !verifyFirst;
         get('reconcile-write').disabled = busy;
         get('close-editor').disabled = busy;
+        get('close-editor').textContent = operation.waiting || reconciled ? 'Close' : 'Cancel';
         get('site-pending').hidden = !pending;
     }
 
@@ -459,7 +578,7 @@ function initialize(root) {
     function feedback(message, validation = {}) {
         errors.replaceChildren(node('strong', message));
         Object.entries(validation).forEach(([name, messages]) => {
-            const field = form.elements.namedItem(name);
+            const field = form.elements.namedItem(actions[operation.mode].fields?.[name] ?? name);
             if (field && !field.disabled) {
                 field.setAttribute('aria-invalid', 'true');
                 field.setAttribute('aria-describedby', errors.id);
@@ -472,7 +591,7 @@ function initialize(root) {
 
     async function submit(event) {
         event.preventDefault();
-        if (busy || reconciled || (pending && !actions[operation.mode].keyed)) return;
+        if (busy || operation.waiting || reconciled || (pending && !actions[operation.mode].keyed)) return;
         const { mode, selected, unit } = operation;
         clearError();
         if (!pending) {
@@ -480,6 +599,10 @@ function initialize(root) {
             if (!data.dimension_kind) delete data.dimension_kind;
             if (data.depth_m === '') delete data.depth_m;
             delete data._token;
+            for (const [key, field] of Object.entries(actions[mode].fields ?? {})) {
+                data[key] = data[field];
+                delete data[field];
+            }
             if (isReadiness(mode)) {
                 data.ready = mode === 'ready';
                 data.readiness_version = selected.readiness_version;
@@ -510,12 +633,13 @@ function initialize(root) {
                 cache: 'no-store',
                 signal: AbortSignal.timeout(20000),
             });
-            if (mode === 'retire' || isReadiness(mode) ? response.status === 204 : response.status === 201 && (await response.json()).id) {
+            const noContent = mode === 'retire' || mode === 'clearDamage' || isReadiness(mode);
+            if (noContent ? response.status === 204 : response.status === 201 && (await response.json()).id) {
                 pending = null;
                 success = true;
             } else if (!response.ok && response.status < 500) {
                 const error = new RequestFailure(response.status, response.status === 422 ? (await response.json()).errors : {});
-                if (isReadiness(mode) && error.errors?.readiness_version) {
+                if ((isReadiness(mode) && error.errors?.readiness_version) || (isDamage(mode) && error.errors?.site)) {
                     reconciled = true;
                     await refresh();
                 }
@@ -553,6 +677,13 @@ function initialize(root) {
             const { mode, selected, unit } = operation;
             const { data } = pending;
             await loadSites();
+            if (isDamage(mode)) {
+                pending = null;
+                reconciled = true;
+                await refresh(false);
+                feedback('Site records refreshed. Close this window and check Damage History before submitting another report or clearance.');
+                return;
+            }
             const available = sites.some(candidate => candidate.id === selected.id);
             let recorded = false;
             if (available && isReadiness(mode)) {
@@ -623,6 +754,12 @@ function initialize(root) {
         loadView();
     });
     filter.addEventListener('submit', event => { event.preventDefault(); loadView(); });
+    damageHistory.addEventListener('toggle', () => {
+        if (damageHistory.open && access.damage_history) loadDamageHistory();
+    });
+    form.elements.issue_id.addEventListener('change', event => {
+        form.elements.incident_on.value = event.target.selectedOptions[0]?.dataset.incident ?? '';
+    });
     get('site-reload').addEventListener('click', loadWorkspace);
     get('register-unit').addEventListener('click', event => openEditor('register', event.currentTarget));
     get('close-detail').addEventListener('click', () => details.close());

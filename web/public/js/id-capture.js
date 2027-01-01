@@ -12,8 +12,6 @@
     const previewPanel = root.querySelector('[data-id-preview-panel]');
     const prompt = root.querySelector('[data-id-prompt]');
     const previewLabel = root.querySelector('[data-id-preview-label]');
-    const cameraLabel = root.querySelector('[data-id-camera-label]');
-    const fileLabel = root.querySelector('[data-id-file-label]');
     const art = root.querySelector('[data-id-art]');
     const artTitle = root.querySelector('[data-id-art-title]');
     const hint = document.querySelector('[data-id-type-hint]');
@@ -31,11 +29,6 @@
         'Other accepted government ID': { title: 'Government ID', front: 'Photo side of ID', back: '', twoSides: false },
     };
     let profile = null;
-    const panel = root.querySelector('[data-id-camera-panel]');
-    const video = root.querySelector('[data-id-video]');
-    const open = root.querySelector('[data-id-camera-open]');
-    const snapshot = root.querySelector('[data-id-snapshot]');
-    const cancel = root.querySelector('[data-id-camera-cancel]');
     const remove = root.querySelector('[data-clear-id]');
     const type = document.querySelector('[data-id-type]');
     const images = { front: null, back: null };
@@ -43,17 +36,12 @@
     window.AssocMapIdCapture = { image: side => imageFiles[side], isReading: () => Object.values(sideState).includes('pending') };
     const sideState = { front: '', back: '' };
     let side = 'front';
-    let stream = null;
-    let cameraRequest = 0;
 
     function renderVisual() {
         const hasImage = Boolean(images[side]);
-        const cameraOpen = !panel.hidden;
-        empty.hidden = cameraOpen || hasImage;
-        previewPanel.hidden = cameraOpen || !hasImage;
+        empty.hidden = hasImage;
+        previewPanel.hidden = !hasImage;
         (hasImage ? previewActions : emptyActions).append(actions);
-        cameraLabel.textContent = hasImage ? 'Retake with camera' : 'Use camera';
-        fileLabel.textContent = hasImage ? 'Choose another image' : 'Choose image';
         updateSideLabels();
     }
     function updateSideLabels() {
@@ -63,16 +51,6 @@
     }
     function sideLabel(target) {
         return target === 'back' ? profile?.back : profile?.front;
-    }
-    function stopCamera() {
-        window.dispatchEvent(new Event('id-camera-stop'));
-        cameraRequest++;
-        if (stream) stream.getTracks().forEach(track => track.stop());
-        stream = null;
-        video.srcObject = null;
-        panel.hidden = true;
-        open.hidden = false;
-        renderVisual();
     }
     function updateSummary() {
         const first = root.querySelector('[data-id-side-state="front"]');
@@ -100,7 +78,6 @@
         updateSummary();
     }
     function setSide(target) {
-        stopCamera();
         side = target;
         root.dataset.idSide = target;
         art.dataset.idFace = target;
@@ -148,48 +125,6 @@
         status.hidden = false;
         status.textContent = 'This image could not be opened. Please choose another JPG or PNG.';
     });
-    open.addEventListener('click', async () => {
-        stopCamera();
-        status.hidden = false;
-        if (!navigator.mediaDevices?.getUserMedia) { status.textContent = 'Camera access is unavailable. Choose an image instead.'; return; }
-        const request = cameraRequest;
-        open.disabled = true;
-        status.textContent = 'Opening camera…';
-        try {
-            const acquired = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-            if (request !== cameraRequest) { acquired.getTracks().forEach(track => track.stop()); return; }
-            stream = acquired;
-            video.srcObject = stream;
-            panel.hidden = false;
-            open.hidden = true;
-            renderVisual();
-            status.textContent = `Position the ${side} of your ID inside the guide, then take a photo.`;
-            window.dispatchEvent(new CustomEvent('id-camera-start', { detail: { video, side } }));
-        } catch (error) {
-            if (request !== cameraRequest) return;
-            status.textContent = error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow access in your browser or choose an image.' : 'The camera could not be opened. Choose an image or try again.';
-        } finally { open.disabled = false; }
-    });
-    snapshot.addEventListener('click', () => {
-        const hasDimensions = video.videoWidth && video.videoHeight;
-        if (!stream || !hasDimensions) { status.textContent = 'The camera is still starting. Please try again.'; return; }
-        const request = cameraRequest;
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
-        const context = canvas.getContext('2d');
-        if (!context) { status.textContent = 'The photo could not be captured. Choose an image instead.'; return; }
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        snapshot.disabled = true;
-        canvas.toBlob(blob => {
-            snapshot.disabled = false;
-            if (request !== cameraRequest) return;
-            if (!blob) { status.textContent = 'The photo could not be captured. Please try again.'; return; }
-            stopCamera(); showImage(blob);
-        }, 'image/jpeg', 0.9);
-    });
-    cancel.addEventListener('click', () => { stopCamera(); status.textContent = images[side] ? `${side === 'front' ? 'Front' : 'Back'} image selected.` : `Add the ${side} of your ID.`; });
-    input.addEventListener('click', stopCamera);
     input.addEventListener('change', () => {
         const file = input.files[0];
         if (!file) return;
@@ -197,9 +132,12 @@
         if (!['image/jpeg', 'image/png'].includes(file.type) || !validSize) { clearSide(side); status.hidden = false; status.textContent = 'Choose a JPG or PNG image up to 5 MB.'; return; }
         showImage(file);
     });
-    remove.addEventListener('click', () => { stopCamera(); clearSide(side); status.hidden = false; status.textContent = `${side === 'front' ? 'Front' : 'Back'} image removed.`; });
+    remove.addEventListener('click', () => {
+        clearSide(side);
+        status.hidden = false;
+        status.textContent = `${side === 'front' ? 'Front' : 'Back'} image removed.`;
+    });
     type?.addEventListener('change', () => {
-        stopCamera();
         clearSide('front');
         clearSide('back');
         profile = profiles[type.value] || null;
@@ -214,6 +152,5 @@
         setSide('front');
         updateSummary();
     });
-    document.querySelectorAll('[data-next-step]').forEach(button => button.addEventListener('click', () => { if (button.dataset.nextStep !== '1') stopCamera(); }));
-    window.addEventListener('pagehide', () => { stopCamera(); clearSide('front'); clearSide('back'); });
+    window.addEventListener('pagehide', () => { clearSide('front'); clearSide('back'); });
 })();

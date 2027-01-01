@@ -9,19 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectRecordPolicy::class)]
 class ProjectInput extends Model
 {
     use HasUuids, ScopesProjectRecords;
-
-    protected const PROJECT_RELATION = 'project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Secretary;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
 
     public $timestamps = false;
 
@@ -63,21 +56,26 @@ class ProjectInput extends Model
 
     public function receipts(): HasMany
     {
-        return $this->hasMany(ProjectInputReceipt::class, 'input_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInputReceipt::class, 'input_id')->visibleTo(Auth::user());
     }
 
     public function stockings(): HasMany
     {
-        return $this->hasMany(ProjectStocking::class, 'input_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectStocking::class, 'input_id')->visibleTo(Auth::user());
     }
 
     public function expense(): HasOne
     {
-        return $this->hasOne(ProjectExpense::class, 'input_id')->visibleTo(auth()->user());
+        return $this->hasOne(ProjectExpense::class, 'input_id')->visibleTo(Auth::user());
     }
 
     public function issues(): HasMany
     {
         return $this->hasMany(ProjectIssue::class, 'input_id');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', AssociationPosition::Secretary, adminOnly: false, staffOnly: false);
     }
 }

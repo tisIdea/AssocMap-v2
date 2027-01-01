@@ -13,12 +13,6 @@ class TrainingAttendance extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'training.project';
-
-    protected const STAFF_ONLY = true;
-    protected const ADMIN_ONLY = false;
-    protected const MEMBER_POSITION = null;
-
     public $timestamps = false;
 
     protected $fillable = [];
@@ -43,5 +37,10 @@ class TrainingAttendance extends Model
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('training.project', null, adminOnly: false, staffOnly: true);
     }
 }

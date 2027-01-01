@@ -202,6 +202,50 @@ trait AuditReportingScenarios
         }
     }
 
+    public function test_phase7g_report_charts_only_show_recorded_values_and_reject_the_removed_tab(): void
+    {
+        [$project, , $treasurer] = $this->financeHarvest('15.125');
+        $query = '?project='.$project->id;
+        $page = $this->actingAs($this->fo)->get('/field-officer/reports'.$query)->assertOk()
+            ->assertSee('Harvest by period')->assertSee('15.125')->assertSee('Verified amounts by period (PHP)')
+            ->assertSee('rp-ring')->assertSee('Current issue status')
+            ->assertDontSee('Predictive analytics')->assertDontSee('Forecasts')->assertDontSee('Projected totals');
+        self::assertSame(['harvest', 'finance'], array_keys($page->viewData('charts')));
+        self::assertSame('Verified sales', $page->viewData('charts')['finance']['columns']['revenue'][0]);
+        $this->getJson('/field-officer/reports'.$query.'&tab=forecasts')->assertUnprocessable()->assertJsonValidationErrors('tab');
+
+        $member = $this->actingAs($this->secretary)->get('/member/reports'.$query)->assertOk()
+            ->assertSee('15.125')->assertDontSee('Verified amounts by period (PHP)')->assertDontSee('Verified expenses');
+        self::assertArrayNotHasKey('finance', $member->viewData('charts'));
+        $this->actingAs($treasurer)->get('/member/reports'.$query)->assertOk()->assertSee('Verified amounts by period (PHP)');
+        $this->actingAs($this->otherSecretary)->get('/member/reports'.$query)->assertNotFound();
+        $this->actingAs($this->formerFo)->get('/field-officer/reports'.$query)->assertNotFound();
+    }
+
+    public function test_phase7g_report_dashboard_and_timeline_search_stay_scoped(): void
+    {
+        [$project, , $treasurer, $harvest] = $this->financeHarvest('125.125');
+        $sales = $this->financeHarvestUrl($project, $harvest).'/sales';
+        $id = $this->actingAs($treasurer)->postJson($sales, $this->salePayload('10'))->assertCreated()->json('id');
+        $this->actingAs($this->fo)->postJson($this->financeUrl($project)."/sales/$id/review", $this->reviewPayload($id))->assertNoContent();
+        $url = '/field-officer/reports?project='.$project->id;
+        $this->actingAs($this->fo)->get($url)->assertOk()
+            ->assertSee('Project overview')->assertSee('Delivery accomplishment')
+            ->assertSee('Verified amounts by period (PHP)')->assertSee('Commodity performance')
+            ->assertSee('125.125')->assertSee('data-chart="bar"', false)->assertSee('data-chart="line"', false);
+        $events = $this->get($url.'&tab=timeline&q=harvest')->assertOk()
+            ->assertSee('Search timeline')->viewData('dashboard')['timeline']['rows'];
+        self::assertSame(['Harvest recorded'], array_column($events, 'event'));
+        $empty = $this->get($url.'&tab=timeline&q=unknown-event')->assertOk();
+        self::assertSame([], $empty->viewData('dashboard')['timeline']['rows']);
+        self::assertNotEmpty($empty->viewData('events')['rows']);
+        $this->getJson($url.'&tab=timeline&q='.str_repeat('a', 101))->assertUnprocessable();
+        $this->actingAs($this->secretary)->get('/member/reports?project='.$project->id)->assertOk()
+            ->assertSee('Delivery accomplishment')->assertDontSee('Verified amounts by period (PHP)')
+            ->assertDontSee('Reports &amp; exports', false);
+        $this->actingAs($this->otherSecretary)->get('/member/reports?tab=timeline&q=harvest&project='.$project->id)->assertNotFound();
+    }
+
     public function test_phase7g_scoped_reporting_uses_effective_rows_and_verified_amounts(): void
     {
         [$project,$cycle,$treasurer,$harvest] = $this->financeHarvest();

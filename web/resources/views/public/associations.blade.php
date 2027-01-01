@@ -30,7 +30,10 @@
                         @forelse ($associations as $association)
                             <article class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#c3c6d0] bg-white">
                                 <div class="grid h-32 place-items-center bg-slate-100 text-slate-400" aria-hidden="true">
-                                    @if ($association->cover_id)
+                                    @if ($coverAvailability[$association->id] !== false)
+                                        <img class="h-32 w-full object-cover" loading="lazy" alt=""
+                                            src="{{ route('public.associations.cover', [$association, 'card' => 1, 'project' => $association->cover_id ? 1 : null]) }}">
+                                    @elseif ($association->cover_id)
                                         <img class="h-32 w-full object-cover" loading="lazy" src="{{ route('public.map.photo', $association->cover_id) }}" alt="">
                                     @else
                                         <x-icon name="map-pin-outline" class="size-10" />

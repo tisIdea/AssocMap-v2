@@ -1,5 +1,5 @@
 const tones = {
-    actual: '#145a7d', target: '#48837c', forecast: '#7562ad', dry: '#428267', expense: '#ab621a',
+    actual: '#145a7d', target: '#48837c', fresh: '#327954', dry: '#ab621a', expense: '#ab621a',
 };
 
 function sizeCanvas(canvas) {
@@ -38,7 +38,7 @@ function plotVertical(ctx, width, height, rows, series, line) {
     const usableWidth = width - left - right;
     const usableHeight = bottom - top;
     const maximum = Math.max(1, ...rows.flatMap(row => row.values.filter(value => value !== null)));
-    const intervals = series.length === 1 ? Math.min(4, maximum) : 4;
+    const intervals = !line && series.length === 1 ? Math.min(4, maximum) : 4;
     const maximumRounded = Math.ceil(maximum / intervals) * intervals;
     const step = usableWidth / Math.max(rows.length, 1);
     const x = index => left + step * (index + 0.5);
@@ -59,7 +59,7 @@ function plotVertical(ctx, width, height, rows, series, line) {
     });
     series.forEach((tone, seriesIndex) => {
         const color = tones[tone] || tones.actual;
-        const dashed = tone === 'target' || tone === 'forecast';
+        const dashed = tone === 'target';
         if (line) {
             ctx.strokeStyle = color; ctx.lineWidth = 2;
             ctx.setLineDash(dashed ? [5, 4] : []);
@@ -85,8 +85,8 @@ function plotVertical(ctx, width, height, rows, series, line) {
                     ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([4, 2]);
                     ctx.strokeRect(start + 1, bottom - barHeight, Math.max(1, barWidth - 2), barHeight); ctx.setLineDash([]);
                 } else { ctx.fillStyle = color; ctx.fillRect(start + 1, bottom - barHeight, Math.max(1, barWidth - 2), barHeight); }
-                if (series.length === 1 && step >= 42) {
-                    ctx.fillText(String(value), x(index), y(value) - 6);
+                if (series.length === 1 && step >= 54) {
+                    ctx.fillText(shortNumber(value), x(index), y(value) - 6, step - 4);
                 }
             });
         }
@@ -138,17 +138,138 @@ if ('ResizeObserver' in window) {
         if (!canvas.getContext('2d')) return;
         canvas.hidden = false;
         chart.querySelector('details').open = false;
+        inspectChart(chart, canvas);
         observer.observe(chart);
     });
 }
-window.addEventListener('pageshow', () => {
-    const form = document.querySelector('[data-report-filters]');
-    if (form) {
-        form.removeAttribute('aria-busy');
-        form.querySelector('button').textContent = 'Apply filters';
+function inspectChart(chart, canvas) {
+    const table = chart.querySelector('[data-chart-table]');
+    const tip = chart.querySelector('.rp-tip');
+    const labels = Array.from(table.querySelectorAll('[data-series]'), cell => cell.textContent.trim());
+    const rows = table.tBodies[0].rows;
+    let current = -1;
+    const hide = () => { tip.hidden = true; };
+    function show(index) {
+        const cells = Array.from(rows[index].cells, cell => cell.textContent.trim());
+        current = index;
+        tip.textContent = [cells[0], ...labels.map((label, i) => label + ' · ' + cells[i + 1])].join('\n');
+        tip.hidden = false;
+        const x = 44 + (index + .5) * (canvas.clientWidth - 56) / rows.length;
+        tip.style.left = Math.max(0, Math.min(x - tip.offsetWidth / 2, canvas.clientWidth - tip.offsetWidth)) + 'px';
     }
-});
-document.querySelector('[data-report-filters]')?.addEventListener('submit', event => {
-    event.currentTarget.setAttribute('aria-busy', 'true');
-    event.currentTarget.querySelector('button').textContent = 'Loading...';
+    function point(event) {
+        const bounds = canvas.getBoundingClientRect();
+        const position = (event.clientX - bounds.left - 44) / (bounds.width - 56);
+        const index = Math.max(0, Math.min(rows.length - 1, Math.floor(position * rows.length)));
+        if (tip.hidden || current !== index) show(index);
+    }
+    canvas.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') point(event); });
+    canvas.addEventListener('pointerdown', point);
+    canvas.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') hide(); });
+    canvas.addEventListener('blur', hide);
+    canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) show(Math.max(0, current)); });
+    canvas.addEventListener('keydown', event => {
+        if (event.key === 'Escape') return hide();
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = current + (event.key === 'ArrowLeft' ? -1 : 1);
+        show(({ Home: 0, End: rows.length - 1 })[event.key] ?? Math.max(0, Math.min(rows.length - 1, next)));
+    });
+    document.addEventListener('pointerdown', event => { if (event.target !== canvas) hide(); });
+}
+
+function setupFilters(form) {
+    const dialog = document.querySelector('.rp-dialog');
+    if (!dialog?.showModal) return;
+    const content = dialog.querySelector('[data-dialog-content]');
+    const title = dialog.querySelector('h2');
+    dialog.querySelector('[data-dismiss]').addEventListener('click', () => dialog.close());
+    const secondary = form.querySelector('.rp-filters');
+    const fields = secondary.querySelector('.rp-secondary');
+    secondary.querySelector('summary').addEventListener('click', event => {
+        if (!window.matchMedia('(max-width: 55rem)').matches || secondary.open) return;
+        event.preventDefault();
+        title.textContent = 'Filters';
+        const inputs = Array.from(fields.querySelectorAll('select, input'));
+        const before = inputs.map(input => input.value);
+        const apply = document.createElement('button');
+        apply.className = 'workspace-button';
+        apply.textContent = 'Apply filters';
+        apply.type = 'button';
+        apply.addEventListener('click', () => {
+            if (inputs.every(input => input.reportValidity())) dialog.close('apply');
+        });
+        content.replaceChildren(fields, apply);
+        dialog.returnValue = '';
+        dialog.addEventListener('close', () => {
+            secondary.append(fields);
+            if (dialog.returnValue === 'apply') form.requestSubmit();
+            else inputs.forEach((input, index) => { input.value = before[index]; });
+        }, { once: true });
+        dialog.showModal();
+        inputs[0].focus();
+    });
+
+    form.querySelectorAll('[data-find]').forEach(button => {
+        button.hidden = false;
+        const select = button.parentElement.querySelector('select');
+        const choices = Array.from(select.options);
+        button.addEventListener('click', () => {
+            title.textContent = button.getAttribute('aria-label');
+            const input = document.createElement('input');
+            input.type = 'search';
+            input.placeholder = title.textContent;
+            input.setAttribute('aria-label', title.textContent);
+            const list = document.createElement('div');
+            list.className = 'rp-results';
+            const status = document.createElement('p');
+            status.className = 'rp-hint';
+            status.setAttribute('role', 'status');
+            function render() {
+                const term = input.value.trim().toLowerCase();
+                const matches = choices.filter(option => option.text.toLowerCase().includes(term));
+                list.replaceChildren();
+                status.textContent = !matches.length ? 'No matches. Try another name.'
+                    : matches.length > 50 ? 'Showing the first 50 results. Type more to narrow the list.' : '';
+                for (const option of matches.slice(0, 50)) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.textContent = option.text;
+                    if (option.selected) item.setAttribute('aria-current', 'true');
+                    item.addEventListener('click', () => {
+                        select.value = option.value;
+                        dialog.close();
+                    });
+                    list.append(item);
+                }
+            }
+            input.addEventListener('input', render);
+            input.addEventListener('keydown', event => {
+                if (event.key === 'ArrowDown') { event.preventDefault(); list.firstElementChild?.focus(); }
+                if (event.key === 'Enter' && !event.isComposing) {
+                    event.preventDefault();
+                    list.firstElementChild?.click();
+                }
+            });
+            content.replaceChildren(input, status, list);
+            render();
+            dialog.showModal();
+            input.focus();
+        });
+    });
+}
+
+const filters = document.querySelector('[data-report-filters]');
+if (filters) setupFilters(filters);
+document.querySelectorAll('[data-rp-submit]').forEach(form => {
+    const submit = form.querySelector('[type=submit]');
+    const label = submit.textContent;
+    form.addEventListener('submit', () => {
+        form.setAttribute('aria-busy', 'true');
+        submit.textContent = 'Loading…';
+    });
+    window.addEventListener('pageshow', () => {
+        form.removeAttribute('aria-busy');
+        submit.textContent = label;
+    });
 });

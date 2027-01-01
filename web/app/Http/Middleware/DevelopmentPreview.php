@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use Closure;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,16 +33,22 @@ class DevelopmentPreview
                 return redirect()->route('admin')->with('status', 'Test action completed. No changes were saved.');
             }
             abort_unless($request->isMethodSafe() || $request->routeIs('admin.associations.preview'), 403, 'Changes are unavailable in development preview.');
-            if ($request->routeIs('admin') && ! Auth::guard('web')->check()) {
+            if (! $request->routeIs('admin')) {
+                return $next($request);
+            }
+
+            /** @var SessionGuard $guard */
+            $guard = Auth::guard('web');
+            if (! $guard->check()) {
                 $preview = new User;
                 $preview->forceFill(['first_name' => 'Administrator', 'staff_role' => 'system_admin', 'is_active' => true]);
                 $request->attributes->set(self::class, $preview);
-                Auth::guard('web')->setUser($preview);
+                $guard->setUser($preview);
 
                 try {
                     return $next($request);
                 } finally {
-                    Auth::guard('web')->forgetUser();
+                    $guard->forgetUser();
                 }
             }
         }

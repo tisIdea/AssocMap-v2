@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Tests\Support\MembershipEmailFixture;
 
 trait CriticalAccountScenarios
 {
@@ -70,6 +71,7 @@ trait CriticalAccountScenarios
         $this->assertGuest();
         $this->assertNull($member->fresh()->user_id);
         $this->post(route('account.signup.store'), $identity)->assertSessionHasNoErrors();
+        $this->withSession(MembershipEmailFixture::replacement('pending@example.test'));
         $this->post(route('account.signup.manual'), ['email' => 'pending@example.test'] + $credentials)
             ->assertRedirect(route('account.login'))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('membership_activations', ['membership_id' => $member->id, 'stage' => 'manual', 'pending_approval' => true]);

@@ -62,16 +62,13 @@
 .project-training-filters input[type="search"] { width: 100%; padding-left: 2.15rem; font-size: .94rem; }
 .project-training-filters .workspace-button { margin: 0; }
 .project-training-results { overflow: clip; }
-.project-training-results table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; font-size: .9rem; }
-.project-training-results :is(th, td) { padding: .8rem 1rem; border-bottom: 1px solid var(--workspace-line); text-align: left; }
-.project-training-results thead, .project-training-results footer { background: #f6f6f3; }
-.project-training-results thead th { text-transform: uppercase; font-size: .76rem; letter-spacing: .025em; }
+.project-training-results table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+.project-training-results footer { background: #f6f6f3; }
 .project-training-results th:first-child { width: 31%; }
 .project-training-results th:nth-child(2) { width: 24%; }
 .project-training-results th:nth-child(4) { width: 7.8rem; }
 .project-training-results :is(th, td):last-child { text-align: right; width: 10rem; }
 .project-training-results tbody tr { position: relative; }
-.project-training-results tbody tr:is(:hover, :focus-within) { background: #f1f8fc; }
 .project-training-link::after { position: absolute; inset: 0; content: ""; }
 .project-training-results footer { padding: .7rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }
 .project-training-results .admin-record-pagination { margin: 0; }

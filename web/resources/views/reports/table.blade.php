@@ -29,6 +29,8 @@
                             @foreach ($table['columns'] as $key => $label)
                                 @if ($loop->first)
                                     <th scope="row">{{ $row[$key] ?? 'Unavailable' }}</th>
+                                @elseif ($tab === 'actions' && $key === 'action')
+                                    <td data-label="{{ $label }}"><a href="{{ $detail($row['source'], ['project' => $row['project_id']]) }}">{{ $row['action'] }}</a></td>
                                 @else
                                     <td data-label="{{ $label }}" @class(['rp-number' => in_array($key, $numeric, true)])>
                                         <span>{{ $row[$key] ?? (in_array($key, $optional, true) ? '—' : 'Unavailable') }}</span>

@@ -13,14 +13,6 @@ class ProjectStocking extends Model
 {
     use HasUuids, ScopesProjectRecords;
 
-    protected const PROJECT_RELATION = 'project';
-
-    protected const MEMBER_POSITION = AssociationPosition::Treasurer;
-
-    protected const ADMIN_ONLY = false;
-
-    protected const STAFF_ONLY = false;
-
     public $timestamps = false;
 
     protected $fillable = ['stocked_on', 'stocked_count', 'quantity_used', 'notes'];
@@ -60,5 +52,10 @@ class ProjectStocking extends Model
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    protected static function projectRecordVisibility(): ProjectRecordVisibility
+    {
+        return new ProjectRecordVisibility('project', AssociationPosition::Treasurer, adminOnly: false, staffOnly: false);
     }
 }

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 #[UsePolicy(ProjectApprovalDocumentPolicy::class)]
 class ProjectApprovalDocument extends Model
@@ -36,12 +37,12 @@ class ProjectApprovalDocument extends Model
 
     public function originalProjects(): HasMany
     {
-        return $this->hasMany(Project::class, 'approval_document_id')->visibleTo(auth()->user());
+        return $this->hasMany(Project::class, 'approval_document_id')->visibleTo(Auth::user());
     }
 
     public function provisions(): HasMany
     {
-        return $this->hasMany(ProjectInput::class, 'approval_document_id')->visibleTo(auth()->user());
+        return $this->hasMany(ProjectInput::class, 'approval_document_id')->visibleTo(Auth::user());
     }
 
     public function scopeVisibleTo(Builder $query, ?User $user): void

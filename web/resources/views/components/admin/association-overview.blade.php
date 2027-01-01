@@ -57,4 +57,5 @@
         <div class="admin-association-mobile-fact"><dt>Project setup</dt><dd><a href="{{ $projectCreateUrl }}">Register project</a></dd></div>
     </dl>
     {{ $slot }}
+    <x-association-cover :association="$association" editable />
 </section>
