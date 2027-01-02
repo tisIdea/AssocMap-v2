@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', 'Track Your Application · AssocMap')
+@section('title', 'Track Your Application Â· AssocMap')
 @push('styles') @vite('resources/css/membership-flow.css') @endpush
 
 @section('content')
@@ -30,7 +30,20 @@
                 <div class="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center"><div class="min-w-0"><p class="text-xs font-bold uppercase tracking-widest text-[#125db2]">Application record</p><h1 id="tracking-summary-heading" data-tracking-association tabindex="-1" class="mt-2 break-words text-2xl font-bold text-[#00274e]"></h1></div><span class="inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-[#0f3d6e]"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span data-tracking-status></span></span></div>
                 <dl class="mt-5 grid gap-4 sm:grid-cols-2"><div><dt class="text-xs font-semibold text-slate-600">Tracking number</dt><dd data-tracking-number class="mt-1 break-all font-mono text-sm font-semibold text-[#00274e]"></dd></div><div><dt class="text-xs font-semibold text-slate-600">Date and time submitted</dt><dd data-tracking-submitted class="mt-1 text-sm text-slate-800"></dd></div></dl>
             </section>
-            <div class="grid items-start gap-6 lg:grid-cols-12">
+                        <section data-qr-tracking data-meetings-url="{{ route('public.tracking.meetings') }}" data-issue-url="{{ route('public.tracking.qr') }}" data-reset-url="{{ route('public.tracking.reset') }}" class="rounded-xl border border-[#dce3ef] bg-white p-4 space-y-3">
+                <h2 class="text-lg font-semibold text-[#00274e]">Meeting attendance</h2>
+                <p data-progress class="text-sm"></p>
+                <button type="button" data-refresh class="text-sm font-semibold text-blue-700 underline min-h-11">Refresh meeting information</button>
+                <ul data-meetings class="divide-y divide-slate-200"></ul>
+                <div data-display hidden class="space-y-2">
+                    <p data-title class="font-semibold"></p>
+                    <canvas data-qr aria-label="Personal attendance QR code" class="mx-auto max-w-full"></canvas>
+                    <p data-countdown class="text-center text-sm"></p>
+                    <button type="button" data-stop class="text-sm underline">Close QR</button>
+                </div>
+                <p data-status role="status" aria-live="polite" class="text-sm"></p>
+            </section>
+<div class="grid items-start gap-6 lg:grid-cols-12">
                 <section aria-labelledby="tracking-timeline-heading" class="rounded-xl border border-[#dce3ef] bg-white p-6 shadow-sm lg:col-span-5">
                     <div class="flex items-center gap-3 border-b border-slate-200 pb-4"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-[#125db2]" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg><h2 id="tracking-timeline-heading" class="text-lg font-bold text-[#00274e]">Application timeline</h2></div>
                     <ol data-tracking-timeline class="mt-5 space-y-5"></ol>
@@ -52,4 +65,5 @@
 </div>
 @if (config('app.env') === 'local')<script src="{{ asset('js/development-application-preview.js') }}" defer></script>@endif
 <script src="{{ asset('js/membership-tracking.js') }}" defer></script>
+@vite('resources/js/qr-tracking.js')
 @endsection

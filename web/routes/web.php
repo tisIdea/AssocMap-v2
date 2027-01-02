@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\AccountLoginHistoryController;
 use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AdminAreaController;
-use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminAssociationController;
+use App\Http\Controllers\AdminAuditExportController;
+use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProjectController;
+use App\Http\Controllers\AdminProjectHistoryController;
 use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\AssociationDiscoveryController;
 use App\Http\Controllers\AssociationEstablishmentController;
@@ -23,8 +26,9 @@ use App\Http\Controllers\ProjectActivityController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\ProjectPhotoController;
 use App\Http\Controllers\ProjectSiteController;
-use App\Http\Controllers\ReportingPreviewController;
 use App\Http\Controllers\PublicMembershipApplicationController;
+use App\Http\Controllers\QrAttendanceController;
+use App\Http\Controllers\ReportingPreviewController;
 use App\Http\Middleware\DevelopmentPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -44,7 +48,10 @@ Route::get('/application/project-photos/{photo}', [ProjectPhotoController::class
 Route::get('/application/preview', [AssociationDiscoveryController::class, 'preview'])->name('public.application.preview');
 Route::post('/application', [PublicMembershipApplicationController::class, 'store'])->middleware('throttle:5,1')->name('public.application.store');
 Route::get('/track-application', fn () => response()->view('public.application-tracking')->header('Cache-Control', 'no-store, private'))->name('public.application.tracking');
-Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->middleware('throttle:5,1')->name('public.application.tracking.lookup');
+Route::post('/track-application', [MembershipTrackingController::class, 'lookup'])->middleware('throttle:5,1')->block(10, 10)->name('public.application.tracking.lookup');
+Route::post('/track-application/meetings', [QrAttendanceController::class, 'tracking'])->middleware('throttle:20,1')->block(10, 10)->name('public.tracking.meetings');
+Route::post('/track-application/qr', [QrAttendanceController::class, 'issue'])->middleware('throttle:600,1')->block(10, 10)->name('public.tracking.qr');
+Route::post('/track-application/reset', [QrAttendanceController::class, 'reset'])->middleware('throttle:10,1')->block(10, 10)->name('public.tracking.reset');
 Route::view('/privacy-notice', 'public.policy', ['policy' => 'privacy'])->name('public.privacy');
 Route::view('/terms-of-use', 'public.policy', ['policy' => 'terms'])->name('public.terms');
 Route::post('/_development/testing', function (Request $request) {
@@ -106,15 +113,15 @@ Route::post('/account/email-change/{side}/{token}', [AccountSecurityController::
 // Global audit data requires a real authenticated administrator, including during local previews.
 Route::middleware(['auth:web', 'system-admin'])->prefix('admin/audit-logs')->name('admin.audit-logs.')->group(function () {
     Route::get('/', [AdminAuditLogController::class, 'index'])->name('index');
-    Route::get('/export', \App\Http\Controllers\AdminAuditExportController::class)->middleware('throttle:10,1')->name('export');
+    Route::get('/export', AdminAuditExportController::class)->middleware('throttle:10,1')->name('export');
     // The printable report shares the CSV controller and administrator checks.
-    Route::get('/export/print', \App\Http\Controllers\AdminAuditExportController::class)->middleware('throttle:10,1')->name('export.print');
+    Route::get('/export/print', AdminAuditExportController::class)->middleware('throttle:10,1')->name('export.print');
     Route::get('/{id}', [AdminAuditLogController::class, 'show'])->whereUuid('id')->name('show');
 });
 
 Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(function () {
     // Record history follows the same administrator authorization as project details.
-    Route::get('/admin/projects/{project}/history', \App\Http\Controllers\AdminProjectHistoryController::class)->whereNumber('project')->name('admin.projects.history');
+    Route::get('/admin/projects/{project}/history', AdminProjectHistoryController::class)->whereNumber('project')->name('admin.projects.history');
     Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
     Route::get('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'index'])->name('admin.invitations.index');
     Route::post('/admin/field-officer-invitations', [FieldOfficerInvitationController::class, 'store'])->middleware('throttle:10,1')->name('admin.invitations.store');
@@ -143,7 +150,7 @@ Route::middleware(['development-preview', 'auth:web', 'system-admin'])->group(fu
     Route::get('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'editPresident'])->name('admin.associations.president.edit');
     Route::patch('/admin/associations/{association}/president', [AssociationEstablishmentController::class, 'updatePresident'])->name('admin.associations.president.update');
     Route::patch('/admin/associations/{association}/description', [AdminAssociationController::class, 'updateDescription'])->whereNumber('association')->name('admin.associations.description.update');
-    Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->whereNumber('association')->name('admin.associations.show');
+    Route::get('/admin/associations/{association}', [AdminAssociationController::class, 'show'])->where('association', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('admin.associations.show');
 
     Route::get('/admin/projects', [AdminProjectController::class, 'index'])->name('admin.projects.index');
     Route::get('/admin/projects/create', [AdminProjectController::class, 'create'])->name('admin.projects.create');
@@ -210,7 +217,7 @@ Route::middleware('auth:web')->prefix('/projects/{project}')
 
 Route::middleware('auth:web')->group(function () {
     // Login history is always scoped to the signed-in account.
-    Route::get('/account/login-history', \App\Http\Controllers\AccountLoginHistoryController::class)->name('account.login-history');
+    Route::get('/account/login-history', AccountLoginHistoryController::class)->name('account.login-history');
     Route::get('/gis', [GisWorkspaceController::class, 'show'])->name('gis.index');
     Route::get('/gis/locations/{site}', [GisWorkspaceController::class, 'show'])->whereNumber('site')->name('gis.locations.show');
     Route::get('/account/security', [AccountSecurityController::class, 'edit'])->name('account.security');
@@ -219,14 +226,20 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/account/security/email', [AccountSecurityController::class, 'requestEmailChange'])
         ->middleware('throttle:5,1,account-email-change')->name('account.email.request');
     Route::get('/member', [MemberWorkspaceController::class, 'index'])->name('member.index');
-    Route::prefix('/member/associations/{association}')->whereNumber('association')->group(function () {
+    Route::prefix('/member/associations/{association}')->where(['association' => '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'])->group(function () {
         Route::get('/activities', [MemberWorkspaceController::class, 'activities'])->name('member.activities');
         Route::get('/meetings', [AssociationMeetingController::class, 'index'])->name('member.meetings');
         Route::post('/meetings', [AssociationMeetingController::class, 'schedule'])->name('member.meetings.schedule');
         Route::put('/meetings/{meeting}/attendance', [AssociationMeetingController::class, 'attendance'])
-            ->whereNumber('meeting')->name('member.meetings.attendance');
+            ->where('meeting', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('member.meetings.attendance');
         Route::patch('/meetings/{meeting}', [AssociationMeetingController::class, 'decide'])
-            ->whereNumber('meeting')->name('member.meetings.decide');
+            ->where('meeting', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('member.meetings.decide');
+        Route::prefix('/meetings/{meeting}/qr')->where(['meeting' => '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'])->middleware('throttle:60,1')->group(function () {
+            Route::post('/open', [QrAttendanceController::class, 'open'])->name('member.meetings.qr.open');
+            Route::post('/scan', [QrAttendanceController::class, 'scan'])->name('member.meetings.qr.scan');
+            Route::post('/confirm', [QrAttendanceController::class, 'confirm'])->name('member.meetings.qr.confirm');
+            Route::post('/summary', [QrAttendanceController::class, 'summary'])->name('member.meetings.qr.summary');
+        });
     });
     Route::get('/member/projects/{project}/training-attendance', [ProjectActivityController::class, 'trainingAttendance'])
         ->whereNumber('project')->name('member.training-attendance');
@@ -236,22 +249,22 @@ Route::middleware('auth:web')->group(function () {
         ->whereNumber('project')->name('member.projects.issues.log');
     Route::patch('/member/projects/{project}/issue-reports/{report}', [ProjectActivityController::class, 'reviewIssue'])
         ->whereNumber(['project', 'report'])->name('member.projects.issues.review');
-    Route::get('/member/associations/{association}', [MemberWorkspaceController::class, 'show'])->whereNumber('association')->name('member.associations.show');
+    Route::get('/member/associations/{association}', [MemberWorkspaceController::class, 'show'])->where('association', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('member.associations.show');
     Route::get('/field-officer', [FieldOfficerWorkspaceController::class, 'index'])->name('field-officer.index');
     Route::get('/field-officer/projects/{project}', [FieldOfficerWorkspaceController::class, 'show'])
         ->whereNumber('project')->name('field-officer.projects.show');
     Route::get('/associations/{association}/membership-applications', [MembershipApplicationController::class, 'index'])
-        ->whereNumber('association')->name('membership-applications.index');
+        ->where('association', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('membership-applications.index');
     Route::patch('/member/associations/{association}/membership-applications', [MembershipApplicationController::class, 'setOpen'])
-        ->whereNumber('association')->name('membership-applications.open');
+        ->where('association', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('membership-applications.open');
     Route::post('/field-officer/membership-applications/{application}/verify', [MembershipApplicationController::class, 'verify'])
-        ->whereNumber('application')->name('membership-applications.verify');
+        ->where('application', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('membership-applications.verify');
     Route::get('/field-officer/membership-applications/{application}', [MembershipApplicationController::class, 'review'])
-        ->whereNumber('application')->name('membership-applications.review');
+        ->where('application', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('membership-applications.review');
     Route::get('/field-officer/membership-applications/{application}/documents/{document}', [MembershipApplicationController::class, 'document'])
         ->whereNumber(['application', 'document'])->name('membership-applications.document');
     Route::post('/member/membership-applications/{application}/decision', [MembershipApplicationController::class, 'decide'])
-        ->whereNumber('application')->name('membership-applications.decide');
+        ->where('application', '(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')->name('membership-applications.decide');
     Route::post('/member/projects/{project}/issues', [ProjectActivityController::class, 'reportIssue'])
         ->whereNumber('project')->name('member.projects.issues.store');
 });

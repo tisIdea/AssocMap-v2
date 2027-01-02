@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(AuthenticatesRequests::class, DevelopmentPreview::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['tracking_number', 'token', 'receipt']);
         // Record bounded workflow failures before the existing response renderers handle them.
         $exceptions->render(WorkflowAuditFailure::render(...));
         $exceptions->report(WorkflowAuditFailure::report(...));

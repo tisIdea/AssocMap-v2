@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class AssociationMeetingController extends Controller
@@ -37,11 +38,21 @@ class AssociationMeetingController extends Controller
             $secretaryRecordedPresent = false;
             $submittedBy = $finalizedBy = null;
             if ($request->filled('meeting')) {
-                $id = $request->validate(['meeting' => ['integer', 'min:1']])['meeting'];
+                $id = $request->validate(['meeting' => ['required', 'regex:/\A(?:[0-9]+|[0-9a-fA-F-]{36})\z/']])['meeting'];
                 $selected = DB::table('association_meetings')->where('association_id', $association->id)->where('id', $id)->firstOrFail();
                 [$eligibleMembers, $eligibleApplicants] = $workflow->attendeeQueries($selected);
-                $attendance = DB::table('meeting_attendance')->where('meeting_id', $selected->id)->get(['membership_id', 'application_id', 'present']);
-                $attendanceLocked = $selected->attendance_submitted_at !== null || $attendance->isNotEmpty();
+                $qrSession = DB::table('qr_attendance_sessions')->where('meeting_id', $selected->id)->first();
+                $attendance = DB::table('meeting_attendance')->where('meeting_id', $selected->id)->get()->map(function ($entry) {
+                    $entry->present ??= true;
+
+                    return $entry;
+                });
+                if ($qrSession?->closed_at && ! Schema::hasColumn('meeting_attendance', 'present')) {
+                    $attendance = DB::table('qr_attendance_roster')->where('session_id', $qrSession->id)->get()->map(function ($row) {
+                        return (object) ['application_id' => $row->application_id, 'membership_id' => null, 'present' => (bool) $row->checked_in_at];
+                    });
+                }
+                $attendanceLocked = ($selected->attendance_submitted_at ?? null) !== null || $attendance->isNotEmpty() || (bool) $qrSession?->closed_at;
                 $secretaryRecordedPresent = $attendance->whereIn('membership_id', $workflow->secretaryIdsAtMeeting($selected))
                     ->contains(fn ($entry) => (bool) $entry->present);
                 $memberRows = $attendance->pluck('membership_id')->filter();
@@ -54,11 +65,13 @@ class AssociationMeetingController extends Controller
                 }
                 $attendanceLate = $workflow->attendanceIsLate($selected);
                 $meetingStarted = $workflow->meetingHasStarted($selected);
-                $submittedBy = DB::table('users')->where('id', $selected->attendance_submitted_by)->first(['first_name', 'last_name']);
+                $submittedBy = DB::table('users')->where('id', $selected->attendance_submitted_by ?? $qrSession?->closed_by)->first(['first_name', 'last_name']);
                 $finalizedBy = DB::table('users')->where('id', $selected->finalized_by)->first(['first_name', 'last_name']);
             }
 
-            return compact('association', 'meetings', 'selected', 'members', 'applicants', 'attendance',
+            $qrSession ??= null;
+
+            return compact('association', 'meetings', 'selected', 'members', 'applicants', 'attendance', 'qrSession',
                 'canSchedule', 'canRecordAttendance', 'canSubstitute', 'isAdmin', 'attendanceLocked', 'attendanceLate', 'meetingStarted',
                 'submittedBy', 'finalizedBy', 'secretaryRecordedPresent');
         }, 3);

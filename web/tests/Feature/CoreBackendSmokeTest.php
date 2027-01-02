@@ -223,10 +223,8 @@ class CoreBackendSmokeTest extends AssociationTestCase
                 'title' => 'Qualifying meeting', 'starts_at' => $start, 'qualifies_for_membership' => true,
             ])->assertCreated()->json('id');
             $this->travelTo(Carbon::parse($start, 'Asia/Manila')->addHour());
-            $this->actingAs($secretary)->putJson("$meetings/$meeting/attendance", [
-                'members' => [$presidentMember => 'absent', $secretaryMember => 'present'],
-                'applicants' => [$application->id => 'present'],
-            ])->assertNoContent();
+            $this->confirmQrRoster($secretary, $association->id, $meeting, [$application->id]);
+            $this->actingAs($secretary);
             $this->patchJson("$meetings/$meeting", ['status' => 'finalized'])->assertNoContent();
         }
         $this->actingAs($president)->postJson("/member/membership-applications/{$application->id}/decision", ['decision' => 'approved'])->assertOk();

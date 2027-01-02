@@ -45,7 +45,7 @@
         if (application.decided_at && ['approved', 'declined'].includes(application.status)) events.push([application.status === 'approved' ? 'Application approved' : 'Application declined', application.decided_at]);
         for (const [title, timestamp] of events) {
             const item = document.createElement('li'); item.className = 'flex items-start gap-3';
-            const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 font-bold text-emerald-700'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = '✓';
+            const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 font-bold text-emerald-700'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = 'âœ“';
             const content = document.createElement('div'); content.className = 'min-w-0';
             const text = document.createElement('p'); text.className = 'text-sm font-bold text-[#00274e]'; text.textContent = title;
             const time = document.createElement('p'); time.className = 'mt-1 text-xs leading-5 text-slate-600'; time.textContent = date(timestamp);
@@ -60,7 +60,7 @@
         }
         if (!['approved', 'declined'].includes(application.status)) {
             const next = document.createElement('li'); next.className = 'flex items-start gap-3 text-sm text-slate-600';
-            const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = '…';
+            const marker = document.createElement('span'); marker.className = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100'; marker.setAttribute('aria-hidden', 'true'); marker.textContent = 'â€¦';
             const text = document.createElement('span'); text.className = 'pt-1'; text.textContent = 'Awaiting the next recorded update'; next.append(marker, text); timeline.append(next);
         }
         const claim = document.querySelector('[data-tracking-claim]');
@@ -76,8 +76,10 @@
         }
         document.querySelector('[data-tracking-privacy]').textContent = application.details.privacy_accepted_at ? date(application.details.privacy_accepted_at) : 'Not available';
         entry.hidden = true; result.hidden = false; heading.focus();
+        window.dispatchEvent(new CustomEvent('assocmap-tracking-ready'));
     }
     function reset() {
+        window.dispatchEvent(new CustomEvent('assocmap-tracking-reset'));
         result.hidden = true; entry.hidden = false;
         for (const selector of ['[data-tracking-association]', '[data-tracking-number]', '[data-tracking-status]', '[data-tracking-submitted]', '[data-tracking-privacy]']) document.querySelector(selector).textContent = '';
         for (const selector of ['[data-tracking-timeline]', '[data-tracking-documents]', ...Object.keys(groups).map(key => `[data-tracking-group="${key}"]`)]) document.querySelector(selector).replaceChildren();
@@ -85,7 +87,7 @@
     }
     document.querySelector('[data-tracking-reset]').addEventListener('click', () => { reset(); form.querySelector('[name="tracking_number"]').focus(); });
     form.addEventListener('submit', async event => {
-        event.preventDefault(); result.hidden = true; message.textContent = 'Finding your application…';
+        event.preventDefault(); result.hidden = true; message.textContent = 'Finding your applicationâ€¦';
         const button = form.querySelector('[type="submit"]'); button.disabled = true;
         try {
             if (document.querySelector('[data-development-test-mode]') && window.AssocMapDevelopmentTesting?.enabled()) {

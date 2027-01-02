@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DevelopmentPreview;
+use App\Services\QrAttendance;
 use App\Support\MembershipDeclineReason;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -13,10 +14,11 @@ use Illuminate\Support\Facades\Hash;
 
 class MembershipTrackingController extends Controller
 {
-    public function lookup(Request $request): JsonResponse
+    public function lookup(Request $request, QrAttendance $attendance): JsonResponse
     {
         // Preview lookups are handled in the browser and must not query real applications.
         abort_if(DevelopmentPreview::enabled($request), 403);
+        $attendance->revoke($request->session()->pull('qr_tracking_grant'), $request->session()->getId());
         $credentials = $request->validate([
             'tracking_number' => ['required', 'string', 'max:100'],
         ]);
@@ -35,6 +37,8 @@ class MembershipTrackingController extends Controller
 
         $details = json_decode(Crypt::decryptString($application->encrypted_details), true, 512, JSON_THROW_ON_ERROR);
         $documents = json_decode(Crypt::decryptString($application->encrypted_documents), true, 512, JSON_THROW_ON_ERROR);
+        $grant = $attendance->authorizeTracking($application, $request->session()->getId());
+        $request->session()->put('qr_tracking_grant', $grant);
 
         return response()->json([
             'tracking_number' => $trackingNumber,

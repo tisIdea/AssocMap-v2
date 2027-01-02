@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Models\Association;
 use App\Models\User;
+use App\Services\QrAttendance;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +56,25 @@ abstract class AssociationTestCase extends TestCase
 
             return Association::query()->findOrFail($id);
         });
+    }
+
+    protected function confirmQrRoster(User $secretary, int|string $association, int|string $meeting, array $presentIds): void
+    {
+        $service = app(QrAttendance::class);
+        $service->open($secretary, (string) $association, (string) $meeting);
+        foreach ($presentIds as $applicationId) {
+            $application = DB::table('membership_applications')->find($applicationId);
+            if (! $application->tracking_access_hash) {
+                DB::table('membership_applications')->where('id', $applicationId)->update(['tracking_access_hash' => hash('sha256', (string) $applicationId)]);
+                $application = DB::table('membership_applications')->find($applicationId);
+            }
+            $grant = $service->authorizeTracking($application, 'fixture-applicant-'.$applicationId);
+            $token = $service->issue($grant, 'fixture-applicant-'.$applicationId, (string) $meeting)['token'];
+            $receipt = $service->scan($secretary, 'fixture-secretary', (string) $association, (string) $meeting, $token)['receipt'];
+            $service->confirm($secretary, 'fixture-secretary', (string) $association, (string) $meeting, $receipt);
+        }
+        $summary = $service->summary($secretary, (string) $association, (string) $meeting);
+        $service->summary($secretary, (string) $association, (string) $meeting, $summary['version']);
     }
 
     protected function assertPrivateFailure(TestResponse $response, string $route): void

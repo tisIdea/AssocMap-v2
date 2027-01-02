@@ -11,7 +11,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssociationTestCase;
 use Tests\Support\PublicProjectSiteFixture;
 
@@ -159,17 +158,13 @@ class AssociationOperationsTest extends AssociationTestCase
                 continue;
             }
             $this->putJson("$url/$id/attendance", ['members' => [$foreignMember => 'present']])->assertUnprocessable();
-            $attendance = [
-                'members' => [$member => 'present', $presidentId => 'absent', $viceId => 'absent'],
-                'applicants' => [$application => $state, $verified => $state],
-            ];
-            $this->putJson("$url/$id/attendance", $attendance)->assertNoContent();
-            $this->putJson("$url/$id/attendance", $attendance)->assertUnprocessable();
+            $this->confirmQrRoster($secretary, $association->id, $id, $state === 'present' ? [$application, $verified] : []);
+            $this->putJson("$url/$id/attendance", ['applicants' => [$application => 'present']])->assertUnprocessable();
             $this->assertDatabaseHas('meeting_attendance', ['meeting_id' => $id, 'application_id' => $application, 'present' => $state === 'present']);
             $this->patchJson("$url/$id", ['status' => 'finalized'])->assertNoContent();
             $this->patchJson("$url/$id", ['status' => 'finalized'])->assertNoContent();
         }
-        $this->assertDatabaseCount('meeting_attendance', 30);
+        $this->assertDatabaseCount('meeting_attendance', 12);
         $this->assertDatabaseHas('membership_applications', ['id' => $verified, 'status' => 'verified']);
         $this->get($url)->assertOk()->assertSee('Association meetings');
         $applications = "/associations/{$association->id}/membership-applications";
@@ -192,63 +187,27 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->putJson("$url/$future/attendance", [])->assertUnprocessable();
     }
 
-    #[DataProvider('meetingAttendanceDeadlineCases')]
-    public function test_attendance_is_locked_after_submission_and_late_entry_opens_at_manila_midnight(bool $qualifies, bool $legacy): void
+    public function test_qr_attendance_closes_at_manila_midnight_without_manual_late_entry(): void
     {
         $association = $this->existingAssociation(1);
-        $foreign = $this->existingAssociation(2);
-        [$secretary, $secretaryId] = $this->member($association->id, 'secretary');
-        [$president, $presidentId] = $this->member($association->id, 'president');
-        [$otherSecretary] = $this->member($foreign->id, 'secretary');
+        [$secretary] = $this->member($association->id, 'secretary');
+        [$president] = $this->member($association->id, 'president');
         $url = "/member/associations/{$association->id}/meetings";
         $meeting = $this->actingAs($president)->postJson($url, [
-            'title' => 'Association meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => $qualifies,
+            'title' => 'Association meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => true,
         ])->assertCreated()->json('id');
-        $attendance = "$url/$meeting/attendance";
-        $lateMeeting = $this->postJson($url, [
-            'title' => 'Missing attendance', 'starts_at' => '2026-12-01T10:00', 'qualifies_for_membership' => $qualifies,
-        ])->assertCreated()->json('id');
-        $deadline = DB::table('association_meetings')->where('id', $lateMeeting)->value('attendance_edits_close_at');
-        $this->assertNotNull($deadline);
-        $this->assertSame('2026-12-02 00:00:00', Carbon::parse($deadline)->tz('Asia/Manila')->toDateTimeString());
-        if ($legacy) {
-            DB::table('association_meetings')->where('id', $lateMeeting)->update(['attendance_edits_close_at' => null]);
-        }
-        $list = ['members' => [$secretaryId => 'present', $presidentId => 'absent']];
         $this->travelTo(Carbon::parse('2026-12-01 23:59:59', 'Asia/Manila'));
-        $this->actingAs($president)->putJson($attendance, $list)->assertForbidden();
-        $this->actingAs($otherSecretary)->putJson($attendance, $list)->assertNotFound();
-        $this->actingAs($secretary)->get("$url?meeting=$meeting")->assertOk()
-            ->assertSee('value="present"', false)->assertSee('value="absent"', false)->assertDontSee('Submit late attendance');
-        $this->putJson($attendance, ['members' => [$secretaryId => 'present']])->assertUnprocessable()->assertJsonValidationErrors('attendance');
-        $this->putJson($attendance, $list)->assertNoContent();
-        $this->putJson($attendance, $list)->assertUnprocessable()->assertJsonValidationErrors('attendance');
-        $this->patchJson("$url/$lateMeeting", ['status' => 'finalized'])->assertNoContent();
-        $this->get("$url?meeting=$lateMeeting")->assertOk()->assertSee('Attendance not recorded')->assertDontSee('Submit late attendance');
-
+        $this->actingAs($secretary)->get("$url?meeting=$meeting")->assertOk()->assertSee('Open attendance')->assertDontSee('Submit attendance');
+        $this->postJson("$url/$meeting/qr/open")->assertOk();
+        $this->putJson("$url/$meeting/attendance", [])->assertUnprocessable();
+        $this->patchJson("$url/$meeting", ['status' => 'finalized'])->assertStatus(422);
         $this->travelTo(Carbon::parse('2026-12-02 00:00:00', 'Asia/Manila'));
-        $this->get("$url?meeting=$lateMeeting")->assertOk()->assertSee('Submit late attendance')->assertSee('Reason for late submission');
-        $this->putJson("$url/$lateMeeting/attendance", $list)->assertUnprocessable()->assertJsonValidationErrors('late_reason');
-        $this->putJson("$url/$lateMeeting/attendance", $list + ['late_reason' => '   '])->assertUnprocessable()->assertJsonValidationErrors('late_reason');
-        $this->putJson("$url/$lateMeeting/attendance", $list + ['late_reason' => 'Paper list was unavailable.'])->assertNoContent();
-        $this->assertDatabaseHas('association_meetings', [
-            'id' => $lateMeeting, 'status' => 'finalized', 'late_attendance_reason' => 'Paper list was unavailable.',
-        ]);
-        $this->get("$url?meeting=$lateMeeting")->assertOk()->assertSee('Attendance recorded and locked.')->assertDontSee('Submit late attendance');
-        $this->putJson("$url/$lateMeeting/attendance", $list + ['late_reason' => 'Second attempt'])->assertUnprocessable();
-        $this->actingAs($this->admin)->putJson($attendance, $list)->assertForbidden();
-        $this->actingAs($secretary);
-        $this->putJson($attendance, [])->assertUnprocessable()->assertJsonValidationErrors('attendance');
-        $this->assertDatabaseHas('meeting_attendance', ['meeting_id' => $meeting, 'membership_id' => $secretaryId]);
+        $this->postJson("$url/$meeting/qr/open")->assertUnprocessable();
+        $this->putJson("$url/$meeting/attendance", ['late_reason' => 'Paper sheet'])->assertUnprocessable();
+        $summary = $this->postJson("$url/$meeting/qr/summary")->assertOk()->json('version');
+        $this->postJson("$url/$meeting/qr/summary", ['version' => $summary])->assertOk()->assertJsonPath('closed', true);
         $this->patchJson("$url/$meeting", ['status' => 'finalized'])->assertNoContent();
-    }
-
-    public static function meetingAttendanceDeadlineCases(): array
-    {
-        return [
-            'qualifying meeting' => [true, false],
-            'older qualifying meeting without a stored deadline' => [true, true],
-        ];
+        $this->get("$url?meeting=$meeting")->assertOk()->assertSee('Attendance recorded and locked.');
     }
 
     public function test_other_association_meetings_have_no_attendance_submission(): void
@@ -276,76 +235,31 @@ class AssociationOperationsTest extends AssociationTestCase
         $this->assertDatabaseCount('meeting_attendance', 0);
     }
 
-    public function test_president_and_vice_president_can_substitute_only_for_unrecorded_attendance_with_a_reason(): void
+    public function test_president_and_vice_president_cannot_substitute_for_qr_attendance(): void
     {
         $association = $this->existingAssociation(1);
         $foreign = $this->existingAssociation(2);
-        [$secretary, $secretaryId] = $this->member($association->id, 'secretary');
-        [$president, $presidentId] = $this->member($association->id, 'president');
-        [$vice, $viceId] = $this->member($association->id, 'vice_president');
-        [$outsider] = $this->member($foreign->id, 'president');
+        [$secretary] = $this->member($association->id, 'secretary');
+        [$president] = $this->member($association->id, 'president');
+        [$vice] = $this->member($association->id, 'vice_president');
+        [$outsider] = $this->member($foreign->id, 'secretary');
         $url = "/member/associations/{$association->id}/meetings";
-        $start = ['title' => 'Substitute meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => true];
-        $meeting = $this->actingAs($president)->postJson($url, $start)->assertCreated()->json('id');
-        $lateMeeting = $this->postJson($url, array_replace($start, ['starts_at' => '2026-12-01T10:00']))->assertCreated()->json('id');
-        $attendance = "$url/$meeting/attendance";
-        $list = ['members' => [$secretaryId => 'absent', $presidentId => 'present', $viceId => 'present']];
-        $substitute = $list + ['substitution_reason' => 'Secretary was unavailable.'];
+        $meeting = $this->actingAs($president)->postJson($url, ['title' => 'Meeting', 'starts_at' => '2026-12-01T09:00', 'qualifies_for_membership' => true])->assertCreated()->json('id');
         $this->travelTo(Carbon::parse('2026-12-01 11:00', 'Asia/Manila'));
-
-        $this->actingAs($president)->get("$url?meeting=$meeting")->assertOk();
-        $this->putJson($attendance, $list)->assertForbidden();
-        $this->putJson($attendance, $list + ['substitution_reason' => '   '])->assertForbidden();
-        $this->putJson($attendance, [
-            'members' => [$secretaryId => 'present', $presidentId => 'present', $viceId => 'present'],
-            'substitution_reason' => 'Secretary was unavailable.',
-        ])->assertUnprocessable();
-        $this->actingAs($outsider)->putJson($attendance, $substitute)->assertNotFound();
-        $this->actingAs($vice)->get("$url?meeting=$meeting")->assertOk();
-        $this->putJson($attendance, $list)->assertForbidden();
-        $this->actingAs($this->admin)->get("$url?meeting=$meeting")->assertOk()
-            ->assertDontSee('value="present"', false)->assertDontSee('Submit attendance');
-        $this->putJson($attendance, $substitute)->assertForbidden();
-        $this->patchJson("$url/$meeting", ['status' => 'finalized', 'substitution_reason' => 'Secretary was unavailable.'])->assertForbidden();
-
-        $this->actingAs($president)->putJson($attendance, $substitute)->assertNoContent();
-        $this->assertDatabaseHas('association_meetings', [
-            'id' => $meeting, 'attendance_submitted_by' => $president->id,
-            'attendance_substitution_reason' => 'Secretary was unavailable.',
-        ]);
-        $this->assertDatabaseHas('meeting_attendance', [
-            'meeting_id' => $meeting, 'membership_id' => $secretaryId, 'present' => false, 'recorded_by' => $president->id,
-        ]);
-        $this->patchJson("$url/$meeting", ['status' => 'cancelled', 'substitution_reason' => 'Secretary unavailable'])->assertForbidden();
-        $this->patchJson("$url/$meeting", ['status' => 'finalized'])->assertNoContent();
-        $this->assertDatabaseHas('association_meetings', [
-            'id' => $meeting, 'status' => 'finalized', 'finalized_by' => $president->id,
-            'finalization_substitution_reason' => 'Secretary was unavailable.',
-        ]);
-        foreach ([$secretary, $president, $vice, $this->admin] as $viewer) {
-            $this->actingAs($viewer)->get("$url?meeting=$meeting")->assertOk()
-                ->assertSee('Attendance recorded and locked.')->assertSee('Secretary was unavailable.')
-                ->assertDontSee('value="present"', false);
-            $response = $this->putJson($attendance, $substitute);
-            $this->assertContains($response->getStatusCode(), [403, 422]);
+        foreach ([$president, $vice, $this->admin, $outsider] as $actor) {
+            $this->actingAs($actor)->postJson("$url/$meeting/qr/open")->assertForbidden();
         }
-
-        $this->actingAs($vice)->patchJson("$url/$lateMeeting", [
-            'status' => 'finalized', 'substitution_reason' => 'Secretary was away.',
-        ])->assertNoContent();
-        $this->travelTo(Carbon::parse('2026-12-02 00:00:00', 'Asia/Manila'));
-        $this->get("$url?meeting=$lateMeeting")->assertOk()->assertSee('Attendance not recorded');
-        $this->putJson("$url/$lateMeeting/attendance", $substitute)->assertUnprocessable()->assertJsonValidationErrors('late_reason');
-        $this->putJson("$url/$lateMeeting/attendance", $substitute + ['late_reason' => 'Paper sheet was recovered.'])->assertNoContent();
-        $this->assertDatabaseHas('association_meetings', [
-            'id' => $lateMeeting, 'status' => 'finalized', 'finalized_by' => $vice->id,
-            'finalization_substitution_reason' => 'Secretary was away.', 'attendance_submitted_by' => $vice->id,
-            'attendance_substitution_reason' => 'Secretary was unavailable.', 'late_attendance_reason' => 'Paper sheet was recovered.',
-        ]);
-        $this->putJson("$url/$lateMeeting/attendance", $substitute + ['late_reason' => 'Second attempt'])->assertUnprocessable();
+        $this->actingAs($secretary)->postJson("$url/$meeting/qr/open")->assertOk();
+        foreach ([$president, $vice] as $actor) {
+            $this->actingAs($actor)->get("$url?meeting=$meeting")->assertOk()->assertDontSee('Scan applicant QR');
+            $this->postJson("$url/$meeting/qr/summary")->assertForbidden();
+            $this->putJson("$url/$meeting/attendance", ['substitution_reason' => 'Unavailable'])->assertUnprocessable();
+            $this->patchJson("$url/$meeting", ['status' => 'finalized', 'substitution_reason' => 'Unavailable'])->assertForbidden();
+        }
+        $this->assertDatabaseCount('meeting_attendance', 0);
     }
 
-    public function test_late_attendance_lists_someone_approved_after_the_meeting_as_an_applicant_only(): void
+    public function test_qr_roster_preserves_historical_applicant_eligibility_after_approval(): void
     {
         $association = $this->existingAssociation(1);
         [$secretary, $secretaryId] = $this->member($association->id, 'secretary');
@@ -373,14 +287,8 @@ class AssociationOperationsTest extends AssociationTestCase
             'membership_id' => $newMember,
             'acceptance_method' => 'manual',
         ]);
+        $this->confirmQrRoster($secretary, $association->id, $meeting, []);
         $this->actingAs($secretary)->patchJson("$url/$meeting", ['status' => 'finalized'])->assertNoContent();
-        $this->travelTo(Carbon::parse('2026-12-02 00:00:00', 'Asia/Manila'));
-
-        $this->putJson("$url/$meeting/attendance", [
-            'members' => [$secretaryId => 'present', $presidentId => 'present'],
-            'applicants' => [$applicationId => 'absent'],
-            'late_reason' => 'Attendance sheet was recovered.',
-        ])->assertNoContent();
         $this->assertDatabaseHas('meeting_attendance', ['meeting_id' => $meeting, 'application_id' => $applicationId, 'present' => false]);
         $this->assertDatabaseMissing('meeting_attendance', ['meeting_id' => $meeting, 'membership_id' => $newMember]);
         $this->assertDatabaseHas('membership_applications', ['id' => $applicationId, 'status' => 'approved', 'membership_id' => $newMember]);

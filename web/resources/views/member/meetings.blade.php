@@ -31,7 +31,7 @@
             @if ($finalizedBy)
                 <p class="text-sm">Finalized by {{ $finalizedBy->first_name }} {{ $finalizedBy->last_name }}</p>
             @endif
-            @if ($selected->finalization_substitution_reason)
+            @if (($selected->finalization_substitution_reason ?? null))
                 <p class="text-sm">Finalization substitution reason: {{ $selected->finalization_substitution_reason }}</p>
             @endif
             @if ($attendanceLocked)
@@ -39,10 +39,10 @@
                 @if ($submittedBy)
                     <p class="text-sm">Submitted by {{ $submittedBy->first_name }} {{ $submittedBy->last_name }}</p>
                 @endif
-                @if ($selected->attendance_substitution_reason)
+                @if (($selected->attendance_substitution_reason ?? null))
                     <p class="text-sm">Substitution reason: {{ $selected->attendance_substitution_reason }}</p>
                 @endif
-                @if ($selected->late_attendance_reason)
+                @if (($selected->late_attendance_reason ?? null))
                     <p class="text-sm">Late submission reason: {{ $selected->late_attendance_reason }}</p>
                 @endif
                 <ul class="mt-3 divide-y divide-slate-200">
@@ -68,51 +68,40 @@
                 <p>Attendance is unavailable for a cancelled meeting.</p>
             @elseif (!$meetingStarted)
                 <p>Attendance opens when the meeting starts.</p>
-            @elseif (($selected->status === 'scheduled' || $attendanceLate) && ($canRecordAttendance || $canSubstitute))
-                <p>Attendance not recorded.</p>
-                @if ($canSubstitute)
-                    <details>
-                        <summary class="cursor-pointer font-semibold">Record as substitute</summary>
-                        <p class="text-sm">Use this action only when the Secretary is unavailable.</p>
-                @endif
-                <form method="POST" action="{{ route('member.meetings.attendance', [$association, $selected->id]) }}">
+            @elseif ($selected->status === 'scheduled' && $canRecordAttendance)
+                <div data-qr-secretary
+                    data-open-url="{{ route('member.meetings.qr.open', [$association, $selected->id]) }}"
+                    data-scan-url="{{ route('member.meetings.qr.scan', [$association, $selected->id]) }}"
+                    data-confirm-url="{{ route('member.meetings.qr.confirm', [$association, $selected->id]) }}"
+                    data-summary-url="{{ route('member.meetings.qr.summary', [$association, $selected->id]) }}"
+                    data-session-open="{{ $qrSession ? '1' : '0' }}"
+                    class="space-y-3">
                     @csrf
-                    @method('PUT')
-                    <p class="mb-3 text-sm">Mark each person Present or Absent. Submitting locks the list.</p>
-                    @foreach (['members' => $members, 'applicants' => $applicants] as $group => $people)
-                        <h3 class="mb-2">{{ ucfirst($group) }}</h3>
-                        @forelse ($people as $person)
-                            <fieldset class="mb-2 border-b border-slate-200 pb-2">
-                                <legend class="text-sm font-semibold">{{ $person->first_name }} {{ $person->last_name }} (#{{ $person->id }})</legend>
-                                <div class="flex flex-wrap gap-4">
-                                    @foreach (['present' => 'Present', 'absent' => 'Absent'] as $value => $label)
-                                        <label class="inline-flex min-h-9 items-center gap-2 text-sm">
-                                            <input type="radio" name="{{ $group }}[{{ $person->id }}]" value="{{ $value }}"
-                                                @checked(old($group.'.'.$person->id) === $value) required>
-                                            {{ $label }}
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </fieldset>
-                        @empty
-                            <p class="mb-3 text-sm">No eligible {{ $group }}.</p>
-                        @endforelse
-                    @endforeach
-                    @if ($attendanceLate)
-                        <x-admin.project-field name="late_reason" label="Reason for late submission" type="textarea" maxlength="1000" required />
-                    @endif
-                    @if ($canSubstitute)
-                        <x-admin.project-field name="substitution_reason" label="Reason the Secretary is unavailable" type="textarea" maxlength="1000" required />
-                    @endif
-                    <button class="workspace-button">{{ $attendanceLate ? 'Submit late attendance' : 'Submit attendance' }}</button>
-                </form>
-                @if ($canSubstitute)
-                    </details>
-                @endif
+                    @unless ($qrSession)
+                        <button type="button" data-open class="workspace-button">Open attendance</button>
+                    @else
+                        <button type="button" data-scan class="workspace-button">Scan applicant QR</button>
+                        <video data-video autoplay muted playsinline hidden class="w-full max-w-sm rounded-lg"></video>
+                        <div data-preview hidden class="space-y-2">
+                            <p data-name class="font-semibold"></p>
+                            <p>Verify the applicant in person before confirming.</p>
+                            <button type="button" data-confirm class="workspace-button">Confirm attendance</button>
+                            <button type="button" data-cancel class="workspace-button workspace-button-secondary">Cancel</button>
+                        </div>
+                        <button type="button" data-summary class="workspace-button">Close attendance</button>
+                        <div data-review hidden class="space-y-2">
+                            <p data-counts class="font-semibold"></p>
+                            <ul data-applicants class="divide-y divide-slate-200"></ul>
+                            <button type="button" data-close class="workspace-button">Confirm closure</button>
+                        </div>
+                    @endunless
+                    <p data-status role="status" aria-live="polite" class="text-sm"></p>
+                </div>
+                @vite('resources/js/qr-secretary.js')
             @else
                 <p>Attendance not recorded.</p>
             @endif
-            @if ($selected->status === 'scheduled' && ($canRecordAttendance || ($canSubstitute && $meetingStarted && !$secretaryRecordedPresent)))
+            @if ($selected->status === 'scheduled' && $canRecordAttendance)
                 @if ($canSubstitute)
                     <details class="mt-4">
                         <summary class="cursor-pointer font-semibold">Finalize as substitute</summary>
@@ -120,7 +109,7 @@
                 <form method="POST" action="{{ route('member.meetings.decide', [$association, $selected->id]) }}" class="mt-4 flex flex-wrap gap-3">
                     @csrf
                     @method('PATCH')
-                    @if ($meetingStarted)
+                    @if ($meetingStarted && (! $selected->qualifies_for_membership || $attendanceLocked))
                         @if ($canSubstitute)
                             <x-admin.project-field id="finalization-reason" name="substitution_reason" label="Finalization substitution reason" type="textarea" maxlength="1000" required />
                         @endif

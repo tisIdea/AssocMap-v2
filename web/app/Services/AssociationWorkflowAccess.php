@@ -36,7 +36,7 @@ class AssociationWorkflowAccess
             ->lock($exclusive)->findOrFail($project->id);
     }
 
-    public function requireStaffScope(User $actor, int $associationId, ?string $eventDate = null): void
+    public function requireStaffScope(User $actor, int|string $associationId, ?string $eventDate = null): void
     {
         if ($actor->staff_role === 'system_admin') {
             return;
@@ -53,20 +53,20 @@ class AssociationWorkflowAccess
             ->currentOn(now('Asia/Manila')->toDateString());
     }
 
-    public function requirePresident(User $actor, int $associationId): void
+    public function requirePresident(User $actor, int|string $associationId): void
     {
         $this->requireOfficer($actor, $associationId, 'president');
     }
 
-    public function requireOfficer(User $actor, int $associationId, string ...$positions): void
+    public function requireOfficer(User $actor, int|string $associationId, string ...$positions): void
     {
         $this->requireMember($actor, $associationId);
         abort_unless(array_any($positions, fn ($position) => $this->accounts->canActAs($actor, $associationId, $position)), 403);
     }
 
-    public function requireMember(User $actor, int $associationId): void
+    public function requireMember(User $actor, int|string $associationId): void
     {
-        abort_unless($actor->email_verified_at, 403);
+        abort_unless($this->accounts->hasActiveVerifiedAssociationAccount($actor), 403);
         abort_unless($this->accounts->memberships($actor)->where('association_id', $associationId)->exists(), 404);
     }
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -50,6 +51,11 @@ final class AuditRecorder
         'operation.meeting_scheduled' => ['operations', ['qualifies_for_membership' => 'boolean']],
         'operation.meeting_attendance_recorded' => ['operations', ['late' => 'boolean', 'substituted' => 'boolean']],
         'operation.meeting_decided' => ['operations', ['status' => ['scheduled', 'finalized', 'cancelled']]],
+        'operation.qr_attendance_opened' => ['operations', []],
+        'operation.qr_attendance_scan' => ['operations', []],
+        'operation.qr_attendance_issued' => ['operations', []],
+        'operation.qr_attendance_confirmed' => ['operations', []],
+        'operation.qr_attendance_closed' => ['operations', []],
         'operation.delivery_saved' => ['operations', ['status' => ['scheduled', 'completed', 'cancelled'], 'quantity' => 'decimal']],
         'operation.training_saved' => ['operations', ['status' => ['scheduled', 'completed', 'cancelled']]],
         'operation.training_attendance_recorded' => ['operations', []],
@@ -90,7 +96,7 @@ final class AuditRecorder
         $actor = $authenticatedActor ?? auth('web')->user();
         $actor = $actor instanceof User && $actor->exists ? $actor : null;
 
-        DB::table('audit_logs')->insert([
+        $record = [
             'id' => (string) Str::uuid7(),
             // SQLite's CURRENT_TIMESTAMP has only second precision; use UTC microseconds for new events.
             // PostgreSQL interprets offset-free input in its session timezone.
@@ -105,8 +111,11 @@ final class AuditRecorder
             'subject_id' => $subjectId,
             'old_values' => $this->safeValues($before, $fields),
             'new_values' => $this->safeValues($after, $fields),
-            'channel' => request()->route() === null && app()->runningInConsole() ? 'console' : 'web',
-        ]);
+        ];
+        if (Schema::hasColumn('audit_logs', 'channel')) {
+            $record['channel'] = request()->route() === null && app()->runningInConsole() ? 'console' : 'web';
+        }
+        DB::table('audit_logs')->insert($record);
     }
 
     private function safeValues(array $values, array $fields): ?string

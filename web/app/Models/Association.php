@@ -13,6 +13,13 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class Association extends Model
 {
+    public function getKeyType()
+    {
+        return $this->getConnection()->getDriverName() === 'pgsql'
+            && $this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'id') === 'uuid'
+            ? 'string' : parent::getKeyType();
+    }
+
     protected function casts(): array
     {
         return [

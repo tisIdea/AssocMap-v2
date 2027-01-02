@@ -24,6 +24,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('act-as-association-officer', fn (User $user, int $associationId, string $position) => app(AssociationAccountAccess::class)->canActAs($user, $associationId, $position));
+        Gate::define('act-as-association-officer', fn (User $user, int|string $associationId, string $position) => app(AssociationAccountAccess::class)->canActAs($user, $associationId, $position));
     }
 }

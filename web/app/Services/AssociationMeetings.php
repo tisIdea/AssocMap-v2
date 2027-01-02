@@ -9,6 +9,8 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 
@@ -19,9 +21,9 @@ class AssociationMeetings
         private AssociationAccountAccess $accounts,
     ) {}
 
-    public function schedule(User $actor, string $association, array $data): int
+    public function schedule(User $actor, string $association, array $data): int|string
     {
-        return DB::transaction(function () use ($actor, $association, $data): int {
+        return DB::transaction(function () use ($actor, $association, $data): int|string {
             $president = $this->access->lockActor($actor, null);
             $record = $this->access->lockAssociation($association, exclusive: true);
             $this->access->requirePresident($president, $record->id);
@@ -29,16 +31,24 @@ class AssociationMeetings
             $startsAt = CarbonImmutable::parse($data['starts_at'], 'Asia/Manila');
             $deadline = $data['qualifies_for_membership'] ? self::databaseInstant($this->attendanceDeadline($startsAt)) : null;
 
-            $id = DB::table('association_meetings')->insertGetId([
+            $values = [
                 'association_id' => $association,
                 'title' => $data['title'],
                 'starts_at' => self::databaseInstant($startsAt),
                 'location' => $data['location'] ?? null,
                 'qualifies_for_membership' => $data['qualifies_for_membership'],
-                'attendance_edits_close_at' => $deadline,
                 'recorded_by' => $president->id,
                 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            ];
+            if (Schema::hasColumn('association_meetings', 'attendance_edits_close_at')) {
+                $values['attendance_edits_close_at'] = $deadline;
+            }
+            if (Schema::getColumnType('association_meetings', 'id') === 'uuid') {
+                $id = (string) Str::uuid7();
+                DB::table('association_meetings')->insert($values + ['id' => $id]);
+            } else {
+                $id = DB::table('association_meetings')->insertGetId($values);
+            }
             // The event omits meeting titles and locations, which can contain personal information.
             app(AuditRecorder::class)->record('operation.meeting_scheduled', 'success', 'association_meeting', (string) $id, after: ['qualifies_for_membership' => (bool) $data['qualifies_for_membership']], authenticatedActor: $president);
 
@@ -48,57 +58,11 @@ class AssociationMeetings
 
     public function setAttendance(User $actor, AssociationMeetingReference $reference, array $data): void
     {
-        DB::transaction(function () use ($actor, $reference, $data): void {
-            $association = $reference->associationId;
-            $recorder = $this->lockAttendanceOfficer($actor, $association);
-            // Lock the meeting before checking or writing its one-time attendance submission.
-            $meeting = $this->lockMeeting($reference);
-            $substitution = $this->substitutionReason($recorder, $association, $data['substitution_reason'] ?? null);
-            $this->requireUnrecordedAttendance($meeting);
-            $submittedAt = CarbonImmutable::now();
-            $late = $this->attendanceIsLate($meeting, $submittedAt);
-            $reason = trim($data['late_reason'] ?? '');
-            if ($late && $reason === '') {
-                throw ValidationException::withMessages(['late_reason' => 'Explain why attendance is being submitted late.']);
-            }
-            $members = $data['members'] ?? [];
-            $applicants = $data['applicants'] ?? [];
-            [$eligibleMembers, $eligibleApplicants] = $this->attendeeQueries($meeting);
-
-            $this->requireCompleteList($eligibleMembers->pluck('id')->all(), $members);
-            $this->requireCompleteList($eligibleApplicants->pluck('id')->all(), $applicants);
-            if ($substitution !== null) {
-                $this->requireSecretaryAbsent($meeting, $members);
-            }
-            $defaults = ['association_id' => $association, 'meeting_id' => $meeting->id, 'recorded_by' => $recorder->id];
-            $rows = [];
-            foreach ($members as $id => $outcome) {
-                $rows[] = $defaults + ['membership_id' => $id, 'application_id' => null, 'present' => $outcome === 'present'];
-            }
-            foreach ($applicants as $id => $outcome) {
-                $rows[] = $defaults + ['membership_id' => null, 'application_id' => $id, 'present' => $outcome === 'present'];
-            }
-            foreach (array_chunk($rows, 200) as $batch) {
-                DB::table('meeting_attendance')->insert($batch);
-            }
-            $this->rows($association)->where('id', $meeting->id)->update([
-                'attendance_submitted_at' => self::databaseInstant($submittedAt),
-                'attendance_submitted_by' => $recorder->id,
-                'attendance_substitution_reason' => $substitution,
-                'late_attendance_reason' => $late ? $reason : null,
-                'updated_at' => $submittedAt,
-            ]);
-            app(AuditRecorder::class)->record('operation.meeting_attendance_recorded', 'success', 'association_meeting', (string) $meeting->id, after: ['late' => $late, 'substituted' => $substitution !== null], authenticatedActor: $recorder);
+        DB::transaction(function () use ($actor, $reference): void {
+            $this->lockAttendanceOfficer($actor, $reference->associationId);
+            $this->lockMeeting($reference);
+            throw ValidationException::withMessages(['attendance' => 'Applicant attendance requires confirmed QR scanning.']);
         }, 3);
-    }
-
-    private function requireCompleteList(array $eligibleIds, array $outcomes): void
-    {
-        $keys = array_keys($outcomes);
-        if (array_diff($eligibleIds, $keys) || array_diff($keys, $eligibleIds)
-            || array_diff($outcomes, ['present', 'absent'])) {
-            throw ValidationException::withMessages(['attendance' => 'Mark every eligible attendee Present or Absent. Reload the meeting if the list has changed.']);
-        }
     }
 
     public function decide(User $actor, AssociationMeetingReference $reference, string $status, ?string $reason = null): void
@@ -110,9 +74,13 @@ class AssociationMeetings
                 : $this->lockAttendanceOfficer($actor, $association);
             $meeting = $this->lockMeeting($reference);
             $substitution = null;
-            if ($status === 'finalized') {
+            $qr = DB::table('qr_attendance_sessions')->where('meeting_id', $meeting->id)->first();
+            if ($status === 'finalized' && $meeting->qualifies_for_membership) {
+                $this->access->requireOfficer($recorder, $association, 'secretary');
+                abort_unless($qr?->closed_at || (! $qr && (($meeting->attendance_submitted_at ?? null) || DB::table('meeting_attendance')->where('meeting_id', $meeting->id)->exists())), 422, 'Close QR attendance before finalizing.');
+            } elseif ($status === 'finalized') {
                 $substitution = $this->substitutionReason($recorder, $association, $reason
-                    ?? ((int) $meeting->attendance_submitted_by === $recorder->id ? $meeting->attendance_substitution_reason : null));
+                    ?? ((string) ($meeting->attendance_submitted_by ?? '') === (string) $recorder->id ? ($meeting->attendance_substitution_reason ?? null) : null));
                 if ($substitution !== null) {
                     $members = DB::table('meeting_attendance')->where('meeting_id', $meeting->id)
                         ->whereNotNull('membership_id')->pluck('present', 'membership_id')
@@ -131,12 +99,15 @@ class AssociationMeetings
                 throw ValidationException::withMessages(['meeting' => 'Only scheduled meetings can be cancelled.']);
             }
 
-            $this->rows($association)->where('id', $meeting->id)->update([
+            $values = [
                 'status' => $status, 'updated_at' => now(),
                 'finalized_by' => $status === 'finalized' ? $recorder->id : null,
-                'finalization_substitution_reason' => $substitution,
                 'finalized_at' => $status === 'finalized' ? self::databaseInstant(now()) : null,
-            ]);
+            ];
+            if (Schema::hasColumn('association_meetings', 'finalization_substitution_reason')) {
+                $values['finalization_substitution_reason'] = $substitution;
+            }
+            $this->rows($association)->where('id', $meeting->id)->update($values);
             app(AuditRecorder::class)->record('operation.meeting_decided', 'success', 'association_meeting', (string) $meeting->id, ['status' => $meeting->status], ['status' => $status], $recorder);
 
         }, 3);
@@ -153,7 +124,7 @@ class AssociationMeetings
 
     private function substitutionReason(User $officer, string $association, ?string $reason): ?string
     {
-        if ($this->accounts->canActAs($officer, (int) $association, 'secretary')) {
+        if ($this->accounts->canActAs($officer, $association, 'secretary')) {
             return null;
         }
         $reason = trim($reason ?? '');
@@ -218,7 +189,7 @@ class AssociationMeetings
         }
 
         // Older qualifying meetings may not have a stored deadline.
-        $deadline = $meeting->attendance_edits_close_at === null
+        $deadline = ($meeting->attendance_edits_close_at ?? null) === null
             ? $this->attendanceDeadline(CarbonImmutable::parse($meeting->starts_at, 'UTC'))
             : CarbonImmutable::parse($meeting->attendance_edits_close_at, 'UTC');
 
@@ -233,24 +204,6 @@ class AssociationMeetings
     public function meetingHasStarted(stdClass $meeting): bool
     {
         return CarbonImmutable::parse($meeting->starts_at, 'UTC')->lte(now());
-    }
-
-    private function requireUnrecordedAttendance(stdClass $meeting): void
-    {
-        // This module records attendance only for meetings involving membership applications.
-        if (! $meeting->qualifies_for_membership) {
-            throw ValidationException::withMessages(['attendance' => 'Attendance is recorded only for membership application meetings.']);
-        }
-        if (! in_array($meeting->status, ['scheduled', 'finalized'], true) || ! $this->meetingHasStarted($meeting)) {
-            throw ValidationException::withMessages(['meeting' => 'Attendance is available only after an uncancelled meeting starts.']);
-        }
-        if ($meeting->attendance_submitted_at !== null
-            || DB::table('meeting_attendance')->where('meeting_id', $meeting->id)->exists()) {
-            throw ValidationException::withMessages(['attendance' => 'Attendance has already been recorded and is locked.']);
-        }
-        if ($meeting->status === 'finalized' && ! $this->attendanceIsLate($meeting)) {
-            throw ValidationException::withMessages(['attendance' => 'This meeting is finalized. Late submission is available only after its attendance deadline.']);
-        }
     }
 
     public static function databaseInstant(DateTimeInterface $date): string

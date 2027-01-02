@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -52,10 +53,16 @@ class MembershipApplications
                 throw ValidationException::withMessages(['application' => 'Contact the association about an existing application or roster entry.']);
             }
 
-            $id = DB::table('membership_applications')->insertGetId(Arr::except($details, 'consent') + [
+            $fields = Arr::except($details, 'consent') + [
                 'association_id' => $association->id,
                 'consented_at' => AssociationMeetings::databaseInstant(now()),
-            ]);
+            ];
+            if (Schema::getColumnType('membership_applications', 'id') === 'uuid') {
+                $id = (string) Str::uuid7();
+                DB::table('membership_applications')->insert($fields + ['id' => $id]);
+            } else {
+                $id = DB::table('membership_applications')->insertGetId($fields);
+            }
 
             // The application ID is sufficient; applicant details and tracking secrets stay private.
             app(AuditRecorder::class)->record('membership.application_submitted', 'success', 'membership_application', (string) $id);
@@ -81,6 +88,7 @@ class MembershipApplications
             // Verification records the Field Officer's check; only an association decision approves membership.
             $application = DB::table('membership_applications')->where('id', $id)->firstOrFail();
             app(AuditRecorder::class)->record('membership.application_verified', 'success', 'membership_application', (string) $id, ['status' => 'submitted'], ['status' => 'verified'], $officer);
+
             return ['id' => $application->id, 'status' => 'verified'];
         }, 3);
     }
@@ -185,7 +193,17 @@ class MembershipApplications
             ->where('meeting.starts_at', '>', $application->consented_at)
             ->where('meeting.starts_at', '<=', $cutoff)
             ->orderByDesc('meeting.starts_at')->orderByDesc('meeting.id')
-            ->select(['meeting.status', 'meeting.finalized_at', 'meeting.attendance_submitted_at', 'attendance.present']);
+            ->select(['meeting.status', 'meeting.finalized_at']);
+        if (Schema::hasColumn('association_meetings', 'attendance_submitted_at')) {
+            $meetings->addSelect('meeting.attendance_submitted_at');
+        } else {
+            $meetings->selectRaw('NULL as attendance_submitted_at');
+        }
+        if (Schema::hasColumn('meeting_attendance', 'present')) {
+            $meetings->addSelect('attendance.present');
+        } else {
+            $meetings->selectRaw('CASE WHEN attendance.id IS NULL THEN 0 ELSE 1 END as present');
+        }
 
         $streak = 0;
         foreach ($meetings->cursor() as $meeting) {
@@ -219,7 +237,7 @@ class MembershipApplications
         ]);
     }
 
-    private function createMembership(stdClass $application): int
+    private function createMembership(stdClass $application): int|string
     {
         $this->requireNewMember($application);
         $fields = Arr::only((array) $application, [
@@ -227,7 +245,15 @@ class MembershipApplications
             'contact_number', ...self::REGISTRY,
         ]);
 
-        return DB::table('memberships')->insertGetId($fields + ['joined_on' => now('Asia/Manila')->toDateString()]);
+        $fields += ['joined_on' => now('Asia/Manila')->toDateString()];
+        if (Schema::getColumnType('memberships', 'id') === 'uuid') {
+            $id = (string) Str::uuid7();
+            DB::table('memberships')->insert($fields + ['id' => $id]);
+
+            return $id;
+        }
+
+        return DB::table('memberships')->insertGetId($fields);
     }
 
     private function requireNewMember(stdClass $application, array $registration = []): void
@@ -237,7 +263,7 @@ class MembershipApplications
         }
     }
 
-    private function existingMember(int $associationId, array $details): bool
+    private function existingMember(int|string $associationId, array $details): bool
     {
         return Membership::query()->where('association_id', $associationId)
             ->where(function (Builder $query) use ($details): void {

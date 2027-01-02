@@ -15,6 +15,13 @@ use Illuminate\Support\Carbon;
  */
 class Membership extends Model
 {
+    public function getKeyType()
+    {
+        return $this->getConnection()->getDriverName() === 'pgsql'
+            && $this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'id') === 'uuid'
+            ? 'string' : parent::getKeyType();
+    }
+
     public $timestamps = false;
 
     protected $dateFormat = 'Y-m-d';

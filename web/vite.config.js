@@ -11,6 +11,8 @@ export default defineConfig({
                 'resources/js/id-processor.js',
                 'resources/js/pwa.js',
                 'resources/js/workspace.js',
+                'resources/js/qr-tracking.js',
+                'resources/js/qr-secretary.js',
                 'resources/js/roster-selection.js',
                 'resources/js/project-map.js',
                 'resources/js/gis-workspace.js',
